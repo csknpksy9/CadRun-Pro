@@ -300,6 +300,39 @@ class Mill:
             if not self.path.moves:
                 raise ValueError("Bu takım cebe sığmıyor; daha küçük çaplı bir takım seçin")
 
+    def slot(self):
+        """A straight slot as wide as the tool, along its middle only: a keyway on a lathe without a Y axis, or in one go."""
+        F, flat = self.faces(), dict(self.mesh.flats())
+        if not F or any(k not in flat for k in F):
+            raise ValueError("Kanalın düz tabanını seçin")
+        for k in F:
+            C = np.array(shapely.minimum_rotated_rectangle(self.mesh.region([k])).exterior.coords)[:4]
+            if np.hypot(*(C[1] - C[0])) < np.hypot(*(C[2] - C[1])):
+                C = np.roll(C, -1, axis=0)
+            wide, a, b = float(np.hypot(*(C[2] - C[1]))), (C[0] + C[3]) / 2, (C[1] + C[2]) / 2
+            if 2 * self.r > wide + 0.02:
+                raise ValueError(f"Kanal {wide:.4g} mm, takım {2 * self.r:.4g} mm: takım kanala sığmıyor")
+            if 2 * self.r < wide - 0.02:
+                self.path.note(f"Kanal {wide:.4g} mm, takım {2 * self.r:.4g} mm: kanal takımın genişliğinde kalır")
+            n = float(np.hypot(*(b - a)))
+            if n < 2 * self.r + 0.1:
+                raise ValueError("Bu taban uzun bir kanal değil; delik için Helisel Delik kullanın")
+            a, b = a + (b - a) * (self.r / n), b - (b - a) * (self.r / n)
+            P, i, top, z = [a, b], 0, self.top(), self.top()
+            steep, zf = (n - 2 * self.r) * math.tan(math.radians(min(10.0, num(self.op, "ramp", 3) or 3))), flat[k] + self.allowz
+            self.path.over(float(a[0]), float(a[1]), top + self.path.gap)
+            self.path.feed(float(a[0]), float(a[1]), top, self.fz)
+            for w in self.levels(top, zf):
+                legs = max(1, math.ceil((z - w) / steep - 1e-6))
+                for q in range(legs):
+                    i ^= 1
+                    self.path.feed(float(P[i][0]), float(P[i][1]), z + (w - z) * (q + 1) / legs, self.f)
+                z = w
+            for _ in range(1 + int(num(self.op, "spring"))):  # the floor level, then on request once more
+                i ^= 1
+                self.path.feed(float(P[i][0]), float(P[i][1]), zf, self.f)
+            self.path.up()
+
     def rough(self):
         """Clears everything around the part, level by level."""
         top = self.top()
@@ -804,7 +837,7 @@ class Mill:
                 self.half(x, y, R, z, -1)
             p.up()
 
-    KINDS = {"face": face, "pocket": pocket, "rough": rough, "contour": contour, "engrave": engrave, "chamfer": chamfer, "parallel": parallel, "waterline": waterline, "drill": drill, "helix": helix, "threadmill": threadmill, "under": undercut}
+    KINDS = {"face": face, "pocket": pocket, "slot": slot, "rough": rough, "contour": contour, "engrave": engrave, "chamfer": chamfer, "parallel": parallel, "waterline": waterline, "drill": drill, "helix": helix, "threadmill": threadmill, "under": undercut}
 
     def held(self):
         """Whether the neck, the shank or the holder touches the part, when it is known how far the tool stands out."""
