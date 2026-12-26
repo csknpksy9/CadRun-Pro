@@ -669,3 +669,41 @@ def test_the_part_is_cut_off_after_it_has_been_milled(mill_turn):
         t = J.program(SHAFT, {"post": control, "mach": {"kind": "mt"}, "tools": [{**q, "name": q["id"]} for q in tools], "prog": {"no": 1}}, S)["files"][0]["text"]
         end = t[t.index("KOPAR"):]
         assert "G68.2" not in end and "CYCLE800(1" not in end and "G96" in end
+
+
+def keyed():
+    """A stepped shaft along X with a keyway on two of its seats"""
+    P, x = [(0, 0)], 0
+    for n, r in ((40, 15), (100, 20), (60, 17.5), (40, 15)):
+        P += [(x, r), (x + n, r)]
+        x += n
+    P.append((x, 0))
+    F_ = [sketch("s", {"std": "XY"}, [{"id": f"q{i}", "t": "line", "p1": P[i], "p2": P[(i + 1) % len(P)]} for i in range(len(P))]), F("r", "revolve", sketch="s", axis={"axis": "X"}, op="new")]
+    for k, a, b, w, d in (("1", 52, 128, 12, 15), ("2", 150, 190, 10, 12.5)):
+        r, h = w / 2, math.pi / 2
+        E = [{"id": k + "0", "t": "line", "p1": (a, -r), "p2": (b, -r)}, {"id": k + "1", "t": "arc", "c": (b, 0), "r": r, "a0": -h, "a1": h, "p1": (b, -r), "p2": (b, r)}, {"id": k + "2", "t": "line", "p1": (b, r), "p2": (a, r)}, {"id": k + "3", "t": "arc", "c": (a, 0), "r": r, "a0": h, "a1": 3 * h, "p1": (a, r), "p2": (a, -r)}]
+        F_ += [sketch("k" + k, {"std": "XY", "d": d}, E), F("K" + k, "extrude", sketch="k" + k, h=8, op="cut", flip=1, target="r")]
+    return F_
+
+
+def test_keyways_on_a_lathe_without_a_y_axis():
+    part, main = keyed(), {**TURNED, "dir": {"std": "YZ"}}
+    side = J.recognise(part, main, {"kind": "tc"})["sides"]
+    assert len(side) == 1
+    s = {"id": "x", "name": "yan", "kind": "mill", "on": "t", "dir": side[0]["ref"], "flip": side[0]["flip"], "base": {**{k: v for k, v in main.items() if k not in ("id", "name")}, "turned": 1}}
+    keys = [f for f in J.recognise(part, s)["features"] if f["k"] == "pocket"]
+    assert sorted((f["room"], f["corner"]) for f in keys) == [(10, 5), (12, 6)]
+    tools = {12: {"id": "k12", "n": 40, "k": "flat", "d": 12, "name": "k12"}, 10: {"id": "k10", "n": 41, "k": "flat", "d": 10, "name": "k10"}}
+    ops = [op(f"k{f['room']:g}", "slot", tools[f["room"]]["id"], refs=f["refs"], ap=3) for f in keys]
+    r, b = J.compute(part, s, ops, list(tools.values())), Block(J.job_of(part, s)[1], 0.5)
+    for o, f in zip(ops, keys):
+        m = r["ops"][o["id"]]["moves"]
+        assert min(q[3] for q in m) == pytest.approx(f["z"], abs=1e-3)
+        b.cut(m, tools[f["room"]])
+        assert b.hit[0] < 0.01
+    assert b.gouge() < 0.03
+    cam = {"post": "fanuc", "mach": {"kind": "tc"}, "tools": [{**t, "name": t["id"]} for t in PLATES + list(tools.values())], "prog": {"no": 1}}
+    t = J.program(part, cam, [{**main, "ops": [ROUGH]}, {**s, "ops": ops}])["files"][0]["text"]
+    assert t.count("G19") == 2 and not re.search(r"^[^(]*Y-?\d", t, re.M)
+    listed = J.program(part, {**cam, "post": "mazatrol"}, [{**main, "ops": [ROUGH]}, {**s, "ops": ops}])
+    assert any("yan" in n and "Mazatrol" in n for n in listed["notes"])

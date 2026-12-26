@@ -870,6 +870,8 @@ POSTS = {"iso": ISO, "fanuc": Fanuc, "mazak": Mazak, "siemens": Siemens, "heiden
 def write(cam, parts):
     """[(setup, computed paths, [(tilted setup, its paths, its plane)])] → {files: [{name, text}], notes}"""
     k, files, notes = cam.get("post") or "fanuc", [], []
+    if k in ("pbq", "mazatrol") and (left := [t[0].get("name") or "" for q in parts for t in q[2] if any(not o.get("off") for o in t[0]["ops"])]):
+        notes.append(f"{', '.join(left)}: frezeleme Mazatrol çıktısına yazılmadı; kumandada elle ekleyin veya kumanda olarak Mazak (EIA/ISO) seçin")
     if k == "pbq":
         for s, r, _ in parts:
             data, more = pbq.write(cam, s, r, r["job"])
