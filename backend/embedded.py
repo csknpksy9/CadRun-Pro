@@ -300,7 +300,7 @@ def step(data):
     for i, (k, f) in E.items():
         if k == "PRODUCT" and len(f) > 2:
             number, name, about = map(text, f[:3])
-            for n, v in (("Parça numarası", number if number != name and not number.isdigit() else ""), ("Tanım", about if about != name else "")):
+            for n, v in (("Parça numarası", number if name and number != name and not number.isdigit() else ""), ("Tanım", about if about != name else "")):
                 if v.lower() not in WITHOUT:
                     info(i).say(n, v)
         elif k.startswith("PRODUCT_DEFINITION_FORMATION") and f and re.search(r"[A-Z]", text(f[0]), re.I) and text(f[0]).lower() not in WITHOUT | {"any", "last_version", "version", "unknown"}:

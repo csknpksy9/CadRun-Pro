@@ -96,3 +96,9 @@ def test_notes_of_parts_in_an_assembly_go_to_their_parts():
     got = exchange.import_assembly(with_lines(data, *lines), "step")
     assert {p["name"].split("_")[0]: p.get("info") for p in got["parts"].values()}["Iki"] == {"notes": [{"g": "part", "n": "PN1", "v": "x"}]}
     assert sum("info" in p for p in got["parts"].values()) == 1
+
+
+def test_a_number_that_is_only_the_name_again_is_not_a_property():
+    line = lambda number, name: f"#1=PRODUCT('{number}','{name}','',(#2)) ;\n".encode()
+    assert [i.out() for i in embedded.step(line("Component1", ""))[0].values()] == [{}]
+    assert embedded.step(line("GE-07", "Tutucu"))[0]["Tutucu"].out() == {"props": [{"n": "Parça numarası", "v": "GE-07"}]}

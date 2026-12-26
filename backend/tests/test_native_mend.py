@@ -172,3 +172,28 @@ def test_nothing_known_of_a_face_leaves_the_rest():
     next(s for s in g["surfaces"] if s["id"] == "s" + fid[1:])["geometry"] = solved({"kind": "unknown"})
     shape, missing, guessed = native_mend.mend(without(BODY.val(), faces[fid]), g, report(fid))
     assert missing == {"surface": 1} and guessed == 0 and len(shape.Faces()) == 6 and not shape.Solids()
+
+
+def test_a_cone_with_an_arc_that_goes_the_wrong_way_round_does_not_end_the_program():
+    """OpenCASCADE crashes here where it is let look for the tip of the cone"""
+    import subprocess
+    import sys
+    from pathlib import Path
+    code = """
+import math, cadquery as cq, native_mend as m
+from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeWire
+from OCP.Geom import Geom_ConicalSurface
+from OCP.gp import gp_Ax3, gp_Pnt, gp_Dir
+s = Geom_ConicalSurface(gp_Ax3(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1)), -math.pi / 4, 20)
+at = lambda r, z, t: cq.Vector(r * math.cos(t), r * math.sin(t), z)
+arc = lambda r, z, a, b: cq.Edge.makeSpline([at(r, z, a + (b - a) * i / 40) for i in range(41)])
+e = [arc(20, 0, 1, 2 * math.pi), cq.Edge.makeLine(at(20, 0, 0), at(17, 3, 0)), arc(17, 3, 0, 1), cq.Edge.makeLine(at(17, 3, 1), at(20, 0, 1))]
+w = BRepBuilderAPI_MakeWire()
+for x in e:
+    w.Add(x.wrapped)
+assert w.IsDone()
+m.Mender._trimmed(s, [w.Wire()])
+print("there")
+"""
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=Path(__file__).parent.parent)
+    assert r.stdout.strip() == "there", r.stderr[-300:]
