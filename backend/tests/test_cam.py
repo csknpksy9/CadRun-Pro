@@ -630,3 +630,80 @@ def test_canned_turning_cycles():
 def test_groove_in_the_face_where_the_part_has_none_is_refused():
     r = J.compute(STUB, TURNED, [{"id": "g", "k": "fgroove", "tool": "gf", "d0": 10, "d1": 20, "depth": 4, "f": 0.1}], PLATES)["ops"]["g"]
     assert r.get("error")
+
+
+def steps(*segs):
+    """A shaft of (length, radius) from its front backwards, along Z"""
+    P, z = [(0, 0)], 0
+    for n, r in segs:
+        P += [(r, z), (r, z - n)]
+        z -= n
+    P.append((0, z))
+    return [sketch("s1", {"std": "XZ"}, [{"id": f"q{i}", "t": "line", "p1": P[i], "p2": P[(i + 1) % len(P)]} for i in range(len(P))]), F("r", "revolve", sketch="s1", axis={"axis": "Z"}, op="new")]
+
+
+@pytest.mark.parametrize("ap", [1, 1.5, 2, 3])
+@pytest.mark.parametrize("segs", [((40, 15), (60, 17.5), (100, 20), (40, 15)), ((20, 10), (8, 20), (20, 12), (8, 17), (45, 10))])
+def test_no_rapid_move_through_what_is_still_there_behind_a_shoulder(segs, ap):
+    tools = [{"id": "r", "n": 1, "k": "tod", "rc": 0.8, "ang": 80, "lead": 5}, {"id": "v", "n": 2, "k": "tod", "rc": 0.4, "ang": 35, "lead": 3}, {"id": "c", "n": 3, "k": "groove", "w": 3, "rc": 0.2, "dep": 26}]
+    ops = [{"id": "a", "k": "tface", "tool": "r", "ap": 1, "f": 0.2}, {"id": "b", "k": "trough", "tool": "r", "ap": ap, "allow": 0.4, "f": 0.2}, {"id": "c", "k": "tfinish", "tool": "v", "f": 0.1}, {"id": "d", "k": "partoff", "tool": "c", "f": 0.1}]
+    part = steps(*segs)
+    r, job = J.compute(part, TURNED, ops, tools), J.job_of(part, TURNED)[1]
+    raw, shaft_ = shapely.box(r["box"][2], 0, r["box"][5], r["box"][3]), job.turned()["g"]
+    for o, t in zip(ops, (tools[0], tools[0], tools[1], tools[2])):
+        shape = np.array([(0, 0), (3, 0), (3, 60), (0, 60)]) if o["k"] == "partoff" else (q := Turn(job, o, t)).insert() + q.rn
+        for rapid, a, b in lathe_points(r["ops"][o["id"]]["moves"]):
+            w = shapely.convex_hull(shapely.multipoints(np.vstack([shape + a, shape + b])))
+            assert not rapid or w.intersection(raw).area < 1e-3, f"{o['k']}: rapid move from {a} to {b}"
+            assert w.intersection(shaft_).area < 2e-2
+            raw = raw.difference(w)
+    back = [q for q in ([raw] if raw.geom_type == "Polygon" else raw.geoms) if q.bounds[0] < job.part_bottom - 1]
+    assert back and max(q.bounds[2] for q in back) < job.part_bottom - 2.9  # the part is off the bar
+
+
+def test_the_part_is_cut_off_after_it_has_been_milled(mill_turn):
+    S = mill_turn[1]
+    tools = [*TOOLS, *PLATES, {"id": "co", "n": 30, "k": "groove", "w": 3, "dep": 26, "name": "co"}]
+    S = [{**S[0], "ops": [*S[0]["ops"], {"id": "off", "k": "partoff", "tool": "co", "name": "KOPAR", "f": 0.1, "vc": 100}]}, *S[1:]]
+    for control in ("fanuc", "siemens"):
+        t = J.program(SHAFT, {"post": control, "mach": {"kind": "mt"}, "tools": [{**q, "name": q["id"]} for q in tools], "prog": {"no": 1}}, S)["files"][0]["text"]
+        end = t[t.index("KOPAR"):]
+        assert "G68.2" not in end and "CYCLE800(1" not in end and "G96" in end
+
+
+def keyed():
+    """A stepped shaft along X with a keyway on two of its seats"""
+    P, x = [(0, 0)], 0
+    for n, r in ((40, 15), (100, 20), (60, 17.5), (40, 15)):
+        P += [(x, r), (x + n, r)]
+        x += n
+    P.append((x, 0))
+    F_ = [sketch("s", {"std": "XY"}, [{"id": f"q{i}", "t": "line", "p1": P[i], "p2": P[(i + 1) % len(P)]} for i in range(len(P))]), F("r", "revolve", sketch="s", axis={"axis": "X"}, op="new")]
+    for k, a, b, w, d in (("1", 52, 128, 12, 15), ("2", 150, 190, 10, 12.5)):
+        r, h = w / 2, math.pi / 2
+        E = [{"id": k + "0", "t": "line", "p1": (a, -r), "p2": (b, -r)}, {"id": k + "1", "t": "arc", "c": (b, 0), "r": r, "a0": -h, "a1": h, "p1": (b, -r), "p2": (b, r)}, {"id": k + "2", "t": "line", "p1": (b, r), "p2": (a, r)}, {"id": k + "3", "t": "arc", "c": (a, 0), "r": r, "a0": h, "a1": 3 * h, "p1": (a, r), "p2": (a, -r)}]
+        F_ += [sketch("k" + k, {"std": "XY", "d": d}, E), F("K" + k, "extrude", sketch="k" + k, h=8, op="cut", flip=1, target="r")]
+    return F_
+
+
+def test_keyways_on_a_lathe_without_a_y_axis():
+    part, main = keyed(), {**TURNED, "dir": {"std": "YZ"}}
+    side = J.recognise(part, main, {"kind": "tc"})["sides"]
+    assert len(side) == 1
+    s = {"id": "x", "name": "yan", "kind": "mill", "on": "t", "dir": side[0]["ref"], "flip": side[0]["flip"], "base": {**{k: v for k, v in main.items() if k not in ("id", "name")}, "turned": 1}}
+    keys = [f for f in J.recognise(part, s)["features"] if f["k"] == "pocket"]
+    assert sorted((f["room"], f["corner"]) for f in keys) == [(10, 5), (12, 6)]
+    tools = {12: {"id": "k12", "n": 40, "k": "flat", "d": 12, "name": "k12"}, 10: {"id": "k10", "n": 41, "k": "flat", "d": 10, "name": "k10"}}
+    ops = [op(f"k{f['room']:g}", "slot", tools[f["room"]]["id"], refs=f["refs"], ap=3) for f in keys]
+    r, b = J.compute(part, s, ops, list(tools.values())), Block(J.job_of(part, s)[1], 0.5)
+    for o, f in zip(ops, keys):
+        m = r["ops"][o["id"]]["moves"]
+        assert min(q[3] for q in m) == pytest.approx(f["z"], abs=1e-3)
+        b.cut(m, tools[f["room"]])
+        assert b.hit[0] < 0.01
+    assert b.gouge() < 0.03
+    cam = {"post": "fanuc", "mach": {"kind": "tc"}, "tools": [{**t, "name": t["id"]} for t in PLATES + list(tools.values())], "prog": {"no": 1}}
+    t = J.program(part, cam, [{**main, "ops": [ROUGH]}, {**s, "ops": ops}])["files"][0]["text"]
+    assert t.count("G19") == 2 and not re.search(r"^[^(]*Y-?\d", t, re.M)
+    listed = J.program(part, {**cam, "post": "mazatrol"}, [{**main, "ops": [ROUGH]}, {**s, "ops": ops}])
+    assert any("yan" in n and "Mazatrol" in n for n in listed["notes"])
