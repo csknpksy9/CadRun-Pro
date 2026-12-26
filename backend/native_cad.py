@@ -138,8 +138,13 @@ class Reader:
         self.parts[key] = None
         self.asm.fmt = ext_of(name).upper()
         path = _store(self.folder, name, data)
-        step, lost, rep = _step(path, name)
-        got = exchange.import_assembly(step, "stp")
+        try:
+            step, lost, rep = _step(path, name)
+            got = exchange.import_assembly(step, "stp")
+        except ValueError:
+            if ext_of(name) == "catpart" and _only_drawn(_dump(path)):
+                raise ValueError(f"{name}: içinde okunabilen bir katı ya da yüzey yok. Dosyada yalnızca taslak varsa: CATIA taslakları henüz okunamıyor")
+            raise
         shapes, whole = [], True
         bodies = exchange.flattened(got)
         for b in bodies:
@@ -326,6 +331,11 @@ def _dump(path):
         whole = json.load(fh)
     os.remove(out)
     return whole
+
+
+def _only_drawn(whole):
+    """Whether a file was read and has no surface in it"""
+    return whole is not None and not (whole.get("geometry") or {}).get("faces")
 
 
 def _moved(pmi, old, new, shape):

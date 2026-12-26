@@ -1045,6 +1045,7 @@ class Mender:
         fix = ShapeFix_Face(m.Face())
         fix.SetPrecision(1e-4)
         fix.SetMaxTolerance(LOOSE)
+        fix.FixPeriodicDegeneratedMode = 0  # crashes the whole program on a cone whose edges do not fit
         fix.Perform()
         fix.FixOrientation()
         return None if fix.Result().IsNull() else fix
