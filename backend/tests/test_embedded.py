@@ -100,5 +100,5 @@ def test_notes_of_parts_in_an_assembly_go_to_their_parts():
 
 def test_a_number_that_is_only_the_name_again_is_not_a_property():
     line = lambda number, name: f"#1=PRODUCT('{number}','{name}','',(#2)) ;\n".encode()
-    assert [i.out() for i in embedded.step(line("Component1", ""))[0].values()] == [{}]
+    assert not embedded.step(line("Component1", ""))[0]
     assert embedded.step(line("AB-11", "Tutucu"))[0]["Tutucu"].out() == {"props": [{"n": "Parça numarası", "v": "AB-11"}]}
