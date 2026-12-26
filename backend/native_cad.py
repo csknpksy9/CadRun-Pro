@@ -22,6 +22,7 @@ import catproduct
 import embedded
 import exchange
 import kernel
+import native_display
 import native_mend
 
 PARTS = ("sldprt", "catpart", "prt", "ipt", "par", "psm", "3dm", "x_t", "x_b", "xmt_txt", "xmt_bin", "sat", "sab")
@@ -138,21 +139,33 @@ class Reader:
         self.parts[key] = None
         self.asm.fmt = ext_of(name).upper()
         path = _store(self.folder, name, data)
+        says, drawn = self.said.pop(key, None), None
         try:
             step, lost, rep = _step(path, name)
             got = exchange.import_assembly(step, "stp")
         except ValueError:
-            if ext_of(name) == "catpart" and _only_drawn(_dump(path)):
-                raise ValueError(f"{name}: içinde okunabilen bir katı ya da yüzey yok. Dosyada yalnızca taslak varsa: CATIA taslakları henüz okunamıyor")
-            raise
+            if ext_of(name) != "catpart":
+                raise
+            says = _dump(path)
+            drawn = _displayed(data, says)
+            if drawn is None:
+                if _only_drawn(says):
+                    raise ValueError(f"{name}: içinde okunabilen bir katı ya da yüzey yok. Dosyada yalnızca taslak varsa: CATIA taslakları henüz okunamıyor")
+                raise
+            lost, rep = False, {}
+            got = {"parts": {}, "components": []}
         shapes, whole = [], True
         bodies = exchange.flattened(got)
         for b in bodies:
             s, sound = checked(b["brep"])
             whole = whole and sound
             shapes.append((b["name"], s))
-        says = self.said.pop(key, None) or _dump(path)
-        if ext_of(name) in ("prt", "catpart") and (not whole or native_mend.omitted(rep)):
+        says = says or _dump(path)
+        if ext_of(name) == "catpart" and drawn is None and (not whole or lost):
+            drawn = _displayed(data, says)
+        if drawn is not None:
+            shapes, whole, lost = [(None, x.wrapped) for x in native_mend.pieces(drawn)], True, False
+        elif ext_of(name) in ("prt", "catpart") and (not whole or native_mend.omitted(rep)):
             try:
                 better = _mended((says or {}).get("geometry"), [cq.Shape.importBrep(io.BytesIO(b["brep"].encode())) for b in bodies], rep)
             except Exception:  # what the file says may not fit together; then the part stays as it was
@@ -335,7 +348,17 @@ def _dump(path):
 
 def _only_drawn(whole):
     """Whether a file was read and has no surface in it"""
-    return whole is not None and not (whole.get("geometry") or {}).get("faces")
+    return whole is not None and not (whole.get("geometry") or {}).get("surfaces")
+
+
+def _displayed(data, whole):
+    """A CATIA part put together from its surfaces and the triangles it is drawn with, where that gives a sound closed solid"""
+    try:
+        shape = native_display.rebuilt(data, (whole or {}).get("geometry"))
+    except Exception:  # OpenCASCADE raises many kinds of its own; then the part stays as cadmpeg gives it
+        logging.getLogger(__name__).exception("putting together a catpart")
+        return None
+    return shape if shape is not None and _whole(shape) else None
 
 
 def _moved(pmi, old, new, shape):
