@@ -63,6 +63,7 @@ export const OPS = {
   face: { l: "Alın frezeleme", icon: "PanelTop", tools: ["face", "flat", "bull"], p: [T.refs, T.ap, T.ae, T.allowz, T.last, T.dir, T.bot] },
   rough: { l: "Kaba boşaltma", icon: "Layers", tools: ["flat", "bull", "ball", "face"], p: [T.refs, T.ap, T.ae, { ...T.allow, d: 0 }, T.allowz, T.pattern, T.dir, T.rest, T.top, T.bot, T.ramp] },
   pocket: { l: "Cep", icon: "SquareDashedBottom", tools: ["flat", "bull", "ball"], need: "Cep tabanını seçin", p: [{ ...T.refs, l: "Cep tabanları" }, T.ap, T.ae, T.allow, T.allowz, T.last, T.pattern, T.dir, T.rest, T.top, T.ramp] },
+  slot: { l: "Kama kanalı (takım genişliğinde)", icon: "RectangleHorizontal", tools: ["flat", "bull", "ball"], need: "Kanalın tabanını seçin", p: [{ ...T.refs, l: "Kanal tabanları" }, T.ap, T.allowz, T.last, T.spring, T.top, T.ramp] },
   contour: { l: "Kontur", icon: "Spline", tools: ["flat", "bull", "ball"], p: [{ ...T.refs, l: "Tabanlar / duvarlar", none: "Parçanın dışı" }, T.ap, T.allow, T.allowz, T.way, { k: "entry", l: "Dalış", t: "sel", d: "ramp", o: [["ramp", "Rampa"], ["plunge", "Düz"]] }, T.below, T.comp, T.spring, T.top, T.bot, { k: "lead", l: "Giriş yayı", none: "kendiliğinden" }] },
   drill: { l: "Delme", icon: "CircleDot", both: 1, tools: ["drill", "spot", "tap", "ream", "bore", "flat", "chamfer"], need: "Deliklerin yüzlerini seçin", p: [{ k: "cycle", l: "Çevrim", t: "sel", d: "drill", o: [["spot", "Punta"], ["drill", "Delme"], ["peck", "Gagalama"], ["chip", "Talaş kırma"], ["ream", "Raybalama"], ["bore", "Baralama"], ["tap", "Kılavuz"]] }, ...HOLE, { k: "q", l: "Gaga boyu", none: "yarıçap", when: (o) => ["peck", "chip"].includes(o.cycle) }, { k: "w", l: "Punta çapı", none: "delik + 0,5", when: (o) => o.cycle === "spot" }] },
   helix: { l: "Helisel delik", icon: "Tornado", tools: ["flat", "bull"], need: "Deliklerin yüzlerini seçin", p: [T.holes, { k: "d", l: "Bitiş çapı", none: "modelden" }, { ...T.ap, l: "Tur başına iniş" }, T.allow, { k: "solid", l: "Dolu malzemeden", t: "bool" }, T.depth, T.top, { ...T.below, d: 0.5 }] },
@@ -155,6 +156,31 @@ export const MACHINES = {
 };
 const ANY = { mill: 1, turn: 1, live: 1, y: 1, tilt: 2, five: 1 };
 export const machineOf = (cam) => MACHINES[cam?.mach?.kind] || ANY;
+// Whether the machine can take a setup: a lathe has no clamping of its own for milling, other directions need axes for them
+export function fitsMachine(cam, s) {
+  const M = machineOf(cam), b = s.on ? cam.setups.find((q) => q.id === s.on) : s;
+  return !!b && !!(b.kind === "turn" ? M.turn && (b === s || M.live) : M.mill && (b === s || M.tilt));
+}
+// The axis that a body is turned around, or null when it is no turned part. Keyways, flats and cross holes do not matter: the largest
+// round faces share one axis, nothing reaches beyond them and they are, with the ends and shoulders, most of the surface.
+export function spindleOf(b) {
+  const F = b?.faces || [], P = b?.positions, I = b?.indices, dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], at = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], sub = (p, q) => p.map((v, k) => v - q[k]);
+  if (!P?.length || !I?.length) return null;
+  const off = (p, ax) => { const d = sub(p, ax.o), t = dot(d, ax.n); return Math.hypot(...d.map((v, k) => v - ax.n[k] * t)); };
+  const area = (f) => { let a = 0; for (let i = f.s; i < f.s + f.c; i += 3) { const p = at(I[i]), u = sub(at(I[i + 1]), p), v = sub(at(I[i + 2]), p); a += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2; } return a; };
+  const G = []; let all = 0;
+  for (const f of F) {
+    f.ax && f.t !== "plane" ? (() => { const a = area(f); all += a; const g = G.find((q) => Math.abs(dot(q.ax.n, f.ax.n)) > 1 - 1e-6 && off(f.ax.o, q.ax) < 1e-3); if (g) { g.a += a; if (f.r && a > g.top) { g.f = f; g.top = a; } } else G.push({ ax: f.ax, a, f, top: f.r ? a : 0 }); })() : (all += area(f));
+  }
+  const g = G.filter((q) => q.top).sort((p, q) => q.a - p.a)[0];
+  if (!g) return null;
+  const flat = F.filter((f) => f.t === "plane" && f.fr && Math.abs(dot(f.fr.n, g.ax.n)) > 1 - 1e-6).reduce((s, f) => s + area(f), 0);
+  let far = 0; for (let i = 0; i < P.length / 3; i++) far = Math.max(far, off(at(i), g.ax));
+  const r = Math.max(...F.filter((f) => f.r && f.ax && Math.abs(dot(f.ax.n, g.ax.n)) > 1 - 1e-6 && off(f.ax.o, g.ax) < 1e-3).map((f) => f.r));
+  if (r < far * 0.97 || g.a + flat < all * 0.6) return null;
+  const n = g.f.ax.n, k = [0, 1, 2].reduce((m, i) => (Math.abs(n[i]) > Math.abs(n[m]) + 1e-9 ? i : m), 0), z = Math.abs(n[2]) > 1 - 1e-9 && Math.hypot(g.ax.o[0], g.ax.o[1]) < 1e-6;
+  return { dir: z ? { std: "XY" } : { f: g.f.f, i: g.f.i, n: g.f.n, p: g.f.p }, flip: !z && n[k] < 0 ? 1 : 0, say: z ? "Z" : Math.abs(n[k]) > 1 - 1e-9 ? "XYZ"[k] : "" };
+}
 export const camOf = (doc) => doc.cam || newCam();
 export function newSetup(cam, kind, o = {}) {
   let i = cam.setups.length + 1; while (cam.setups.some((s) => s.name === `Bağlama ${i}`)) i++;
@@ -193,16 +219,21 @@ export function threadOf(hole, feats) {
   return null;
 }
 // ways: Map(hole row → { way, d, note }) from the tolerances (tbm.js); fine: { walls, surface } the same for the rest
+// A pocket with two round ends: a keyway
+const slotted = (r) => r.corner > 0 && Math.abs(r.room - 2 * r.corner) < 0.02 * r.room + 0.01;
 export function plan(rows, setup, cam, o = {}) {
   const crib = new Crib(cam.tools, o.own), feats = o.features || [], ways = o.ways || new Map(), ops = [], add = (k, tool, p) => { const q = newOp(k, tool, p); ops.push(q); return q; }, notes = [];
   if (setup.kind === "turn") { turning(rows, crib, add, notes, o, setup); return { ops, tools: crib.tools, notes }; }
   // a tilted plane is only there for what is square to it: the rest belongs to the clamping
-  const tilt = !!setup.on, of = (k) => rows.filter((r) => r.k === k && !(tilt && ["top", "outline", "surface"].includes(k))), pockets = of("pocket"), steps = of("step"), holes = of("hole"), C = cutOf(cam.mat);
+  const tilt = !!setup.on, of = (k) => rows.filter((r) => r.k === k && !(tilt && ["top", "outline", "surface"].includes(k))), slots = o.noY ? of("pocket").filter(slotted) : [], pockets = o.noY ? [] : of("pocket"), steps = o.noY ? [] : of("step"), holes = of("hole"), C = cutOf(cam.mat);
   const curved = of("surface")[0], rest = curved?.refs.filter((r) => !(o.square || []).some((q) => (q.f === r.f && (q.i ?? 0) === (r.i ?? 0)) || (q.all && r.f.split("/")[0] === q.all))), free = rest?.length ? { ...curved, refs: rest } : undefined;
+  // without a Y axis only what lies along the axis can be milled from the side: keyways, with a cutter of their own width
+  for (const [w, L] of groupBy(slots, (r) => R2(r.room, 2))) add("slot", crib.all.find((t) => t.k === "flat" && Math.abs(t.d - w) < 5e-3 && (!t.l || L.every((r) => t.l >= r.h))) ? crib.most("flat", (t) => Math.abs(t.d - w) < 5e-3 && (!t.l || L.every((r) => t.l >= r.h))) : crib.put({ k: "flat", d: w, z: 2, l: Math.ceil(Math.max(2 * w, ...L.map((r) => r.h + 2))), mat: "carb" }), { refs: refsOf(L), name: `Kama kanalı ${mm(w)} mm` });
+  if (o.noY && (of("pocket").length > slots.length || of("step").length || rows.some((r) => r.k === "top" && r.refs?.length))) notes.push("Bu yöndeki bazı yüzler Y ekseni ister; seçili tezgahta Y olmadığı için plana eklenmedi");
   const top = of("top")[0], level = (r) => o.floor?.(r) || {}, fine = [...pockets, ...steps].some((r) => level(r).shift || level(r).fine), LEFT = 0.2; // left on the floors, for a cut of their own
   if (top) add("face", crib.most("face") || crib.most("flat"), { ...(o.top?.shift ? { allowz: o.top.shift } : {}), ...(o.top?.fine ? { last: 0.2 } : {}), ...(o.top?.note ? { note: o.top.note } : {}) });
   // roughing from the main side leaves steps on a slope, no higher than one of its layers
-  const slope = tilt ? [...rows.filter((r) => r.k === "top" && r.refs?.length), ...steps] : [], base = tilt ? cam.setups.find((s) => s.id === setup.on) : undefined, cleared = base?.ops.some((q) => q.k === "rough" && !q.refs && !q.off);
+  const slope = tilt && !o.noY ? [...rows.filter((r) => r.k === "top" && r.refs?.length), ...steps] : [], base = tilt ? cam.setups.find((s) => s.id === setup.on) : undefined, cleared = base?.ops.some((q) => q.k === "rough" && !q.refs && !q.off);
   if (base?.ops.some((q) => q.k === "rough" && q.off)) notes.push("Ana bağlamadaki kaba işlem kapalı; eğik yüzde fazla malzeme kalabilir");
   const layer = cleared ? Math.max(...base.ops.filter((q) => q.k === "rough" && !q.refs).map((q) => ready(q, cam).ap || 0)) + 1 : 0;
   for (const [z, L] of groupBy(slope, (r) => R2(r.z, 3))) { const t = crib.most("flat", (q) => q.d <= 16); add("rough", t, { refs: refsOf(L), bot: z, ...(layer ? { top: R2(z + layer, 3) } : {}), ...(level(L[0]).shift ? { allowz: level(L[0]).shift, note: level(L[0]).note } : {}), name: "Eğik yüzü boşaltma" }); }
@@ -253,7 +284,7 @@ export function plan(rows, setup, cam, o = {}) {
     if (clash) notes.push("Bir cebin duvarlarındaki toleransların ortaları farklı; anma ölçüsüne işlenir");
     return { ...p, ...(slow < 100 ? { f: Math.round((autoValues({ k: "contour" }, t, cam).f * slow) / 100) } : {}) };
   };
-  const widest = (r) => crib.all.filter((t) => t.k === "flat" && t.d <= Math.min(12, r.corner ? r.corner * 2 : r.k === "step" ? 12 : r.room * 0.5) + 1e-6).reduce((m, t) => Math.max(m, t.d), 0);
+  const widest = (r) => crib.all.filter((t) => t.k === "flat" && t.d <= Math.min(12, r.corner ? Math.min(r.corner * 2, r.k === "step" ? 12 : r.room * 0.9) : r.k === "step" ? 12 : r.room * 0.5) + 1e-6).reduce((m, t) => Math.max(m, t.d), 0);
   for (const [, L] of groupBy([...pockets, ...steps].filter((r) => !r.bare), (r) => [widest(r), JSON.stringify(allow([r])), level(r).shift || 0].join())) {
     const d = widest(L[0]), t = d && crib.most("flat", (q) => q.d <= d + 1e-9);
     if (t) add("contour", t, { refs: refsOf(L), name: "Duvar finişi", ...(level(L[0]).shift ? { allowz: level(L[0]).shift } : {}), ...held(allow([L[0]]), t) }); else notes.push("Köşe yarıçapına uygun takım kitaplıkta yok");
