@@ -261,6 +261,12 @@ try {
     await until(async () => (await text(app.page)).includes(`${f.split(".")[0]} oluşturuldu`), `${f} the program was started with`);
     check(true, `${f} is opened`);
   }
+  // an update over an installed program: the next start shows the new pages, not the ones WebView2 has kept
+  await stop(app, (await app.page.$eval("[data-testid=doc-title]", (e) => e.textContent)).includes("*") ? "ask-drop" : undefined);
+  const page0 = path.join(path.dirname(exe), "_internal", "frontend", "build", "index.html"), before = fs.readFileSync(page0, "utf8");
+  fs.writeFileSync(page0, before.replace("<head>", '<head><meta name="smoke" content="updated">'));
+  app = await start();
+  check(await app.page.evaluate(() => !!document.querySelector("meta[name=smoke]")), "after an update the new program is on screen");
 } finally {
   app.proc.kill();
   await Promise.race([app.browser.disconnect(), sleep(3000)]);

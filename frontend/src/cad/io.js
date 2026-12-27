@@ -183,11 +183,11 @@ export async function exportSolid(fmt) {
 
 // ---------- drawings: .cadrun (.kadran and .ocad until December 2026), DXF (written and read on the server) and DWG (converted here from and to DXF) ----------
 function convert(bytes, toDwg) {
-  const base = `${process.env.PUBLIC_URL || ""}/dwg/`, w = new Worker(`${base}worker.js`);
+  const base = `${process.env.PUBLIC_URL || ""}/dwg/`, w = new Worker(`${base}worker.js?v=${process.env.REACT_APP_VERSION}`);
   return new Promise((res, rej) => {
     w.onmessage = ({ data }) => (data.error ? rej(new Error(data.error)) : res(data.out));
     w.onerror = (e) => rej(new Error(e.message || "DWG çeviricisi çalışmadı"));
-    w.postMessage({ url: new URL(`${base}cadrun_dwg.wasm`, window.location.href).href, bytes, toDwg }, [bytes.buffer]);
+    w.postMessage({ url: new URL(`${base}cadrun_dwg.wasm?v=${process.env.REACT_APP_VERSION}`, window.location.href).href, bytes, toDwg }, [bytes.buffer]);
   }).finally(() => w.terminate());
 }
 

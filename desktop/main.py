@@ -1,5 +1,6 @@
 """CADRUN desktop program: the web interface and its local engine in one native window."""
 import base64
+import hashlib
 import json
 import logging
 import os
@@ -225,6 +226,14 @@ class Api:
         threading.Timer(0.1, webview.windows[0].destroy).start()  # after this call has been answered
 
 
+def first_page(build: Path):
+    """The address of the page of this build, and the version it shows. The address differs from build to build: WebView2 may
+    still hold the page of the version before an update, and would show that one without asking for the new one."""
+    page = (build / "index.html").read_bytes()
+    found = re.search(rb'name="version" content="([\d.]+)"', page)
+    return f"/?build={hashlib.sha256(page).hexdigest()[:12]}", found[1].decode() if found else ""
+
+
 class OwnPageOnly:
     """The local engine answers only the program's own window: not a web site open in a browser on the same computer."""
 
@@ -281,7 +290,8 @@ def main():
     debug_port = os.environ.get("CADRUN_DEBUG_PORT")
     if debug_port:
         webview.settings["REMOTE_DEBUGGING_PORT"] = int(debug_port)
-    window = webview.create_window("CADRUN", url, js_api=api, width=1440, height=900, min_size=(1000, 640), maximized=not debug_port, background_color="#0B0D10")
+    start, version = first_page(BUNDLE / "frontend" / "build")
+    window = webview.create_window(f"CADRUN {version}".strip(), url + start, js_api=api, width=1440, height=900, min_size=(1000, 640), maximized=not debug_port, background_color="#0B0D10")
     window.events.closing += api.closing
     webview.start(private_mode=False, storage_path=str(data / "web"))
     # The window is gone. Leave at once: a slow shutdown would keep the port, and a quick restart would then

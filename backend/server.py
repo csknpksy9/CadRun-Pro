@@ -465,8 +465,12 @@ async def web_app(path: str):
     f = (WEB_DIR / path).resolve()
     inside = f.is_relative_to(WEB_DIR.resolve())
     if inside and f.is_file() and f.suffix == ".pdf":  # the manual: the rules of the page would keep the browser's PDF viewer out
-        return FileResponse(f, headers={"X-Content-Type-Options": "nosniff"})
-    return FileResponse(f if inside and f.is_file() else WEB_DIR / "index.html", headers=web_rules())
+        return FileResponse(f, headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-cache"})
+    found = inside and f.is_file()
+    # Files in static/ have a name of their own for every content. Everything else is asked for again each time; without
+    # this rule the browser guesses, and after an update it went on showing the old program for hours.
+    keep = "public, max-age=31536000, immutable" if found and f.is_relative_to(WEB_DIR.resolve() / "static") else "no-cache"
+    return FileResponse(f if found else WEB_DIR / "index.html", headers={**web_rules(), "Cache-Control": keep})
 
 
 @app.on_event("shutdown")

@@ -116,3 +116,26 @@ def test_the_manual_opens_in_every_language_and_nothing_else_does(api, monkeypat
     monkeypatch.setenv("CADRUN_TEST_SAVE_DIR", str(tmp_path))
     assert all(Path(api.open_manual(k)["path"]).is_file() for k in ("tr", "en", "de", "es"))
     assert api.open_manual("xx")["error"] and api.open_manual("../../x")["error"]
+
+
+def test_every_build_has_an_address_of_its_own(tmp_path):
+    page = tmp_path / "index.html"
+    page.write_text('<meta name="version" content="0.20.7"/><script src="/static/js/main.1.js">')
+    a, v = desktop.first_page(tmp_path)
+    assert a.startswith("/?build=") and v == "0.20.7" and desktop.first_page(tmp_path)[0] == a
+    page.write_text('<script src="/static/js/main.2.js">')
+    assert desktop.first_page(tmp_path)[0] != a and desktop.first_page(tmp_path)[1] == ""
+
+
+def test_only_files_with_a_name_of_their_own_are_kept_by_the_browser(tmp_path, monkeypatch):
+    import asyncio
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    import server
+    (tmp_path / "static").mkdir()
+    for f in ("index.html", "favicon.svg", "static/main.1.js"):
+        (tmp_path / f).write_text("x")
+    monkeypatch.setattr(server, "WEB_DIR", tmp_path)
+    kept = lambda p: asyncio.run(server.web_app(p)).headers["cache-control"]
+    assert [kept(p) for p in ("", "favicon.svg", "project/1", "static/gone.js")] == ["no-cache"] * 4
+    assert "immutable" in kept("static/main.1.js")
