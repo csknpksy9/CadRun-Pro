@@ -88,7 +88,7 @@ export const MENUS = [
     { l: "Tezgah ve Kumanda...", c: "CAMMACHINE" }, { l: "Freze Bağlaması", c: "CAMSETUP", strong: true }, { l: "Torna Bağlaması", c: "CAMTURN", strong: true }, { l: "Eğik Düzlem Ekle (3+2 eksen)", c: "CAMTILT" }, { l: "Takım Yönü / Dönme Ekseni", c: "CAMAXIS" }, { l: "Yasak Bölge (pabuçlar)", c: "CAMAVOID" }, { l: "Takım Listesi...", c: "CAMTOOLS" }, "-",
     { l: "Özellikleri Tanı", c: "CAMFEATURES" }, { l: "İşlem Planı Oluştur", c: "CAMPLAN", strong: true }, { l: "Takım Yollarını Hesapla", c: "CAMPATHS" }, "-",
     { l: "Toleransları Tanı...", c: "CAMTBMLIST" }, { l: "Toleransa Göre Plan", c: "CAMTBM" }, { l: "Tolerans Aralıkları...", c: "CAMTBMSET" }, "-",
-    { l: "Simülasyon", c: "CAMSIM", strong: true }, { l: "Adım Adım İzle", c: "CAMSTEP" }, { l: "Programı Yaz (G-kodu)...", c: "CAMPOST", strong: true }, { l: "Ayar Sayfası...", c: "CAMSHEET" }, { l: "Mazatrol Programını Göster (.PBQ)...", c: "CAMREAD" },
+    { l: "Simülasyon", c: "CAMSIM", strong: true }, { l: "Adım Adım İzle", c: "CAMSTEP" }, { l: "Programı Yaz (G-kodu)...", c: "CAMPOST", strong: true }, { l: "Ayar Sayfası...", c: "CAMSHEET" }, { l: "Maliyet...", c: "COSTING" }, { l: "Mazatrol Programını Göster (.PBQ)...", c: "CAMREAD" },
   ] },
   { id: "makine", label: "Makine", items: [
     { l: "Projelerim...", c: "MACHPROJECTS", strong: true }, { l: "Hesaplarım...", c: "MACHINE", strong: true }, { l: "Teknik Resim Oluştur (son hesap)", c: "MACHDRAWING" }, { l: "2B Çizim Oluştur (son hesap)", c: "MACHFLAT" }, "-", { l: "Mil...", c: "MACHSHAFT" }, { l: "Kama...", c: "MACHKEY" }, { l: "Rulman...", c: "MACHBEARING" }, { l: "Segman...", c: "MACHRING" }, "-", { l: "ISO Geçme...", c: "MACHFIT" }, { l: "Sıkı Geçme...", c: "MACHPRESS" }, "-",
