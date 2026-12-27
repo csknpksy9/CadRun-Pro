@@ -1,5 +1,6 @@
-import { fitsMachine, leftOut, machining, newCam, newOp, newSetup, newTilt, plan, spindleOf } from "./cam";
+import { cutName, cutOf, otherMaterial, fitsMachine, leftOut, machining, newCam, newOp, newSetup, newTilt, plan, spindleOf } from "./cam";
 import { MillStock, TurnStock, between, dents, sharp } from "./camsim";
+import { MATERIALS } from "./featuredefs";
 
 // A round bar along X as the backend sends it, with flat ends; `box` gives a plate with a large hole instead
 function round(R, L, o = [0, 0, 0], corner = 0) {
@@ -55,4 +56,17 @@ test("a shoulder towards the chuck gets its own operation before finishing", () 
   expect(o.slice(0, 3)).toEqual(["trough", "tback", "tfinish"]);
   expect(r.tools.find((t) => t.id === r.ops[1].tool)).toMatchObject({ k: "groove", w: 3 });
   expect(plan([{ k: "outside", d: 40, l: 240 }], s, c).ops.map((q) => q.k)).not.toContain("tback");
+});
+test("every material that is offered has cutting values of its own kind", () => {
+  const turn = Object.fromEntries(Object.keys(MATERIALS).map((m) => [m, cutOf(m).turn]));
+  expect(turn).toMatchObject({ "Çelik": 200, "S355 çelik": 200, "C45 çelik": 200, "42CrMo4 (ıslah)": 150, "Paslanmaz çelik": 140, "Alüminyum 7075-T6": 400, "Titanyum": 50, "Ti-6Al-4V": 50, "Pirinç": 250, "Bakır": 220, "POM": 300, "Naylon (PA)": 300, "ABS": 300, "PLA": 300 });
+  expect(Object.keys(MATERIALS).filter((m) => !cutName(m))).toEqual(["Beton"]); // is not machined
+  expect(["AISI 316L", "EN AW-6082", "Ti6Al4V", "Titanyum alaşımı (Al, V)", "St37", "GGG40", "CuZn39Pb3", "Kumaş"].map(cutName)).toEqual(["Paslanmaz çelik", "Alüminyum", "Titanyum", "Titanyum", "Çelik", "Dökme demir", "Pirinç", null]);
+  expect(newCam("Ti-6Al-4V").mat).toBe("Ti-6Al-4V");
+});
+test("says when the part is of another material than the cutting values", () => {
+  const b = [{ id: "r", src: "r" }], doc = (mat, part) => ({ cam: { ...newCam(), mat }, mats: { r: part } });
+  expect(otherMaterial(doc("Çelik", "Ti-6Al-4V"), b)).toEqual({ name: "Ti-6Al-4V", use: "Ti-6Al-4V" });
+  expect([otherMaterial(doc("Ti-6Al-4V", "Ti-6Al-4V"), b), otherMaterial(doc("Çelik", "C45 çelik"), b), otherMaterial(doc("Çelik"), b)]).toEqual([null, null, null]);
+  expect(otherMaterial(doc("Çelik", "Kumaş"), b)).toEqual({ name: "Kumaş", use: null });
 });

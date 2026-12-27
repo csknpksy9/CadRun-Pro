@@ -4,8 +4,8 @@ import { run } from "@/cad/engine";
 import { MATERIALS } from "@/cad/featuredefs";
 import { refName } from "@/cad/solid";
 import { isSolid } from "@/cad/featuredefs";
-import { CUT, MACHINES, OPS, POSTS, autoValues, camOf, dropSetup, fitsOp, leftOut, machining, mapOp, mapSetup, minutes, opName, toolName } from "@/cad/cam";
-import { leftText, selCam, setCam, setupNow } from "@/cad/commandsCam";
+import { CUT, MACHINES, OPS, POSTS, autoValues, camOf, dropSetup, fitsOp, leftOut, machining, mapOp, otherMaterial, mapSetup, minutes, opName, toolName } from "@/cad/cam";
+import { leftText, matText, selCam, setCam, setupNow } from "@/cad/commandsCam";
 import { uid } from "@/cad/geom";
 import { OP_COLORS } from "./camScene";
 import { Icon } from "./Icon";
@@ -145,6 +145,7 @@ const SetupTree = ({ cam, s, res, sel, list, last }) => {
 
 export const CamPanel = () => {
   const doc = useStore((s) => s.doc), RES = useStore((s) => s.camRes), sel = useStore((s) => s.camSel), busy = useStore((s) => s.camBusy), show = useStore((s) => s.camShow), cam = camOf(doc), s = setupNow(), op = s?.ops.find((o) => o.id === sel?.op);
+  const bodies = useStore((q) => q.bodies), other = otherMaterial(doc, bodies, s);
   const model = doc.features.some(isSolid) || getState().bodies.length > 0;
   return (
     <div data-testid="cam-panel">
@@ -154,6 +155,7 @@ export const CamPanel = () => {
         <Row k="Kumanda"><Sel id="cam-post" value={cam.post} options={POSTS} onChange={(post) => setCam((c) => ({ ...c, post }))} /></Row>
         <LeftOut cam={cam} onPick={(post) => setCam((c) => ({ ...c, post }))} />
         <Row k="Malzeme"><Sel id="cam-mat" value={cam.mat} options={[...new Set([...Object.keys(CUT), ...(cam.mat in MATERIALS ? [cam.mat] : [])])].map((m) => [m, m])} onChange={(mat) => setCam((c) => ({ ...c, mat }))} /></Row>
+        {other && <div className="mx-3 my-1 rounded border border-[#FFB74D]/50 bg-[#33290F] px-2 py-1 text-[11px] text-[#FFD27A]" data-testid="cam-mat-other">{matText(other, cam.mat)}.{other.use && <button data-testid="cam-mat-use" onClick={() => setCam((c) => ({ ...c, mat: other.use }))} className="mt-1 block rounded border border-[#FFD27A]/60 px-2 py-0.5 hover:bg-[#FFD27A]/15">{other.use} seç</button>}</div>}
       </div>
       <Head><span className="flex items-center justify-between">İşlemler{busy && <span className="font-normal normal-case text-[#FFD27A]" data-testid="cam-busy">hesaplanıyor…</span>}</span></Head>
       {!cam.setups.length && <p className="px-3 py-3 text-[11px] text-[#8C97A7]" data-testid="cam-empty">{model ? "Freze veya torna bağlaması ekleyin. Ardından “İşlem Planı” işlemleri kendiliğinden oluşturur." : "Önce bir katı model çizin veya açın."}{model && <span className="mt-2 flex gap-2"><button data-testid="cam-add-mill" onClick={() => run("CAMSETUP")} className="rounded border border-[#5AB0FF]/50 px-2 py-0.5 text-[#5AB0FF] hover:bg-[#5AB0FF]/15">Freze bağlaması</button><button data-testid="cam-add-turn" onClick={() => run("CAMTURN")} className="rounded border border-[#5AB0FF]/50 px-2 py-0.5 text-[#5AB0FF] hover:bg-[#5AB0FF]/15">Torna bağlaması</button></span>}</p>}
