@@ -26,12 +26,14 @@ export const CUT = {
 const FAMILY = [[/titan|\bti[- ]?\d|\bgrade ?5\b|inconel|nikel|hastelloy/i, "Titanyum"], [/paslanmaz|stainless|inox|\b1\.4\d{3}\b|\b(aisi ?)?(304|316|303|420|430)l?\b/i, "Paslanmaz çelik"], [/42crmo|34crnimo|50crmo|\b41[34]0\b|ıslah/i, "42CrMo4 (ıslah)"], [/dökme|döküm|cast|\bggg?[- ]?\d*\b|\ben-gj/i, "Dökme demir"], [/al[uü]m|\bal\b|\balmg|\balsi|\balcu|\balzn|\b(2024|5083|5754|6061|6063|6082|7075)\b/i, "Alüminyum"], [/pirinç|brass|\bms ?58\b|\bcuzn/i, "Pirinç"], [/bakır|copper|bronz|\bcu\b|\bcusn/i, "Bakır"], [/\bpom\b|naylon|\bpa\b|\babs\b|\bpla\b|plastik|\bpvc\b|\bpe\b|\bpp\b|\bpc\b|\bpeek\b|\bptfe\b|teflon|delrin|polyamid/i, "Plastik"], [/çelik|steel|\bs\d{3}|\bst ?\d{2}|\bc\d{2}\b|\b\d{2}mn|\b16mncr|\b1\.[0-3]\d{3}\b/i, "Çelik"]];
 // The row of the table a material belongs to, or null where nothing is known of it
 export const cutName = (mat) => (CUT[mat] ? mat : (mat && FAMILY.find(([re]) => re.test(mat))?.[1]) || null);
+// Materials with the same cutting values count as one
+export const cutClass = (mat) => { const k = cutName(mat) || "Çelik"; return { "Ti-6Al-4V": "Titanyum", "Alüminyum 7075-T6": "Alüminyum" }[k] || k; };
 export const cutOf = (mat) => CUT[cutName(mat) || "Çelik"];
 // The material of the part where it asks for other cutting values than the chosen one: { name, use }; use is null when nothing is known of it
 export function otherMaterial(doc, bodies = [], setup) {
   const cam = doc.cam, want = setup?.bodies, L = bodies.filter((b) => b.solid !== false && (!want?.length || want.includes(b.id))).map((b) => doc.mats?.[b.src || b.id]).filter(Boolean);
   if (!cam) return null;
-  for (const name of new Set(L)) { const use = cutName(name); if (use ? CUT[use].turn !== cutOf(cam.mat).turn || CUT[use].mill !== cutOf(cam.mat).mill : cam.mat === "Çelik") return { name, use }; }
+  for (const name of new Set(L)) { const use = cutName(name); if (use ? cutClass(use) !== cutClass(cam.mat) : cam.mat === "Çelik") return { name, use }; }
   return null;
 }
 

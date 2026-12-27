@@ -1,6 +1,6 @@
 // What machining costs when a part has a CAM plan: the time of every operation, tool changes, loading and worn tools.
 // Pure functions; the times come from the tool paths (camRes), the rates from costing.js, prices of tools from doc.cost.tools = { id: { price, life } }.
-import { CUT, autoValues, cutOf, machineOf, machining, opName, ready } from "./cam";
+import { autoValues, machineOf, machining, opName, ready } from "./cam";
 import { TOOL_KINDS, widest } from "./camtools";
 
 const PI = Math.PI, FREE = { smax: 1e9, fmax: 1e9, tmax: 1e9 };
@@ -27,8 +27,6 @@ export function lifeAt(op, tool, cam) {
 
 // The rate of the machine that a clamping runs on, as a key of RATES
 export const rateKey = (cam, setup) => { const k = cam.mach?.kind; return { m4: "m4", m5: "m5", tc: "live", ty: "live", mt: "mt" }[k] || (setup.kind === "turn" ? "turn" : "mill"); };
-// The class of cutting values that fits a material
-export const cutClass = (m) => (CUT[m] ? m : /^Alüminyum/.test(m) ? "Alüminyum" : /^Ti-/.test(m) ? "Titanyum" : cutOf(m) === CUT.Plastik ? "Plastik" : "Çelik");
 
 const box = (b) => [b[3] - b[0], b[4] - b[1], b[5] - b[2]];
 // The volume that one part takes from the stock, mm³. With parting off the rest in the chuck is the next part.

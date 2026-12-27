@@ -1,5 +1,6 @@
 import { byQty, compared, estimate, ratesOf, toCsv } from "./costing";
-import { cutClass, lifeAt, planned, wearOf } from "./camcost";
+import { cutClass } from "./cam";
+import { lifeAt, planned, wearOf } from "./camcost";
 
 const block = { ids: ["b"], src: "b", n: 1, V: 240000, A: 24800, box: [100, 60, 40], holes: [], ways: 3 };
 const flat = { id: "t1", n: 1, k: "flat", d: 10, z: 3, l: 30, mat: "carb" }, drill = { id: "t2", n: 2, k: "drill", d: 10, l: 60, mat: "hss" }, tod = { id: "t3", n: 3, k: "tod", ang: 80, rc: 0.8, mat: "carb" }, off = { id: "t4", n: 4, k: "cutoff", w: 3, mat: "carb" };
