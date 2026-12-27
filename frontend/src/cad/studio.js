@@ -1,6 +1,7 @@
 // The model as it would look in reality: materials, surroundings, floor and shadows, and the finished picture.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { area } from "./theme";
 import { SCENES, sceneOf } from "./looks";
 
 // Grain that follows the solid itself, as these bodies have no texture coordinates
@@ -106,7 +107,7 @@ export function makeStudio(renderer, scene, camera, controls) {
       quad.material = put; renderer.render(quad, flat);
       blob = await new Promise((f) => renderer.domElement.toBlob(f, "image/png"));
     } finally {
-      camera.clearViewOffset(); camera.aspect = was.aspect; camera.updateProjectionMatrix(); renderer.setRenderTarget(null); renderer.autoClear = auto; renderer.setClearColor(0x12161f, 1);
+      camera.clearViewOffset(); camera.aspect = was.aspect; camera.updateProjectionMatrix(); renderer.setRenderTarget(null); renderer.autoClear = auto; renderer.setClearColor(area().space, 1);
       renderer.setPixelRatio(was.ratio); renderer.setSize(was.size.x, was.size.y); one.dispose(); sum.dispose(); add.dispose(); put.dispose(); quad.geometry.dispose();
     }
     return blob;

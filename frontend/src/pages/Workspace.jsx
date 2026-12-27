@@ -22,6 +22,7 @@ import { PAPERS, SCALES, scaleLabel } from "@/cad/sheet";
 import { dropFeature } from "@/components/cad/FeaturePanel";
 import { run, cancel, isActive } from "@/cad/engine";
 import { watchXrefs } from "@/cad/xrefs";
+import { flipGrid } from "@/cad/theme";
 import { loadSet } from "@/cad/sheetset";
 import { fetchGiven, openFiles } from "@/cad/io";
 import "@/cad/commandsApp";
@@ -48,7 +49,7 @@ function useGlobalKeys() {
       if (getState().leaving) return;
       const inField = ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) && !(e.target.dataset.testid === "cmd-input" && !e.target.value && (e.ctrlKey || e.metaKey) && "zy".includes(e.key.toLowerCase())) && !((e.ctrlKey || e.metaKey) && !e.altKey && (e.key.toLowerCase() === "s" || (e.target.dataset.testid === "cmd-input" && "nop".includes(e.key.toLowerCase()))));
       const F = { F3: "osnap", F7: "grid", F8: "ortho", F9: "snap", F10: "polar", F11: "otrack", F12: "dyn" };
-      if (F[e.key]) { e.preventDefault(); const k = F[e.key]; setState({ [k]: !getState()[k] }); log(`<${k.toUpperCase()} ${getState()[k] ? "açık" : "kapalı"}>`); return; }
+      if (F[e.key]) { e.preventDefault(); const k = F[e.key]; if (k === "grid") return flipGrid(); setState({ [k]: !getState()[k] }); log(`<${k.toUpperCase()} ${getState()[k] ? "açık" : "kapalı"}>`); return; }
       if (e.key === "F1") { e.preventDefault(); return run("HELP"); }
       if (e.key === "F5" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r" && window.pywebview)) return e.preventDefault(); // no reload in the middle of the work
       if (e.key === "Escape") { if (isActive()) cancel(); else { runtime.view2d?.dropWindow?.(); setState({ selection: [], selectedBody: null, hlBodies: [], conSel: null, selPmi: null, edit3d: null, pick3d: [], selectedFeature: getState().mode === "3d" ? null : getState().selectedFeature }); } return; }

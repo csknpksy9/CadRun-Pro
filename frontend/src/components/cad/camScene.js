@@ -5,6 +5,8 @@ import { MillStock, TurnStock, arcPoints, insertOf, pieces, profileOf } from "@/
 import { OPS, camOf, opName, ready } from "@/cad/cam";
 import { cutting, holding } from "@/cad/camtools";
 import { setupNow } from "@/cad/commandsCam";
+import { canvasMap } from "@/cad/overlay3d";
+import { tone } from "@/cad/theme";
 
 export const OP_COLORS = ["#4FC3F7", "#81C784", "#FFB74D", "#BA68C8", "#F06292", "#4DB6AC", "#DCE775", "#9575CD", "#FF8A65", "#90A4AE"];
 const RAPID = new THREE.Color("#FFD54F"), RAW = new THREE.Color("#8D9BB0"), OK = new THREE.Color("#4CAF7A"), LEFT = new THREE.Color("#4F8FE8"), BAD = new THREE.Color("#FF4D4D");
@@ -19,14 +21,14 @@ export function camScene(scene) {
   let sim = null, was = {};
   const clear = (q) => { while (q.children.length) { const c = q.children.pop(); c.traverse?.((x) => { x.geometry?.dispose(); x.material?.map?.dispose(); x.material?.dispose?.(); }); } };
   const place = (F) => { g.matrix.set(F.x[0], F.y[0], F.n[0], F.o[0], F.x[1], F.y[1], F.n[1], F.o[1], F.x[2], F.y[2], F.n[2], F.o[2], 0, 0, 0, 1); g.matrixWorldNeedsUpdate = true; };
-  const letter = (t, color, w) => { const c = document.createElement("canvas"); c.width = c.height = 48; const x = c.getContext("2d"); x.font = '700 36px "IBM Plex Sans", sans-serif'; x.fillStyle = color; x.textAlign = "center"; x.fillText(t, 24, 37); const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); m.scale.set(w, w, 1); m.renderOrder = 9; return m; };
+  const letter = (t, color, w) => { const c = document.createElement("canvas"); c.width = c.height = 48; const x = c.getContext("2d"); x.font = '700 36px "IBM Plex Sans", sans-serif'; x.fillStyle = color; x.textAlign = "center"; x.fillText(t, 24, 37); const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasMap(c), depthTest: false })); m.scale.set(w, w, 1); m.renderOrder = 9; return m; };
 
   const drawBase = (s, r, setup) => {
     clear(baseG);
     if (!r?.box) return;
     const [x0, y0, z0, x1, y1, z1] = r.box, size = Math.max(x1 - x0, y1 - y0, z1 - z0) * 0.22, turn = setup.kind === "turn";
-    for (const [d, c, t] of [[[1, 0, 0], "#FF5A5A", "X"], [[0, 1, 0], "#5CD67A", "Y"], [[0, 0, 1], "#5AA9FF", "Z"]]) {
-      if (turn && t === "Y") continue;
+    for (const [d, c, t] of [[[1, 0, 0], tone("#FF5A5A"), "X"], [[0, 1, 0], tone("#5CD67A"), "Y"], [[0, 0, 1], tone("#5AA9FF"), "Z"]]) {
+      if (!s.arrows || (turn && t === "Y")) continue;
       const a = new THREE.ArrowHelper(new THREE.Vector3(...d), new THREE.Vector3(), size, c, size * 0.22, size * 0.1);
       a.line.material.depthTest = a.cone.material.depthTest = false; a.line.renderOrder = a.cone.renderOrder = 8;
       const l = letter(t, c, size * 0.28); l.position.set(...d.map((v) => v * size * 1.18));
@@ -36,22 +38,22 @@ export function camScene(scene) {
     const P = [], L = r.outline || [];
     for (const q of L) for (let i = 0; i + 3 < q.length; i += 2) for (const z of [z0, z1]) P.push(q[i], q[i + 1], z, q[i + 2], q[i + 3], z);
     for (const q of L) for (let k = 0, n = (q.length - 2) / 2, st = Math.max(1, Math.round(n / (n > 12 ? 8 : n))); k < n; k += st) P.push(q[2 * k], q[2 * k + 1], z0, q[2 * k], q[2 * k + 1], z1);
-    baseG.add(line(P, "#C9A25A", { transparent: true, opacity: 0.85 }));
+    baseG.add(line(P, tone("#C9A25A"), { transparent: true, opacity: 0.85 }));
     const V = [];
     for (const q of r.avoid || []) for (let i = 0; i + 3 < q.length; i += 2) for (const z of [z0, z1]) V.push(q[i], q[i + 1], z, q[i + 2], q[i + 3], z);
-    if (V.length) baseG.add(line(V, "#FF5A5A"));
+    if (V.length) baseG.add(line(V, tone("#FF5A5A")));
   };
   const drawPaths = (s, r, setup, only) => {
     clear(pathG);
     if (!r?.ops || !s.camShow.paths) return;
-    const one = only || (s.camSel?.setup === setup.id && s.camSel.op), turn = setup.kind === "turn", P = [], C = [];
+    const one = only || (s.camSel?.setup === setup.id && s.camSel.op), turn = setup.kind === "turn", P = [], C = [], fast = new THREE.Color(tone(`#${RAPID.getHexString()}`));
     setup.ops.forEach((o, i) => {
-      const q = r.ops[o.id], c = new THREE.Color(OP_COLORS[i % OP_COLORS.length]);
+      const q = r.ops[o.id], c = new THREE.Color(tone(OP_COLORS[i % OP_COLORS.length]));
       if (o.off || !q?.moves || (one && one !== o.id)) return;
       let at = null;
       for (const m of q.moves) {
         if (m[0] === "comp") continue;
-        const b = m.slice(1, 4), rapid = m[0] === 0, k = rapid ? RAPID : c;
+        const b = m.slice(1, 4), rapid = m[0] === 0, k = rapid ? fast : c;
         if (at && !(rapid && !s.camShow.rapid)) for (const p of m[0] === 2 || m[0] === 3 ? arcPoints(m, at, turn) : [b]) { P.push(...at, ...p); for (let n = 0; n < 2; n++) C.push(k.r, k.g, k.b); at = p; }
         at = b;
       }
@@ -222,7 +224,7 @@ export function camScene(scene) {
   const sync = (s) => {
     const on = s.ribbon === "cam" && s.mode === "3d", setup = on ? setupNow(s) : null, r = setup && s.camRes[setup.id];
     g.visible = !!r?.frame;
-    const now = { r, sel: s.camSel, show: s.camShow, sim: s.camSim?.stamp, ops: setup?.ops, on };
+    const now = { r, sel: s.camSel, show: s.camShow, sim: s.camSim?.stamp, ops: setup?.ops, on, back: s.back, arrows: s.arrows };
     const changed = Object.keys(now).some((k) => now[k] !== was[k]), again = now.sim !== was.sim || now.r !== was.r || on !== was.on;
     if (!changed) return !!sim && on;
     was = now;

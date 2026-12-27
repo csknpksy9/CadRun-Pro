@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { area, tone } from "@/cad/theme";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { commit, getState, log, setState, subscribe, useStore, setCursor, entColor, layerOf, runtime } from "@/cad/store";
 import { cornerPlace, cornerRef } from "@/cad/bodyfaces";
@@ -23,7 +24,7 @@ import { lookOfBody, paintsOf } from "@/cad/looks";
 import { makeStudio } from "@/cad/studio";
 import { LookPanel } from "./LookPanel";
 import { faceOf } from "@/cad/pmi";
-import { lookingAt, makeOverlay } from "@/cad/overlay3d";
+import { canvasMap, lookingAt, makeOverlay } from "@/cad/overlay3d";
 import { addMark, dropMark, markAt } from "@/cad/marks";
 import { changePmi } from "@/cad/commandsPmi";
 import { MarkupBar } from "./MarkupBar";
@@ -52,7 +53,7 @@ export const Viewport3D = () => {
     const el = host.current;
     const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, stencil: true });
     renderer.setPixelRatio(window.devicePixelRatio);
-    renderer.setClearColor(0x12161f);
+    renderer.setClearColor(area().space);
     el.appendChild(renderer.domElement);
     renderer.domElement.setAttribute("data-testid", "cad-viewport-3d");
     const scene = new THREE.Scene();
@@ -67,11 +68,22 @@ export const Viewport3D = () => {
     scene.add(sky);
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
     scene.add(sun);
-    const grid = new THREE.GridHelper(1000, 100, 0x2a3240, 0x1a1f29);
-    grid.rotation.x = Math.PI / 2;
-    scene.add(grid);
     const axes = new THREE.AxesHelper(40);
     scene.add(axes);
+    let grid = null;
+    // The background, and the grid and arrows as the user wants to see them
+    const layGround = () => {
+      const s = getState(), A = area(s.back);
+      if (grid?.userData.of !== A) {
+        if (grid) { scene.remove(grid); grid.geometry.dispose(); grid.material.dispose(); }
+        grid = new THREE.GridHelper(1000, 100, ...A.floor); grid.rotation.x = Math.PI / 2; grid.userData.of = A; scene.add(grid);
+        const [x, y, z] = ["#ff3333", "#33cc33", "#3388ff"].map((c) => tone(c, s.back));
+        axes.setColors(x, y, z);
+      }
+      renderer.setClearColor(A.space);
+      grid.visible = s.grid; axes.visible = s.arrows;
+    };
+    layGround();
     const bodiesG = new THREE.Group(), sketchG = new THREE.Group(), meshG = new THREE.Group(), planeG = new THREE.Group(), markG = new THREE.Group(), hoverG = new THREE.Group(), cellG = new THREE.Group(), dragG = new THREE.Group(), capG = new THREE.Group(), lookG = new THREE.Group();
     scene.add(bodiesG, sketchG, meshG, planeG, markG, hoverG, cellG, dragG, capG, lookG);
     const signG = new THREE.Group(), results = resultLayer();
@@ -129,7 +141,7 @@ export const Viewport3D = () => {
         m.material = skin("solid", b.id, on, tint(b.id));
         m.castShadow = m.receiveShadow = !m.material.userData.clear;
         if (wire) m.material = GHOST;
-        q.l.material = ink(on ? 0x00e5ff : wire ? 0xc9d1d9 : 0x0b0d10);
+        q.l.material = ink(tone(on ? "#00e5ff" : wire ? "#c9d1d9" : "#0b0d10", area().light ? s.back : ""));
         q.l.visible = edges || wire;
         bodiesG.children.push(m);
         for (const x of q.coats) { x.geometry.dispose(); x.material.dispose(); }
@@ -153,7 +165,7 @@ export const Viewport3D = () => {
         m.castShadow = m.receiveShadow = true;
         m.userData.body = own || f.id;
         g.applyMatrix4(matrix(at));
-        if (wire) m.material = new THREE.MeshBasicMaterial({ wireframe: true, color: 0xc9d1d9 });
+        if (wire) m.material = new THREE.MeshBasicMaterial({ wireframe: true, color: tone("#c9d1d9") });
         meshG.add(m);
       }
     };
@@ -378,9 +390,12 @@ export const Viewport3D = () => {
     };
     const label = (text, color, w) => {
       const c = document.createElement("canvas"); c.width = 256; c.height = 40;
-      const x = c.getContext("2d"); x.font = '600 26px "IBM Plex Sans", sans-serif'; x.fillStyle = color; x.fillText(text, 4, 29, 248);
-      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); m.scale.set(w, (w * 40) / 256, 1); return m;
+      const x = c.getContext("2d"); x.font = '600 26px "IBM Plex Sans", sans-serif'; x.fillStyle = tone(color); x.fillText(text, 4, 29, 248);
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasMap(c), transparent: true, depthWrite: false })); m.scale.set(w, (w * 40) / 256, 1); return m;
     };
+
+    // Lines in colours that would be lost on the chosen background
+    const readable = (g) => g.traverse((o) => { const m = o.isLine && o.material; if (m?.color && !m.vertexColors && !m.userData.cached) m.color.set(tone(`#${m.color.getHexString()}`)); });
 
     const buildSketch = () => {
       clear(sketchG);
@@ -524,7 +539,7 @@ export const Viewport3D = () => {
       const back = scene.background;
       grid.visible = axes.visible = false; scene.background = null; renderer.setClearColor(0xffffff); renderer.render(scene, camera);
       const src = renderer.domElement.toDataURL("image/jpeg", 0.92);
-      grid.visible = axes.visible = true; scene.background = back; renderer.setClearColor(0x12161f);
+      scene.background = back; layGround();
       return src;
     };
 
@@ -809,18 +824,20 @@ export const Viewport3D = () => {
       const s = getState();
       wake();
       if (s.mode !== "3d") return; // caught up with when the 3D view is opened
-      const now = { lk: s.doc.looks, pn: s.doc.paint, mt: s.doc.mats, sc: s.doc.scene, lp: s.lookPanel, b: s.bodies, v: s.visual, h: s.hlBodies, sb: s.selectedBody, sf: s.selectedFeature, f: s.doc.features, e: modelEnts(s.doc), s: s.selection, l: s.doc.layers, vr: s.viewReq, zf: s.zoomFit3d, p: s.pick3d, o: s.hover3d, pr: s.prompt, fr: s.frames, sp: s.showPlanes, pa: s.paths, ax: s.axes, p3: s.plane3d, rf: s.refs3d, px: s.pull3d, c: s.cells, d: s.drag3d, lv: s.live, ex: s.explode, pt: s.doc.parts, sec: s.section, an: s.analysis, sv: s.sim.view, sr: s.sim.results, sq: s.sim.probes, su: s.sim.cut, si: s.sim.item, sa: s.sim.active, st: s.doc.studies, rb: s.ribbon };
+      const now = { bk: s.back, gr: s.grid, ar: s.arrows, lk: s.doc.looks, pn: s.doc.paint, mt: s.doc.mats, sc: s.doc.scene, lp: s.lookPanel, b: s.bodies, v: s.visual, h: s.hlBodies, sb: s.selectedBody, sf: s.selectedFeature, f: s.doc.features, e: modelEnts(s.doc), s: s.selection, l: s.doc.layers, vr: s.viewReq, zf: s.zoomFit3d, p: s.pick3d, o: s.hover3d, pr: s.prompt, fr: s.frames, sp: s.showPlanes, pa: s.paths, ax: s.axes, p3: s.plane3d, rf: s.refs3d, px: s.pull3d, c: s.cells, d: s.drag3d, lv: s.live, ex: s.explode, pt: s.doc.parts, sec: s.section, an: s.analysis, sv: s.sim.view, sr: s.sim.results, sq: s.sim.probes, su: s.sim.cut, si: s.sim.item, sa: s.sim.active, st: s.doc.studies, rb: s.ribbon };
       const changed = (...k) => k.some((x) => now[x] !== last[x]), first = !last.b?.length && s.bodies.length;
       calm = now.o !== last.o && Object.keys(now).every((k) => k === "o" || now[k] === last[k]) ? performance.now() + 100 : 0;
-      if (changed("b", "v", "h", "sb", "f", "pt", "lk", "pn", "mt", "lp")) buildBodies();
-      if (changed("b", "v", "h", "sb", "f", "pt", "lv", "ex", "lk", "pn", "mt", "lp")) placeBodies();
+      if (changed("bk", "gr", "ar")) layGround();
+      if (changed("bk", "b", "v", "h", "sb", "f", "pt", "lk", "pn", "mt", "lp")) buildBodies();
+      if (changed("bk", "b", "v", "h", "sb", "f", "pt", "lv", "ex", "lk", "pn", "mt", "lp")) placeBodies();
       if (changed("b", "v", "f", "lv", "ex", "sc", "pr", "lp")) furnish();
-      if (changed("b", "p", "sf", "lv", "ex")) buildMarks();
-      if (changed("b", "p", "o", "lv", "ex")) buildHover();
-      if (changed("b", "f", "p", "o", "pr", "fr", "sf", "sp", "ax", "rf", "p3")) buildPlanes();
-      if (changed("e", "s", "l", "f", "fr", "sf", "p", "o", "pr", "pa")) buildSketch();
-      if (changed("c", "p", "o", "fr")) buildCells();
-      if (changed("d", "pr", "px")) buildDrag();
+      if (changed("bk", "b", "p", "sf", "lv", "ex")) buildMarks();
+      if (changed("bk", "b", "p", "o", "lv", "ex")) buildHover();
+      if (changed("bk", "b", "f", "p", "o", "pr", "fr", "sf", "sp", "ax", "rf", "p3")) buildPlanes();
+      if (changed("bk", "e", "s", "l", "f", "fr", "sf", "p", "o", "pr", "pa")) buildSketch();
+      if (changed("bk", "c", "p", "o", "fr")) buildCells();
+      if (changed("bk", "d", "pr", "px")) buildDrag();
+      if (s.back) for (const g of [markG, hoverG, planeG, sketchG, cellG, dragG]) readable(g);
       if (changed("sec", "lv", "ex", "pt", "b", "v", "h", "sb", "f", "p", "sf", "o", "lk", "pn", "mt", "lp")) buildSection();
       if (changed("an", "sec", "lv", "ex", "b", "v", "h", "sb", "f", "pt", "lk", "pn", "mt")) buildLook();
       if (changed("sv", "sr", "sq")) results.build(s.sim); else if (changed("su")) results.capped(s.sim.cut);

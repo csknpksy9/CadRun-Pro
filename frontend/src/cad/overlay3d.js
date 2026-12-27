@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { getState } from "./store";
 import { gctx } from "./geom";
-import { drawEntity, makeView } from "./render2d";
+import { drawEntity, makeView, renderOpts } from "./render2d";
+import { area } from "./theme";
 import { drawn, solve } from "./pmi";
 import { drawMarks } from "./marks";
 import { drawInfo } from "./partinfo";
@@ -24,6 +25,7 @@ export function makeOverlay(canvas, camera, controls) {
     if (of !== s.bodies) { of = s.bodies; solved = new Map(); }
     ctx.setTransform(scale, 0, 0, scale, 0, 0); ctx.clearRect(0, 0, w, h);
     const out = [];
+    renderOpts.back = area(s.back).back;
     for (const e of L) {
       let r = solved.get(e);
       if (!r) { r = solve(e, s.bodies); if (e !== s.draft3d) solved.set(e, r); }
@@ -34,12 +36,13 @@ export function makeOverlay(canvas, camera, controls) {
       if (d.plate) { // the line is cut open behind the text
         const [x0, y0, x1, y1] = d.box, lines = { ...d.ent, geo: { ...d.ent.geo, texts: [], arrows: [] } };
         ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.rect(x0, h - y1, x1 - x0, y1 - y0); ctx.clip("evenodd"); drawEntity(ctx, view, s.doc, lines, o); ctx.restore();
-        ctx.fillStyle = "rgba(18,22,31,0.72)"; ctx.fillRect(x0, h - y1, x1 - x0, y1 - y0);
+        ctx.fillStyle = `${area(s.back).space}b8`; ctx.fillRect(x0, h - y1, x1 - x0, y1 - y0);
         drawEntity(ctx, view, s.doc, { ...d.ent, geo: { ...d.ent.geo, lines: d.ent.geo.lines.slice(r.lines.length) } }, o);
       } else drawEntity(ctx, view, s.doc, d.ent, o);
       ctx.restore();
       out.push({ id: e.id, box: d.box });
     }
+    renderOpts.back = null;
     if (s.showPmi !== false) drawInfo(ctx, s, { at, behind, h });
     drawMarks(ctx, s, { at, behind, camera, w, h });
     return out;
@@ -55,4 +58,6 @@ export function makeOverlay(canvas, camera, controls) {
   const hit = (x, y) => { const h = size()[1]; return [...boxes].reverse().find(({ box: b }) => x >= b[0] && x <= b[2] && h - y >= b[1] && h - y <= b[3])?.id || null; };
   return { draw, paint, hit, at, beside, size, again: () => { was = []; } };
 }
+// A picture with letters for the 3D view. On a light background the letters keep their full colour; on the dark one they are paler, as they always were.
+export const canvasMap = (c) => { const t = new THREE.CanvasTexture(c); if (area().light) t.colorSpace = THREE.SRGBColorSpace; return t; };
 export const lookingAt = (camera, controls) => ({ p: camera.position.toArray(), t: controls.target.toArray(), u: camera.up.toArray() });

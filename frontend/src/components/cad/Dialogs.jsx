@@ -28,6 +28,7 @@ import { ParamDialog } from "./ParamDialog";
 import { MaterialDialog, StudyDialog } from "./SimDialogs";
 import { ConfigDialog } from "./ConfigDialog";
 import { GridDialog } from "./GridDialog";
+import { LookDialog } from "./LookDialog";
 import { CostDialog } from "./CostDialog";
 import { MachineDialog } from "./MachineDialog";
 import { ProjectsGallery } from "./ProjectsGallery";
@@ -335,7 +336,7 @@ const HELP = [
   ["Görünüm", "ZOOM (Z: kapsam, önceki, nesne, merkez, ölçek), VIEW (kayıtlı), UCS, VPORTS, LWDISPLAY, 2D, 3D, TOP/FRONT/RIGHT/ISO, VSWIRE, VSSHADED, VSEDGES, LAYER (LA)"],
   ["Koordinat", "x,y mutlak · @dx,dy göreli · @mesafe<açı kutupsal · x,y,z 3B · sayı = imleç yönünde mesafe · =12/7 hesap · <30 açı kilidi · FROM, M2P, END, MID, CEN, INT, TAN, PER... bir kezlik kenetleme · 'ZOOM gibi ' ile başlayan komut çalışan komutu bozmaz"],
   ["Araçlar", "DIST (DI), AREA (AA), ID, LIST (LI), CAL, UNITS, LIMITS, DSETTINGS (DS), PTYPE, AUDIT, SCRIPT"],
-  ["Tuşlar", "Enter/Boşluk/Sağ tık: onayla veya son komutu tekrarla · Esc: iptal · F3 OSNAP · F7 GRID · F8 ORTHO · F9 SNAP · F10 POLAR · F11 İZLEME · F12 DİNAMİK · Ctrl+Z/Y · Del · Orta tuş: kaydır · Tekerlek: zoom"],
+  ["Tuşlar", "Enter/Boşluk/Sağ tık: onayla veya son komutu tekrarla · Esc: iptal · F3 OSNAP · F7 GRID (3B'de koordinat oklarıyla birlikte) · F8 ORTHO · F9 SNAP · F10 POLAR · F11 İZLEME · F12 DİNAMİK · Ctrl+Z/Y · Del · Orta tuş: kaydır · Tekerlek: zoom"],
 ];
 const HelpDialog = () => (
   <DialogContent className={`${DLG} max-w-[760px]`} data-testid="help-modal">
@@ -389,6 +390,7 @@ export const Dialogs = () => {
       {d === "export" && <ExportDialog />}
       {d === "configs" && <ConfigDialog />}
       {d === "cost" && <CostDialog />}
+      {d === "look" && <LookDialog />}
       {d === "grid" && <GridDialog />}
       {d === "machine" && <MachineDialog />}
       {d === "gallery" && <ProjectsGallery />}

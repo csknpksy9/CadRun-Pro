@@ -4,6 +4,7 @@ import { RIBBON } from "@/cad/menus";
 import { setPredict } from "@/cad/predict";
 import { areaBy } from "@/cad/areas";
 import { openTab, setAllTabs, setTab, shownTabs, tabOn, tabsOf } from "@/cad/tabs";
+import { onMenu } from "@/cad/theme";
 import { run, submitText } from "@/cad/engine";
 import { useStore, setState, getState, setEntities } from "@/cad/store";
 import { Icon } from "./Icon";
@@ -120,7 +121,7 @@ export const Ribbon = () => {
   const tab = useStore((s) => s.ribbon);
   const panels = RIBBON[tab].panels;
   const sketch = useStore((s) => s.doc.space?.kind === "sketch");
-  const area = useStore((s) => s.area), allTabs = useStore((s) => s.allTabs), { color } = areaBy(area);
+  const area = useStore((s) => s.area), allTabs = useStore((s) => s.allTabs), ui = useStore((s) => s.ui), color = onMenu(areaBy(area).color, ui);
   const own = useStore((s) => s.ribbonTabs), [menu, setMenu] = useState(null), hide = useCallback(() => setMenu(null), []);
   return (
     <div className="z-[35] flex select-none flex-col border-b border-[#1A1D24] bg-[#252B37] shadow-md" data-testid="ribbon" style={{ borderTop: `2px solid ${color}` }}>
