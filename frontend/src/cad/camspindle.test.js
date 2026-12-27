@@ -1,4 +1,5 @@
-import { fitsMachine, newCam, newSetup, newTilt, plan, spindleOf } from "./cam";
+import { fitsMachine, leftOut, machining, newCam, newOp, newSetup, newTilt, plan, spindleOf } from "./cam";
+import { MillStock, TurnStock, between, dents } from "./camsim";
 
 // A round bar along X as the backend sends it, with flat ends; `box` gives a plate with a large hole instead
 function round(R, L, o = [0, 0, 0], corner = 0) {
@@ -27,4 +28,21 @@ test("without a Y axis only keyways are milled from the side, with a cutter of t
   const c = { ...newCam(), mach: { kind: "tc" } }, t = newSetup(c, "turn"), ref = (f) => ({ f, i: 0, n: 1, p: [0, 0, 0] }), r = plan([{ k: "top", z: 0, h: 2, refs: [ref("flat")] }, { k: "pocket", z: -5, h: 5, room: 12, corner: 6, refs: [ref("a")] }, { k: "pocket", z: -5, h: 5, room: 30, corner: 4, refs: [ref("b")] }], newTilt(c, t, {}), { ...c, setups: [t] }, { noY: true });
   expect(r.ops.map((o) => [o.k, o.refs[0].f, r.tools.find((q) => q.id === o.tool).d])).toEqual([["slot", "a", 12]]);
   expect(r.notes.some((n) => n.includes("Y ekseni"))).toBe(true);
+});
+test("the part is cut off after everything that is milled in the same clamping", () => {
+  const c = newCam(), op = (k) => ({ ...newOp(k, { id: "t" }, {}), id: k }), t = { ...newSetup(c, "turn"), ops: ["tface", "partoff", "tfinish"].map(op) }, a = { ...newTilt({ ...c, setups: [t] }, t, {}), id: "a", ops: [op("pocket")] }, d = { ...c, setups: [t, a] };
+  const order = (cam, id) => machining(cam, id).map((q) => [q.s.id, ...q.ops.map(([o, i]) => o.k + i)]);
+  expect(order(d, t.id)).toEqual([[t.id, "tface0", "tfinish2"], ["a", "pocket0"], [t.id, "partoff1"]]);
+  expect(order(d, "a")).toEqual(order(d, t.id)); // whichever of the clamping is chosen
+  expect(order({ ...c, setups: [t] }, t.id)).toEqual([[t.id, "tface0", "tfinish2", "partoff1"]]);
+  expect([leftOut({ ...d, post: "pbq" }), leftOut({ ...d, post: "mazak" }), leftOut({ ...d, post: "pbq", setups: [t, { ...a, ops: [{ ...op("pocket"), off: 1 }] }] })]).toEqual([[a.name], [], []]);
+});
+test("what is milled from the side shows in the turned shape", () => {
+  const F = { o: [0, 0, 0], x: [1, 0, 0], n: [0, 0, 1] }, G = { o: [0, 0, 0], x: [0, 0, 1], n: [1, 0, 0] }; // the tool comes along x, over the shaft
+  const T = new TurnStock({ box: [-20, -20, -100, 20, 20, 0] }), S = new MillStock({ box: [-100, -20, -20, 0, 20, 20], outline: [[-100, -20, 0, -20, 0, 20, -100, 20, -100, -20]] }), to = between(G, F), back = between(F, G);
+  expect(to(-50, 0, 20).map((v) => v + 0)).toEqual([20, 0, -50]);
+  S.seen(T, to); S.cut({ a: [-60, 0, 15], b: [-40, 0, 15] }, { R: 5, h: () => 0 });
+  const { D, n, m } = dents(T, (...q) => S.gone(back(...q))), at = (z, deg) => D[Math.round(((z + 100) / 100) * n) * (m + 1) + Math.round((deg / 360) * m)];
+  expect(at(-50, 0)).toBeCloseTo(15, 1); expect(at(-50, 360)).toBeCloseTo(15, 1);
+  expect([at(-50, 180), at(-10, 0), at(-50, 40)]).toEqual([Infinity, Infinity, Infinity]);
 });
