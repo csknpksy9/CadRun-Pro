@@ -195,7 +195,7 @@ def job_of(feats, setup):
 
 
 def one(key, job, op, tool, top, before, cleared=(), after=""):
-    """→ {moves, notes, cycle, time, cut} or {error}"""
+    """→ {moves, notes, cycle, time, feed, cut} or {error}"""
     def make():
         job.top_now = top
         try:
@@ -216,8 +216,8 @@ RAPID = 15000.0  # mm/min, for the time only
 
 
 def measure(moves, op, kind):
-    """Minutes and millimetres; for turning from the feed per turn and the speed at each diameter."""
-    t, way, at = 0.0, 0.0, None
+    """Minutes, those of them at feed (what wears the tool), and millimetres; for turning from the feed per turn and the speed at each diameter."""
+    t, feed, way, at = 0.0, 0.0, 0.0, None
     s, vc = max(1.0, num(op, "s", 1000)), num(op, "vc")
     for m in moves:
         if m[0] == "comp":
@@ -234,9 +234,10 @@ def measure(moves, op, kind):
                     r = max((abs(at[0]) + abs(p[0])) / 2, 0.5)
                     f *= min(vc * 1000 / (2 * math.pi * r), num(op, "smax", 3000)) if vc else s
                 t += L / max(f, 1e-6)
+                feed += L / max(f, 1e-6)
                 way += L
         at = p
-    return {"time": round(t, 3), "cut": round(way, 1)}
+    return {"time": round(t, 3), "feed": round(feed, 3), "cut": round(way, 1)}
 
 
 def compute(feats, setup, ops, tools, mach=None):

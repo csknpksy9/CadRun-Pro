@@ -27,10 +27,11 @@ export function keepTools(L) { try { localStorage.setItem(KEY, JSON.stringify(L.
 // ---------- paths follow the model and the operations while the CAM tab is open ----------
 const sent = (s, c) => { const { ops, name, wcs, ...q } = s; const { ops: o, name: n, ...base } = c.setups.find((x) => x.id === s.on) || {}, turned = base.kind === "turn" && o.some((x) => !x.off && ["trough", "tfinish"].includes(x.k)); return { ...q, ...(s.on ? { base: turned ? { ...base, turned: 1 } : base } : {}), ops: (ops || []).map((x) => ready(x, c)) }; };
 let last = [], timer = null, seq = 0;
+const inputs = (d) => [d.features, d.params, d.parts, d.rollback, d.cam.setups, d.cam.tools, d.cam.mat, d.cam.mach];
 subscribe(() => {
   const s = getState();
   if (s.ribbon !== "cam" || !s.doc.cam) return;
-  const now = [s.doc.features, s.doc.params, s.doc.parts, s.doc.rollback, s.doc.cam.setups, s.doc.cam.tools, s.doc.cam.mat, s.doc.cam.mach];
+  const now = inputs(s.doc);
   if (now.every((v, i) => v === last[i])) return;
   last = now;
   clearTimeout(timer);
@@ -39,7 +40,7 @@ subscribe(() => {
 let waiting = null;
 export function paths() { waiting = compute(); return waiting; }
 async function compute() {
-  clearTimeout(timer);
+  clearTimeout(timer); timer = null;
   const my = ++seq, d = doc(), c = cam(), features = payload(d, MESHES);
   if (!features.length || !c.setups.length) return setState({ camRes: {}, camBusy: false, camSim: null });
   setState({ camBusy: true });
@@ -51,6 +52,13 @@ async function compute() {
     setState((q) => ({ camRes: { ...Object.fromEntries(Object.entries(q.camRes).filter(([k]) => c.setups.some((x) => x.id === k))), [s.id]: r }, camSim: null }));
   }
   if (my === seq) setState({ camBusy: false });
+}
+// Paths that belong to the document as it is, also while the CAM tab is closed: the cost needs their times
+export async function current() {
+  if (!doc().cam?.setups.length) return;
+  const now = inputs(doc());
+  if (timer || !now.every((v, i) => v === last[i]) || cam().setups.some((s) => !getState().camRes[s.id] && !getState().camBusy)) { last = now; paths(); }
+  await settled();
 }
 // All paths as they are now
 export async function settled() { for (;;) { const p = waiting; await p; if (p === waiting) return; } }
