@@ -5,7 +5,7 @@ import { getState, setState, commit, log, subscribe } from "./store";
 import { API, download, pickFile } from "./io";
 import { payload } from "./solid";
 import { number, pick } from "./commandsSketch";
-import { Crib, OPS, autoValues, camOf, dropSetup, featureText, mapSetup, newCam, newOp, newSetup, newTilt, opName, plan, postName, putTilt, leftOut, machining, ready, suits, fitsMachine, spindleOf, toolName, machineOf } from "./cam";
+import { Crib, OPS, autoValues, camOf, dropSetup, featureText, mapSetup, newCam, newOp, newSetup, newTilt, opName, plan, postName, putTilt, leftOut, machining, otherMaterial, ready, suits, fitsMachine, spindleOf, toolName, machineOf } from "./cam";
 import { sentTool } from "./camtools";
 import { asks, demands, feedForRa, sizesOn, turnedTo } from "./tbm";
 
@@ -132,6 +132,7 @@ register("CAMFEATURES", async () => {
 
 // a hole in the middle is turned on a lathe, whatever a mill would do with it
 const withTurned = (table, T) => [...table.filter((q) => !T.some((t) => t.id === q.id)), ...T];
+export const matText = (M, now) => (M.use ? `Parçanın malzemesi ${M.name}, kesme değerleri ise ${now} için. Yanlış hız takımı kırabilir; CAM malzemesini ${M.use} yapın` : `${M.name} için kesme değeri bilinmiyor, ${now} değerleri kullanılıyor. Takım üreticisinin değerlerini girin veya listeden yakın bir malzeme seçin`);
 export const leftText = (c) => `${leftOut(c).join(", ")}: frezeleme Mazatrol dosyasına yazılmaz, program yalnızca tornalamayı içerir. Hepsini tek programda almak için kumandayı Mazak (EIA/ISO) seçin; tezgahınızda EIA/ISO programlamanın açık olması gerekir`;
 const facesNow = () => getState().bodies.flatMap((b) => b.faces || []);
 export async function makePlan(sid, tbm) {
@@ -161,6 +162,8 @@ export async function makePlan(sid, tbm) {
   if (!s.on) await planSides(sid);
   const L = machining(cam(), sid);
   if (L.length > 1 && L[L.length - 1].last) log("Parçayı kesme en son yapılır: aynı bağlamadaki bütün frezelemeden sonra", "result");
+  const M = otherMaterial(doc(), getState().bodies, s);
+  if (M) log(matText(M, cam().mat), "warn");
   if (leftOut(cam()).length) log(leftText(cam()), "warn");
   return { ops, table };
 }

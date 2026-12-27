@@ -11,15 +11,29 @@ const R2 = (v, n = 2) => +v.toFixed(n);
 // feed per turn; ap: roughing depth. The tool maker's table comes first.
 export const CUT = {
   "Çelik": { mill: 140, hss: 28, tap: 12, turn: 200, fz: 0.006, fd: 0.018, ap: 0.5 },
+  "42CrMo4 (ıslah)": { mill: 100, hss: 16, tap: 7, turn: 150, fz: 0.005, fd: 0.015, ap: 0.4 },
   "Paslanmaz çelik": { mill: 80, hss: 14, tap: 6, turn: 140, fz: 0.0045, fd: 0.014, ap: 0.35 },
   "Dökme demir": { mill: 130, hss: 25, tap: 10, turn: 170, fz: 0.007, fd: 0.02, ap: 0.5 },
   "Alüminyum": { mill: 300, hss: 80, tap: 20, turn: 400, fz: 0.009, fd: 0.025, ap: 0.75 },
+  "Alüminyum 7075-T6": { mill: 300, hss: 80, tap: 20, turn: 400, fz: 0.009, fd: 0.025, ap: 0.75 },
   "Pirinç": { mill: 200, hss: 60, tap: 20, turn: 250, fz: 0.008, fd: 0.022, ap: 0.6 },
   "Bakır": { mill: 180, hss: 40, tap: 12, turn: 220, fz: 0.007, fd: 0.02, ap: 0.5 },
   "Titanyum": { mill: 50, hss: 10, tap: 4, turn: 50, fz: 0.004, fd: 0.012, ap: 0.3 },
+  "Ti-6Al-4V": { mill: 50, hss: 10, tap: 4, turn: 50, fz: 0.004, fd: 0.012, ap: 0.3 },
   "Plastik": { mill: 250, hss: 60, tap: 15, turn: 300, fz: 0.011, fd: 0.025, ap: 0.8 },
 };
-export const cutOf = (mat) => CUT[mat] || (["POM", "Naylon (PA)", "ABS", "PLA"].includes(mat) ? CUT.Plastik : CUT["Çelik"]);
+// Other names, also of the user's own materials, by what they say. The first that fits counts: a titanium alloy also names its aluminium.
+const FAMILY = [[/titan|\bti[- ]?\d|\bgrade ?5\b|inconel|nikel|hastelloy/i, "Titanyum"], [/paslanmaz|stainless|inox|\b1\.4\d{3}\b|\b(aisi ?)?(304|316|303|420|430)l?\b/i, "Paslanmaz çelik"], [/42crmo|34crnimo|50crmo|\b41[34]0\b|ıslah/i, "42CrMo4 (ıslah)"], [/dökme|döküm|cast|\bggg?[- ]?\d*\b|\ben-gj/i, "Dökme demir"], [/al[uü]m|\bal\b|\balmg|\balsi|\balcu|\balzn|\b(2024|5083|5754|6061|6063|6082|7075)\b/i, "Alüminyum"], [/pirinç|brass|\bms ?58\b|\bcuzn/i, "Pirinç"], [/bakır|copper|bronz|\bcu\b|\bcusn/i, "Bakır"], [/\bpom\b|naylon|\bpa\b|\babs\b|\bpla\b|plastik|\bpvc\b|\bpe\b|\bpp\b|\bpc\b|\bpeek\b|\bptfe\b|teflon|delrin|polyamid/i, "Plastik"], [/çelik|steel|\bs\d{3}|\bst ?\d{2}|\bc\d{2}\b|\b\d{2}mn|\b16mncr|\b1\.[0-3]\d{3}\b/i, "Çelik"]];
+// The row of the table a material belongs to, or null where nothing is known of it
+export const cutName = (mat) => (CUT[mat] ? mat : (mat && FAMILY.find(([re]) => re.test(mat))?.[1]) || null);
+export const cutOf = (mat) => CUT[cutName(mat) || "Çelik"];
+// The material of the part where it asks for other cutting values than the chosen one: { name, use }; use is null when nothing is known of it
+export function otherMaterial(doc, bodies = [], setup) {
+  const cam = doc.cam, want = setup?.bodies, L = bodies.filter((b) => b.solid !== false && (!want?.length || want.includes(b.id))).map((b) => doc.mats?.[b.src || b.id]).filter(Boolean);
+  if (!cam) return null;
+  for (const name of new Set(L)) { const use = cutName(name); if (use ? CUT[use].turn !== cutOf(cam.mat).turn || CUT[use].mill !== cutOf(cam.mat).mill : cam.mat === "Çelik") return { name, use }; }
+  return null;
+}
 
 export const POSTS = [["fanuc", "Fanuc"], ["siemens", "Siemens Sinumerik"], ["mazak", "Mazak (EIA/ISO)"], ["heidenhain", "Heidenhain"], ["iso", "Genel ISO"], ["linuxcnc", "LinuxCNC"], ["grbl", "GRBL"], ["pbq", "Mazatrol dosyası (.PBQ, Smooth Ez torna)"], ["mazatrol", "Mazatrol listesi (torna, elle giriş)"]];
 export const postName = (k) => (POSTS.find((p) => p[0] === k) || POSTS[0])[1];
@@ -144,7 +158,7 @@ export function ready(op, cam) {
 export const opName = (op) => op.name || OPS[op.k]?.l || op.k;
 
 // ---------- document ----------
-export const newCam = (mat) => ({ mat: mat && (CUT[mat] || cutOf(mat) === CUT.Plastik) ? (CUT[mat] ? mat : "Plastik") : "Çelik", post: "fanuc", prog: { no: 1000 }, mach: { smax: 8000, fmax: 5000, tmax: 3000 }, tools: [], setups: [] });
+export const newCam = (mat) => ({ mat: cutName(mat) || "Çelik", post: "fanuc", prog: { no: 1000 }, mach: { smax: 8000, fmax: 5000, tmax: 3000 }, tools: [], setups: [] });
 // What a machine can do, as in backend/cam/machine.py
 export const MACHINES = {
   m3: { l: "3 eksen freze", t: "X, Y, Z. Parça bir yönden işlenir; başka yön için yeniden bağlanır.", mill: 1 },
