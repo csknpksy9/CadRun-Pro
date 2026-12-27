@@ -3,7 +3,8 @@
 // Facts about the bodies come from backend/costing.py. doc.cost = { qty, unit, rates: { key: value }, mats: { name: { price, co2 } }, how: { src: method }, tools: { id: { price, life } } }.
 import { densityOf } from "./materials";
 import { toolName } from "./camtools";
-import { cutClass, planPiece, planned } from "./camcost";
+import { cutClass } from "./cam";
+import { planPiece, planned } from "./camcost";
 
 export const METHODS = { mill: "Frezeleme", turn: "Tornalama", sheet: "Lazer kesim ve büküm", bar: "Profil kesme ve kaynak", print: "3B baskı", cam: "CAM planı" };
 // price per kg (EUR, a rough start), kg CO2e per kg from cradle to gate, cutting: roughing cm³/min, share of the finishing speed of steel
