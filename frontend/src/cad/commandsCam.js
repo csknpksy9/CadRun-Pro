@@ -5,7 +5,7 @@ import { getState, setState, commit, log, subscribe } from "./store";
 import { API, download, pickFile } from "./io";
 import { payload } from "./solid";
 import { number, pick } from "./commandsSketch";
-import { Crib, OPS, autoValues, camOf, dropSetup, featureText, mapSetup, newCam, newOp, newSetup, newTilt, opName, plan, postName, putTilt, ready, suits, fitsMachine, spindleOf, toolName, machineOf } from "./cam";
+import { Crib, OPS, autoValues, camOf, dropSetup, featureText, mapSetup, newCam, newOp, newSetup, newTilt, opName, plan, postName, putTilt, leftOut, machining, ready, suits, fitsMachine, spindleOf, toolName, machineOf } from "./cam";
 import { sentTool } from "./camtools";
 import { asks, demands, feedForRa, sizesOn, turnedTo } from "./tbm";
 
@@ -132,6 +132,7 @@ register("CAMFEATURES", async () => {
 
 // a hole in the middle is turned on a lathe, whatever a mill would do with it
 const withTurned = (table, T) => [...table.filter((q) => !T.some((t) => t.id === q.id)), ...T];
+export const leftText = (c) => `${leftOut(c).join(", ")}: frezeleme Mazatrol dosyasına yazılmaz, program yalnızca tornalamayı içerir. Hepsini tek programda almak için kumandayı Mazak (EIA/ISO) seçin; tezgahınızda EIA/ISO programlamanın açık olması gerekir`;
 const facesNow = () => getState().bodies.flatMap((b) => b.faces || []);
 export async function makePlan(sid, tbm) {
   const s = cam().setups.find((q) => q.id === sid), rows = await find(s), c = cam(), d = doc();
@@ -158,6 +159,9 @@ export async function makePlan(sid, tbm) {
   notes.forEach((n) => log(n, "warn"));
   if (table) setState({ camTbm: { setup: sid, table, left: (d.pmi || []).filter(asks).length - new Set(table.map((q) => q.id)).size, done: ops.length } });
   if (!s.on) await planSides(sid);
+  const L = machining(cam(), sid);
+  if (L.length > 1 && L[L.length - 1].last) log("Parçayı kesme en son yapılır: aynı bağlamadaki bütün frezelemeden sonra", "result");
+  if (leftOut(cam()).length) log(leftText(cam()), "warn");
   return { ops, table };
 }
 // Directions that the machine can turn to the tool in the same clamping, for what can not be made from the main one
@@ -268,9 +272,9 @@ const simulate = (playing) => async () => {
   if (!s) return;
   if (!getState().camRes[s.id]) await paths();
   await settled();
-  const r = getState().camRes[s.id];
-  if (!r || r.error) return log(r?.error || "Takım yolu yok", "err");
-  if (!s.ops.some((o) => !o.off && r.ops[o.id]?.moves)) return log(`${s.name}: hesaplanmış takım yolu yok`, "err");
+  const R = getState().camRes, L = machining(cam(), s.id), open = (q) => q.ops.filter(([o]) => !o.off), lost = L.flatMap((q) => (R[q.s.id]?.error ? [`${q.s.name}: ${R[q.s.id].error}`] : open(q).filter(([o]) => !R[q.s.id]?.ops?.[o.id]?.moves).map(([o]) => `${q.s.name}, ${opName(o)}: takım yolu yok`)));
+  [...new Set(lost)].forEach((t) => log(`Simülasyona alınmadı: ${t}`, "warn"));
+  if (!L.some((q) => open(q).some(([o]) => R[q.s.id]?.ops?.[o.id]?.moves))) return log(`${s.name}: hesaplanmış takım yolu yok`, "err");
   setState({ camSim: { setup: s.id, at: 0, playing, speed: 20, stamp: Date.now() }, mode: "3d" });
 };
 register("CAMSIM", simulate(true), { alias: ["SIMULASYON", "SIMTP"] });

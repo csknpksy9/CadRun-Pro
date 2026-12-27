@@ -4,8 +4,8 @@ import { run } from "@/cad/engine";
 import { MATERIALS } from "@/cad/featuredefs";
 import { refName } from "@/cad/solid";
 import { isSolid } from "@/cad/featuredefs";
-import { CUT, MACHINES, OPS, POSTS, autoValues, camOf, dropSetup, fitsOp, mapOp, mapSetup, minutes, opName, toolName } from "@/cad/cam";
-import { selCam, setCam, setupNow } from "@/cad/commandsCam";
+import { CUT, MACHINES, OPS, POSTS, autoValues, camOf, dropSetup, fitsOp, leftOut, machining, mapOp, mapSetup, minutes, opName, toolName } from "@/cad/cam";
+import { leftText, selCam, setCam, setupNow } from "@/cad/commandsCam";
 import { uid } from "@/cad/geom";
 import { OP_COLORS } from "./camScene";
 import { Icon } from "./Icon";
@@ -109,17 +109,24 @@ const SetupProps = ({ cam, s, res }) => {
 };
 
 const Mini = ({ id, icon, title, onClick }) => <button data-testid={id} title={title} onClick={(e) => { e.stopPropagation(); onClick(); }} className="text-[#5E6877] hover:text-[#00E5FF]"><Icon name={icon} size={12} /></button>;
-const SetupTree = ({ cam, s, res, sel }) => {
+// Said where the control is chosen and over the program: the file would lack the milling
+export const LeftOut = ({ cam, onPick }) => (leftOut(cam).length ? (
+  <div className="mx-3 my-1 rounded border border-[#FFB74D]/50 bg-[#33290F] px-2 py-1 text-[11px] text-[#FFD27A]" data-testid="cam-left-out">{leftText(cam)}.
+    <button data-testid="cam-use-eia" onClick={() => onPick("mazak")} className="mt-1 block rounded border border-[#FFD27A]/60 px-2 py-0.5 hover:bg-[#FFD27A]/15">Mazak (EIA/ISO) seç</button>
+  </div>
+) : null);
+// list: the operations of this part of the clamping with their places in the setup; last: cutting off, after what is milled
+const SetupTree = ({ cam, s, res, sel, list, last }) => {
   const ops = (f) => setCam((c) => mapSetup(c, s.id, (x) => ({ ...x, ops: f(x.ops) }))), swap = (i, j) => ops((L) => { if (j < 0 || j >= L.length) return L; const N = [...L]; [N[i], N[j]] = [N[j], N[i]]; return N; });
-  const on = sel?.setup === s.id && !sel.op, time = s.ops.reduce((t, o) => t + ((!o.off && res?.ops?.[o.id]?.time) || 0), 0);
+  const on = sel?.setup === s.id && !sel.op, time = list.reduce((t, [o]) => t + ((!o.off && res?.ops?.[o.id]?.time) || 0), 0);
   return (
     <div className="border-b border-[#232936] py-0.5">
-      <div data-testid={`cam-setup-${s.name}`} onClick={() => selCam(s.id)} className={`group flex cursor-pointer items-center gap-1.5 px-3 py-[3px] text-[11.5px] font-semibold ${on ? "bg-[#00E5FF]/10 text-[#00E5FF]" : "text-[#E6EDF3] hover:bg-[#232936]"}`}>
+      {last ? <div data-testid="cam-op-last" className="px-3 pt-[3px] text-[10.5px] text-[#8C97A7]">{s.name}, en son</div> : <div data-testid={`cam-setup-${s.name}`} onClick={() => selCam(s.id)} className={`group flex cursor-pointer items-center gap-1.5 px-3 py-[3px] text-[11.5px] font-semibold ${on ? "bg-[#00E5FF]/10 text-[#00E5FF]" : "text-[#E6EDF3] hover:bg-[#232936]"}`}>
         {s.on && <span className="w-2" />}<Icon name={s.on ? "Rotate3d" : s.kind === "turn" ? "Cylinder" : "Box"} size={13} /><span className="flex-1 truncate">{s.name}</span>
         {time > 0 && <span className="font-mono text-[10px] font-normal text-[#8C97A7]">{minutes(time)}</span>}
         <span className="hidden gap-1 group-hover:flex"><Mini id="cam-setup-drop" icon="Trash2" title="Bağlamayı sil" onClick={() => { setCam((c) => dropSetup(c, s.id)); setState({ camSel: null }); }} /></span>
-      </div>
-      {s.ops.map((o, i) => {
+      </div>}
+      {list.map(([o, i], n) => {
         const r = res?.ops?.[o.id], t = cam.tools.find((x) => x.id === o.tool), here = sel?.op === o.id;
         return (
           <div key={o.id} data-testid={`cam-op-row-${i}`} onClick={() => selCam(s.id, here ? null : o.id)} className={`group flex cursor-pointer items-center gap-1.5 py-[2px] pl-5 pr-3 text-[11px] ${here ? "bg-[#00E5FF]/10 text-[#00E5FF]" : "text-[#C9D1D9] hover:bg-[#232936]"} ${o.off ? "opacity-45" : ""}`}>
@@ -128,7 +135,7 @@ const SetupTree = ({ cam, s, res, sel }) => {
             <span className="flex-1 truncate" title={`${opName(o)}, ${toolName(t)}`}>{opName(o)}</span>
             {r?.error ? <span title={r.error} className="text-[#FF6B6B]"><Icon name="TriangleAlert" size={12} /></span> : r?.notes?.length ? <span title={r.notes.join("\n")} className="text-[#FFD27A]"><Icon name="CircleAlert" size={12} /></span> : null}
             <span className="font-mono text-[10px] text-[#6B7585] group-hover:hidden">{t ? `T${t.n}` : "?"}</span>
-            <span className="hidden gap-1 group-hover:flex"><Mini id={`cam-op-up-${i}`} icon="ArrowUp" title="Yukarı" onClick={() => swap(i, i - 1)} /><Mini id={`cam-op-down-${i}`} icon="ArrowDown" title="Aşağı" onClick={() => swap(i, i + 1)} /><Mini id={`cam-op-copy-${i}`} icon="Copy" title="Kopyala" onClick={() => ops((L) => [...L.slice(0, i + 1), { ...o, id: uid("op") }, ...L.slice(i + 1)])} /><Mini id={`cam-op-drop-${i}`} icon="Trash2" title="Sil" onClick={() => { ops((L) => L.filter((x) => x.id !== o.id)); if (here) selCam(s.id); }} /></span>
+            <span className="hidden gap-1 group-hover:flex"><Mini id={`cam-op-up-${i}`} icon="ArrowUp" title="Yukarı" onClick={() => swap(i, list[n - 1]?.[1] ?? -1)} /><Mini id={`cam-op-down-${i}`} icon="ArrowDown" title="Aşağı" onClick={() => swap(i, list[n + 1]?.[1] ?? -1)} /><Mini id={`cam-op-copy-${i}`} icon="Copy" title="Kopyala" onClick={() => ops((L) => [...L.slice(0, i + 1), { ...o, id: uid("op") }, ...L.slice(i + 1)])} /><Mini id={`cam-op-drop-${i}`} icon="Trash2" title="Sil" onClick={() => { ops((L) => L.filter((x) => x.id !== o.id)); if (here) selCam(s.id); }} /></span>
           </div>
         );
       })}
@@ -145,11 +152,12 @@ export const CamPanel = () => {
       <div className="py-1">
         <Row k="Tezgah türü"><Sel id="cam-machine" value={cam.mach?.kind || ""} options={[...(cam.mach?.kind ? [] : [["", "Seçilmedi"]]), ...Object.entries(MACHINES).map(([k, m]) => [k, m.l])]} onChange={(kind) => setCam((c) => ({ ...c, mach: { ...c.mach, kind } }))} /></Row>
         <Row k="Kumanda"><Sel id="cam-post" value={cam.post} options={POSTS} onChange={(post) => setCam((c) => ({ ...c, post }))} /></Row>
+        <LeftOut cam={cam} onPick={(post) => setCam((c) => ({ ...c, post }))} />
         <Row k="Malzeme"><Sel id="cam-mat" value={cam.mat} options={[...new Set([...Object.keys(CUT), ...(cam.mat in MATERIALS ? [cam.mat] : [])])].map((m) => [m, m])} onChange={(mat) => setCam((c) => ({ ...c, mat }))} /></Row>
       </div>
       <Head><span className="flex items-center justify-between">İşlemler{busy && <span className="font-normal normal-case text-[#FFD27A]" data-testid="cam-busy">hesaplanıyor…</span>}</span></Head>
       {!cam.setups.length && <p className="px-3 py-3 text-[11px] text-[#8C97A7]" data-testid="cam-empty">{model ? "Freze veya torna bağlaması ekleyin. Ardından “İşlem Planı” işlemleri kendiliğinden oluşturur." : "Önce bir katı model çizin veya açın."}{model && <span className="mt-2 flex gap-2"><button data-testid="cam-add-mill" onClick={() => run("CAMSETUP")} className="rounded border border-[#5AB0FF]/50 px-2 py-0.5 text-[#5AB0FF] hover:bg-[#5AB0FF]/15">Freze bağlaması</button><button data-testid="cam-add-turn" onClick={() => run("CAMTURN")} className="rounded border border-[#5AB0FF]/50 px-2 py-0.5 text-[#5AB0FF] hover:bg-[#5AB0FF]/15">Torna bağlaması</button></span>}</p>}
-      {cam.setups.map((q) => <SetupTree key={q.id} cam={cam} s={q} res={RES[q.id]} sel={{ setup: s?.id, op: op?.id }} />)}
+      {cam.setups.filter((q) => !q.on).flatMap((q) => machining(cam, q.id)).map((q) => <SetupTree key={q.s.id + (q.last ? "/last" : "")} cam={cam} s={q.s} list={q.ops} last={q.last} res={RES[q.s.id]} sel={{ setup: s?.id, op: op?.id }} />)}
       {cam.setups.length > 0 && <div className="flex gap-3 px-3 py-1 text-[10.5px] text-[#8C97A7]">{[["paths", "Yollar"], ["rapid", "Hızlılar"], ["stock", "Ham parça"]].map(([k, l]) => <label key={k} className="flex items-center gap-1"><input type="checkbox" data-testid={`cam-show-${k}`} checked={!!show[k]} onChange={(e) => setState({ camShow: { ...show, [k]: e.target.checked } })} className="h-3 w-3" />{l}</label>)}</div>}
       {op ? <><Head>{OPS[op.k].l}</Head><OpProps key={op.id} cam={cam} setup={s} op={op} res={RES[s.id]?.ops?.[op.id]} /></> : s ? <><Head>{s.name}</Head><SetupProps key={s.id} cam={cam} s={s} res={RES[s.id]} /></> : null}
     </div>
