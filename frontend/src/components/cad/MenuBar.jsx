@@ -3,6 +3,7 @@ import { MENUS } from "@/cad/menus";
 import { AREAS, itemsOf, menusOf } from "@/cad/areas";
 import { goArea } from "@/cad/tabs";
 import { useStore } from "@/cad/store";
+import { onMenu } from "@/cad/theme";
 import { run } from "@/cad/engine";
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
@@ -11,13 +12,13 @@ const slug = (s) => s.toLowerCase().normalize("NFD").replace(/[^\w]+/g, "-").rep
 
 // One large button for each kind of work
 const AreaBar = () => {
-  const area = useStore((s) => s.area);
+  const area = useStore((s) => s.area), ui = useStore((s) => s.ui);
   return (
     <nav aria-label="Çalışma alanı" className="flex items-center gap-1" data-testid="area-bar">
       {AREAS.map((a) => {
-        const on = a.id === area;
+        const on = a.id === area, color = onMenu(a.color, ui);
         return (
-          <button key={a.id} data-testid={`area-${a.id}`} title={a.tip} aria-pressed={on} onClick={() => goArea(a.id)} style={on ? { color: a.color, borderColor: a.color, background: `${a.color}22` } : undefined}
+          <button key={a.id} data-testid={`area-${a.id}`} title={a.tip} aria-pressed={on} onClick={() => goArea(a.id)} style={on ? { color, borderColor: color, background: `${a.color}22` } : undefined}
             className={`flex h-[25px] items-center gap-1.5 whitespace-nowrap rounded border px-2.5 text-[12px] font-semibold transition-colors ${on ? "" : "border-transparent text-[#9DA7B3] hover:bg-[#2A313E] hover:text-white"}`}>
             <Icon name={a.icon} size={15} />{a.label}
           </button>

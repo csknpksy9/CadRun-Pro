@@ -5,6 +5,7 @@ import { getState, setState, subscribe, log, selectable, layerOf } from "./store
 import { API, exportSolid, exportDXF, exportDWG, openFiles, pickFiles, pickOpen, saveDrawing, savePLT, savePart, saveProject } from "./io";
 import { IMPORT_ACCEPT } from "./formats";
 import { closeDoc, save, startNew } from "./session";
+import { flipArrows, flipGrid } from "./theme";
 import { build } from "./link";
 import { followModel, linked as follows, payload } from "./solid";
 import { modelEnts } from "./spaces";
@@ -85,7 +86,9 @@ register("MANUAL", () => setState({ dialog: "manual" }), { alias: ["KILAVUZ", "U
 register("ABOUT", () => setState({ dialog: "about" }), {});
 register("OSNAP", toggle("osnap", "Nesne Kenetleme"), { transparent: true, alias: ["OS"] });
 register("ORTHO", toggle("ortho", "Orto"), { transparent: true });
-register("GRID", toggle("grid", "Izgara"), { transparent: true });
+register("GRID", flipGrid, { transparent: true, alias: ["IZGARA"] });
+register("AXESSHOW", flipArrows, { transparent: true, alias: ["KOORDINATOKLARI"] });
+register("SCREENLOOK", () => setState({ dialog: "look" }), { alias: ["EKRANRENKLERI", "ARKAPLAN", "BACKGROUND"], transparent: true });
 register("SNAP", toggle("snap", "Kenetleme"), { transparent: true, alias: ["SN"] });
 register("POLAR", toggle("polar", "Polar izleme"), { transparent: true });
 register("OTRACK", toggle("otrack", "Nesne izleme"), { transparent: true });

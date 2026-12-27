@@ -11,6 +11,7 @@ import { ValueBox } from "./ValueBox";
 import { around, aroundPoint, entById } from "@/cad/lookup";
 import { previewDim } from "@/cad/assoc";
 import { respond, isActive, submitText, run, ucs, ucsDir, fromUcs, toUcs } from "@/cad/engine";
+import { area, tone } from "@/cad/theme";
 import { makeView, drawEntity, drawSmall, drawGrips, drawSnapMarker, renderOpts, inWindow } from "@/cad/render2d";
 import { drawSheetFurniture, sheetGeom, titleBlock } from "@/cad/sheet";
 import { activeLayout, activeVp, layoutEnts, layoutSheet, modelEnts, patchVp, vpToModel, vpToPaper } from "@/cad/spaces";
@@ -134,9 +135,9 @@ export const Canvas2D = () => {
 
     // Everything that stays the same while the cursor moves, kept as a picture so that large drawings stay fluent.
     const drawStill = (ctx, W, H, s) => {
-      const { doc } = s, pv = paperView(), v = view(), layout = activeLayout(doc), sel = new Set(s.selection);
-      renderOpts.lw = s.lwDisplay; renderOpts.sheet = !!layout;
-      ctx.fillStyle = layout ? "#3A3F4B" : "#0B0D10"; ctx.fillRect(0, 0, W, H);
+      const { doc } = s, pv = paperView(), v = view(), layout = activeLayout(doc), sel = new Set(s.selection), A = area(s.back);
+      renderOpts.lw = s.lwDisplay; renderOpts.sheet = !!layout; renderOpts.back = layout ? null : A.back;
+      ctx.fillStyle = layout ? "#3A3F4B" : A.flat; ctx.fillRect(0, 0, W, H);
       if (layout) {
         const sheet = layoutSheet(doc, layout), g = sheetGeom(sheet), [x, y] = pv.toS([0, g.H]);
         ctx.save(); ctx.translate(x, y); ctx.scale(pv.scale, pv.scale);
@@ -147,22 +148,22 @@ export const Canvas2D = () => {
       } else if (s.grid) {
         const g = gridStep(S.scale), C = [[0, 0], [W, 0], [W, H], [0, H]].map((q) => toUcs(v.toW(...q))), [x0, y0, x1, y1] = bbox(C), line = (a, b) => { const p = v.toS(fromUcs(a)), q = v.toS(fromUcs(b)), k = ucs().a ? 0 : 0.5; ctx.moveTo(Math.round(p[0]) + k, Math.round(p[1]) + k); ctx.lineTo(Math.round(q[0]) + k, Math.round(q[1]) + k); };
         ctx.lineWidth = 1;
-        for (const [k, col] of [[1, "#14181F"], [5, "#1C222C"]]) {
+        for (const [k, col] of [[1, A.grid[0]], [5, A.grid[1]]]) {
           ctx.strokeStyle = col; ctx.beginPath();
           const st_ = g * k;
           for (let x = Math.floor(x0 / st_) * st_; x <= x1; x += st_) line([x, y0], [x, y1]);
           for (let y = Math.floor(y0 / st_) * st_; y <= y1; y += st_) line([x0, y], [x1, y]);
           ctx.stroke();
         }
-        ctx.strokeStyle = "#3a2226"; ctx.beginPath(); line([x0, 0], [x1, 0]); ctx.stroke();
-        ctx.strokeStyle = "#1f3a26"; ctx.beginPath(); line([0, y0], [0, y1]); ctx.stroke();
+        ctx.strokeStyle = A.axes[0]; ctx.beginPath(); line([x0, 0], [x1, 0]); ctx.stroke();
+        ctx.strokeStyle = A.axes[1]; ctx.beginPath(); line([0, y0], [0, y1]); ctx.stroke();
       }
       if (doc.space?.kind === "sketch" && s.ghost?.id === doc.space.id) { // the model behind the sketch; edges in its plane stand out
         const model = ghostPicture(s.ghost, v, window.devicePixelRatio || 1);
         if (model) { ctx.globalAlpha = 0.6; ctx.drawImage(model, 0, 0, W, H); ctx.globalAlpha = 1; }
         ctx.lineWidth = 1;
         for (const on of [false, true]) {
-          ctx.strokeStyle = on ? "#8FB0D6" : model ? "#1F2937" : "#2C3747"; ctx.beginPath();
+          ctx.strokeStyle = on ? A.ghost[2] : model ? A.ghost[0] : A.ghost[1]; ctx.beginPath();
           for (const g of s.ghost.edges) if (g.on === on) g.pts.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).apply(ctx, v.toS(p)));
           ctx.stroke();
         }
@@ -174,7 +175,7 @@ export const Canvas2D = () => {
       }
       const many = sel.size > 1000;
       if (sel.size) for (const e of around(doc.entities, win)) if (sel.has(e.id) && inWindow(e, win)) { drawEntity(ctx, v, doc, e, { color: layout ? MARK : "#5AB0FF", dash: many ? [] : [6, 4], width: many ? 1 : 1.5 }); if (!s.prompt && s.selection.length <= 500) drawGrips(ctx, v, e); }
-      renderOpts.sheet = false;
+      renderOpts.sheet = false; renderOpts.back = null;
     };
 
     // A single selected shape shows its sizes; a click on one opens it for editing.
@@ -197,9 +198,9 @@ export const Canvas2D = () => {
         const r = { x: x - w / 2, y: y - 9, w, h: 18, d, at: v.toW(x, y) }, on = S.mouse && S.mouse[0] >= r.x && S.mouse[0] <= r.x + w && S.mouse[1] >= r.y && S.mouse[1] <= r.y + 18;
         if (S.tags.some((o) => o.x < r.x + w && r.x < o.x + o.w && o.y < r.y + 18 && r.y < o.y + 18)) continue;
         S.tags.push(r);
-        ctx.fillStyle = on ? "#0A84FF" : layout ? "rgba(255,255,255,0.92)" : "rgba(17,32,48,0.92)"; ctx.fillRect(r.x, r.y, w, 18);
+        ctx.fillStyle = on ? "#0A84FF" : layout || area(s.back).light ? "rgba(255,255,255,0.92)" : "rgba(17,32,48,0.92)"; ctx.fillRect(r.x, r.y, w, 18);
         ctx.strokeStyle = "#0A84FF"; ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, w - 1, 17);
-        ctx.fillStyle = on ? "#ffffff" : layout ? "#0A5BB5" : "#8CC8FF"; ctx.fillText(t, r.x + 6, r.y + 13);
+        ctx.fillStyle = on ? "#ffffff" : layout || area(s.back).light ? "#0A5BB5" : "#8CC8FF"; ctx.fillText(t, r.x + 6, r.y + 13);
       }
     };
 
@@ -215,7 +216,7 @@ export const Canvas2D = () => {
         S.views[S.key] = [S.cx, S.cy, S.scale]; S.key = key; S.acq = [];
         if (S.views[key]) [S.cx, S.cy, S.scale] = S.views[key]; else return fit();
       }
-      const v = view(), sig = [doc.entities, doc.model, doc.layouts, doc.layers, doc.blocks, doc.settings, doc.sheet, doc.name, doc.ltypes, doc.ucs, doc.space, s.ghost, s.selection, !s.selection.length || !s.prompt, s.grid, s.lwDisplay, s.regen, S.cx, S.cy, S.scale, W, H, dpr, runtime.fonts];
+      const v = view(), sig = [doc.entities, doc.model, doc.layouts, doc.layers, doc.blocks, doc.settings, doc.sheet, doc.name, doc.ltypes, doc.ucs, doc.space, s.ghost, s.selection, !s.selection.length || !s.prompt, s.grid, s.back, s.lwDisplay, s.regen, S.cx, S.cy, S.scale, W, H, dpr, runtime.fonts];
       if (!S.still || !S.sig || sig.some((x, i) => x !== S.sig[i])) {
         S.still = S.still || document.createElement("canvas");
         if (S.still.width !== canvas.width || S.still.height !== canvas.height) { S.still.width = canvas.width; S.still.height = canvas.height; }
@@ -224,31 +225,31 @@ export const Canvas2D = () => {
       }
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(S.still, 0, 0);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const layout = activeLayout(doc), ink = layout ? "#1A1E27" : "#E6EDF3";
-      renderOpts.lw = s.lwDisplay; renderOpts.sheet = !!layout;
+      const layout = activeLayout(doc), A = area(s.back), ink = layout ? "#1A1E27" : A.ink, T = (c) => (layout ? c : tone(c, s.back));
+      renderOpts.lw = s.lwDisplay; renderOpts.sheet = !!layout; renderOpts.back = layout ? null : A.back;
       const hov = S.hover && !s.selection.includes(S.hover) && entById(doc.entities, S.hover);
       if (hov) drawEntity(ctx, v, doc, hov, { width: 2.5, outline: true });
       const pr = s.prompt;
       if (pr?.kind === "ghost" && s.ghost) for (const [g, col] of [...s.ghost.edges.filter((q) => (s.ghostSel || []).some((r) => r.e && r.i === q.ref.i && r.e.join() === q.ref.e.join())).map((q) => [q, "#BF8CFF"]), [S.ghostHover, "#00E5FF"]]) {
         if (!g) continue;
-        ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.beginPath(); g.pts.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).apply(ctx, v.toS(p))); ctx.stroke();
+        ctx.strokeStyle = T(col); ctx.lineWidth = 2.5; ctx.beginPath(); g.pts.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).apply(ctx, v.toS(p))); ctx.stroke();
       }
-      if (S.ink) { ctx.strokeStyle = "#FF9F0A"; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.beginPath(); S.ink.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).apply(ctx, v.toS(p))); ctx.stroke(); }
+      if (S.ink) { ctx.strokeStyle = T("#FF9F0A"); ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.beginPath(); S.ink.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).apply(ctx, v.toS(p))); ctx.stroke(); }
       if (pr?.preview && S.mouse) {
         try { const scaled = doc.entities.some((e) => e.vs); const L = pr.preview(S.world, pr.hits ? S.hit : null) || [], step = Math.ceil(L.length / 4000); for (let i = 0; i < L.length; i += step) { const q = L[i];  const e = scaled && q.type === "dim" ? previewDim(q, doc.entities) : q; drawEntity(ctx, v, doc, { layer: doc.currentLayer, ...e }, { color: ink, dash: e.ltype ? [6, 4] : [] }); } } catch (err) { /* preview of incomplete geometry */ }
       }
-      renderOpts.sheet = false;
+      renderOpts.sheet = false; renderOpts.back = null;
       const ray = (o, d) => { const a = v.toS(o), R = (W + H) * 2 / v.scale, b = v.toS(add(o, mul(d, dot(sub(S.world, o), d) < 0 ? -R : R))); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); };
       if (pr?.base && S.mouse && (pr.kind === "point" || pr.kind === "dist")) {
         const a = v.toS(pr.base), b = v.toS(S.world);
         ctx.strokeStyle = "#5E6877"; ctx.lineWidth = 1; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.setLineDash([]);
       }
-      if (S.lines.length && pr) { ctx.strokeStyle = "#00E676"; ctx.lineWidth = 1; ctx.setLineDash([2, 5]); S.lines.forEach(([o, d]) => ray(o, d)); ctx.setLineDash([]); }
-      if (pr && s.otrack && s.osnap) { ctx.strokeStyle = "#FFB300"; ctx.lineWidth = 1; ctx.beginPath(); S.acq.forEach((q) => { const [x, y] = v.toS(q.p); ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y); ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 4); }); ctx.stroke(); }
+      if (S.lines.length && pr) { ctx.strokeStyle = T("#00E676"); ctx.lineWidth = 1; ctx.setLineDash([2, 5]); S.lines.forEach(([o, d]) => ray(o, d)); ctx.setLineDash([]); }
+      if (pr && s.otrack && s.osnap) { ctx.strokeStyle = T("#FFB300"); ctx.lineWidth = 1; ctx.beginPath(); S.acq.forEach((q) => { const [x, y] = v.toS(q.p); ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y); ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 4); }); ctx.stroke(); }
       if (S.win && S.mouse) {
         const [x0, y0] = v.toS(S.win), [x1, y1] = S.mouse, crossing = x1 < x0;
         ctx.fillStyle = crossing ? "rgba(48,209,88,0.12)" : "rgba(10,132,255,0.14)";
-        ctx.strokeStyle = crossing ? "#30D158" : "#0A84FF";
+        ctx.strokeStyle = crossing ? T("#30D158") : "#0A84FF";
         ctx.lineWidth = 1; ctx.setLineDash(crossing ? [6, 4] : []);
         ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); ctx.setLineDash([]);
       }
@@ -256,12 +257,12 @@ export const Canvas2D = () => {
       if (con) for (const id of new Set(con.a.map((r) => r[0]))) { const e = entById(doc.entities, id); if (e) drawEntity(ctx, v, doc, e, { color: "#FFB300", width: 2 }); }
       if (doc.space?.kind === "block") for (const q of doc.blocks[doc.space.name]?.dyn || []) { // the parameters of the open block
         const at = v.toS(q.p || q.p2), L = q.k === "vis" ? [] : q.k === "rotate" ? [q.c, q.p] : [q.p1, q.p2];
-        ctx.strokeStyle = ctx.fillStyle = "#00B8D9"; ctx.lineWidth = 1.2; ctx.setLineDash([6, 3]); ctx.beginPath(); L.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).apply(ctx, v.toS(p)));
+        ctx.strokeStyle = ctx.fillStyle = T("#00B8D9"); ctx.lineWidth = 1.2; ctx.setLineDash([6, 3]); ctx.beginPath(); L.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).apply(ctx, v.toS(p)));
         if (q.box) { const a = v.toS([q.box[0], q.box[3]]), b = v.toS([q.box[2], q.box[1]]); ctx.rect(a[0], a[1], b[0] - a[0], b[1] - a[1]); }
         ctx.stroke(); ctx.setLineDash([]); ctx.font = '11px "IBM Plex Sans", sans-serif'; ctx.fillText(q.name, at[0] + 8, at[1] - 8);
       }
       drawSizes(s, v, layout);
-      S.marks = s.mode === "2d" ? drawCons(ctx, v, doc, { W, H, paper: !!layout, sel: s.conSel, mouse: !pr && S.mouse, shown: (e) => !e.hid && layerShown(layerOf(doc, e.layer)) }) : [];
+      S.marks = s.mode === "2d" ? drawCons(ctx, v, doc, { W, H, paper: !!layout || A.light, sel: s.conSel, mouse: !pr && S.mouse, shown: (e) => !e.hid && layerShown(layerOf(doc, e.layer)) }) : [];
       const ve = s.valueEdit;
       if (ve && box.current) { const [x, y] = v.toS(ve.at), b = box.current; b.style.left = `${Math.max(4, Math.min(W - b.offsetWidth - 4, x - b.offsetWidth / 2))}px`; b.style.top = `${Math.max(4, Math.min(H - b.offsetHeight - 4, y - 14))}px`; }
       if (S.snap) drawSnapMarker(ctx, v, S.snap);
@@ -269,12 +270,12 @@ export const Canvas2D = () => {
       if (!layout) {
         const u = doc.ucs, at = u ? v.toS(u.o) : null, o = at && at[0] > 20 && at[0] < W - 60 && at[1] > 60 && at[1] < H - 10 ? at : [24, H - 24], a = u?.a || 0, tip = (t, r) => [o[0] + r * Math.cos(t), o[1] - r * Math.sin(t)];
         ctx.lineWidth = 2; ctx.font = '11px "IBM Plex Mono", monospace';
-        for (const [t, col, n] of [[a, "#FF453A", "X"], [a + Math.PI / 2, "#30D158", "Y"]]) { ctx.strokeStyle = ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(...o); ctx.lineTo(...tip(t, 46)); ctx.stroke(); const [x, y] = tip(t, 54); ctx.fillText(n, x - 3, y + 4); }
+        for (const [t, col, n] of [[a, "#FF453A", "X"], [a + Math.PI / 2, "#30D158", "Y"]]) { ctx.strokeStyle = ctx.fillStyle = T(col); ctx.beginPath(); ctx.moveTo(...o); ctx.lineTo(...tip(t, 46)); ctx.stroke(); const [x, y] = tip(t, 54); ctx.fillText(n, x - 3, y + 4); }
       }
       // crosshair
       if (S.mouse) {
         const [x, y] = v.toS(S.world), pickMode = !pr || pr.kind === "select" || pr.kind === "entity";
-        ctx.lineWidth = 1; ctx.strokeStyle = layout ? "rgba(60,72,92,0.8)" : "rgba(230,237,243,0.85)"; ctx.beginPath();
+        ctx.lineWidth = 1; ctx.strokeStyle = layout ? "rgba(60,72,92,0.8)" : A.cross; ctx.beginPath();
         ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); ctx.stroke();
         if (pickMode) { ctx.strokeStyle = ink; ctx.strokeRect(x - 5, y - 5, 10, 10); }
         const tag = (t, bx, by, col = "#C9D1D9") => { const w = ctx.measureText(t).width + 12; ctx.fillStyle = "rgba(30,34,43,0.95)"; ctx.fillRect(bx, by, w, 20); ctx.strokeStyle = "#3E485C"; ctx.strokeRect(bx, by, w, 20); ctx.fillStyle = col; ctx.fillText(t, bx + 6, by + 14); return w; };

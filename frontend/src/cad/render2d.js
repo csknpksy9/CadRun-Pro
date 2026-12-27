@@ -7,10 +7,12 @@ import { modelEnts, vpToPaper, vpToModel, vpOutline } from "./spaces";
 import { FONT, CAP, FONTS } from "./font";
 import { widthsOf } from "./paths";
 import { load, loaded, whenLoaded } from "./pictures";
+import { seen } from "./theme";
 
 // paper: the context is in paper millimetres (sheets and plots) instead of screen pixels.
+// back: a background other than the usual dark one, on which every colour has to stay readable.
 // sheet: a layout on screen, white paper drawn in pixels.
-export const renderOpts = { lw: false, paper: false, mono: false, sheet: false };
+export const renderOpts = { lw: false, paper: false, mono: false, sheet: false, back: null };
 
 const DASH = { Continuous: [], Dashed: [10, 6], Hidden: [5, 4], Center: [18, 4, 4, 4], Phantom: [18, 4, 4, 4, 4, 4], Dot: [2, 4], DashedSpaced: [10, 14], LongShort: [18, 4, 7, 4], DashDot: [10, 4, 2, 4], DashDotDot: [10, 4, 2, 4, 2, 4], DashDashDot: [10, 4, 10, 4, 2, 4] };
 // ISO 128-2 line types as multiples of the line width: dash 12d, long dash 24d, dot 0.5d, gap 3d
@@ -24,6 +26,7 @@ function dashOf(doc, name, lw, v, k) {
   return renderOpts.paper ? (ISO_DASH[name] || []).map((x) => x * lw * k) : (DASH[name] || []).map((x) => x * k);
 }
 export const DEFAULT_LW = 0.25;
+const readable = (c) => (renderOpts.back && !renderOpts.paper && !renderOpts.sheet ? seen(c, renderOpts.back) : c);
 const px = () => (renderOpts.paper ? 0.25 : 1); // one "screen pixel" of symbol size in context units
 
 // Printed line width in mm. Annotation on a wide layer uses the narrow line of that group (ISO 128: ratio 2:1).
@@ -71,7 +74,7 @@ function need(font) {
 // A paragraph with formatting inside it
 function rich(ctx, v, e, color) {
   if (e.h * v.scale < 2 && !renderOpts.paper) return;
-  const { runs, strokes } = richOf(e), k = v.scale, [x, y] = v.toS(e.p), tint = (c) => (!c || (renderOpts.paper && renderOpts.mono) ? color : (renderOpts.paper || renderOpts.sheet) && c === "#ffffff" ? "#000000" : c);
+  const { runs, strokes } = richOf(e), k = v.scale, [x, y] = v.toS(e.p), tint = (c) => (!c || (renderOpts.paper && renderOpts.mono) ? color : (renderOpts.paper || renderOpts.sheet) && c === "#ffffff" ? "#000000" : readable(c));
   ctx.save();
   ctx.translate(x, y); ctx.rotate(-(e.rot || 0));
   ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
@@ -208,6 +211,7 @@ export function drawEntity(ctx, v, doc, ent, opt = {}) {
   const layer = layerOf(doc, e.layer);
   let color = opt.color || entColor(doc, e);
   if ((renderOpts.paper && renderOpts.mono) || ((renderOpts.paper || renderOpts.sheet) && /^#f{3,6}$/i.test(color))) color = "#000000";
+  color = readable(color);
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
   const ltype = e.ltype && e.ltype !== "BYLAYER" ? e.ltype : layer.ltype, lw = widthOf(doc, e), lts = (e.lts || 1) * (doc.settings.ltscale || 1);
@@ -239,7 +243,7 @@ export function drawEntity(ctx, v, doc, ent, opt = {}) {
     case "image": image(ctx, v, e, opt); break;
     case "wipeout": {
       ctx.beginPath(); path(ctx, v, e.pts); ctx.closePath();
-      ctx.fillStyle = renderOpts.paper || renderOpts.sheet ? "#ffffff" : "#0B0D10"; ctx.fill();
+      ctx.fillStyle = renderOpts.paper || renderOpts.sheet ? "#ffffff" : renderOpts.back || "#0B0D10"; ctx.fill();
       if (e.frame !== false && !renderOpts.paper) { ctx.strokeStyle = "#3E485C"; ctx.stroke(); }
       break;
     }
@@ -328,7 +332,7 @@ export function drawGrips(ctx, v, e) {
 
 export function drawSnapMarker(ctx, v, s) {
   const [x, y] = v.toS(s.p), r = 7;
-  ctx.strokeStyle = "#FFB300";
+  ctx.strokeStyle = readable("#FFB300");
   ctx.lineWidth = 2;
   ctx.setLineDash([]);
   ctx.beginPath();

@@ -38,7 +38,8 @@ let state = {
   selectedBody: null,
   mode: "2d",
   ribbon: "giris", ribbonTabs: {}, area: "2d", areaTabs: {}, allTabs: false, // the work area, the tab open last in each, and whether areas are switched off
-  osnap: true, ortho: false, grid: true, polar: false, snap: false, otrack: true, dyn: true, polarInc: 15,
+  osnap: true, ortho: false, grid: true, arrows: true, back: "", ui: "dark", // back: colour behind the drawing, empty for the usual one (theme.js)
+  polar: false, snap: false, otrack: true, dyn: true, polarInc: 15,
   snaps: { end: true, mid: true, cen: true, quad: true, int: true, perp: true, tan: true, node: true, ins: true, ext: true, gcen: false, near: false, par: false },
   snapOnce: null, angleLock: null, removing: false,
   bodies: [], buildErrors: [], building: false, frames: {}, owners: {}, pick3d: [], before3d: null, hover3d: null, plane3d: null, ghost: null, edit3d: null, turning: false, showPlanes: true, paths: {}, axes: {}, refs3d: {}, table3d: null, instant: true, pull3d: null, cells: null, drag3d: null, section: null, analysis: null, live: null, built: null, explode: 0, mates: {}, freedom: null, inserting: null, profSet: { prof: { k: "SHS", s: "40x40x3" }, angle: 0, at: "c", corner: "miter", mirror: 0 }, profFor: null,

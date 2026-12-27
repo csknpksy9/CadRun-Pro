@@ -3,13 +3,15 @@ import { useStore, setState, runtime } from "@/cad/store";
 import { fmt } from "@/cad/geom";
 import { run, toUcs } from "@/cad/engine";
 import { log } from "@/cad/store";
+import { flipGrid } from "@/cad/theme";
+import { Icon } from "./Icon";
 
 const UNIT_LABEL = { 0: "birimsiz", 1: "inç", 2: "ft", 4: "mm", 5: "cm", 6: "m" };
-const Toggle = ({ k, label, fkey }) => {
+const Toggle = ({ k, label, fkey, flip }) => {
   const on = useStore((s) => s[k]);
   return (
     <button data-testid={`status-${k}-toggle`} onContextMenu={(e) => { e.preventDefault(); run("DSETTINGS"); }} data-active={on} title={`${label} (${fkey})`}
-      onClick={() => { setState({ [k]: !on }); log(`<${label} ${!on ? "açık" : "kapalı"}>`); }}
+      onClick={flip || (() => { setState({ [k]: !on }); log(`<${label} ${!on ? "açık" : "kapalı"}>`); })}
       className="cursor-pointer rounded border border-transparent px-2 py-0.5 font-mono text-[11px] transition-colors hover:bg-[#2A313E] data-[active=true]:border-[#00E5FF]/40 data-[active=true]:bg-[#00E5FF]/20 data-[active=true]:font-bold data-[active=true]:text-[#00E5FF]">
       {label}
     </button>
@@ -45,7 +47,7 @@ export const StatusBar = () => {
         </div>
       </div>
       <div className="flex items-center gap-0.5">
-        <Toggle k="grid" label="GRID" fkey="F7" />
+        <Toggle k="grid" label="GRID" fkey="F7" flip={flipGrid} />
         <Toggle k="snap" label="SNAP" fkey="F9" />
         <Toggle k="ortho" label="ORTHO" fkey="F8" />
         <Toggle k="polar" label="POLAR" fkey="F10" />
@@ -60,6 +62,7 @@ export const StatusBar = () => {
         <span data-testid="status-counts">{nEnt} nesne · {nBody} gövde</span>
         {nSel > 0 && <span className="text-[#5AB0FF]" data-testid="status-selection">{nSel} seçili</span>}
         <span className="text-[#C9D1D9]" data-testid="status-space">{space}</span>
+        <button data-testid="status-look" onClick={() => run("SCREENLOOK")} title="Ekran renkleri: arka plan, açık veya koyu menüler" aria-label="Ekran renkleri" className="hover:text-white"><Icon name="Palette" size={13} /></button>
         <button data-testid="status-units" onClick={() => run("UNITS")} className="hover:text-white">{unit}</button>
       </div>
     </div>
