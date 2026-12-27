@@ -19,7 +19,7 @@ from .machine import plane
 from .mill import Mill, num
 from . import multi  # noqa: F401  (adds its operations)
 from .path import arc_length, arc_points
-from .turn import Turn, profile
+from .turn import Turn, behind, profile
 
 
 class Job:
@@ -248,6 +248,7 @@ def compute(feats, setup, ops, tools, mach=None):
         except ValueError as e:
             return {"error": str(e), "ops": {}}
         by, out, top, last, cleared, after = {t["id"]: t for t in tools}, {}, job.top, {}, [], []
+        done, fine = [], next((by[o["tool"]] for o in ops if o["k"] == "tfinish" and not o.get("off") and o.get("tool") in by), None)
         drilled, turned = 0.0, set()  # what earlier turning operations have left
         for op in ops:
             if op.get("off"):
@@ -261,6 +262,10 @@ def compute(feats, setup, ops, tools, mach=None):
                     op = {**op, "pilot": drilled}
                 if op["k"] == "groove" and inside not in turned:
                     op = {**op, "raw": 1}
+                if op["k"] == "tfinish" and not any(o["k"] == "tback" and not o.get("off") for o in ops):
+                    op = {**op, "lone": 1}
+                if op["k"] == "tback":
+                    op = {**op, "done": done, "fine": fine}
             if op["k"] in ("rotary", "rline", "five"):
                 try:
                     op = around(op, job, mach)
@@ -274,6 +279,8 @@ def compute(feats, setup, ops, tools, mach=None):
                 after.append([{k: v for k, v in op.items() if k not in ("id", "name", "s", "note")}, tool, top, before])
             r = {k: v for k, v in r.items() if k != "cleared"}
             out[op["id"]] = r
+            if "error" not in r and op["k"] in ("tface", "trough", "tfinish", "groove", "tback") and not op.get("inside"):
+                done.append([{k: v for k, v in op.items() if k not in ("done", "fine")}, tool, r["moves"]])
             if "error" not in r and op["k"] == "tdrill" and tool:
                 drilled = max(drilled, float(tool.get("d") or 0))
             if "error" not in r and op["k"] in ("trough", "tfinish", "bore", "borefin"):
@@ -312,7 +319,7 @@ def recognise(feats, setup, mach=None):
         key, job = job_of(feats, setup)
         machine.check(job, mach)
         if job.kind == "turn":
-            return {**job.json(), "sides": holes.sides(job), "features": job.turned()["features"] + [{**f, **({"off": True} if math.hypot(f["x"], f["y"]) > 1e-3 else {})} for f in holes.features(job) if f["k"] == "hole"]}
+            return {**job.json(), "sides": holes.sides(job), "features": job.turned()["features"] + behind(job) + [{**f, **({"off": True} if math.hypot(f["x"], f["y"]) > 1e-3 else {})} for f in holes.features(job) if f["k"] == "hole"]}
         return {**job.json(), "sides": holes.sides(job) if not job.base else [], "features": holes.features(job)}
 
 

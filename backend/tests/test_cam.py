@@ -228,6 +228,39 @@ def test_every_diameter_at_the_middle_of_its_own_tolerance():
         assert all(re.search(rf"(?<!\d){d}(?!\d)", t) for d in (r"30\.00(?:85|9)", r"39\.992", r"40\.006", r"33\.9")), t
 
 
+def stepped():
+    P = [(0, 0), (14, 0), (15, 1), (15, 40), (19, 40), (20, 41), (20, 140), (17.5, 140), (17.5, 200), (15, 200), (15, 239), (14, 240), (0, 240)]
+    return [sketch("s1", {"std": "XZ"}, [{"id": f"q{i}", "t": "line", "p1": P[i], "p2": P[(i + 1) % len(P)]} for i in range(len(P))]), F("r", "revolve", sketch="s1", axis={"axis": "Z"}, op="new")]
+
+
+@pytest.mark.parametrize("w", [3, 5])
+def test_a_shoulder_towards_the_chuck_comes_out_square(w):
+    setup, cutters = {**LATHE, "stock": {"side": 3, "top": 2, "low": 10}}, [{**t, "w": w} if t["id"] == "gr" else t for t in CUTTERS]
+    found = [q for q in J.recognise(stepped(), setup)["features"] if q["k"] == "behind"]
+    assert len(found) == 1 and found[0]["z"] == pytest.approx(-200, abs=0.05) and found[0]["d"] == pytest.approx(30, abs=0.05)
+    back = {"id": "b", "k": "tback", "tool": "gr", "allow": 0.3, "f": 0.08, "vc": 120}
+    job, tools = J.job_of(stepped(), setup)[1], {t["id"]: t for t in cutters}
+    part = job.turned()["g"]
+
+    def standing(ops):
+        r, raw = J.compute(stepped(), setup, ops, cutters)["ops"], shapely.box(-250, 0, 2, 23)
+        for o in ops:
+            assert "error" not in r[o["id"]], r[o["id"]]
+            shape = Turn(job, o, tools[o["tool"]]).body()
+            for rapid, a, b in lathe_points(r[o["id"]]["moves"]):
+                sweep = shapely.convex_hull(shapely.multipoints(np.vstack([shape + a, shape + b])))
+                assert sweep.buffer(-0.21).intersection(part).area < 2e-2, f"{o['k']} cuts into the part"  # the corners of the insert are round
+                assert not rapid or sweep.intersection(raw).area < 0.05, f"{o['k']}: rapid move through material from {a} to {b}"
+                raw = raw.difference(sweep)
+        return raw.intersection(shapely.box(-239, 0, 5, 50)).difference(part.buffer(0.02)), r
+
+    left, r = standing(TURNING[:3])
+    left = max(getattr(left, "geoms", [left]), key=lambda q: q.area)
+    assert left.bounds == pytest.approx((-203.2, 15, -200, 19), abs=0.1) and "konik" in r["3"]["notes"][0]  # the cone, and it is said
+    left, r = standing([*TURNING[:2], back, TURNING[2]])
+    assert left.area < 0.1 and not r["3"]["notes"]
+
+
 def test_groove_and_boring_know_what_was_done_before():
     groove = TURNING[3]
     far = J.compute(shaft(), LATHE, [{**groove, "z0": -43, "z1": -40}], CUTTERS)["ops"]["4"]

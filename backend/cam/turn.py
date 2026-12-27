@@ -14,7 +14,7 @@ from kernel import find_face, solid
 
 from .geom import EMPTY, LineString, Point, edge_points, fit, grow, lines, polys, union
 from .holes import refs, rounds
-from .path import Path
+from .path import Path, arc_points
 
 FAR = 400.0
 
@@ -102,6 +102,11 @@ def features(job, g):
         r = min(lower(g, t) for t in np.linspace(z + 0.05, job.part_top - 0.05, 200))
         out.append({"k": "inside", "d": round(2 * r, 4), "big": round(2 * max(lower(g, t) for t in np.linspace(z + 0.05, job.part_top - 0.05, 200)), 4), "z": round(z, 4), "l": round(job.part_top - z, 4), "through": thru, **({} if any(q["hollow"] for q in S) or not rounds(job) else {"milled": True}), "rounds": [names[q["k"]] for q in S if q["hollow"] and names[q["k"]]]})
     return out
+
+
+def behind(job):
+    """Shoulders that look towards the chuck and that even a slim insert can not cut square"""
+    return [{"k": "behind", "z": round(q.bounds[2], 4), "d": round(2 * q.bounds[1], 2), "h": round(q.bounds[3] - q.bounds[1], 3), "l": round(q.bounds[2] - job.part_bottom, 3)} for q in Turn(job, {"k": "tfinish", "f": 0.1}, {"rc": 0.4, "ang": 35, "lead": 3}).out_of_reach() if q.bounds[3] - q.bounds[1] > 0.3]
 
 
 def lower(g, z):
@@ -223,7 +228,7 @@ class Turn:
         g = union(L).buffer(1e-5, join_style="mitre").buffer(-1e-5, join_style="mitre")
         hit = LineString([(z + 2e-3, -FAR * 2), (z + 2e-3, FAR)]).intersection(g)
         g = union([g, shapely.box(z - 50, b, z + 1e-3, hit.bounds[3])]) if not hit.is_empty else g
-        if s > 0 and self.op["k"] in ("trough", "tfinish") and not self.op.get("into"):
+        if s > 0 and self.op["k"] in ("trough", "tfinish", "tback") and not self.op.get("into"):
             for z0, z1, _r, top in grooves(self.g):  # left to a grooving tool
                 g = union([g, shapely.box(z0 - 0.3, 0, z1 + 0.3, top)])
         return g
@@ -459,6 +464,8 @@ class Turn:
         self.shaped = len(self.path.moves)
         self.away()
         self.leave()
+        if self.op.get("lone") and (h := max((c.bounds[3] - c.bounds[1] for c in self.out_of_reach()), default=0)) > 0.3:
+            self.path.note(f"Aynaya bakan omuzda kater duvara giremiyor; {h:.3g} mm yüksekliğinde konik malzeme kalır. İşlem Planı'nı yeniden çalıştırın veya Omuz Arkası Tornalama ekleyin")
 
     def away(self):
         """Off the surface. Outside, the roughing insert has left a slope on the wall towards the chuck: out through it at feed."""
@@ -466,6 +473,121 @@ class Turn:
         self.feed(at[2] + 0.3, self.off(at))
         if self.s > 0 and self.zend() > self.job.bottom + 0.05:
             self.feed(at[2] + 0.3, max(self.path.at[0], self.R + 0.5))
+
+    def out_of_reach(self):
+        """What this insert leaves standing in front of the walls that look towards the chuck: its own body is in the way there."""
+        g, sh = self.part, self.insert()
+        z0, z1, top = g.bounds[0], self.job.part_top + 1, self.R + 2
+        free, box = shapely.box(z0 + 10, 0, z1 + 60, top).difference(self.grown(sh)), shapely.box(self.job.part_bottom, 0, z1, top)
+        L = [free]
+        for q in polys(free):
+            for ring_ in (q.exterior, *q.interiors):
+                C = np.array(ring_.coords)
+                H = np.concatenate([C[:-1, None, :] + sh[None], C[1:, None, :] + sh[None]], 1)
+                L += [*shapely.convex_hull(shapely.multipoints(H))]
+        return [q for q in polys(box.difference(union(L)).difference(grow(g, 0.01))) if q.area > 0.05 and q.bounds[3] - q.bounds[1] > 0.1]
+
+    def body(self):
+        """The cutting end around the programmed place, to see what it has taken away."""
+        if self.op["k"] in ("groove", "tback", "partoff"):
+            return np.array([(0, 0), (self.wide(), 0), (self.wide(), FAR), (0, FAR)])
+        return self.insert() + self.rn
+
+    def standing(self):
+        """The bar as the operations before this one have left it."""
+        raw = self.stock()
+        for op, tool, moves in self.op.get("done") or []:
+            sh, at, L = Turn(self.job, op, tool).body(), None, []
+            for m in moves:
+                if m[0] == "comp":
+                    continue
+                for x, _, z in arc_points(m, at, True) if at and m[0] in (2, 3) else [m[1:4]]:
+                    if at and max(x, at[0]) > -1:
+                        L.append(np.vstack([sh + (at[2], at[0]), sh + (z, x)]))
+                    at = (x, 0.0, z)
+            raw = raw.difference(union(list(shapely.convex_hull([shapely.multipoints(p) for p in L]))))
+        return raw
+
+    def back(self):
+        """The shoulders that look towards the chuck. A turning insert that cuts towards the chuck leans over them and leaves a cone; a
+        square grooving insert goes straight in beside them, then finishes the wall and as much of the floor as the other can not reach."""
+        w, rn = self.wide(), max(1e-3, min(self.rn, self.wide() / 2 - 1e-3))
+        fine = self.op.get("fine") or {"rc": 0.4, "ang": 35, "lead": 3}
+        cones = Turn(self.job, {"k": "tfinish", "f": 0.1, "sizes": self.op.get("sizes")}, fine).out_of_reach()
+        if not cones:
+            raise ValueError("Aynaya bakan, katerin giremediği dik bir omuz yok; bu işleme gerek yok")
+        u = np.linspace(math.pi, 2 * math.pi, 24)
+        c = np.c_[np.cos(u), np.sin(u)] * rn
+        shape = np.vstack([c + (rn, rn), c + (w - rn, rn), [(0, FAR), (w, FAR)]])  # around its left corner
+        bad, rough, ze = self.grown(shape), self.grown(shape, self.allow), self.zend()
+        raw = self.standing()
+        solid_ = np.array([(0, 0), (w, 0), (w, FAR), (0, FAR)])
+        high = lambda z: max((p.bounds[3] for p in lines(LineString([(z, -1), (z, FAR)]).intersection(raw))), default=0.0)  # noqa: E731
+        over = lambda z: raw.intersection(shapely.box(z - 0.1, 0, z + w + 0.1, FAR)).bounds[3] + 0.5  # noqa: E731
+
+        def cut(a, b):
+            nonlocal raw
+            raw = raw.difference(shapely.convex_hull(shapely.multipoints(np.vstack([solid_ + a, solid_ + b]))))
+
+        def above(z):
+            self.rapid(z=z)
+            r = min(self.out, over(z))
+            self.rapid(r=r)
+            return r
+
+        self.start()
+        self.rapid(r=self.out)
+        did, short, skin = 0, False, grow(self.part, self.allow + 0.1)
+        lumps = [q for q in polys(raw.intersection(shapely.box(ze, 0, self.job.part_top, FAR)).difference(skin)) if q.area > 0.1]
+        for cone in sorted(cones, key=lambda q: -q.bounds[2]):
+            wall = cone.bounds[2]
+            if wall - w < ze - 1e-6:
+                short = True
+                continue
+            # straight in, from the wall towards the chuck, wherever more than the allowance is left
+            here = [q for q in lumps if q.distance(cone) < self.allow + 0.2]
+            lo = max(ze, min((q.bounds[0] for q in here), default=wall))
+            stop = max([q.bounds[2] for q in cones if q.bounds[2] < wall - 0.1], default=-FAR)
+            hi, floor = wall - w - self.allow, None
+            z, peck = hi, fnum(self.op, "q")
+            while here and z > max(lo, stop) - 0.8 * w:
+                z = max(z, ze)
+                r, h = self.reach(rough, z), over(z)
+                if h - 0.5 > r + 0.05 and raw.intersection(shapely.box(z, r, z + w, FAR)).area > 0.05:
+                    h = above(z)
+                    while peck > 0 and h - peck > r + 0.05:
+                        h -= peck
+                        self.feed(z, h)
+                        self.rapid(r=h + 0.3)
+                    self.feed(z, r)
+                    cut((z, r), (z, self.out))
+                    self.rapid(r=self.out)
+                    did += 1
+                if z <= ze:
+                    break
+                z -= 0.8 * w
+            # down the wall and along the floor to where the turning insert can go on
+            end = max(ze, min(cone.bounds[0] - 0.5 - rn, wall - w - 0.2))
+            while end > max(ze, wall - w - 20) and self.reach(bad, end + 0.3) > cone.bounds[1] + 0.02:  # past a rounding or chamfer at the foot
+                end = max(ze, end - 0.1)
+            q = [p for p in lines(shapely.line_merge(shapely.boundary(bad).intersection(shapely.box(end, -1, wall - w + 1.0, cone.bounds[3] + 0.3)))) if p.length > 0.05]
+            if not q:
+                continue
+            P = np.array(min(q, key=lambda p: (round(p.distance(Point(wall - w, cone.bounds[1])), 1), -p.length)).coords)
+            P = P[::-1] if P[0][1] < P[-1][1] - 1e-6 else P
+            above(P[0][0])
+            self.feed(*P[0])
+            self.follow(P)
+            for a, b in zip(P, P[1:]):
+                cut(a, b)
+            self.feed(P[-1][0], P[-1][1] + 0.5)
+            self.rapid(r=self.out)
+            did += 1
+        if short:
+            self.path.note(f"Bir omzun arkası {w:g} mm katerden dar; orası işlenmedi, daha dar bir kanal kateri seçin")
+        if not did:
+            raise ValueError(f"Omuzun arkasındaki yer {w:g} mm katerden dar; daha dar bir kanal kateri seçin")
+        self.leave()
 
     def off(self, at):
         """A little away from the surface, but in a hole not across its middle."""
@@ -645,13 +767,13 @@ class Turn:
             self.path.note(f"Bara Ø{fnum(self.tool, 'd'):g}, ön delik Ø{2 * self.pilot:g}: bara deliğe girmiyor veya sıkışıyor")
         if self.s < 0 and fnum(self.tool, "out") > 0 and P and self.job.part_top - min(m[3] for m in P) > fnum(self.tool, "out"):
             self.path.note(f"Bara {fnum(self.tool, 'out'):g} mm çıkıyor, delik {self.job.part_top - min(m[3] for m in P):.4g} mm derin: tutucu alına değer")
-        deep = {"groove": lambda: abs(fnum(self.op, "z0")) and max(m[1] * self.s for m in self.path.moves if m[0] != "comp") - min(m[1] * self.s for m in P) - 0.5, "partoff": lambda: self.R, "fgroove": lambda: fnum(self.op, "depth", 3)}.get(k)
+        deep = {"tback": lambda: self.R - min(m[1] for m in P), "groove": lambda: abs(fnum(self.op, "z0")) and max(m[1] * self.s for m in self.path.moves if m[0] != "comp") - min(m[1] * self.s for m in P) - 0.5, "partoff": lambda: self.R, "fgroove": lambda: fnum(self.op, "depth", 3)}.get(k)
         if deep and fnum(self.tool, "dep") > 0 and deep() > fnum(self.tool, "dep") + 2.01:
             self.path.note(f"Takımın kanal derinliği {fnum(self.tool, 'dep'):g} mm; bu iş daha derin. Daha uzun bıçaklı takım seçin")
         if k in ("trough", "bore") and fnum(self.tool, "le") > 0 and fnum(self.op, "ap", 2) > 0.7 * fnum(self.tool, "le"):
             self.path.note("Paso, uç kenarının üçte ikisinden büyük; uç kırılabilir")
 
-    KINDS = {"tface": face, "trough": rough, "tfinish": finish, "bore": rough, "borefin": finish, "groove": groove, "fgroove": face_groove, "partoff": part_off, "thread": thread, "tdrill": drill}
+    KINDS = {"tface": face, "trough": rough, "tfinish": finish, "bore": rough, "borefin": finish, "groove": groove, "tback": back, "fgroove": face_groove, "partoff": part_off, "thread": thread, "tdrill": drill}
 
     def run(self):
         if self.op["k"] in ("trough", "tfinish", "bore", "borefin") and not self.job.turned()["round"]:

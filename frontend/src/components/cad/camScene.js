@@ -1,7 +1,7 @@
 // What CAM shows in the 3D view: the axes of the setup, the raw stock, the tool paths, and the simulation of the cutting.
 import * as THREE from "three";
 import { getState, log, runtime, setState } from "@/cad/store";
-import { MillStock, TurnStock, arcPoints, between, dents, insertOf, pieces, profileOf } from "@/cad/camsim";
+import { MillStock, TurnStock, arcPoints, between, dents, sharp, insertOf, pieces, profileOf } from "@/cad/camsim";
 import { OPS, camOf, machining, opName, ready } from "@/cad/cam";
 import { cutting, holding } from "@/cad/camtools";
 import { setupNow } from "@/cad/commandsCam";
@@ -151,16 +151,42 @@ export function camScene(scene) {
     if (me.turn) {
       if (!S.dirty) return;
       S.dirty = false;
-      const dent = S.dents, N = 350, M = dent ? dent.m : 40, sw = Math.PI * (dent ? 2 : 1.5), P = [], C = [], I = [], z = (k) => S.z0 + ((S.z1 - S.z0) * k) / N, at = (A, k) => A[Math.round((k * S.n) / N)], any = (k) => k >= 0 && k <= N && at(S.out, k) > at(S.in, k), ro = (k) => (any(k) ? at(S.out, k) : any(k - 1) ? at(S.in, k - 1) : any(k + 1) ? at(S.in, k + 1) : 0), c = [RAW.r, RAW.g, RAW.b], c2 = [0.55, 0.6, 0.68], cutTone = [0.45, 0.72, 0.85], pt = (r, a, h, q) => { P.push(r * Math.cos(a), r * Math.sin(a), h); C.push(...q); return P.length / 3 - 1; };
-      for (const [rad, q] of [[ro, c], [(k) => Math.min(at(S.in, k), S.R), c2]]) {
-        const base = P.length / 3;
-        for (let k = 0; k <= N; k++) for (let j = 0; j <= M; j++) { const r = rad(k), d = dent && q === c ? dent.D[k * (M + 1) + j] : Infinity; pt(Math.min(r, d), (sw * j) / M, z(k), d < r ? cutTone : q); }
-        for (let k = 0; k < N; k++) if (any(k) || any(k + 1)) for (let j = 0; j < M; j++) { const a = base + k * (M + 1) + j; I.push(a, a + 1, a + M + 1, a + 1, a + M + 2, a + M + 1); }
+      const dent = S.dents, sw = Math.PI * (dent ? 2 : 1.5), M = dent ? 90 : 60, P = [], V = [], C = [], c = [RAW.r, RAW.g, RAW.b], c2 = [0.55, 0.6, 0.68], cutTone = [0.45, 0.72, 0.85], lid = [0.82, 0.55, 0.3], E = [], live = (k) => k >= 0 && k <= S.n && S.out[k] > S.in[k] + 1e-6;
+      const put = (p, v, q) => { P.push(...p); V.push(...v); C.push(...q); }, quad = (a, b, d, e, va, vb, vd, ve, q) => { put(a, va, q); put(b, vb, q); put(d, vd, q); put(b, vb, q); put(e, ve, q); put(d, vd, q); };
+      // a straight piece of the outline turned around the axis; every piece has its own shading, so that corners stay corners
+      const turnOf = ([za, ra], [zb, rb], q, s) => { const l = Math.hypot(zb - za, rb - ra) || 1, nr = (s * (zb - za)) / l, nz = (-s * (rb - ra)) / l; for (let j = 0; j < M; j++) { const u = (sw * j) / M, w = (sw * (j + 1)) / M, pt = (r, x, z) => [r * Math.cos(x), r * Math.sin(x), z], n0 = pt(nr, u, nz), n1 = pt(nr, w, nz); quad(pt(ra, u, za), pt(ra, w, za), pt(rb, u, zb), pt(rb, w, zb), n0, n1, n0, n1, q); } };
+      const edge = ([z, r]) => { for (let j = 0; j < M; j++) for (const x of [j, j + 1]) E.push(r * Math.cos((sw * x) / M), r * Math.sin((sw * x) / M), z); }; // a dark line at every corner, as on the model
+      const rows = dent ? me.leg.rows ||= Array.from({ length: S.n }, (_, k) => { for (let j = 0; j <= dent.m; j++) if (dent.D[k * (dent.m + 1) + j] < 1e9 || dent.D[(k + 1) * (dent.m + 1) + j] < 1e9) return true; return false; }) : null; // where something was milled
+      for (let k = 0; k <= S.n;) { // stretches with material; milled ones are drawn on their own
+        if (!live(k)) { k++; continue; }
+        let e = k; const milled = rows?.[k];
+        while (e < S.n && live(e + 1) && !!rows?.[e] === !!milled) e++;
+        if (e === k) { k++; continue; }
+        if (!milled) { const O = sharp(S.out.subarray(k, e + 1), S.z0 + k * S.dz, S.dz); for (let i = 1; i < O.length; i++) turnOf(O[i - 1], O[i], c, 1); O.forEach((q, i) => { const [a, b] = [O[i - 1], O[i + 1]], w = (x, y) => Math.atan2(y[1] - x[1], y[0] - x[0]); if (a && b && Math.abs(w(q, b) - w(a, q)) > 0.35) edge(q); }); }
+        else for (let i = k; i < e; i++) {
+          const m1 = dent.m + 1, W = (2 * Math.PI) / dent.m, z = S.z0 + i * S.dz, R = (a, j) => Math.min(S.out[i + a], dent.D[(i + a) * m1 + j]), dug = (j) => dent.D[i * m1 + j] < 1e9 || dent.D[(i + 1) * m1 + j] < 1e9;
+          for (let j = 0; j < dent.m;) {
+            const deep = dug(j) || dug(j + 1); let g = j + 1;
+            if (!deep) while (g < dent.m && g - j < 4 && !dug(g + 1)) g++;
+            const pt = (a, x) => { const r = R(a, x); return [r * Math.cos(x * W), r * Math.sin(x * W), z + a * S.dz]; }, A = pt(0, j), B = pt(0, g), D = pt(1, j), E = pt(1, g);
+            if (!deep) { const n = (x) => [Math.cos(x * W), Math.sin(x * W), 0]; quad(A, B, D, E, n(j), n(g), n(j), n(g), c); } else {
+              const u = B.map((v, x) => v - A[x] + E[x] - D[x]), w = D.map((v, x) => v - A[x] + E[x] - B[x]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1, v = n.map((x) => x / l);
+              quad(A, B, D, E, v, v, v, v, cutTone);
+            }
+            j = g;
+          }
+        }
+        const I = sharp(S.in.subarray(k, e + 1).map((r) => Math.min(r, S.R)), S.z0 + k * S.dz, S.dz); for (let i = 1; i < I.length; i++) if (I[i][1] > 1e-6 || I[i - 1][1] > 1e-6) turnOf(I[i - 1], I[i], c2, -1);
+        for (const [i, s] of [[k, -1], [e, 1]]) if (!live(i + s) || i + s < 0 || i + s > S.n) { turnOf([S.z0 + i * S.dz, S.in[i]], [S.z0 + i * S.dz, S.out[i]], c, -s); edge([S.z0 + i * S.dz, S.out[i]]); } // the ends
+        if (!dent) { const O = sharp(S.out.subarray(k, e + 1), S.z0 + k * S.dz, S.dz), at = (L, z) => { let i = 1; while (i < L.length - 1 && L[i][0] < z) i++; const [a, b] = [L[i - 1], L[i]], l = b[0] - a[0]; return l < 1e-9 ? b[1] : a[1] + ((b[1] - a[1]) * Math.min(1, Math.max(0, (z - a[0]) / l))); }; // the two faces of the open quarter
+          const Z = [...new Set([...O, ...I].map((q) => q[0]))].sort((p, q) => p - q);
+          for (const a of [0, sw]) for (let i = 1; i < Z.length; i++) { const x = Z[i - 1] + 1e-6, y = Z[i] - 1e-6, pt = (r, z) => [r * Math.cos(a), r * Math.sin(a), z], n = a ? [Math.sin(a), -Math.cos(a), 0].map((v) => -v) : [0, -1, 0]; quad(pt(at(I, x), Z[i - 1]), pt(at(O, x), Z[i - 1]), pt(at(I, y), Z[i]), pt(at(O, y), Z[i]), n, n, n, n, lid); } }
+        k = e;
+        if (!live(k + 1)) k++;
       }
-      const lid = [0.82, 0.55, 0.3];
-      if (!dent) for (const a of [0, sw]) for (let k = 0; k < N; k++) { const o0 = at(S.out, k), i0 = Math.min(at(S.in, k), o0), o1 = at(S.out, k + 1), i1 = Math.min(at(S.in, k + 1), o1); if (o0 > i0 || o1 > i1) { const v = [pt(i0, a, z(k), lid), pt(o0, a, z(k), lid), pt(i1, a, z(k + 1), lid), pt(o1, a, z(k + 1), lid)]; I.push(v[0], v[1], v[2], v[1], v[3], v[2]); } }
-      for (const k of [0, N]) if (at(S.out, k) > at(S.in, k)) for (let j = 0; j < M; j++) { const a0 = (sw * j) / M, a1 = (sw * (j + 1)) / M, v = [pt(at(S.in, k), a0, z(k), c), pt(at(S.out, k), a0, z(k), c), pt(at(S.in, k), a1, z(k), c), pt(at(S.out, k), a1, z(k), c)]; I.push(v[0], v[1], v[2], v[1], v[3], v[2]); }
-      const q = new THREE.BufferGeometry(); q.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); q.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); q.setIndex(I); q.computeVertexNormals();
+      const q = new THREE.BufferGeometry(); q.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); q.setAttribute("normal", new THREE.Float32BufferAttribute(V, 3)); q.setAttribute("color", new THREE.Float32BufferAttribute(C, 3));
+      if (!me.lines || me.lines.parent !== me.mesh) { me.lines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: "#1B2230" })); me.lines.frustumCulled = false; me.mesh.add(me.lines); Object.assign(me.mesh.material, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); }
+      me.lines.geometry.dispose(); me.lines.geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(E, 3));
       me.mesh.geometry.dispose(); me.mesh.geometry = q;
       return;
     }

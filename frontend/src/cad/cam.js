@@ -79,6 +79,7 @@ export const OPS = {
   tface: { l: "Alın tornalama", icon: "PanelRight", turn: 1, tools: ["tod"], p: [T.ap, { ...T.allow, l: "Talaş payı" }, T.bot] },
   trough: { l: "Kaba tornalama", icon: "Layers", turn: 1, tools: ["tod"], p: [{ k: "dirn", l: "Paso yönü", t: "sel", d: "z", o: [["z", "Eksen boyunca"], ["x", "Eksene doğru (alın yönü)"]] }, T.ap, { ...T.allow, l: "Talaş payı" }, { k: "into", l: "Kanalların içine gir", t: "bool" }, T.bot] },
   tfinish: { l: "Finiş tornalama", icon: "Spline", turn: 1, tools: ["tod"], p: [{ ...T.allow, l: "Talaş payı" }, { k: "ra", l: "İstenen Ra (µm)", d: 1.6 }, { k: "into", l: "Kanalların içine gir", t: "bool" }, { k: "face", l: "Alnı da işle", t: "bool" }, T.spring, T.bot] },
+  tback: { l: "Omuz arkası tornalama", icon: "PanelLeft", turn: 1, tools: ["groove"], p: [{ ...T.allow, l: "Tabanda talaş payı" }, { k: "q", l: "Gaga boyu", d: 0 }, T.bot] },
   tdrill: { l: "Puntadan delme", icon: "CircleDot", turn: 1, tools: ["drill", "spot"], p: [{ k: "cycle", l: "Çevrim", t: "sel", d: "peck", o: [["peck", "Gagalama"], ["drill", "Delme"]] }, { k: "q", l: "Gaga boyu", none: "yarıçap" }, { k: "through", l: "Boydan boya", t: "bool" }, T.bot] },
   bore: { l: "Kaba delik tornalama", icon: "Layers2", turn: 1, tools: ["tid"], p: [T.pilot, T.ap, { ...T.allow, l: "Talaş payı" }, T.bot] },
   borefin: { l: "Finiş delik tornalama", icon: "Circle", turn: 1, tools: ["tid"], p: [T.pilot, { ...T.allow, l: "Talaş payı" }, T.spring, T.bot] },
@@ -98,11 +99,11 @@ export function autoValues(op, tool, cam) {
   const turnsAt = (vc, D = d, top = M.smax) => Math.max(1, Math.round(Math.min(top, (1000 * vc) / (Math.PI * D))));
   const S = () => +op.s || out.s, feed = (v) => R2(Math.min(M.fmax, Math.max(v, 1)), v < 10 ? 2 : 0);
   if (turned && op.k !== "tdrill") {
-    const slow = { groove: 0.6, fgroove: 0.5, partoff: 0.55, thread: 0.5, bore: 0.8, borefin: 0.9, tfinish: 1.15 }[op.k] || 1, rn = own(tool.rc) || 0.4, slim = tool.ins && ["V", "D"].includes(tool.ins) ? 0.75 : 1;
+    const slow = { groove: 0.6, tback: 0.6, fgroove: 0.5, partoff: 0.55, thread: 0.5, bore: 0.8, borefin: 0.9, tfinish: 1.15 }[op.k] || 1, rn = own(tool.rc) || 0.4, slim = tool.ins && ["V", "D"].includes(tool.ins) ? 0.75 : 1;
     out.vc = Math.round(own(tool.vc) || C.turn * slow * make); out.smax = M.tmax;
     // roughing takes about half the nose radius per turn; finishing leaves Ra 1,6: f = sqrt(0.032 rn Ra), a round insert more
     const ra = +op.ra || 1.6, fine = Math.min(0.35, Math.sqrt(0.0312 * Math.min(rn, 2) * ra) * 0.9);
-    const table = { trough: Math.min(0.45, 0.45 * rn) * slim, bore: Math.min(0.3, 0.35 * rn), tfinish: fine, borefin: fine * 0.9, groove: Math.min(0.15, 0.03 * (+tool.w || 3)), fgroove: Math.min(0.1, 0.02 * (+tool.w || 3)), partoff: Math.min(0.12, 0.025 * (+tool.w || 3)), tface: Math.min(0.3, 0.35 * rn) }[op.k] || 0.1;
+    const table = { trough: Math.min(0.45, 0.45 * rn) * slim, bore: Math.min(0.3, 0.35 * rn), tfinish: fine, borefin: fine * 0.9, groove: Math.min(0.15, 0.03 * (+tool.w || 3)), tback: Math.min(0.12, 0.03 * (+tool.w || 3)), fgroove: Math.min(0.1, 0.02 * (+tool.w || 3)), partoff: Math.min(0.12, 0.025 * (+tool.w || 3)), tface: Math.min(0.3, 0.35 * rn) }[op.k] || 0.1;
     out.f = R2(own(tool.fn) || table, 3);
     if (op.k === "thread") out.s = turnsAt(out.vc, +op.d || 20, Math.min(M.tmax, 1500));
     const edge = +tool.le > 0 && tool.ins !== "R" ? 0.33 * tool.le * slim : tool.ins === "R" ? 0.5 * rn : 3;
@@ -325,6 +326,13 @@ function turning(rows, crib, add, notes, o, setup) {
       if (bar) { add("bore", bar, { pilot: d, bot: z, allow: 0.3 }); add("borefin", bar, { pilot: d, bot: z, ...(o.bore || {}) }); }
     }
   }
+  // shoulders that look towards the chuck: the turning inserts lean over them and would leave a cone
+  const back = of("behind"), room = Math.min(...back.map((q) => q.l)), deep = of("outside")[0] && back.length ? (+setup.stock?.d || of("outside")[0].d + 2 * (setup.stock?.side ?? 2)) / 2 - Math.min(...back.map((q) => q.d)) / 2 : 0;
+  if (back.length) {
+    const L = crib.all.filter((q) => q.k === "groove" && q.w <= room + 1e-6), t = [...L.filter((q) => (q.dep || 0) >= deep)].sort((a, b) => Math.abs(a.w - 3) - Math.abs(b.w - 3))[0] || L.sort((a, b) => (b.dep || 0) - (a.dep || 0))[0] || { k: "groove", w: Math.max(0.5, Math.floor(room * 2) / 2), rc: 0.2, dep: Math.ceil(deep) + 1, mat: "carb" };
+    add("tback", crib.put(t), { allow: 0.3, name: "Omuz arkası (aynaya bakan)", ...(o.turned?.sizes ? { sizes: o.turned.sizes } : {}) });
+    if ((t.dep || 0) < deep) notes.push(`Omuz arkası için kanal kateri ${mm(t.dep || 0)} mm derine iner, ${mm(R2(deep, 1))} mm gerekiyor; daha uzun bir kater tanımlayın`);
+  }
   if (of("outside")[0]) add("tfinish", fine, { ...(o.turned || {}) });
   for (const g of of("groove")) {
     const t = crib.all.filter((q) => q.k === "groove" && q.w <= g.w + 1e-6).sort((a, b) => b.w - a.w)[0];
@@ -350,11 +358,12 @@ function turning(rows, crib, add, notes, o, setup) {
   }
 }
 // ---------- what is said about it ----------
-export const FEATURE_NAMES = { top: "Üst yüz", hole: "Delik", pocket: "Cep", step: "Kademe", outline: "Dış kontur", surface: "Eğri yüzey", front: "Alın", outside: "Dış çap", groove: "Kanal", inside: "Delik (eksende)" };
+export const FEATURE_NAMES = { top: "Üst yüz", hole: "Delik", pocket: "Cep", step: "Kademe", outline: "Dış kontur", surface: "Eğri yüzey", front: "Alın", outside: "Dış çap", groove: "Kanal", behind: "Aynaya bakan omuz", inside: "Delik (eksende)" };
 export function featureText(r) {
   const n = FEATURE_NAMES[r.k] || r.k;
   if (r.k === "hole") return `${n} Ø${mm(r.d)}, ${r.through ? "boydan boya" : `derinlik ${mm(r.depth)}`}${r.bore ? `, havşa Ø${mm(r.bore.d)}` : r.sink ? `, konik havşa Ø${mm(r.sink.d)}` : ""}`;
   if (r.k === "pocket" || r.k === "step") return `${n}, derinlik ${mm(r.h)}${r.corner ? `, köşe R${mm(r.corner)}` : ""}`;
+  if (r.k === "behind") return `${n} Z${mm(r.z)}, yükseklik ${mm(r.h)}`;
   if (r.k === "groove") return `${n} Ø${mm(r.d)}, genişlik ${mm(r.w)}`;
   if (r.k === "outside") return `${n} Ø${mm(r.d)}, boy ${mm(r.l)}`;
   if (r.k === "inside") return `${n} Ø${mm(r.d)}${r.through ? ", boydan boya" : `, derinlik ${mm(r.l)}`}`;
