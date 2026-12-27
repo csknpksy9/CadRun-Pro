@@ -62,6 +62,8 @@ export class MillStock {
   clean() { this.dirty = [this.nx, this.ny, -1, -1]; }
   // Whether there is material at a place of this setup
   solid(q) { const u = (q[0] - this.x0) / this.c, v = (q[1] - this.y0) / this.c, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= this.nx - 1 || j >= this.ny - 1 || q[2] < this.z0 - 1e-6) return false; const k = i * this.ny + j, a = u - i, b = v - j, G = this.H; return q[2] < (1 - a) * ((1 - b) * G[k] + b * G[k + 1]) + a * ((1 - b) * G[k + this.ny] + b * G[k + this.ny + 1]); }
+  // Whether a tool has been at a place; the raw stock itself does not count
+  gone(q) { const i = Math.round((q[0] - this.x0) / this.c), j = Math.round((q[1] - this.y0) / this.c), k = i * this.ny + j; return i >= 0 && j >= 0 && i < this.nx && j < this.ny && this.by[k] > 0 && q[2] > this.H[k]; }
   // What another setup of the same clamping has left, seen from here. there: this place → the place in the other setup
   seen(from, there) {
     const { nx, ny, x0, y0, c, z0, z1, H } = this, n = Math.ceil((z1 - z0) / Math.max((from.c || from.dz) * 0.8, (z1 - z0) / 400)), solid = (x, y, z) => from.solid(there(x, y, z));
@@ -147,6 +149,31 @@ export function insertOf(t, op) {
   for (let i = 0; i <= 12; i++) { const u = Math.PI - lead + ((Math.PI + lead - e) * i) / 12; P.push([rn + rn * Math.cos(u), rn + rn * Math.sin(u)]); }
   const a = P[0], b = P[P.length - 1];
   return [[a[0] + Math.sin(lead) * H, a[1] + Math.cos(lead) * H], ...P, [b[0] + Math.sin(e) * H, b[1] + Math.cos(e) * H]].map(([z, r]) => [z, s * r]);
+}
+// A place of one setup in the coordinates of another; both frames as the server gives them
+export function between(A, B) {
+  const axes = (F) => [F.x, [F.n[1] * F.x[2] - F.n[2] * F.x[1], F.n[2] * F.x[0] - F.n[0] * F.x[2], F.n[0] * F.x[1] - F.n[1] * F.x[0]], F.n], dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+  const a = axes(A), d = A.o.map((v, i) => v - B.o[i]), M = axes(B).map((b) => [...a.map((q) => dot(q, b)), dot(d, b)]);
+  return (x, y, z) => M.map((m) => m[0] * x + m[1] * y + m[2] * z + m[3]);
+}
+// How far tools beside the axis have cut into the turned shape: the radius left at n + 1 places along it and m + 1 angles, Infinity
+// where nothing was cut. gone: whether a place [x, y, z] of the turned setup was cut away
+export function dents(T, gone, n = 350, m = 180) {
+  const D = new Float32Array((n + 1) * (m + 1)).fill(Infinity);
+  for (let k = 0; k <= n; k++) {
+    const z = T.z0 + ((T.z1 - T.z0) * k) / n, i = Math.round((k * T.n) / n), R = T.out[i], r0 = T.in[i], st = Math.max(0.2, R / 60);
+    if (R > r0) for (let j = 0; j <= m; j++) {
+      const w = (2 * Math.PI * j) / m, at = (r) => gone(r * Math.cos(w), r * Math.sin(w), z);
+      let hi = R - 0.02;
+      if (!at(hi)) continue;
+      let lo = hi - st;
+      while (lo > r0 && at(lo)) { hi = lo; lo -= st; }
+      lo = Math.max(lo, r0);
+      for (let b = 0; b < 5; b++) { const q = (lo + hi) / 2; if (at(q)) hi = q; else lo = q; }
+      D[k * (m + 1) + j] = hi;
+    }
+  }
+  return { D, n, m };
 }
 export class TurnStock {
   constructor(res, hole = 0, n = 700) {

@@ -194,6 +194,16 @@ export function newTilt(cam, base, dir) {
 }
 // Tilted planes stay behind the setup that they belong to
 export function putTilt(cam, tilt) { const L = [...cam.setups], k = L.reduce((m, s, i) => (s.id === tilt.on || s.on === tilt.on ? i : m), -1); L.splice(k + 1, 0, tilt); return { ...cam, setups: L }; }
+// The order in which a clamping is machined, as the program is written: [{ s, ops: [[operation, its place in the setup]], last }]. The main
+// setup first, then what is milled from other directions in the same clamping, and the part is cut off at the very end.
+export function machining(cam, id) {
+  const me = cam.setups.find((q) => q.id === id), s = cam.setups.find((q) => q.id === me?.on) || me;
+  if (!s) return [];
+  const on = cam.setups.filter((q) => q.on === s.id), all = (q) => q.ops.map((o, i) => [o, i]), off = all(s).filter(([o]) => o.k === "partoff"), rest = all(s).filter(([o]) => o.k !== "partoff");
+  return on.length && off.length ? [{ s, ops: rest }, ...on.map((q) => ({ s: q, ops: all(q) })), { s, ops: off, last: 1 }] : [{ s, ops: [...rest, ...off] }, ...on.map((q) => ({ s: q, ops: all(q) }))];
+}
+// Directions with milling that the chosen control leaves out: the Mazatrol outputs hold turning only
+export const leftOut = (cam) => (["pbq", "mazatrol"].includes(cam.post) ? cam.setups.filter((s) => s.on && s.ops.some((o) => !o.off)).map((s) => s.name) : []);
 export const dropSetup = (cam, id) => ({ ...cam, setups: cam.setups.filter((s) => s.id !== id && s.on !== id) });
 export const mapSetup = (cam, id, f) => ({ ...cam, setups: cam.setups.map((s) => (s.id === id ? f(s) : s)) });
 export const mapOp = (cam, sid, oid, f) => mapSetup(cam, sid, (s) => ({ ...s, ops: s.ops.map((o) => (o.id === oid ? f(o) : o)) }));
