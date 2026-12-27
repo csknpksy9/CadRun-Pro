@@ -253,6 +253,9 @@ def write(cam, setup, r, job):
     if setup.get("kind") != "turn":
         raise ValueError(f"{setup.get('name')}: Mazatrol dosyası yalnızca torna bağlaması için. Freze için Mazak (EIA/ISO) seçin")
     ops = [o for o in setup["ops"] if not o.get("off")]
+    if any(o["k"] == "tback" for o in ops) and len(ops) > 1:
+        ops = [o for o in ops if o["k"] != "tback"]
+        notes.append("Aynaya bakan omuzların dik işlenmesi (Omuz Arkası) yazılmadı; kumandada BAR BAK veya GRV birimi olarak elle ekleyin")
     if any(o["k"] == "partoff" for o in ops) and len(ops) > 1:  # not seen in a real file yet
         ops = [o for o in ops if o["k"] != "partoff"]
         notes.append("Parçayı kesme birimi yazılmadı; kumandada kesme (CUT OFF) birimini en sona elle ekleyin")

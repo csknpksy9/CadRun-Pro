@@ -1,5 +1,5 @@
 import { fitsMachine, leftOut, machining, newCam, newOp, newSetup, newTilt, plan, spindleOf } from "./cam";
-import { MillStock, TurnStock, between, dents } from "./camsim";
+import { MillStock, TurnStock, between, dents, sharp } from "./camsim";
 
 // A round bar along X as the backend sends it, with flat ends; `box` gives a plate with a large hole instead
 function round(R, L, o = [0, 0, 0], corner = 0) {
@@ -45,4 +45,14 @@ test("what is milled from the side shows in the turned shape", () => {
   const { D, n, m } = dents(T, (...q) => S.gone(back(...q))), at = (z, deg) => D[Math.round(((z + 100) / 100) * n) * (m + 1) + Math.round((deg / 360) * m)];
   expect(at(-50, 0)).toBeCloseTo(15, 1); expect(at(-50, 360)).toBeCloseTo(15, 1);
   expect([at(-50, 180), at(-10, 0), at(-50, 40)]).toEqual([Infinity, Infinity, Infinity]);
+});
+test("a wall stands upright in the drawn outline, and a slope stays a slope", () => {
+  const R = Array.from({ length: 101 }, (_, k) => (k <= 40 ? 15 : k <= 60 ? 20 : k <= 70 ? 20 + (k - 60) * 0.1 : 21));
+  expect(sharp(R, 0, 0.1).map((p) => p.map((v) => +v.toFixed(2)))).toEqual([[0, 15], [4.05, 15], [4.05, 20], [6, 20], [7, 21], [10, 21]]);
+});
+test("a shoulder towards the chuck gets its own operation before finishing", () => {
+  const c = newCam(), s = newSetup(c, "turn"), r = plan([{ k: "outside", d: 40, l: 240 }, { k: "behind", z: -200, d: 30, h: 4, l: 40 }], s, c), o = r.ops.map((q) => q.k);
+  expect(o.slice(0, 3)).toEqual(["trough", "tback", "tfinish"]);
+  expect(r.tools.find((t) => t.id === r.ops[1].tool)).toMatchObject({ k: "groove", w: 3 });
+  expect(plan([{ k: "outside", d: 40, l: 240 }], s, c).ops.map((q) => q.k)).not.toContain("tback");
 });

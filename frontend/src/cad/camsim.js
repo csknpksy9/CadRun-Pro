@@ -45,9 +45,9 @@ export function profileOf(t) {
   return { R, h: (d) => { const u = Math.min(N, (d / R) * N), i = Math.min(N - 1, Math.floor(u)); return H[i] + (H[i + 1] - H[i]) * (u - i); } };
 }
 export class MillStock {
-  // res: what the server answered (box, outline), n: cells along the longer side
+  // res: what the server answered (box, outline), n × n cells in all
   constructor(res, n = 300) {
-    const [x0, y0, z0, x1, y1, z1] = res.box, c = Math.max((x1 - x0) / n, (y1 - y0) / n, 0.05);
+    const [x0, y0, z0, x1, y1, z1] = res.box, c = Math.max(Math.sqrt(((x1 - x0) * (y1 - y0)) / (n * n)), (x1 - x0) / (4 * n), (y1 - y0) / (4 * n), 0.05); // n²  places, also on a long shaft
     Object.assign(this, { x0: x0 - c / 2, y0: y0 - c / 2, z0, z1, c, nx: Math.ceil((x1 - x0) / c) + 2, ny: Math.ceil((y1 - y0) / c) + 2, worst: null });
     this.H = new Float32Array(this.nx * this.ny); this.by = new Uint8Array(this.nx * this.ny);
     const loops = res.outline || [];
@@ -154,11 +154,12 @@ export function insertOf(t, op) {
 export function between(A, B) {
   const axes = (F) => [F.x, [F.n[1] * F.x[2] - F.n[2] * F.x[1], F.n[2] * F.x[0] - F.n[0] * F.x[2], F.n[0] * F.x[1] - F.n[1] * F.x[0]], F.n], dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
   const a = axes(A), d = A.o.map((v, i) => v - B.o[i]), M = axes(B).map((b) => [...a.map((q) => dot(q, b)), dot(d, b)]);
-  return (x, y, z) => M.map((m) => m[0] * x + m[1] * y + m[2] * z + m[3]);
+  const [[a0, a1, a2, a3], [b0, b1, b2, b3], [c0, c1, c2, c3]] = M; // written out, as it runs a million times
+  return (x, y, z) => [a0 * x + a1 * y + a2 * z + a3, b0 * x + b1 * y + b2 * z + b3, c0 * x + c1 * y + c2 * z + c3];
 }
 // How far tools beside the axis have cut into the turned shape: the radius left at n + 1 places along it and m + 1 angles, Infinity
 // where nothing was cut. gone: whether a place [x, y, z] of the turned setup was cut away
-export function dents(T, gone, n = 350, m = 180) {
+export function dents(T, gone, n = T.n, m = 360) {
   const D = new Float32Array((n + 1) * (m + 1)).fill(Infinity);
   for (let k = 0; k <= n; k++) {
     const z = T.z0 + ((T.z1 - T.z0) * k) / n, i = Math.round((k * T.n) / n), R = T.out[i], r0 = T.in[i], st = Math.max(0.2, R / 60);
@@ -175,9 +176,33 @@ export function dents(T, gone, n = 350, m = 180) {
   }
   return { D, n, m };
 }
+// The turned shape as an outline [[z, r]] with sharp corners: a wall stands where the radius changes at once. R: radii at z0 + k dz
+export function sharp(R, z0, dz, tol = 0.01) {
+  const P = [], out = [];
+  for (let k = 0; k < R.length; k++) {
+    if (k && Math.abs(R[k] - R[k - 1]) > 2.5 * dz) { const z = z0 + (k - 0.5) * dz; P.push([z, R[k - 1], 1], [z, R[k], 1]); }
+    P.push([z0 + k * dz, R[k]]);
+  }
+  for (let i = 0; i < P.length;) { // as few straight pieces as follow it
+    out.push([P[i][0], P[i][1]]);
+    if (i === P.length - 1) break;
+    let j = i + 1, lo = -Infinity, hi = Infinity, last = j;
+    for (; j < P.length; j++) {
+      const l = P[j][0] - P[i][0];
+      if (l < 1e-9) { if (j === i + 1) last = j; break; }
+      const s = (P[j][1] - P[i][1]) / l;
+      if (s >= lo - 1e-12 && s <= hi + 1e-12) last = j;
+      lo = Math.max(lo, (P[j][1] - tol - P[i][1]) / l); hi = Math.min(hi, (P[j][1] + tol - P[i][1]) / l);
+      if (lo > hi) break;
+    }
+    i = Math.max(last, i + 1);
+  }
+  return out;
+}
 export class TurnStock {
-  constructor(res, hole = 0, n = 700) {
+  constructor(res, hole = 0, n = 0) {
     const [x0, , z0, , , z1] = res.box;
+    n ||= Math.round(Math.max(700, Math.min(1400, (z1 - z0) / 0.1)));
     Object.assign(this, { z0, z1, R: -x0, n, dz: (z1 - z0) / n, out: new Float32Array(n + 1).fill(-x0), in: new Float32Array(n + 1).fill(hole / 2), dirty: true });
   }
   solid(q) { const k = Math.round((q[2] - this.z0) / this.dz), r = Math.hypot(q[0], q[1]); return k >= 0 && k <= this.n && r <= this.out[k] && r >= this.in[k]; }
