@@ -1,6 +1,7 @@
 // Two-plate injection moulds ("Kalıp Araçları > Plastik"): the calculation; mouldmodel.js builds the mould from `out`.
 // The part comes from backend/mouldpart.py: it opens along +Z, the halves meet at z = 0, the middle of its box is on the axis, and it
 // shrinks onto the core below. In the mould the core is on the moving side, the gate of the part looks towards the sprue at x = 0.
+import { HOT, hotRunner, manifoldLine, manifoldOf, nozzleFor } from "./mouldhot";
 import { PLATE3, edges, threePlates } from "./mould3";
 import { need, num, roundUp, say, sel, upTo } from "./machfields";
 import { points } from "./dieshape";
@@ -245,7 +246,7 @@ export const MOULDS = {
     title: "Plastik Kalıpları",
     icon: "Boxes",
     src: "Soğuma: plaka bağıntısı; itme: Menges; yolluk ağzı: w = n·√A/30; akış katsayıları ve ölçü kuralları yayımlanmış tasarım kılavuzlarından; kalıp seti ölçüleri yaygın sıralardan",
-    note: "İki ya da üç plakalı kalıp. Yan delikler için eğik pimli yan maçalar kurulur. Dişi ve erkek lokmalar parçanın çekme payı eklenmiş modelinden kesilir, plakalara gömülür. Parçayı itici pimler ya da sıyırıcı plaka iter. Tek gözde yolluk doğrudan parçaya, çok gözde ayırma yüzeyinden yandan ya da üç plakalı kalıpta üstten nokta yollukla girer.",
+    note: "İki ya da üç plakalı kalıp. Yan delikler için eğik pimli yan maçalar kurulur. Dişi ve erkek lokmalar parçanın çekme payı eklenmiş modelinden kesilir, plakalara gömülür. Parçayı itici pimler ya da sıyırıcı plaka iter. Tek gözde yolluk doğrudan parçaya, çok gözde ayırma yüzeyinden yandan ya da üç plakalı kalıpta üstten nokta yollukla ya da sıcak yollukla girer.",
     inputs: [
       { k: "part", l: "Plastik parça", t: "part", d: MOULDSAMPLE },
       sel(
@@ -270,6 +271,7 @@ export const MOULDS = {
         [
           ["side", "Yandan, iki plakalı"],
           ["top", "Üstten, üç plakalı"],
+          ["hot", "Sıcak yolluk"],
         ],
         { when: (v) => v.n !== "1" },
       ),
@@ -292,6 +294,8 @@ export const MOULDS = {
       const q = PLASTICS[v.plastic];
       const n = +v.n;
       const third = n > 1 && v.runner === "top"; // three plates, pin points from above
+      const heated = n > 1 && v.runner === "hot"; // a hot nozzle over each part
+      const above = third || heated;
       const warn = [];
       need(p?.box, "Önce parçayı modelden okuyun");
       need(
@@ -321,14 +325,17 @@ export const MOULDS = {
       const deep = Math.max(z1, -z0);
       const m = roundUp(Math.max(18, 12 + 0.3 * deep), 1);
       if (n === 1) need(p.top, "Yolluğun gireceği düz bir yer bulunamadı; 2 gözlü kalıp seçin");
-      else if (!third)
+      else if (!above)
         need(
           p.gate,
-          "Ayırma düzeyinde yolluğun gireceği yer bulunamadı; üstten yolluk (üç plakalı) ya da tek gözlü kalıp seçin",
+          "Ayırma düzeyinde yolluğun gireceği yer bulunamadı; üstten ya da sıcak yolluk ya da tek gözlü kalıp seçin",
         );
       const spot = n === 1 ? p.top.map((c) => c * k) : [0, 0];
       const half = [Math.max(x1 - spot[0], spot[0] - x0), Math.max(y1 - spot[1], spot[1] - y0)];
-      const a = 2 * roundUp(half[0] + m, 1);
+      const nozzle = heated ? nozzleFor((V * q.rho) / 1000, q.K) : null;
+      const apart = d / 2 + (nozzle ? nozzle.wide / 2 + 2 : 6); // from the axis of a drop to the axis of a channel
+      const beside = above && p.top ? Math.abs(p.top[0] * k) + apart + d / 2 + 18 : 0; // a channel fits between the drop and the screws
+      const a = 2 * roundUp(Math.max(half[0] + m, beside), 1);
       const shift = [spot[0], spot[1]];
       const wins = windows(p.slides || [], k, shift);
       const b = 2 * roundUp(Math.max(half[1] + m, ...wins.map((c) => Math.abs(c.y) + c.win / 2 + 20)), 1);
@@ -339,10 +346,11 @@ export const MOULDS = {
         need(!wins.length, "Yan maçalı parçada sıyırıcı plaka kurulmaz; itici pim seçin");
         need(s >= STRIP.wall, `Sıyırıcı plaka için et en az ${f2(STRIP.wall)} mm olmalı; itici pim seçin`);
       }
-      if (third) {
+      if (above) {
         need(p.top, "Parçanın üstünde yolluğun gireceği düz bir yer bulunamadı; yandan yolluk seçin");
-        need(!plated, "Üç plakalı kalıpta sıyırıcı plaka kurulmaz; itici pim ya da yandan yolluk seçin");
-        need(!wins.length, "Yan maçalı parçada üç plakalı kalıp kurulmaz; yandan yolluk seçin");
+        const kind = third ? "Üç plakalı" : "Sıcak yolluklu";
+        need(!plated, `${kind} kalıpta sıyırıcı plaka kurulmaz; itici pim ya da yandan yolluk seçin`);
+        need(!wins.length, `${kind} kalıpta yan maça kurulmaz; yandan yolluk seçin`);
       }
       const zu = +roundUp(Math.max(z1, 0) + near, 0.5).toFixed(2);
       const Pc = (v.P1 * q.K) / 10;
@@ -360,9 +368,9 @@ export const MOULDS = {
         return S;
       };
       let side = channels(n === 1 ? Math.max(pitch / 2, shankD / 2 + d / 2 + 4) : pitch / 2);
-      if (third) {
+      if (above) {
         // the drop of the runner passes between the channels: they start farther out where it would meet one
-        const clear = (S) => S.every((x) => Math.abs(Math.abs(p.top[0] * k) - x) >= d / 2 + 6);
+        const clear = (S) => S.every((x) => Math.abs(Math.abs(p.top[0] * k) - x) >= apart);
         for (let x = pitch / 2; x <= last && !clear(side); x++) side = channels(x);
       }
       const cool = side.flatMap((x) => [-x, x]).map((x) => +x.toFixed(2));
@@ -372,7 +380,9 @@ export const MOULDS = {
       );
       // ---------- places in the mould ----------
       const webX = 34;
-      const webY = Math.max(26, gear ? 2 * (gear.half + 3) - b : 0);
+      const over3 = above ? p.top.slice(0, 3).map((c) => c * k) : null; // where the runner enters the part from above
+      const bars = heated ? 2 * (manifoldOf(nozzle, over3, [[0, 0, 1]]).h + HOT.side + 6) - b : 0; // rows of a manifold stand apart
+      const webY = Math.max(26, bars, gear ? 2 * (gear.half + 3) - b : 0);
       const Xc = n === 1 ? 0 : a / 2 + webX / 2;
       const Yc = n === 4 ? b / 2 + webY / 2 : 0;
       const cav =
@@ -383,15 +393,20 @@ export const MOULDS = {
               [-Xc, y, -1],
             ]);
       const Xi = Xc + a / 2;
+      const form = heated ? manifoldOf(nozzle, over3, cav) : null;
       const Yi = Yc + b / 2;
       const hold = [-1, 1].flatMap((i) => [-1, 1].map((j) => [i * (a / 2 - 1.5 * inM), j * (b / 2 - 1.5 * inM)]));
       const faces = cav.flatMap(([cx, cy, t]) =>
         wins.map((c) => ({ x: cx + t * c.way * (a / 2), y: cy + t * c.y, u: t * c.way, way: c.way, y0: c.y })),
       );
       const reach = Math.max(Yi, ...faces.map((f) => Math.abs(f.y) + gear.half));
-      const units = UNITS.filter(([W, R, dp, , rp]) => {
+      const units = UNITS.filter(([W, R, dp, M, rp]) => {
         const E = W - 2 * R - 4;
-        return E / 2 - Math.max(rp / 2 + 5, 11) >= Xi + rp / 2 + 3 && W / 2 - (dp + 8) - 8 >= Xi + 6;
+        return (
+          E / 2 - Math.max(rp / 2 + 5, 11) >= Xi + rp / 2 + 3 &&
+          W / 2 - (dp + 8) - 8 >= Xi + 6 &&
+          (!form || (W - R) / 2 - M / 2 - 4 >= form.x + HOT.side)
+        );
       });
       need(units.length, "Lokmalar 596 mm genişliğe kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın");
       // Where columns, screws and pins stand in a unit of the length L
@@ -415,7 +430,10 @@ export const MOULDS = {
         const back = [-rx, rx].flatMap((x) => [-1, 1].map((j) => [x, j * (L / 2 - 20)]));
         const tie = [-rx, rx].flatMap((x) => [-1, 1].map((j) => [x, j * (L / 2 - 46)]));
         const over = gear ? gear.hb + HEEL.gap : 0; // above the slides: the threads of the clamping plate, the seat of the angle pin
-        const T1 = upTo(Math.max(hu + 14, gear ? over + Math.max(2.2 * M + 3, 1.5 * gear.d, 18) : 0), PLATES);
+        const T1 = upTo(
+          Math.max(hu + (nozzle ? 20 : 14), gear ? over + Math.max(2.2 * M + 3, 1.5 * gear.d, 18) : 0),
+          PLATES,
+        );
         return { W, L, E, db, posts, bolts, dowels, back, tie, T1, edge };
       };
       const slidesIn = (u, L) => {
@@ -435,7 +453,11 @@ export const MOULDS = {
         });
       };
       const fits = ([W, , dp, M], q2) =>
-        q2 >= 0.55 * W && q2 / 2 >= Yi + 22 && q2 / 2 >= dp + HEADS[M][0] / 2 + 55 && q2 / 2 >= reach + 10;
+        q2 >= 0.55 * W &&
+        q2 / 2 >= Yi + 22 &&
+        q2 / 2 >= dp + HEADS[M][0] / 2 + 55 &&
+        q2 / 2 >= reach + 10 &&
+        (!form || q2 / 2 >= form.y + form.h + HOT.side + 15);
       let unit = units[0];
       let L = null;
       let slide = null;
@@ -467,7 +489,7 @@ export const MOULDS = {
               factor: q.w,
               s,
               A,
-              spot: p.top.slice(0, 3).map((c) => c * k),
+              spot: over3,
               cav,
               cool,
               d,
@@ -481,6 +503,26 @@ export const MOULDS = {
             ...edge,
           }
         : null;
+      const hot = heated
+        ? hotRunner({
+            q,
+            factor: q.w,
+            s,
+            A,
+            spot: over3,
+            cav,
+            cool,
+            d,
+            hold,
+            inM,
+            capD: HEADS[inM][0] + 2,
+            T1,
+            hu,
+            nz: nozzle,
+            form,
+            V,
+          })
+        : null;
       const Tt = three ? Math.max(Tc, PLATE3.top) : Tc;
       const slot = slide && slide.tip < 0 ? 4 - slide.tip : 0; // the pin reaches into the lower plate
       const T20 = upTo(Math.max(hl - Ts + 18, slide ? 2.2 * M + 16 : 0, slot + 10, three ? 2 - three.low : 0), PLATES);
@@ -491,27 +533,27 @@ export const MOULDS = {
       const hg = +Math.min(Math.max(0.4, q.g * s), 0.8 * Dr || 9).toFixed(2);
       const wg = +Math.min(Math.max(1.5, 2 * hg, (q.w * Math.sqrt(A)) / 30), Dr || 9).toFixed(1);
       const landG = 1;
-      const gx = n === 1 || third ? 0 : p.gate.x * k;
+      const gx = n === 1 || above ? 0 : p.gate.x * k;
       const xr = Xc + gx - landG; // xr: where the runner ends
       const d0 = 3.5;
       const zTop = T1 + Tc;
       const from = n === 1 ? z1 : 0;
-      const Ls = three ? PLATE3.sprue : zTop - 5 - from;
+      const Ls = hot ? 0 : three ? PLATE3.sprue : zTop - 5 - from;
       const dE = +(d0 + 2 * Ls * Math.tan((1.25 * PI) / 180)).toFixed(2);
-      const Vs = ((PI * Ls) / 12) * (d0 * d0 + d0 * dE + dE * dE);
+      const Vs = hot ? 0 : ((PI * Ls) / 12) * (d0 * d0 + d0 * dE + dE * dE);
       const Vr =
         n === 1
           ? 0
-          : three
-            ? three.V
+          : three || hot
+            ? three?.V || 0
             : n === 2
               ? ((PI * Dr * Dr) / 4) * 2 * xr
               : ((PI * Dm * Dm) / 4) * 2 * Yc + ((PI * Dr * Dr) / 4) * 4 * xr;
       const waste = Vs + Vr;
       const shot = n * V + waste;
-      if (!three && dE > shankD - 3) need(false, "Yolluk burcu bu kalınlıkta plakalar için yetmiyor");
-      const away = three
-        ? Math.hypot(Math.max(x1 - three.spot[0], three.spot[0] - x0), Math.max(y1 - three.spot[1], three.spot[1] - y0))
+      if (!three && !hot && dE > shankD - 3) need(false, "Yolluk burcu bu kalınlıkta plakalar için yetmiyor");
+      const away = above
+        ? Math.hypot(Math.max(x1 - over3[0], over3[0] - x0), Math.max(y1 - over3[1], over3[1] - y0))
         : Math.hypot(w, l / 2);
       const flow = (n === 1 ? Math.max(Math.hypot(half[0], half[1]), 1) : away) + deep;
       const ratio = flow / s;
@@ -520,7 +562,8 @@ export const MOULDS = {
           `Akış yolu et kalınlığının ${say(ratio, 3)} katı; parça dolmayabilir, eti ya da yolluk sayısını artırın`,
         );
       // ---------- forces ----------
-      const area = n * proj + (n === 1 ? 0 : three ? three.area : 2 * xr * Dr * (n / 2) + (n === 4 ? 2 * Yc * Dm : 0));
+      const area =
+        n * proj + (n === 1 || hot ? 0 : three ? three.area : 2 * xr * Dr * (n / 2) + (n === 4 ? 2 * Yc * Dm : 0));
       const F = Pc * area;
       const press = PRESSES.find((x) => x * 1000 >= F * v.SF);
       need(press, "Gereken kapama kuvveti listedeki en büyük makineyi aşıyor; göz sayısını azaltın");
@@ -593,6 +636,7 @@ export const MOULDS = {
           );
         }
       }
+      const hotSag = hot ? bend(T1, hot.width) : 0;
       const free = sup.length ? span / 2 : span;
       const T2 = PLATES.find((t) => t >= T20 && bend(t, free) <= most) || PLATES.at(-1);
       const sag = bend(T2, free);
@@ -614,7 +658,7 @@ export const MOULDS = {
           "Erkek taraf kanallara göre yüksek; içine su köprüsü (baffle) ya da hava/su borusu koymak soğumayı kısaltır",
         );
       if (s > 1.6 * p.sm * k) warn.push("Et kalınlığı yer yer çok değişiyor; kalın yerlerde çöküntü olabilir");
-      if (n > 1 && !three && Math.abs(gx) < 0.2 * w)
+      if (n > 1 && !above && Math.abs(gx) < 0.2 * w)
         warn.push("Yolluk parçanın içine yakın bir yere giriyor; yerini denetleyin");
       const at = (P, [cx, cy, t]) => P.map(([x, y]) => [cx + t * (x * k - shift[0]), cy + t * (y * k - shift[1])]);
       const bar = (X0, Y0, X1, Y1) => [
@@ -627,30 +671,36 @@ export const MOULDS = {
       const runner =
         n === 1
           ? []
-          : three
-            ? [
-                ...(n === 4 ? [bar(-Dr / 2, -Yc, Dr / 2, Yc)] : []),
-                ...three.arms.map(({ from: [ax, ay], to: [bx, by] }) => {
-                  const e = Dr / 2 / Math.hypot(bx - ax, by - ay);
-                  const [u, t] = [(bx - ax) * e, (by - ay) * e];
-                  return [
-                    [ax - t, ay + u],
-                    [ax + t, ay - u],
-                    [bx + t, by - u],
-                    [bx - t, by + u],
-                  ];
-                }),
-                ...three.drops.map((c) => dot(c, three.R)),
-              ]
-            : [
-                ...(n === 4 ? [bar(-Dm / 2, -Yc, Dm / 2, Yc)] : []),
-                ...(n === 2 ? [0] : [-Yc, Yc]).map((y) => bar(-xr, y - Dr / 2, xr, y + Dr / 2)),
-                ...cav.map(([cx, cy, t]) => bar(cx + t * (gx - landG), cy - wg / 2, cx + t * gx, cy + wg / 2)),
-              ];
+          : hot
+            ? hot.drops.map((c) => dot(c, hot.body / 2))
+            : three
+              ? [
+                  ...(n === 4 ? [bar(-Dr / 2, -Yc, Dr / 2, Yc)] : []),
+                  ...three.arms.map(({ from: [ax, ay], to: [bx, by] }) => {
+                    const e = Dr / 2 / Math.hypot(bx - ax, by - ay);
+                    const [u, t] = [(bx - ax) * e, (by - ay) * e];
+                    return [
+                      [ax - t, ay + u],
+                      [ax + t, ay - u],
+                      [bx + t, by - u],
+                      [bx - t, by + u],
+                    ];
+                  }),
+                  ...three.drops.map((c) => dot(c, three.R)),
+                ]
+              : [
+                  ...(n === 4 ? [bar(-Dm / 2, -Yc, Dm / 2, Yc)] : []),
+                  ...(n === 2 ? [0] : [-Yc, Yc]).map((y) => bar(-xr, y - Dr / 2, xr, y + Dr / 2)),
+                  ...cav.map(([cx, cy, t]) => bar(cx + t * (gx - landG), cy - wg / 2, cx + t * gx, cy + wg / 2)),
+                ];
       return {
         warn,
         figure: {
-          title: three ? "Erkek taraf, üstten; yolluk dişi plakanın üstünde" : "Erkek taraf, üstten",
+          title: hot
+            ? "Erkek taraf, üstten; memeler dişi plakada"
+            : three
+              ? "Erkek taraf, üstten; yolluk dişi plakanın üstünde"
+              : "Erkek taraf, üstten",
           label: "Kalıp yerleşimi",
           polys: [
             [bar(-W / 2, -L / 2, W / 2, L / 2), "g"],
@@ -660,7 +710,7 @@ export const MOULDS = {
             ),
             ...cav.flatMap((c) => p.outline.map((P, i) => [at(P, c), i ? "g" : "s"])),
             ...runner.map((P) => [P, "w"]),
-            [dot([0, 0], dE / 2), "w"],
+            ...(hot ? [[manifoldLine(form), "m"]] : [[dot([0, 0], dE / 2), "w"]]),
             ...cav.flatMap(([cx, cy, t]) => pins.C.map((c) => [dot([cx + t * c[0], cy + t * c[1]], pins.d / 2), "e"])),
             ...posts.map((c) => [dot(c, dp / 2), "g"]),
             ...(slide?.faces || []).flatMap((f) => {
@@ -682,6 +732,7 @@ export const MOULDS = {
             ["w", "Yolluk"],
             ...(strip ? [] : [["e", "İtici pim"]]),
             ["g", "Plaka ve sütun"],
+            ...(hot ? [["m", "Sıcak yolluk dağıtıcısı"]] : []),
             ...(slide ? [["m", "Kızak ve kılavuzları"]] : []),
           ],
         },
@@ -721,6 +772,7 @@ export const MOULDS = {
           Tc,
           Tt,
           three,
+          hot,
           over,
           ring: three ? Math.max(ring, 100) : ring,
           E,
@@ -770,7 +822,11 @@ export const MOULDS = {
           ["Et kalınlığı", s, "mm"],
           ["Çekme payı", sh, "%"],
           ["Bir gözün hacmi", V / 1000, "cm³"],
-          ["Bir baskı, yollukla", mass, `g (yolluk ${say((waste / shot) * 100, 2)} %)`],
+          [
+            hot ? "Bir baskı" : "Bir baskı, yollukla",
+            mass,
+            hot ? "g, yolluk artığı yok" : `g (yolluk ${say((waste / shot) * 100, 2)} %)`,
+          ],
           ["Göz basıncı", Pc * 10, "bar"],
           ["Kapama kuvveti", F / 1000, "kN"],
           ["Seçilen makine", press, `kN (gereken ${say((F * v.SF) / 1000)} kN)`],
@@ -783,23 +839,43 @@ export const MOULDS = {
           ["Bir hattaki su", each, "l/dk (Re en az 10000)"],
           ...(n === 1
             ? []
-            : three
+            : hot
               ? [
-                  ["Dağıtıcı", `${f2(Dr)} × ${f2(three.hr)}`, "mm, dişi plakanın üstünde"],
-                  ["Nokta yolluk", `Ø${f2(three.gate)}`, `mm, boy ${PLATE3.land}; koni üstte Ø${f2(2 * three.R)}`],
-                  ["Yolluğun açılması", three.S1, "mm, dişi plaka ile sıyırma plakası arası"],
-                  ["Yolluğun sıyrılması", three.S2, "mm, sıyırma plakasının yolu"],
                   [
-                    "Makine memesi",
-                    `Ø${PLATE3.nozzle - 2}`,
-                    `mm'den ince, kalıba ${f2(Tt + PLATE3.T - PLATE3.sprue)} mm girer`,
+                    "Sıcak yolluk memesi",
+                    `Ø${hot.body}`,
+                    `mm, kanal Ø${hot.bore}, boy ${f2(hot.long)}; en çok ${hot.limit} g`,
+                  ],
+                  ["Yolluk ağzı", `Ø${f2(hot.gate)}`, `mm, boy ${f2(HOT.land)}`],
+                  ["Sıcak yolluk dağıtıcısı", hot.kg, `kg, ${hot.thick} mm kalın, ${q.Tm} °C`],
+                  ["Dağıtıcının ısıtma gücü", hot.power, `kW (${HOT.minutes} dakikada ısınma, memeler ayrı)`],
+                  ["Memelerin ısınınca yürümesi", hot.move, "mm; dağıtıcı bu kadar kısa yapılır"],
+                  ["Basınç pulunda soğuk boşluk", hot.cold, `mm (yükseklik ${f2(hot.rise)} mm büyür)`],
+                  ["Dağıtıcı ve memelerdeki plastik", hot.melt / 1000, `cm³, ${say(hot.shots, 2)} baskılık`],
+                  [
+                    "Dişi plakada esneme",
+                    hotSag,
+                    `mm, dağıtıcı boşluğu üstünde (en çok ${f2(most)})`,
+                    pass(hotSag <= most),
                   ],
                 ]
-              : [
-                  ["Dağıtıcı", n === 4 ? `Ø${f2(Dm)} / Ø${f2(Dr)}` : `Ø${f2(Dr)}`, "mm"],
-                  ["Yolluk ağzı", `${f2(wg)} × ${f2(hg)}`, `mm, boy ${landG}`],
-                ]),
-          ["Yolluk", `Ø${f2(d0)} → Ø${f2(dE)}`, `mm, boy ${f2(Ls)}`],
+              : three
+                ? [
+                    ["Dağıtıcı", `${f2(Dr)} × ${f2(three.hr)}`, "mm, dişi plakanın üstünde"],
+                    ["Nokta yolluk", `Ø${f2(three.gate)}`, `mm, boy ${PLATE3.land}; koni üstte Ø${f2(2 * three.R)}`],
+                    ["Yolluğun açılması", three.S1, "mm, dişi plaka ile sıyırma plakası arası"],
+                    ["Yolluğun sıyrılması", three.S2, "mm, sıyırma plakasının yolu"],
+                    [
+                      "Makine memesi",
+                      `Ø${PLATE3.nozzle - 2}`,
+                      `mm'den ince, kalıba ${f2(Tt + PLATE3.T - PLATE3.sprue)} mm girer`,
+                    ],
+                  ]
+                : [
+                    ["Dağıtıcı", n === 4 ? `Ø${f2(Dm)} / Ø${f2(Dr)}` : `Ø${f2(Dr)}`, "mm"],
+                    ["Yolluk ağzı", `${f2(wg)} × ${f2(hg)}`, `mm, boy ${landG}`],
+                  ]),
+          ...(hot ? [] : [["Yolluk", `Ø${f2(d0)} → Ø${f2(dE)}`, `mm, boy ${f2(Ls)}`]]),
           ["İtme kuvveti, bir göz", Fe, "N"],
           strip
             ? ["Sıyırıcı plaka", Ts, `mm kalın, esneme ${f2(strip.sag * 1000)} µm`]
@@ -829,7 +905,7 @@ export const MOULDS = {
                 ["Kızağın çekildiği açılma", slide.open, "mm"],
               ]
             : []),
-          ["Kapalı kalıp yüksekliği", T1 + Ts + T2 + H + Tc + Tt + (three ? PLATE3.T : 0), "mm"],
+          ["Kapalı kalıp yüksekliği", T1 + Ts + T2 + H + Tc + Tt + (three ? PLATE3.T : hot ? hot.Tf : 0), "mm"],
           ...(three
             ? [
                 [
@@ -850,20 +926,34 @@ export const MOULDS = {
           ["İtme", "F = μ·E·ε·s·2π·ΣL", `E = ${q.E} MPa (sıcakken, yaklaşık), L = ${f2(core)} mm ; ${say(Fe)} N`],
           ...(n === 1
             ? []
-            : three
+            : hot
               ? [
+                  ["Yolluk ağzı", "d = n·0,206·√s·⁴√A", `${f2(q.w)}·0,206·√${f2(s)}·⁴√${say(A)} ; ${f2(hot.gate)} mm`],
                   [
-                    "Nokta yolluk",
-                    "d = n·0,206·√s·⁴√A",
-                    `${f2(q.w)}·0,206·√${f2(s)}·⁴√${say(A)} ; ${f2(three.gate)} mm (0,7 ile 2,5 arasında)`,
+                    "Dağıtıcının ısınması",
+                    "P = 1,2·m·c·ΔT/t",
+                    `1,2·${say(hot.kg)}·0,5·${q.Tm - q.Tw}/${HOT.minutes * 60} ; ${say(hot.power)} kW`,
                   ],
                   [
-                    "Yolluğun açılması",
-                    "S1 = koni + yolluk + düşme payı",
-                    `${f2(T1 - three.spot[2])} + ${PLATE3.sprue} + ${PLATE3.clear} ; ${three.S1} mm`,
+                    "Isıl uzama",
+                    "ΔL = α·ΔT·L",
+                    `12·10⁻⁶·${q.Tm - q.Tw}·${say(hot.move / (HOT.alpha * (q.Tm - q.Tw)))} ; ${say(hot.move)} mm`,
                   ],
                 ]
-              : [["Yolluk ağzı", "h = oran·s, w = n·√A/30", `${f2(q.g)}·${f2(s)} ; ${f2(q.w)}·√${say(A)}/30`]]),
+              : three
+                ? [
+                    [
+                      "Nokta yolluk",
+                      "d = n·0,206·√s·⁴√A",
+                      `${f2(q.w)}·0,206·√${f2(s)}·⁴√${say(A)} ; ${f2(three.gate)} mm (0,7 ile 2,5 arasında)`,
+                    ],
+                    [
+                      "Yolluğun açılması",
+                      "S1 = koni + yolluk + düşme payı",
+                      `${f2(T1 - three.spot[2])} + ${PLATE3.sprue} + ${PLATE3.clear} ; ${three.S1} mm`,
+                    ],
+                  ]
+                : [["Yolluk ağzı", "h = oran·s, w = n·√A/30", `${f2(q.g)}·${f2(s)} ; ${f2(q.w)}·√${say(A)}/30`]]),
           ...(slide
             ? [
                 [
