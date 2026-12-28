@@ -499,7 +499,7 @@ class Reader:
             if k in (3, 4):  # the pick point is not part of the DXF object
                 v, c = y.pop("offd"), x["c"]
                 a = math.atan2(d.defpoint4[1] - c[1], d.defpoint4[0] - c[0]) - math.atan2(v[1], v[0])
-                if k == 3 and math.cos(a) < 0:  # either end of a diameter
+                if (k == 3 and math.cos(a) < 0) or y.get("back"):  # either end of a diameter, or a radius with its text on the side of the centre
                     a += math.pi
                 y["off"] = [c[0] + v[0] * math.cos(a) - v[1] * math.sin(a), c[1] + v[0] * math.sin(a) + v[1] * math.cos(a)]
             if y.pop("sw", None):
