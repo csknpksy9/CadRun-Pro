@@ -69,7 +69,7 @@ export class Crib {
 const T = {
   refs: { k: "refs", l: "Yüzler", t: "refs", acc: ["face"] }, ap: { k: "ap", l: "Paso derinliği", t: "auto" }, ae: { k: "ae", l: "Yana paso", t: "auto" }, allow: { k: "allow", l: "Yan talaş payı", d: 0 }, allowz: { k: "allowz", l: "Taban talaş payı", d: 0 },
   top: { k: "top", l: "Başlangıç Z", none: "kendiliğinden" }, bot: { k: "bot", l: "Bitiş Z", none: "kendiliğinden" }, way: { k: "way", l: "Yön", t: "sel", d: "climb", o: [["climb", "Eş yönlü (climb)"], ["conv", "Zıt yönlü"]] }, ramp: { k: "ramp", l: "Dalma açısı°", d: 3 },
-  pattern: { k: "pattern", l: "Desen", t: "sel", d: "offset", o: [["offset", "Kontura paralel"], ["zigzag", "Zikzak"]] }, dir: { k: "dir", l: "Zikzak açısı°", d: 0 }, last: { k: "last", l: "Son paso", d: 0 }, sketches: { k: "sketches", l: "Taslaklar", t: "refs", acc: ["sketch"], id: 1 },
+  pattern: { k: "pattern", l: "Desen", t: "sel", d: "offset", o: [["offset", "Kontura paralel"], ["zigzag", "Zikzak"], ["troch", "Trokoidal (tam boy, ince yana paso)"]] }, dir: { k: "dir", l: "Zikzak açısı°", d: 0 }, last: { k: "last", l: "Son paso", d: 0 }, sketches: { k: "sketches", l: "Taslaklar", t: "refs", acc: ["sketch"], id: 1 },
   rest: { k: "rest", l: "Yalnızca kalanı işle", t: "bool" }, comp: { k: "comp", l: "Kumandada telafi (G41)", t: "bool" }, spring: { k: "spring", l: "Boş paso", d: 0 }, below: { k: "below", l: "Altına in", d: 0 }, depth: { k: "depth", l: "Derinlik", none: "modelden" },
   holes: { k: "refs", l: "Delikler", t: "refs", acc: ["face"] }, pilot: { k: "pilot", l: "Ön delik çapı", none: "önceki delmeden" },
 };
@@ -141,6 +141,8 @@ export function autoValues(op, tool, cam) {
   out.fz = feed((+op.f || out.f) * (op.k === "helix" ? 0.6 : tool.k === "hfeed" ? 0.15 : 0.3));
   const round = k === "ball" || k === "bull", ap = own(tool.ap), ae = own(tool.ae);
   if (["rough", "pocket"].includes(op.k)) { out.ap = R2(ap || (tool.k === "face" ? 1.5 : tool.k === "hfeed" ? 0.5 * tool.rc : tipD * C.ap * (round ? 0.4 : k === "form" ? 0.5 : 1))); out.ae = R2(ae || tipD * (k === "ball" || tool.k === "tball" ? 0.25 : tool.k === "face" || tool.k === "hfeed" ? 0.6 : 0.45)); }
+  // trochoidal: the whole cutting length at once, a thin step sideways, and a higher feed because the chip gets thinner
+  if (["rough", "pocket"].includes(op.k) && op.pattern === "troch" && k !== "ball" && tool.k !== "face" && tool.k !== "hfeed") { out.ap = R2(Math.min(2 * tipD, +tool.l || 1e9)); out.ae = R2(Math.min(ae || 1e9, tipD * 0.12)); out.f = feed(out.f * 1.3); }
   if (op.k === "face") { out.ap = R2(ap || Math.min(2, d * C.ap)); out.ae = R2(ae || d * 0.7); }
   if (op.k === "contour") out.ap = R2(ap || tipD * (round || k === "form" ? 0.3 : 1));
   if (op.k === "under") { out.ap = R2(ap || (tool.k === "lolli" ? d * 0.1 : (+tool.w || 3) * 0.8)); out.ae = R2(ae || d * 0.15); }

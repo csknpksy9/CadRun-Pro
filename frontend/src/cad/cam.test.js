@@ -210,3 +210,8 @@ test("a part turned from the bar is cut off last, with a tool that reaches the a
   const big = plan([{ k: "outside", d: 200, l: 40 }], s, cam);
   expect(big.notes.some((n) => n.includes("daha uzun bir kalem"))).toBe(true);
 });
+
+test("trochoidal roughing takes the whole cutting length with a thin step sideways", () => {
+  const tool = { k: "flat", d: 10, l: 22, z: 4, mat: "carb" }, v = (o) => autoValues({ k: "pocket", ...o }, tool, { mat: "steel" }), a = v({}), b = v({ pattern: "troch" });
+  expect(b.ap).toBe(20); expect(b.ae).toBeCloseTo(1.2); expect(b.ae).toBeLessThan(a.ae); expect(b.f).toBeGreaterThan(a.f);
+});
