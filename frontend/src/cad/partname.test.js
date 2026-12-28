@@ -9,7 +9,7 @@ import { drawnAlone, enter, modelName, partAlone, shownName } from "./spaces";
 import { payload } from "./solid";
 import { getState, newDoc, setState } from "./store";
 
-jest.mock("axios", () => ({ __esModule: true, default: { post: jest.fn(), get: jest.fn(), interceptors: { request: { use() {} }, response: { use() {} } } } }));
+vi.mock("axios", () => ({ __esModule: true, default: { post: vi.fn(), get: vi.fn(), interceptors: { request: { use() {} }, response: { use() {} } } } }));
 Blob.prototype.text ||= function () { return new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsText(this); }); }; // not in jsdom
 
 const box = (id, more = {}) => ({ id, type: "box", name: id, params: { l: 10, w: 10, h: 10, ...more }, suppressed: false });
@@ -23,7 +23,7 @@ const said = () => getState().log.map((l) => l.t).join("\n");
 const texts = (api) => api.save_file.mock.calls.map(([n, b]) => [n, JSON.parse(Buffer.from(b, "base64").toString("utf8"))]);
 let api;
 beforeEach(() => {
-  api = { save_file: jest.fn(async (n) => ({ path: `C:\\is\\${n}` })), save_to: jest.fn(async (p) => ({ path: p })) };
+  api = { save_file: vi.fn(async (n) => ({ path: `C:\\is\\${n}` })), save_to: vi.fn(async (p) => ({ path: p })) };
   window.pywebview = { api };
   setState({ doc: deep(), log: [], file: null, dirty: true, bodies: [], activeTab: `t${Math.random()}` });
 });

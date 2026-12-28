@@ -2,6 +2,7 @@
 // sides, right angles, parallels, tangent arcs and joined ends. Whatever may stay in place does, and radii and other
 // dimensions hold as long as the shape allows it. Found as a least squares solution over the points of the shape.
 import { chamferTo } from "./quickdim";
+import { alike } from "./features2d";
 import { dist, sub, add, mul, dot, cross, norm, perp, len, polar, ang, mid, span, rad, bbox, samplePts, polySegs, bulgeOf, snapPoints, transform, mTranslate, mScale, pointInPoly, isClosed, expandInsert, TAU } from "./geom";
 import { findRefs, crossing, squareTo } from "./assoc";
 import { dimGeom, linearDir } from "./dims";
@@ -299,6 +300,15 @@ export const tidy = (e) => { const f = (v) => (typeof v === "number" ? round(v) 
 // The objects changed so that dimension d measures `shown`, as { map } from id to the new object, or { error }.
 // What is measured from an axis or another guide line moves; the guide line stays, whichever point was picked first.
 export function drive(d, shown, ents, locked) {
+  if (d.same) { // "2× R5": every one of them gets the new size
+    const { same, pre, ...one } = d, rest = alike(d, ents), r = drive(one, shown, ents, locked);
+    if (r.error || !r.map) return r;
+    const all = new Map(r.map);
+    for (const o of rest) { const n = drive({ ...one, ...o, id: undefined, ref: undefined }, shown, ents.map((e) => all.get(e.id) || e), locked); if (n.error) return n; n.map.forEach((e, id) => id && all.set(id, e)); }
+    const label = (q) => ({ ...q, ...(rest.length ? { same, pre: `${rest.length + 1}× ` } : { same: undefined, pre: undefined }) });
+    if (all.has(d.id)) all.set(d.id, label(all.get(d.id)));
+    return { ...r, map: all, ...(r.dim ? { dim: label(r.dim) } : {}) };
+  }
   const guide = (p) => p && ents.some((e) => (e.layer === "Konstrüksiyon" || e.layer === "Eksen") && e.type === "line" && (near(e.p1, p, 1e-5) || near(e.p2, p, 1e-5) || within(p, e.p1, e.p2, 1e-5)));
   if (d.ch) {
     const got = shown > 0 && !ents.some((e) => e.view && e.id === d.ref?.p1?.[0]) && chamferTo(d, (shown * (d.vs || 1)) / measured(d), ents);

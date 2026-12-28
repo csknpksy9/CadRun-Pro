@@ -3,6 +3,7 @@
 Bu sayfa her bölümün ne yaptığını, neyle denendiğini ve neyi yapmadığını ayrıntılı anlatır. Kısa tanıtım için [ana sayfaya](../README.md), adım adım kullanım için [kılavuza](../frontend/public/manual/cadrun-tr.pdf) bakın.
 
 - [Dosya türleri](#dosya-türleri)
+- [Ölçülendirme](#ölçülendirme)
 - [Analiz](#analiz)
 - [Makine elemanları](#makine-elemanları)
 - [Sac metal kalıpları](#sac-metal-kalıpları)
@@ -14,15 +15,24 @@ Bu sayfa her bölümün ne yaptığını, neyle denendiğini ve neyi yapmadığ�
 | 2B | CADRUN (eski KADRAN ve OCAD), DWG, DXF, DWT, DWS, yedekler (BAK, SV$), PDF, AI (PDF uyumlu), SVG, PLT/HPGL, nokta listesi (CSV, TXT, XYZ), PNG/JPG/BMP/GIF/WebP | CADRUN, DWG ve DWT (2000-2018), DXF (R12-2018), PDF, SVG, PLT, PNG |
 | 3B | STEP (parça ve montaj), IGES, BREP, FreeCAD (FCStd) | STEP, IGES, BREP |
 | Başka programların 3B dosyaları | SolidWorks (SLDPRT, SLDASM), CATIA V5 (CATPart, CATProduct), NX (PRT), Parasolid (X_T, X_B), Inventor, Solid Edge, Rhino, ACIS | |
-| Üçgen ağ | STL, 3MF, OBJ, PLY, GLTF/GLB, AMF, DAE, FBX, 3DS, WRL, VTK, OFF | STL, 3MF, OBJ, PLY, GLB |
+| Üçgen ağ | STL, 3MF, OBJ, PLY, GLTF/GLB, AMF, DAE, FBX, 3DS, WRL, VTK, OFF | STL, 3MF, OBJ, PLY, GLB, USD (.usda) |
 
 Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [cadmpeg](https://crates.io/crates/cadmpeg) ile okunur ve her dosya açılmayabilir. Ölçülü katılar gelir, komut geçmişi (ağaç) gelmez.
 
+- GLB ve USD (`backend/scenefile.py`) sunum, web ve görselleştirme içindir. Montaj ağacı, parça adları ve yerleri, gövde ve yüz renkleri, malzemenin parlaklığı ve saydamlığı yazılır; aynı parça dosyada bir kez durur, yuvarlak yüzeyler pürüzsüz görünür. Ahşap ve fırça deseni gibi dokular yazılmaz.
 - Gerçek dosyalarla denenenler: üç SolidWorks montajı, iki NX parçası, on dört CATIA parçası (biri üç yüzeyi eksik açılıyor) ve üç CATIA montajı. Parasolid yalnız üretilmiş deneme dosyalarıyla denendi. Inventor, Solid Edge, Rhino ve ACIS denenmedi.
 - Okuyucunun eksik bıraktığı yüzeyleri `backend/native_mend.py` tamamlar. Yalnız çevresinden hesaplanan yüzey varsa program bunu açılışta söyler. Yüzeyleri okunan ama birleştirilemeyen CATIA parçalarını `backend/native_display.py`, dosyadaki görüntü üçgenlerinden yararlanarak katıya çevirir.
 - CATIA montajının (CATProduct) düzeni üç örnekten çözüldü (biri 2002, ikisi V5R21); başka sürümlerin montajları açılmayabilir. O zaman STEP olarak alınmalıdır.
 - Montajın parçaları ayrı dosyalardaysa montajla birlikte seçilmeli ya da hepsi bir ZIP'e konmalıdır.
 - Açılmayanlar: CATIA çizimleri (CATDrawing), SolidWorks çizimi (SLDDRW), eski NX biçimleri. Bunlar STEP, DWG ya da DXF olarak alınmalıdır.
+
+## Ölçülendirme
+
+**Hızlı Ölçü** (`QDIM`) seçilen görünüşü ya da 2B şekli tek seferde ölçülendirir; ölçü çizgileri ve yazılar üst üste binmez.
+
+- Eşit pahlar ve kavisler tek ölçüyle, sayılarıyla yazılır: 2× 1×45°, 3× R1. Düz 2B çizimde bu ölçünün değeri değişince eşit olanların hepsi değişir.
+- Milde eksene dik ölçülünce çaplar gelir. Kama yuvasının boyu, en yakın kademeye uzaklığı, genişliği ve tabanından karşı yüze ölçüsü de yazılır. Uçları açık kama yuvaları tanınmaz.
+- Pahlar yatay ya da dikey bir kenarla ona dik bir kenar arasındaysa tanınır; eğik duran pahlar için **Pah Ölçüsü** (`DIMCHAMFER`) kullanılır.
 
 ## Analiz
 
