@@ -1,0 +1,99 @@
+// Two-plate injection moulds ("Kalıp Araçları > Plastik"): the calculation; mouldmodel.js builds the mould from `out`.
+// The part comes from backend/mouldpart.py: it opens along +Z, the halves meet at z = 0, the middle of its box is on the axis, and it
+// shrinks onto the core below. In the mould the core is on the moving side, the gate of the part looks towards the sprue at x = 0.
+import { need, num, roundUp, say, sel, upTo } from "./machfields";
+import { points } from "./dieshape";
+
+const PI = Math.PI, f2 = (v) => String(+v.toFixed(2)).replace(".", ","), pass = (x) => !!x;
+// al: thermal diffusivity mm²/s, Tm, Tw, Te: temperature of the melt, of the mould wall and when the part is pushed out, sh: shrinkage %, K: how much
+// harder the melt flows than PE, rho: density, E: modulus when pushed out, cp: heat capacity kJ/kgK, g: gate depth to wall, n: gate width constant, v: vent depth
+export const PLASTICS = {
+  ABS: { n: "ABS", al: 0.09, Tm: 235, Tw: 60, Te: 89, sh: 0.6, K: 1.5, rho: 1.05, E: 900, cp: 2.1, g: 0.55, w: 0.7, v: 0.05 },
+  PP: { n: "PP", al: 0.095, Tm: 235, Tw: 40, Te: 80, sh: 1.5, K: 1, rho: 0.905, E: 400, cp: 2.6, g: 0.5, w: 0.7, v: 0.02 },
+  HDPE: { n: "PE-HD", al: 0.12, Tm: 240, Tw: 40, Te: 75, sh: 2, K: 1, rho: 0.955, E: 250, cp: 2.8, g: 0.45, w: 0.6, v: 0.02 },
+  PS: { n: "PS", al: 0.105, Tm: 220, Tw: 40, Te: 80, sh: 0.5, K: 1, rho: 1.05, E: 1300, cp: 1.9, g: 0.5, w: 0.6, v: 0.03 },
+  PC: { n: "PC", al: 0.092, Tm: 300, Tw: 90, Te: 130, sh: 0.6, K: 1.8, rho: 1.2, E: 1300, cp: 1.9, g: 0.65, w: 0.8, v: 0.04 },
+  PA6: { n: "PA 6", al: 0.085, Tm: 255, Tw: 75, Te: 130, sh: 1.3, K: 1.3, rho: 1.13, E: 600, cp: 2.4, g: 0.45, w: 0.7, v: 0.015 },
+  PA66: { n: "PA 66", al: 0.082, Tm: 285, Tw: 75, Te: 150, sh: 2, K: 1.3, rho: 1.14, E: 600, cp: 2.5, g: 0.45, w: 0.7, v: 0.015 },
+  POM: { n: "POM", al: 0.09, Tm: 210, Tw: 85, Te: 125, sh: 2.2, K: 1.5, rho: 1.41, E: 900, cp: 2.2, g: 0.6, w: 0.7, v: 0.015 },
+  PMMA: { n: "PMMA", al: 0.105, Tm: 235, Tw: 65, Te: 90, sh: 0.3, K: 1.6, rho: 1.18, E: 1200, cp: 1.9, g: 0.65, w: 0.8, v: 0.04 },
+  PBT: { n: "PBT", al: 0.08, Tm: 255, Tw: 65, Te: 135, sh: 1.3, K: 1.35, rho: 1.31, E: 800, cp: 2, g: 0.5, w: 0.7, v: 0.015 },
+};
+// Mould units: width, risers, pillar, screw, return pin, the two ejector plates, clamping plate, how far it stands out, locating ring
+const UNITS = [[156, 31, 14, 8, 10, 10, 12, 20, 20, 90], [196, 31, 14, 8, 10, 10, 12, 20, 25, 90], [246, 36, 18, 10, 12, 12, 16, 26, 25, 100], [296, 46, 24, 12, 14, 12, 16, 26, 25, 100], [346, 46, 24, 12, 16, 16, 20, 26, 25, 125], [396, 56, 30, 16, 16, 16, 20, 36, 25, 125], [446, 56, 30, 16, 20, 20, 26, 36, 25, 125], [496, 56, 32, 16, 20, 20, 26, 36, 25, 160], [546, 56, 32, 16, 20, 20, 26, 36, 25, 160], [596, 56, 32, 16, 20, 20, 26, 36, 25, 160]];
+const LONG = [156, 196, 246, 296, 346, 396, 446, 496, 546, 596, 646, 696], PLATES = [26, 36, 46, 56, 66, 76, 86, 96, 116, 136, 156, 196], RISERS = [46, 56, 66, 76, 86, 96, 106, 126, 146, 166, 196], PRESSES = [250, 350, 500, 800, 1000, 1200, 1500, 1800, 2000, 2500, 3000, 3500, 4000, 5000, 6500, 8000, 10000], PINS = [2, 2.5, 3, 4, 5, 6, 8, 10, 12];
+export const HEADS = { 6: [10, 6], 8: [13, 8], 10: [16, 10], 12: [18, 12], 16: [24, 16] };
+export const coolingTime = (s, q) => ((s * s) / (PI * PI * q.al)) * Math.log(((4 / PI) * (q.Tm - q.Tw)) / (q.Te - q.Tw));
+// The force that pushes a shrunken sleeve off its core of the height L: friction · E · strain · wall · 2πL (Menges)
+export const pushOff = (mu, E, strain, s, L) => mu * E * strain * s * 2 * PI * L;
+
+const grid = () => { const P = []; for (let x = -24; x <= 24; x += 4) for (let y = -14; y <= 14; y += 4) P.push([x, y, 18, Math.min(12, 28 - Math.abs(x), 18 - Math.abs(y))]); return P; };
+const R4 = (x, y) => [[-x, -y], [x, -y], [x, y], [-x, y]];
+export const MOULDSAMPLE = { name: "Örnek kapak", mould: true, box: [-30, -20, 0, 30, 20, 20], V: 11712, A: 12112, proj: 2400, s: 2, sm: 1.934, side: 0, cores: [18], gate: { x: -30, s: 1 }, top: [0, 0, 20, 12], pins: grid(), outline: [R4(30, 20), R4(28, 18)], way: "z", box2: [28, 18, 18] };
+// The points of a list that lie farthest from one another
+export function farthest(L, n, apart) { const out = L.length ? [L.reduce((a, b) => (Math.hypot(b[0], b[1]) > Math.hypot(a[0], a[1]) ? b : a))] : []; while (out.length < n) { let best = null, far = apart; for (const p of L) { const d = Math.min(...out.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1]))); if (d > far) { far = d; best = p; } } if (!best) break; out.push(best); } return out; }
+
+export const MOULDS = {
+  mould: {
+    label: "Plastik Enjeksiyon Kalıbı", group: "kalip", title: "Plastik Kalıpları", icon: "Boxes", src: "Soğuma: plaka bağıntısı; itme: Menges; yolluk ağzı: w = n·√A/30; akış katsayıları ve ölçü kuralları yayımlanmış tasarım kılavuzlarından; kalıp seti ölçüleri yaygın sıralardan",
+    note: "İki plakalı kalıp. Dişi ve erkek lokmalar parçanın çekme payı eklenmiş modelinden kesilir, plakalara gömülür. Tek gözde yolluk doğrudan parçaya, çok gözde ayırma yüzeyinden yandan girer.",
+    inputs: [
+      { k: "part", l: "Plastik parça", t: "part", d: MOULDSAMPLE }, sel("plastic", "Plastik", "ABS", Object.entries(PLASTICS).map(([k, q]) => [k, q.n])), sel("n", "Göz sayısı", "2", [["1", "1"], ["2", "2"], ["4", "4"]]), num("sh", "Çekme payı (0: plastiğe göre)", "%", 0), num("s", "Et kalınlığı (0: modelden)", "mm", 0), num("P1", "Göz basıncı, kolay akan plastikte", "bar", 250), num("SF", "Kapama emniyeti", "", 1.1),
+      num("mu", "Plastikle çelik arasında sürtünme", "", 0.4), num("idle", "Dolum, açma ve itme süresi", "s", 7), num("dT", "Suyun ısınması", "°C", 3), sel("steel", "Lokma çeliği", "2343", [["2343", "1.2343, 52 HRC"], ["2311", "1.2311, ön sertleştirilmiş"], ["2083", "1.2083, 52 HRC (paslanmaz)"]]),
+    ],
+    run(v) {
+      const p = v.part, q = PLASTICS[v.plastic], n = +v.n, warn = []; need(p?.box, "Önce parçayı modelden okuyun"); need(!p.side, `Parçada açılma yönünde takılan ${p.side} yer var (yan delik, tırnak gibi). Bu kalıp yan maçasızdır; o yerleri değiştirin ya da açılma yönünü elle seçin`);
+      need(v.sh >= 0 && v.sh <= 5, "Çekme payı % 0 ile 5 arasında olmalı"); need(v.P1 >= 50 && v.P1 <= 1500, "Göz basıncı 50 ile 1500 bar arasında olmalı"); need(v.SF >= 1, "Kapama emniyeti 1 ya da daha büyük olmalı"); need(v.mu > 0 && v.mu <= 1.5, "Sürtünme katsayısı 0 ile 1,5 arasında olmalı"); need(v.dT > 0, "Suyun ısınması sıfırdan büyük olmalı"); need(v.idle >= 0, "Süre eksi olamaz");
+      const sh = v.sh || q.sh, k = 1 + sh / 100, s = v.s || p.s; need(s >= 0.4 && s <= 12, `Et kalınlığı ${f2(s)} mm; bu hesap 0,4 ile 12 mm arası içindir`); const [x0, y0, z0, x1, y1, z1] = p.box.map((c) => c * k), w = x1 - x0, l = y1 - y0, V = p.V * k ** 3, A = p.A * k * k, proj = p.proj * k * k;
+      // ---------- cooling channels and inserts ----------
+      const d = s <= 2 ? 8 : s <= 4 ? 10 : 12, near = 1.75 * d, deep = Math.max(z1, -z0), m = roundUp(Math.max(18, 12 + 0.3 * deep), 1); if (n === 1) need(p.top, "Yolluğun gireceği düz bir yer bulunamadı; 2 gözlü kalıp seçin"); else need(p.gate, "Ayırma düzeyinde yolluğun gireceği yer bulunamadı; tek gözlü kalıp seçin");
+      const spot = n === 1 ? p.top.map((c) => c * k) : [0, 0], half = [Math.max(x1 - spot[0], spot[0] - x0), Math.max(y1 - spot[1], spot[1] - y0)], a = 2 * roundUp(half[0] + m, 1), b = 2 * roundUp(half[1] + m, 1), shift = [spot[0], spot[1]];
+      const zu = +roundUp(Math.max(z1, 0) + near, 0.5).toFixed(2), zl = -(+roundUp(Math.max(-z0, 0) + near, 0.5).toFixed(2)), hu = roundUp(zu + 1.5 * d, 1), hl = roundUp(-zl + 1.5 * d, 1), T1 = upTo(hu + 14, PLATES), T20 = upTo(hl + 18, PLATES); need(hu + 14 <= T1 && hl + 18 <= T20, "Parça bu kalıp tipi için çok yüksek");
+      // channels three diameters apart, so that pins fit between them; the outer ones keep clear of the screws of the insert
+      const inM = Math.min(a, b) >= 70 ? 8 : 6, shankD = n === 1 ? 12 : 16, pitch = 3 * d, last = a / 2 - 1.5 * inM - inM / 2 - d / 2 - 2, side = [Math.min(last, n === 1 ? Math.max(pitch / 2, shankD / 2 + d / 2 + 4) : pitch / 2)]; while (side.at(-1) + 2.2 * d <= last && side.at(-1) + pitch <= half[0] + d) side.push(Math.min(last, side.at(-1) + pitch)); const cool = side.flatMap((x) => [-x, x]).map((x) => +x.toFixed(2));
+      need(side[0] >= d / 2 + 2 && (n > 1 || side[0] >= shankD / 2 + d / 2 + 2), "Parça soğutma kanalları için çok dar; et kalınlığını elle girin ya da göz sayısını değiştirin");
+      // ---------- places in the mould ----------
+      const webX = 34, webY = 26, Xc = n === 1 ? 0 : a / 2 + webX / 2, Yc = n === 4 ? b / 2 + webY / 2 : 0, cav = n === 1 ? [[0, 0, 1]] : (n === 2 ? [0] : [-Yc, Yc]).flatMap((y) => [[Xc, y, 1], [-Xc, y, -1]]), Xi = Xc + a / 2, Yi = Yc + b / 2;
+      const unit = UNITS.find(([W, R, dp, , rp]) => { const E = W - 2 * R - 4; return E / 2 - Math.max(rp / 2 + 5, 11) >= Xi + rp / 2 + 3 && W / 2 - (dp + 8) - 8 >= Xi + 6; }); need(unit, "Lokmalar 596 mm genişliğe kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın");
+      const [W, R, dp, M, rp, e1, e2, Tc, over, ring] = unit, E = W - 2 * R - 4, L = LONG.find((q2) => q2 >= 0.55 * W && q2 / 2 >= Yi + 22 && q2 / 2 >= dp + HEADS[M][0] / 2 + 55); need(L, "Lokmalar 696 mm boya kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın");
+      const db = dp + 8, corner = db / 2 + 8, posts = [1, -1].flatMap((i) => [1, -1].map((j) => [i * (W / 2 - corner), j * (L / 2 - corner) + (i > 0 && j > 0 ? 2 : 0)])), [capD] = HEADS[M], ys = L / 2 - corner - db / 2 - capD / 2 - 6, xs = W / 2 - R / 2, bolts = [-xs, xs].flatMap((x) => (L >= 296 ? [-ys, 0, ys] : [-ys, ys]).map((y) => [x, y])), dowels = [[-xs, ys / 2], [xs, -ys / 2]], rx = E / 2 - Math.max(rp / 2 + 5, 11), back = [-rx, rx].flatMap((x) => [-1, 1].map((j) => [x, j * (L / 2 - 20)])), tie = [-rx, rx].flatMap((x) => [-1, 1].map((j) => [x, j * (L / 2 - 46)]));
+      const hold = [-1, 1].flatMap((i) => [-1, 1].map((j) => [i * (a / 2 - 1.5 * inM), j * (b / 2 - 1.5 * inM)]));
+      // ---------- runner, gate, sprue ----------
+      const Dr = n === 1 ? 0 : Math.min(10, Math.max(3, roundUp(s + 1.5, 0.5))), Dm = n === 4 ? Math.min(12, roundUp(Dr * 2 ** (1 / 3), 0.5)) : Dr, hg = +Math.min(Math.max(0.4, q.g * s), 0.8 * Dr || 9).toFixed(2), wg = +Math.min(Math.max(1.5, 2 * hg, (q.w * Math.sqrt(A)) / 30), Dr || 9).toFixed(1), landG = 1, gx = n === 1 ? 0 : p.gate.x * k, xr = Xc + gx - landG; // xr: where the runner ends
+      const d0 = 3.5, zTop = T1 + Tc, from = n === 1 ? z1 : 0, Ls = zTop - 5 - from, dE = +(d0 + 2 * Ls * Math.tan((1.25 * PI) / 180)).toFixed(2), Vs = ((PI * Ls) / 12) * (d0 * d0 + d0 * dE + dE * dE), Vr = n === 1 ? 0 : n === 2 ? ((PI * Dr * Dr) / 4) * 2 * xr : ((PI * Dm * Dm) / 4) * 2 * Yc + ((PI * Dr * Dr) / 4) * 4 * xr, waste = Vs + Vr, shot = n * V + waste; if (dE > shankD - 3) need(false, "Yolluk burcu bu kalınlıkta plakalar için yetmiyor");
+      const flow = (n === 1 ? Math.max(Math.hypot(half[0], half[1]), 1) : Math.hypot(w, l / 2)) + deep, ratio = flow / s; if (ratio > 200) warn.push(`Akış yolu et kalınlığının ${say(ratio, 3)} katı; parça dolmayabilir, eti ya da yolluk sayısını artırın`);
+      // ---------- forces ----------
+      const area = n * proj + (n === 1 ? 0 : 2 * xr * Dr * (n / 2) + (n === 4 ? 2 * Yc * Dm : 0)), Pc = (v.P1 * q.K) / 10, F = Pc * area, press = PRESSES.find((x) => x * 1000 >= F * v.SF); need(press, "Gereken kapama kuvveti listedeki en büyük makineyi aşıyor; göz sayısını azaltın");
+      const core = p.cores.reduce((x, h) => x + h * k, 0), Fe = pushOff(v.mu, q.E, sh / 100, Math.min(s, p.sm * k * 1.2), Math.max(core, 1));
+      // ---------- ejector pins: clear of the channels, away from the screws of the insert ----------
+      const all = p.pins.map((c) => [c[0] * k - shift[0], c[1] * k - shift[1], c[2] * k, c[3] * k]), clearOf = (dpin) => all.filter((c) => c[3] >= dpin / 2 + 0.3 && cool.every((x) => Math.abs(c[0] - x) >= dpin / 2 + d / 2 + 2.5) && hold.every((h) => Math.hypot(c[0] - h[0], c[1] - h[1]) >= dpin / 2 + inM / 2 + 3)), want = Math.min(12, Math.max(4, Math.ceil(proj / 900))), limit = 15;
+      const aim = Math.min(10, Math.max(3, Math.sqrt(proj) / 10)); const press1 = (e) => Fe / ((e.C.length * PI * e.d ** 2) / 4), sets = []; for (const dpin of PINS) { const C = clearOf(dpin); let e = null; for (let i = want; i <= 16 && (!e || (press1(e) > limit && e.C.length === i - 1)); i++) e = { d: dpin, C: farthest(C, i, 2 * dpin + 2) }; if (e.C.length >= 3) sets.push(e); }
+      const good = sets.filter((e) => press1(e) <= limit), pins = good.filter((e) => e.d <= aim + 1e-9).at(-1) || good[0] || sets.reduce((e, x) => (!e || press1(x) < press1(e) ? x : e), null);
+      need(pins, "İtici pim için yeterince düz ve geniş yer bulunamadı; bu parça sıyırıcı plakalı kalıp ister"); const sigma = Fe / (pins.C.length * PI * pins.d ** 2 * 0.25), pinHead = pins.d + (pins.d <= 5 ? 4 : 5);
+      // ---------- ejector travel, risers, support ----------
+      const travel = roundUp(Math.max(...p.cores.map((h) => h * k), z1 > 0 ? 5 : 0, 5) + 8, 1), rest = 3, H = upTo(e1 + e2 + travel + rest, RISERS); need(e1 + e2 + travel + rest <= H, "İtme yolu bu kalıp setleri için çok uzun");
+      const span = W - 2 * R, bend = (T, ln) => (5 * F * ln ** 3) / (384 * 210000 * ((L * T ** 3) / 12) * 0.5), most = 0.02, dsup = W >= 296 ? 40 : 30, sup = [], blocked = [...cav.flatMap(([cx, cy, t]) => pins.C.map((c) => [cx + t * c[0], cy + t * c[1], pinHead / 2 + 2])), [0, 0, 24], ...back.map((c) => [...c, rp / 2 + 5]), ...tie.map((c) => [...c, 8])];
+      if (bend(T20, span) > most) { const C = []; for (let x = 0; x <= span / 6; x += 2) for (let y = 0; y <= L / 2 - dsup / 2 - 8; y += 2) if ([1, -1].every((i) => [1, -1].every((j) => blocked.every((c) => Math.hypot(c[0] - i * x, c[1] - j * y) >= c[2] + dsup / 2)))) C.push([x, y]); C.sort((g, h) => g[0] - h[0] || Math.abs(g[1] - Yi / 2) - Math.abs(h[1] - Yi / 2)); if (C.length) { const [x, y] = C[0]; [1, -1].forEach((j) => (x ? [1, -1] : [0]).forEach((i) => { if (!sup.some((c) => c[0] === i * x && c[1] === j * y)) sup.push([i * x, j * y]); })); } }
+      const free = sup.length ? span / 2 : span, T2 = PLATES.find((t) => t >= T20 && bend(t, free) <= most) || PLATES.at(-1), sag = bend(T2, free); if (sag > most) warn.push(`Erkek plaka ${f2(sag * 1000)} µm esniyor; parçada çapak kalabilir. Göz sayısını azaltın`);
+      // ---------- time and water ----------
+      const tc = coolingTime(s, q), cycle = tc + v.idle, mass = (shot * q.rho) / 1000, heat = (mass / 1000) * q.cp * (q.Tm - q.Te), power = heat / cycle, water = (power / (4.186 * v.dT)) * 60, tubes = 2 * cool.length * (n === 1 ? 1 : 2), nu = 0.8, need1 = (10000 * PI * d * nu) / 4 / 1000 / 1000 * 60, each = Math.max(need1, water / tubes);
+      if (core && Math.max(...p.cores) * k > 3 * d) warn.push("Erkek taraf kanallara göre yüksek; içine su köprüsü (baffle) ya da hava/su borusu koymak soğumayı kısaltır"); if (s > 1.6 * p.sm * k) warn.push("Et kalınlığı yer yer çok değişiyor; kalın yerlerde çöküntü olabilir"); if (n > 1 && Math.abs(gx) < 0.2 * w) warn.push("Yolluk parçanın içine yakın bir yere giriyor; yerini denetleyin");
+      const at = (P, [cx, cy, t]) => P.map(([x, y]) => [cx + t * (x * k - shift[0]), cy + t * (y * k - shift[1])]), bar = (X0, Y0, X1, Y1) => [[X0, Y0], [X1, Y0], [X1, Y1], [X0, Y1]], dot = (c, r) => points([{ t: "circle", c, r }], 15), runner = n === 1 ? [] : [...(n === 4 ? [bar(-Dm / 2, -Yc, Dm / 2, Yc)] : []), ...(n === 2 ? [0] : [-Yc, Yc]).map((y) => bar(-xr, y - Dr / 2, xr, y + Dr / 2)), ...cav.map(([cx, cy, t]) => bar(cx + t * (gx - landG), cy - wg / 2, cx + t * gx, cy + wg / 2))];
+      return {
+        warn, figure: { title: "Erkek taraf, üstten", label: "Kalıp yerleşimi", polys: [[bar(-W / 2, -L / 2, W / 2, L / 2), "g"], ...cav.map(([cx, cy]) => [bar(cx - a / 2, cy - b / 2, cx + a / 2, cy + b / 2), "a"]), ...(n === 1 ? [1] : [1, -1]).flatMap((i) => cool.map((x) => [bar(i * Xc + x - d / 2, -L / 2, i * Xc + x + d / 2, L / 2), "p"])), ...cav.flatMap((c) => p.outline.map((P, i) => [at(P, c), i ? "g" : "s"])), ...runner.map((P) => [P, "w"]), [dot([0, 0], dE / 2), "w"], ...cav.flatMap(([cx, cy, t]) => pins.C.map((c) => [dot([cx + t * c[0], cy + t * c[1]], pins.d / 2), "e"])), ...posts.map((c) => [dot(c, dp / 2), "g"])], key: [["s", "Parça"], ["a", "Lokma"], ["p", "Soğutma kanalı"], ["w", "Yolluk"], ["e", "İtici pim"], ["g", "Plaka ve sütun"]] },
+        out: { part: p, k, sh, s, n, a, b, m, shift, box: [x0, y0, z0, x1, y1, z1], d, zu, zl, hu, hl, T1, T2, cool, Xc, Yc, cav, Xi, Yi, W, L, R, dp, db, M, rp, e1, e2, Tc, over, ring, E, posts, bolts, dowels, back, tie, inM, hold, Dr, Dm, hg, wg, landG, gx, xr, gateSide: p.gate?.s || 1, d0, dE, shankD, spotZ: n === 1 ? z1 : 0, pins: pins.C.map((c) => c.map((x) => +x.toFixed(4))), dpin: pins.d, pinHead, travel, rest, H, sup, dsup, press, F, steel: { 2343: "1.2343, 52 HRC", 2311: "1.2311, 1080 MPa", 2083: "1.2083, 52 HRC" }[v.steel], name: p.name, plastic: q.n, vent: q.v, cycle, nu },
+        rows: [
+          ["Kalıp seti", `${W}×${L}`, "mm"], ["Göz sayısı", n, ""], ["Lokma", `${f2(a)}×${f2(b)}`, `mm, yükseklik ${f2(hu)} ve ${f2(hl)}`], ["Et kalınlığı", s, "mm"], ["Çekme payı", sh, "%"], ["Bir gözün hacmi", V / 1000, "cm³"], ["Bir baskı, yollukla", mass, `g (yolluk ${say((waste / shot) * 100, 2)} %)`],
+          ["Göz basıncı", Pc * 10, "bar"], ["Kapama kuvveti", F / 1000, "kN"], ["Seçilen makine", press, `kN (gereken ${say((F * v.SF) / 1000)} kN)`], ["Akış yolu / et", ratio, "en çok 200", pass(ratio <= 200)],
+          ["Soğuma süresi", tc, "s"], ["Çevrim", cycle, "s"], ["Saatte", Math.floor((3600 / cycle) * n), "parça"], ["Soğutma gücü", power, "kW"], ["Soğutma kanalı", `Ø${d}`, `mm, yarım başına ${cool.length * (n === 1 ? 1 : 2)} hat`], ["Bir hattaki su", each, "l/dk (Re en az 10000)"],
+          ...(n === 1 ? [] : [["Dağıtıcı", n === 4 ? `Ø${f2(Dm)} / Ø${f2(Dr)}` : `Ø${f2(Dr)}`, "mm"], ["Yolluk ağzı", `${f2(wg)} × ${f2(hg)}`, `mm, boy ${landG}`]]), ["Yolluk", `Ø${f2(d0)} → Ø${f2(dE)}`, `mm, boy ${f2(Ls)}`],
+          ["İtme kuvveti, bir göz", Fe, "N"], ["İtici pimler", `${pins.C.length} × Ø${f2(pins.d)}`, "bir gözde"], ["Pimin parçaya basıncı", sigma, `MPa (en çok ${limit})`, pass(sigma <= limit)], ["İtme yolu", travel, "mm"], ["Erkek plakada esneme", sag, `mm (en çok ${f2(most)})${sup.length ? `, ${sup.length} destek kolonuyla` : ""}`, pass(sag <= most)], ["Hava kanalı derinliği", q.v, "mm"], ["Kapalı kalıp yüksekliği", T1 + T2 + H + 2 * Tc, "mm"],
+        ],
+        steps: [
+          ["Kapama kuvveti", "F = p·K·A", `${f2(v.P1)}·${f2(q.K)} bar · ${say(area / 100)} cm² = ${say(F / 1000)} kN`], ["Soğuma", "t = s²/(π²·a)·ln(4/π·(Tm − Tw)/(Te − Tw))", `a = ${f2(q.al * 100)}·10⁻² mm²/s, ${q.Tm}/${q.Tw}/${q.Te} °C ; ${say(tc)} s`], ["İtme", "F = μ·E·ε·s·2π·ΣL", `E = ${q.E} MPa (sıcakken, yaklaşık), L = ${f2(core)} mm ; ${say(Fe)} N`],
+          ...(n === 1 ? [] : [["Yolluk ağzı", "h = oran·s, w = n·√A/30", `${f2(q.g)}·${f2(s)} ; ${f2(q.w)}·√${say(A)}/30`]]), ["Soğutma", "P = m·c·(Tm − Te)/t ; su = P/(4,186·ΔT)", `${say(power)} kW ; ${say(water)} l/dk`], ["Plaka", "f = 5·F·l³/(384·E·I), cep için I yarıya iner", `l = ${f2(sup.length ? span / 2 : span)} mm ; ${f2(sag * 1000)} µm`],
+        ],
+      };
+    },
+  },
+};
