@@ -754,3 +754,49 @@ def test_keyways_on_a_lathe_without_a_y_axis():
     assert t.count("G19") == 2 and not re.search(r"^[^(]*Y-?\d", t, re.M)
     listed = J.program(part, {**cam, "post": "mazatrol"}, [{**main, "ops": [ROUGH]}, {**s, "ops": ops}])
     assert any("yan" in n and "Mazatrol" in n for n in listed["notes"])
+
+
+def bite(b, z, moves, r, step=0.4):
+    """The largest angle over which the rim of a cutter stands in material while it feeds on level z, on a grid of its own."""
+    from cam_check import samples
+    c = 0.1
+    x0, y0, x1, y1 = b
+    M = np.ones((int((x1 - x0) / c) + 1, int((y1 - y0) / c) + 1), bool)
+    a, worst, n = np.linspace(0, 2 * math.pi, 180, endpoint=False), [], math.ceil(r / c) + 1
+    I, K = np.meshgrid(np.arange(-n, n + 1), np.arange(-n, n + 1), indexing="ij")
+    S = samples(moves, step)
+    for i, (x, y, h, rapid) in enumerate(S):
+        if h > z + 1e-3:
+            level = False
+        else:
+            level = i and S[i - 1][2] < z + 1e-3
+        u, v = np.round((x + (r + 0.05) * np.cos(a) - x0) / c).astype(int), np.round((y + (r + 0.05) * np.sin(a) - y0) / c).astype(int)
+        ok = (u >= 0) & (v >= 0) & (u < M.shape[0]) & (v < M.shape[1])
+        if level and not rapid:
+            worst.append(M[u[ok], v[ok]].sum() * 2.0)
+        ci, ck = round((x - x0) / c), round((y - y0) / c)
+        q = np.hypot((ci + I) * c + x0 - x, (ck + K) * c + y0 - y) <= r
+        p, w = (ci + I)[q], (ck + K)[q]
+        ok = (p >= 0) & (w >= 0) & (p < M.shape[0]) & (w < M.shape[1])
+        if h <= z + 1e-3:
+            M[p[ok], w[ok]] = False
+    return np.array(worst)
+
+
+SLOT = [sketch("s1", {"std": "XY"}, rect(0, 0, 80, 40)), F("e1", "extrude", sketch="s1", h=20, op="new"), sketch("s2", {"f": "e1/end"}, rect(-5, 12, 60, 28, "p")), F("e2", "extrude", sketch="s2", h=12, op="cut")]
+
+
+@pytest.mark.parametrize("part,box,z", [(PART, (20, 15, 60, 45), -8), (SLOT, (0, 12, 60, 28), -12)])
+def test_trochoidal_clearing_never_stands_in_full_material(part, box, z):
+    ref = feature("pocket", part)[0]["refs"] if part is PART else [{"f": "e2/end"}]
+    o = op("a", "pocket", "e10", refs=ref, ap=30, ae=1.5, allow=0.2)
+    got = {}
+    for k in ("offset", "troch"):
+        b, r = cut(part, [{**o, "pattern": k}])
+        assert b.gouge() < 0.02
+        got[k] = b, bite(box, z, r["ops"]["a"]["moves"], 5.0), r["ops"]["a"]
+    (b0, w0, r0), (b1, w1, r1) = got["offset"], got["troch"]
+    m = inside(b1, *box)
+    assert b1.left(m).max() <= b0.left(m).max() + 0.05 and abs(b1.left(m).mean() - b0.left(m).mean()) < 0.05
+    full = lambda w: float((w[60:] > 125).mean())  # noqa: E731  # without the way in
+    assert full(w0) > 0.15 and full(w1) < 0.03 and r1["time"] < 3 * r0["time"]

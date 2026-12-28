@@ -175,13 +175,76 @@ class Mill:
             for q in own(poly):
                 self.line(q, z, zprev, comp)
 
-        if base.is_empty or self.op.get("pattern") == "zigzag" or not own(comp):
+        if self.op.get("pattern") == "troch" and self.waves(comp, z, zprev, ae):
+            for q in own(comp):  # what the waves have left on the walls
+                self.line(q, z, zprev, comp)
+        elif base.is_empty or self.op.get("pattern") == "zigzag" or not own(comp):
             for q in self.rows(comp, ae):
                 self.line(q, z, zprev, comp, both=True)
             for q in own(comp) if not base.is_empty else []:
                 self.line(q, z, zprev, comp)
         else:
             node(comp, 0)
+
+    def waves(self, comp, z, zprev, ae):
+        """Trochoidal clearing: what is cleared grows by ae at a time, and the tool runs along its edge, always climbing. In a narrow
+        slot that gives loops, in a wide pocket long arcs; nowhere is the tool in the full material. The edge always stays round, as round
+        as the place allows, so that the tool rolls into the material instead of running into it. False when there is no room to begin."""
+        p, eps, done = self.path, 5e-3, EMPTY
+        if not self.stock.is_empty:
+            done = comp.difference(grow(self.stock, self.r - 1e-3))  # beside the stock: begins in the air
+        begun = not done.is_empty and done.area > 1e-4
+        if not begun:
+            c = shapely.maximum_inscribed_circle(comp)
+            m, w = c.coords[0], c.length
+            h = min(w * 0.9, self.r * 0.9)
+            if h < max(0.05, 0.12 * self.r):
+                return False
+            ring = LineString([(m[0] + h * math.cos(a), m[1] + h * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 49)])
+            p.over(*ring.coords[0], zprev + p.gap)
+            p.feed(*ring.coords[0], zprev + 0.2, self.fz)
+            p.ramp(ring, zprev + 0.2, z, self.fz, self.angle)
+            p.follow(ring.coords, z, self.f)
+            done = shapely.Polygon(ring.coords)
+        wall, fast = comp.boundary.buffer(eps), 2 * self.f
+        most = shapely.maximum_inscribed_circle(comp).length
+        radii = [most * 0.7 ** i for i in range(1, 12) if most * 0.7 ** i > 0.1 * self.r] + [0]
+        for _ in range(20000):
+            here = Point(p.at[:2]) if p.at else comp.representative_point()
+            wide, L = grow(done, ae).intersection(comp), None
+            for rho in radii:
+                w = grow(grow(wide, -rho), rho) if rho else wide
+                w = w.difference(done)
+                if w.is_empty or w.difference(grow(done, 0.3 * ae)).area < 1e-3:
+                    continue
+                for g in sorted((q for q in polys(w) if q.area > 1e-3), key=here.distance):  # the nearest first, so that a branch is followed to its end
+                    L = [q for q in merged(shapely.boundary(g).difference(wall).difference(grow(done, ae * 0.1))) if q.length > 0.02]
+                    L = [q for q in L if max(done.distance(Point(c)) for c in q.segmentize(0.5).coords) > 0.3 * ae]
+                    if L:
+                        break
+                if L:
+                    break
+            if not L:  # what only touches the wall is left to the last pass
+                break
+            for q in sorted(L, key=here.distance):
+                a, b = (np.array(q.interpolate(t, normalized=True).coords[0]) for t in (0.5, 0.501))
+                t = (b - a) / max(1e-12, np.hypot(*(b - a)))
+                side = Point(a + np.array([-t[1], t[0]]) * ae * 0.6)  # climbing: what is cleared lies on the left
+                if done.distance(side) > done.distance(Point(a - np.array([-t[1], t[0]]) * ae * 0.6)):
+                    q = q.reverse()
+                if q.is_ring and p.at:
+                    q = turned(q, p.at[:2])
+                a = q.coords[0]
+                c = shapely.shortest_line(done, Point(a)).coords[0]  # down only where all is cleared, then sideways into the material
+                if p.at and abs(p.at[2] - z) < 1e-6 and grow(done, 4e-3).covers(LineString([p.at[:2], c])):
+                    p.feed(*c, z, fast)
+                elif not (p.at and abs(p.at[2] - z) < 1e-6 and grow(done.union(g), 4e-3).covers(LineString([p.at[:2], a]))):
+                    p.over(*c, z + 1.0)
+                    p.feed(*c, z, self.fz)
+                p.feed(*a, z, self.f)
+                p.follow(q.coords, z, self.f)
+            done = shapely.simplify(done.union(grow(g, 1e-4)), 2e-3)
+        return True
 
     def rows(self, region, ae):
         """Parallel lines across a region, alternately there and back."""
