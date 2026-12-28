@@ -1,4 +1,5 @@
-# The program for Macs with Apple silicon: built, tried as it comes out of the disk image, and tried again on the newest macOS.
+# The program for Macs with Apple silicon: built, tried as it comes out of the disk image, and tried again on an older macOS.
+# The first trial is in the building job, because GitHub is sometimes short of Macs and a second one can take long to get.
 name: macos
 on:
   push:
@@ -50,10 +51,38 @@ jobs:
           ls -l dist/*.dmg
       - uses: actions/upload-artifact@v7
         with: { name: CADRUN-Mac, path: dist/CADRUN-Kurulum-*-Mac.dmg, compression-level: 0 }
-  try:
+      - name: Install as a user does
+        run: |
+          dmg=$(ls dist/*.dmg)
+          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/image" "$dmg"
+          cp -R "$RUNNER_TEMP/image/CADRUN.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/image"
+          codesign --verify --deep --strict /Applications/CADRUN.app
+          spctl --assess --type execute -vv /Applications/CADRUN.app || true   # "rejected" is right without a paid certificate; "damaged" would not be
+          v=$(basename "$dmg" -Mac.dmg); cd frontend && npm version "${v#CADRUN-Kurulum-}" --no-git-tag-version --allow-same-version
+      - name: Try the program
+        timeout-minutes: 15
+        run: node desktop/smoke.mjs /Applications/CADRUN.app/Contents/MacOS/CADRUN smoke
+      - name: Start it without the trial, as from Finder
+        run: |
+          open /Applications/CADRUN.app; sleep 25
+          pgrep -lf CADRUN.app/Contents/MacOS/CADRUN
+          mkdir -p smoke; screencapture -x smoke/desktop.png || true
+          osascript -e 'tell application "CADRUN" to quit' || true; sleep 4
+          tail -5 "$HOME/Library/Application Support/CADRUN/cadrun.log"
+          ! pgrep -f CADRUN.app/Contents/MacOS/CADRUN
+      - name: Pictures
+        if: always()
+        run: |
+          ls smoke || exit 0
+          ls -t ~/Library/Logs/DiagnosticReports | head
+          for f in desktop finder window cam; do [ -f smoke/$f.png ] || continue; sips -s format jpeg -s formatOptions 60 -Z 1300 smoke/$f.png --out $f.jpg >/dev/null; echo "PICTURE $f $(base64 -i $f.jpg | tr -d '\n')"; done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "smoke-macos-26", path: smoke, if-no-files-found: ignore }
+  older:
     needs: package
-    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
-    runs-on: "${{ matrix.os }}"
+    runs-on: macos-15
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -89,4 +118,4 @@ jobs:
           for f in desktop finder window cam; do [ -f smoke/$f.png ] || continue; sips -s format jpeg -s formatOptions 60 -Z 1300 smoke/$f.png --out $f.jpg >/dev/null; echo "PICTURE $f $(base64 -i $f.jpg | tr -d '\n')"; done
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: "smoke-${{ matrix.os }}", path: smoke, if-no-files-found: ignore }
+        with: { name: "smoke-macos-15", path: smoke, if-no-files-found: ignore }
