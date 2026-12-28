@@ -1,178 +1,117 @@
-# CADRUN
+<div align="center">
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="desktop/logo/cadrun-koyu-zemin.svg"><img src="desktop/logo/cadrun-acik-zemin.svg" alt="CADRUN" height="64"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="desktop/logo/cadrun-koyu-zemin.svg"><img src="desktop/logo/cadrun-acik-zemin.svg" alt="CADRUN" height="84"></picture>
 
-Tarayıcıda çalışan, açık kaynaklı 2B çizim ve 3B katı modelleme programı. Aynı program masaüstünde de çalışır. Parça ve montajlarda dayanım, titreşim, burkulma ve ısı analizi yapar. CAM bölümü freze ve torna için takım yolu, simülasyon ve G-kodu üretir (Fanuc, Siemens, Mazak EIA/ISO, Heidenhain ve diğerleri).
+**Çizimden tezgaha tek program: açık kaynaklı CAD, CAE ve CAM**
 
-## Kurulum
+[![test](https://github.com/csknpksy9/CadRunCAD-Pro/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/csknpksy9/CadRunCAD-Pro/actions/workflows/test.yml)
+[![windows](https://github.com/csknpksy9/CadRunCAD-Pro/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/csknpksy9/CadRunCAD-Pro/actions/workflows/windows.yml)
+[![Sürüm](https://img.shields.io/github/v/release/csknpksy9/CadRunCAD-Pro?label=s%C3%BCr%C3%BCm&color=00b8d4)](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest)
+[![GPL-3.0](https://img.shields.io/badge/lisans-GPL--3.0-blue)](LICENSE)
 
-Gerekenler: Python 3.13, Node.js 22, Yarn 1.
+**[Windows için indir](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest)** · [Kullanım kılavuzu](frontend/public/manual/cadrun-tr.pdf) · [Özellikler](docs/OZELLIKLER.md) · [Sürüm geçmişi](SURUMLER.md) · [English](README.en.md)
 
-```bash
-python3 -m venv .venv
-.venv/bin/pip install -r backend/requirements.txt      # Windows: .venv\Scripts\pip
-cd frontend && yarn install && yarn build && cd ..
-cd backend && ../.venv/bin/uvicorn server:app --port 8001
-```
+<img src="docs/resimler/freze-simulasyonu.gif" alt="CADRUN'da bir flanşın freze simülasyonu: ham blok adım adım işleniyor" width="880">
 
-SolidWorks, CATIA ve NX dosyalarını açmak için ek olarak Rust 1.89 veya sonrasıyla `sh backend/cadmpeg.sh` çalıştırın (15-30 dakika sürer). Windows kurulumunda bu parça hazırdır.
+</div>
 
-Linux'ta analiz ağı için ek olarak `libglu1-mesa libxft2 libxcursor1 libxinerama1` paketleri gerekir.
+CADRUN ile parçayı çizer, üç boyutlu tasarlar, dayanımını hesaplar, teknik resmini alır ve CNC programını yazarsınız. Hepsi aynı pencerede ve aynı dosya üzerinde olur. Ücretsizdir, internetsiz çalışır, hesap açmanızı istemez ve çizimlerinizi bilgisayarınızdan dışarı göndermez.
 
-Ardından http://localhost:8001 adresini açın.
+## Neler yapar?
 
-Arayüzü geliştirirken sunucuyu açık bırakıp `frontend` klasöründe `yarn start` çalıştırın (http://localhost:3000).
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/resimler/2b-cizim.png" alt="Ölçülendirilmiş bir plakanın 2B çizimi">
+<h3>2B çizim</h3>
+AutoCAD ve ZWCAD kullananların tanıyacağı komutlar, katmanlar, bloklar ve komut satırı. DWG ve DXF açar, kaydeder. Bir ölçünün değerini değiştirince geometri de değişir.
+</td>
+<td width="50%" valign="top">
+<img src="docs/resimler/3b-parca.png" alt="Flanşın 3B modeli ve model ağacı">
+<h3>3B tasarım ve montaj</h3>
+Taslaktan katıya, geçmişi düzenlenebilen parçalar. Yüzey, sac levha, profil ve kalıp araçları; ilişkili montajlar ve çakışma denetimi.
+</td>
+</tr>
+<tr>
+<td valign="top">
+<img src="docs/resimler/teknik-resim.png" alt="Mengenenin antetli ve parça listeli montaj resmi">
+<h3>Teknik resim</h3>
+Modelden görünüş ve kesitler, ISO toleransları, yüzey işaretleri, firma logolu antet ve parça listesi. PDF, DWG ve DXF çıktısı.
+</td>
+<td valign="top">
+<img src="docs/resimler/analiz.png" alt="Bir braketin gerilme dağılımı">
+<h3>Analiz (CAE)</h3>
+Sonlu elemanlarla dayanım, doğal frekans, burkulma, yorulma, ısı, düşürme ve çarpma. Temas, sürtünme ve kalıcı şekil değiştirme hesaba girer.
+</td>
+</tr>
+<tr>
+<td valign="top">
+<img src="docs/resimler/torna.png" alt="Kademeli bir milin torna simülasyonu">
+<h3>Üretim (CAM)</h3>
+Freze, torna ve çok görevli tezgahlar için kendiliğinden işlem planı, simülasyon ve G-kodu: Fanuc, Siemens, Heidenhain, Mazak EIA/ISO, LinuxCNC, GRBL. Mazatrol dosyası (.PBQ) da okur ve yazar.
+</td>
+<td valign="top">
+<img src="docs/resimler/maliyet.png" alt="Parça başına maliyet ve karbon hesabı">
+<h3>Maliyet</h3>
+İşlem planındaki sürelerden ve malzemeden parça başına maliyeti ve karbon ayak izini hesaplar, adet arttıkça nasıl düştüğünü gösterir.
+</td>
+</tr>
+<tr>
+<td valign="top">
+<img src="docs/resimler/makine-projeleri.png" alt="Hazır makine projeleri: mengene, vinçler, tahrikler">
+<h3>Makine elemanları</h3>
+Mil, rulman, dişli, cıvata, yay, kayış ve daha fazlası için 66 hesap; mengeneden köprülü vince 19 hazır proje. Hesap tek düğmeyle 3B modele ve teknik resme dönüşür.
+</td>
+<td valign="top">
+<img src="docs/resimler/sac-metal-kalip.png" alt="Hesaptan kurulmuş bükmeli adımlı kalıp">
+<h3>Sac metal kalıpları</h3>
+Sac parçayı modelden okur, hesabını yapar ve kalıbı bütün elemanlarıyla kurar: kesme, kombine, bükme, kenar kıvırma, yuvarlama, çekme ve adımlı kalıp.
+</td>
+</tr>
+</table>
 
-## Masaüstü programı
+<img src="docs/resimler/arayuz.png" alt="CADRUN penceresi: üstte çalışma alanları, ortada bir braketin gerilme dağılımı, sağda analiz sonuçları">
 
-Aynı arayüz ve 3B motoru tek bir pencerede, internetsiz çalışır (`desktop/main.py`). Windows kurulum dosyasını GitHub Actions'taki `windows` işi üretir ve kurup dener. Windows 10/11 ve WebView2 gerekir; WebView2, Windows 11 ile birlikte gelir.
+## İndirme ve kurulum
 
-Sürüm numaralarının anlamı ve her sürümün getirdikleri: [SURUMLER.md](SURUMLER.md).
+1. [Son sürüm](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest) sayfasından `CADRUN-Kurulum-….exe` dosyasını indirin (yaklaşık 300 MB).
+2. Çalıştırın. Yönetici izni gerekmez.
+3. Kurulum dosyası henüz imzalı olmadığı için Windows bir uyarı gösterebilir. "Ek bilgi", ardından "Yine de çalıştır" ile devam edebilirsiniz.
 
-Kendiniz derlemek için, `frontend` klasöründe `yarn build` çalıştırdıktan sonra:
+Windows 10 veya 11 (64 bit) gerekir. Linux ve macOS'ta program [kaynak koddan](docs/GELISTIRME.md) tarayıcıda çalıştırılır; hazır paketi yoktur, macOS'ta denenmemiştir.
 
-```bash
-pip install -r desktop/requirements.txt
-pyinstaller desktop/cadrun.spec      # sonuç: dist/CADRUN
-```
+Arayüz Türkçedir. Kılavuz dört dildedir: [Türkçe](frontend/public/manual/cadrun-tr.pdf), [English](frontend/public/manual/cadrun-en.pdf), [Deutsch](frontend/public/manual/cadrun-de.pdf), [Español](frontend/public/manual/cadrun-es.pdf).
 
 ## Dosya türleri
 
 | | Açar | Kaydeder |
 | --- | --- | --- |
-| 2B | CADRUN (eski KADRAN ve OCAD), DWG, DXF, DWT, DWS, yedekler (BAK, SV$), PDF, AI (PDF uyumlu), SVG, PLT/HPGL, nokta listesi (CSV, TXT, XYZ), PNG/JPG/BMP/GIF/WebP | CADRUN, DWG ve DWT (2000-2018), DXF (R12-2018), PDF, SVG, PLT, PNG |
-| 3B | STEP (parça ve montaj), IGES, BREP, FreeCAD (FCStd) | STEP, IGES, BREP |
-| Başka programların 3B dosyaları | SolidWorks (SLDPRT, SLDASM), CATIA V5 (CATPart, CATProduct), NX (PRT), Parasolid (X_T, X_B), Inventor, Solid Edge, Rhino, ACIS | |
-| Üçgen ağ | STL, 3MF, OBJ, PLY, GLTF/GLB, AMF, DAE, FBX, 3DS, WRL, VTK, OFF | STL, 3MF, OBJ, PLY, GLB |
+| **2B** | DWG, DXF, PDF, SVG, PLT ve resimler | DWG, DXF, PDF, SVG, PLT, PNG |
+| **3B** | STEP, IGES, BREP, FreeCAD | STEP, IGES, BREP |
+| **Diğer CAD programları** | SolidWorks, CATIA V5, NX, Parasolid (Inventor, Solid Edge, Rhino ve ACIS denenmedi) | |
+| **Üçgen ağ** | STL, 3MF, OBJ, PLY, GLB ve diğerleri | STL, 3MF, OBJ, PLY, GLB |
 
-Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [cadmpeg](https://crates.io/crates/cadmpeg) ile okunur ve her dosya açılmayabilir. Ölçülü katılar gelir, komut geçmişi (ağaç) gelmez.
+SolidWorks, CATIA ve NX dosyaları ölçülü katı olarak gelir, komut geçmişi gelmez; her dosya açılmayabilir. Hangi dosyalarla denendiği [özellikler sayfasında](docs/OZELLIKLER.md#dosya-türleri) yazılıdır.
 
-- Gerçek dosyalarla denenenler: SolidWorks montajları, NX parçaları, CATIA parçaları ve montajları. Parasolid yalnız üretilmiş deneme dosyalarıyla denendi. Inventor, Solid Edge, Rhino ve ACIS denenmedi.
-- Okuyucunun eksik bıraktığı yüzeyleri `backend/native_mend.py` tamamlar. Yalnız çevresinden hesaplanan yüzey varsa program bunu açılışta söyler. Yüzeyleri okunan ama birleştirilemeyen CATIA parçalarını `backend/native_display.py`, dosyadaki görüntü üçgenlerinden yararlanarak katıya çevirir.
-- CATIA montajının (CATProduct) düzeni üç örnekten çözüldü (biri 2002, ikisi V5R21); başka sürümlerin montajları açılmayabilir. O zaman STEP olarak alınmalıdır.
-- Montajın parçaları ayrı dosyalardaysa montajla birlikte seçilmeli ya da hepsi bir ZIP'e konmalıdır.
-- Açılmayanlar: CATIA çizimleri (CATDrawing), SolidWorks çizimi (SLDDRW), eski NX biçimleri. Bunlar STEP, DWG ya da DXF olarak alınmalıdır.
+## Bilmeniz gerekenler
 
-## Analiz
+CADRUN genç ve hızla gelişen bir programdır; sürüm numarası bu yüzden 0 ile başlar.
 
-**Simülasyon** sekmesi 3B parçayı veya montajı sonlu elemanlarla (on düğümlü dörtyüzlü, ince parçalarda istenirse kabuk) çözer:
+- G-kodu çıktıları henüz gerçek bir tezgahta denenmedi. İlk çalıştırmayı parçasız ve boşta yapın.
+- Analiz sonuçları, elle hesaplanabilen örneklerle otomatik olarak denetlenir; başka bir analiz programıyla karşılaştırma henüz yapılmadı.
+- Makine elemanı ve kalıp hesapları ön tasarımdır. İmalattan önce yetkili bir mühendis denetlemelidir.
 
-- Statik dayanım: yer değiştirme, gerilme, emniyet katsayısı, mesnet tepkileri, montajda yapışık, sürtünmesiz veya sürtünmeli temas
-- Statik dayanımda istenirse kalıcı şekil değiştirme (akma eğrisi, yük kalkınca kalan şekil) ve büyük yer değiştirme
-- Düşürme ve çarpma: sert zemine çarpan parçada zamana göre gerilme, çarpma kuvveti, kalıcı ezilme, geri sıçrama
-- Doğal frekans, titreşen yük, burkulma, yorulma, kalıcı ve zamana bağlı ısı, ısıl gerilme
-- Sonuçta renkli görünüm, şekil büyütme, canlandırma, kesit, değer okuma ve HTML rapor
-
-Sınırları:
-
-- Temasta yüzeyler birbirinin üstünde ancak az kayabilir; başta birbirine değmeyen yüzler temas etmez.
-- Kabuk elemanlar statik dayanım, doğal frekans ve burkulmada çalışır; kalıcı şekil değiştirme ve büyük yer değiştirmeyle birlikte kullanılamaz. Et kalınlığı her yerde aynı olmalıdır. Ayrı gövdeler kabukta birbirine bağlanmaz.
-- Düşürmede zemin düz, sert ve sürtünmesizdir; parça eksenlerden biri yönünde düşer. Malzemenin hızlı yüklemede sertleşmesi ve kopma hesaplanmaz.
-- Kiriş elemanı, cıvata bağlantısı ve kauçuk gibi çok uzayan malzemeler yoktur.
-- Sonuçlar elle hesaplanabilen örneklerle karşılaştırıldı, başka bir analiz programıyla karşılaştırılmadı. Hazır malzeme değerleri yaklaşık tipik değerlerdir.
-
-**Analiz Hazırlığı** sekmesi geometriyi denetler, küçük delik ve kavisleri ayıklar, yük bölgesi için yüzleri böler.
-
-Sınırlar: hesap doğrusaldır; plastik şekil değiştirme, büyük yer değiştirme, sürtünme, çarpma, kabuk ve kiriş elemanları yoktur. Hazır malzeme değerleri tipik değerlerdir; kendi malzemenizin değerlerini girin. Sonuçlar elle hesaplanabilen örneklerle doğrulanır (`backend/tests/test_simulate.py`), ama tasarım onayının yerini tutmaz.
-
-## Makine elemanları
-
-"Makine Elemanları" sekmesinde 66 hesap vardır: mil, yatak, geçme, cıvata, perçin, kaynak, düz, konik ve sonsuz vidalı dişli, kayış, zincir, kaplin, kavrama, fren, volan, yay, mukavemet, yorulma, vinç ve halat, mengene. Değerleri yazdıkça sonuç, denetimler, hesap adımları ve kaynak görünür; hesaplar çizimle birlikte saklanır, rapor olarak kaydedilir.
-
-- Mil, kama, rulman, cıvata, dişli (gerçek evolvent dişli, helis dahil) ve yaylar tek düğmeyle 3B model olur. Hesap değişince "Modeli güncelle" aynı özellikleri yeniler, üzerlerine eklediğiniz işlemler kalır.
-- Mil modelde çift tıklanınca kademe boyları, çapları ve toplam boyu üzerinde yazar ve oradan değişir. Bir kademenin boyu değişince toplam boyun değişmesi ya da sabit kalması ve farkı alan kademe seçilir. Kama yuvaları, aynı eksendeki rulmanlar ve hesaptaki yatak ve yük yerleri birlikte kayar; kademesine sığmayan yuva ve kendisiyle kesişen kesit bildirilir.
-- Mil kademelerine yazılan geçmeler (k6, h6) modele 3B tolerans olarak yazılır; CAM sekmesindeki Toleranslı Plan bunları okur. Tornada her çap kendi toleransının ortasına işlenir: Ø30 k6 için Ø30,0085, Ø35 h6 için Ø34,992. "Toleransları Çizime Aktar" aynı toleransları teknik resimdeki çap ölçülerine yazar.
-- Mil hesabı, çözülmüş statik analizle yan yana gösterilir.
-- "Projelerim" altındaki 19 proje (mengene, köprülü, monoray, kollu döner ve kule vinç takımı, palanga, çekme vinci, asansör kasnağı, konik dişli, sonsuz vida, kayış tahrikleri, kaplinler, yatak, volan) hesaptan parça parça kurulan bir 3B montaj olur.
-- Her proje ve her parça kendi sekmesinde kurulur, açık çizim değişmez. Var olan modelin yanına koymak için hesap penceresinde "Açık çizime ekle" seçilir. Daha önce kurulmuş bir model kendi yerinde güncellenir.
-- "Teknik resim" düğmesi her parça için ölçüleri, ISO geçmeleri, geometrik toleransları, yüzey işaretleri ve anteti hazır bir pafta, montaj için poz numaralı parça listesi olan bir pafta çizer. "2B çizim" aynı resimleri çizim alanına gerçek ölçüde koyar.
-- Konik ve sonsuz vidalı dişlilerin dişleri modelde açılmaz, diş verileri resimdeki tablodadır. Halat kanalları halka olarak, kanca yaklaşık biçimiyle çizilir. Vinçlerin baş kirişi, yürütme ve döndürme tahriki tasarlanmaz.
-
-Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir; standartların tam denetiminin yerine geçmez. Rulman yük sayıları ve dişli malzemesi dayanımları tipik katalog değerleridir, seçtiğiniz üreticinin değerleriyle denetleyin. Kaldırma makineleri ön tasarımdır; yapılmadan önce yetkili bir mühendisin onayı gerekir.
-
-## Sac metal kalıpları
-
-"Kalıp Araçları" sekmesindeki "Sac Metal" bölümünde **Kesme ve Delme Kalıbı** (`KESMEKALIBI`) açık modeldeki sac parçayı okur (bükümlü parçanın açınımını alır) ve kalıbı kurar:
-
-- Band yerleşimi ve malzeme verimi, istasyonlar, kesme boşluğu, kesme, sıyırma ve pres kuvveti, basınç merkezi, plaka kalınlıkları, zımbada basma ve burkulma, pres önerisi
-- Adım: dayama pimi, tek yan çakı (`YANCAKILIKALIP`) ya da karşılıklı iki yan çakı; yan çakı kesme payı, ökçe ve sertleştirilmiş bant dayaması hesaba ve kalıba girer (4 mm kalınlığa kadar)
-- Kolonlu, kılavuz plakalı veya serbest kalıp: plakalar, zımbalar, pilotlar, dayama, sap, kolon ve burçlar, cıvata ve pimler ayrı parçalar olarak; montaj ve parça resimleri "Teknik resim" düğmesiyle
-
-**Kombine Kesme Kalıbı** (`KOMBINEKALIP`) delikleri ve çevreyi aynı vuruşta keser:
-
-- Altta delik dişilerini de taşıyan alt çakı, üstte kesme plakası ve delme zımbaları; lastik yaylı sıyırıcı, yaylı bant pimleri, presin düşürücü çubuğuyla çalışan itici
-- Alt çakıda en ince et denetimi, lastik yay seçimi, itici pim ve köprü hesabı; et yetmiyorsa adımlı kesme kalıbını önerir
-
-**Bükme Kalıbı** (`BUKMEKALIBI`) bükümlü sac parçanın bükümlerini modelden okur:
-
-- Karşılıklı iki 90° büküm için yaylı ya da pres yastığından karşı baskılı U kalıbı, tek büküm için (15° ile 120° arası) V kalıbı
-- Geri yaylanmaya göre zımba yarıçapı ve açısı, kalıp ağzı, sac boşluğu, bükme ve karşı baskı kuvveti, en küçük yarıçap ve en kısa kol denetimi, yay ve pres seçimi, pres stroku
-- Tek yanlı L kalıbı (`LBUKMEKALIBI`): 90° büküm tek çenede, düz kol karşı baskıda; yan itmeyi karşı dayama, kaymayı parçadaki deliğe giren merkezleme pimi karşılar
-- Bir kalıp bir V, bir L ya da bir U bükümünü yapar; daha çok bükümü olan parçada kalıpta yapılacak büküm seçilir
-
-**Kenar Kıvırma Kalıbı** (`KIVIRMAKALIBI`) üst üste katlanan kenarı bitirir:
-
-- İlk 90° büküm tek yanlı L kalıbında yapılır; bu kalıbın iki istasyonu kenarı 45° yüzle 135°'ye yatırır, sonra kapalı ya da aralıklı olarak ezer
-- Yatırma ve ezme kuvveti, karşı dayama ve cıvataları, iki istasyonun ortak basınç merkezi, kapanma takozlarıyla sınırlanan yükseklik
-- 0,3 ile 4 mm arası sac, düz parça; damla kıvrım için değildir
-
-**Yuvarlama Kalıbı** (`YUVARLAMAKALIBI`) menteşe gözü gibi yuvarlatılan kenarı sarar:
-
-- Kenarın ucu önce tek yanlı L kalıbında 90° bükülür; o kalıp aynı parçayı okuyunca çenesinin dibine biçim oyuğu açar
-- Sac bu kalıpta iki gövde arasındaki yarığa dik konur, zımba inerken kenar yuvarlak kanalda sarılır
-- Tarafsız eksene göre yuvarlama boyu, yuvarlama kuvveti, dik duran sacda burkulma, gövdede eğilme; açınımla fark varsa uyarı
-- 180° ile 340° arası, iç çap en az 2·S
-
-**Çekme Kalıbı** (`CEKMEKALIBI`) düz tabanlı silindirik kabı modelden okur (flanşlı ya da flanşsız) ya da ölçüleri elle alır:
-
-- Sacın orta yüzeyinden açınım çapı, kesme payı, S/D oranına göre çekme sayısı ve her çekmenin çapı, derinliği, yarıçapları ve kuvveti
-- Ters kalıp: zımba altta, pot çemberi pres yastığının pimleri üstünde, çekme halkası ve itici üst kalıpta. Sonraki çekmelerde pot çemberi, önceki kabın geçtiği bir kovandır; kaçıncı çekmenin kalıbı kurulacağı seçilir
-- Çekme boşluğu, halka ve zımba yarıçapları, pot basıncı, çekme işi, pres kuvveti ve stroku
-- Flanşlı kap yalnızca tek çekmede; kare, konik ve kademeli kaplar için değildir
-
-**Bükmeli Adımlı Kalıp** (`BUKMELIADIMLIKALIP`) L ve U biçimli parçayı banttan tek kalıpta bitirir:
-
-- İstasyonlar sırayla delikleri deler, parçaların arasını çentikle açar, bandı dayar, kolları aşağı büker ve köprüyü keserek parçayı ayırır
-- Adım, bant genişliği, köprü ve malzeme verimi; kesme, bükme ve sıyırma kuvveti, basınç merkezi, pres seçimi
-- Bükme adası, bükme zımbaları ve arkalarındaki karşı dayamalar, bandı da tutan yaylı sıyırıcı, arama pimleri; bandın istasyonlardaki hali 3B montajda görünür
-- 0,3 ile 3 mm arası sac, tek 90° büküm ya da karşılıklı iki 90° büküm, en çok 70 mm kol
-
-Sınırlar: adımlı kalıp bir büküm ya da bir büküm çifti yapar, bir vuruşta bir parça verir. Bağıntılar yayımlanmış kalıpçılık kaynaklarındandır, sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
-
-## İsteğe bağlı bulut kaydı
-
-Program bu ayarlar olmadan da çalışır; çizimler tarayıcıda saklanır ve `.cadrun` olarak indirilir. Google ile giriş ve bulut projeleri için `backend/.env` dosyasına şunlar yazılır:
-
-```
-MONGO_URL=...
-DB_NAME=cadrun
-CLERK_PUBLISHABLE_KEY=...
-CLERK_SECRET_KEY=...
-```
-
-Arayüz sunucudan ayrı bir adreste duruyorsa o adres `CORS_ORIGINS` ile bildirilir; bildirilmeyen sitelerin istekleri reddedilir.
+Her bölümün kapsamı: [docs/OZELLIKLER.md](docs/OZELLIKLER.md).
 
 ## Gizlilik
 
-- Program ölçüm, reklam ya da izleme kodu içermez. Çizimler bilgisayarda kalır.
-- Masaüstü programının motoru yalnız aynı bilgisayardan ve yalnız programın kendi penceresinden gelen istekleri yanıtlar.
-- Sayfa, sunucusundan başka bir adrese bağlanamaz; bunu tarayıcı uygular (Content-Security-Policy, `backend/server.py`).
-- Tek istisna, sunucuyu kuranın açtığı isteğe bağlı bulut kaydıdır: oturum Clerk ile açılır, giriş yapan kullanıcının kaydettiği çizimler o kurulumun veritabanına yazılır. Windows programında bu özellik kapalıdır.
+Programda ölçüm, reklam ya da izleme kodu yoktur; çizimleriniz bilgisayarınızda kalır. Masaüstü programının motoru yalnız kendi penceresine yanıt verir, sayfa kendi sunucusundan başka bir adrese bağlanamaz (Content-Security-Policy). Tek istisna, sunucuyu kendisi kuranların açabildiği [isteğe bağlı bulut kaydıdır](docs/GELISTIRME.md#isteğe-bağlı-bulut-kaydı); Windows programında kapalıdır.
 
-## Testler
+## Katkı
 
-```bash
-cd frontend && yarn lint && CI=true yarn test
-cd backend && ../.venv/bin/python -m pytest     # sunucu 8001 portunda açıkken
-```
+Hata bildirmek, öneri yapmak ya da kod göndermek için [katkı rehberine](CONTRIBUTING.md) bakın. En değerli katkı, programı kendi parçanızla deneyip sonucu yazmanızdır: [hata bildir](https://github.com/csknpksy9/CadRunCAD-Pro/issues/new?template=hata.yml) · [öneri yaz](https://github.com/csknpksy9/CadRunCAD-Pro/issues/new?template=oneri.yml).
 
-## Klasörler
-
-- `frontend/src/cad`: çizim çekirdeği, komutlar, dosya okuma ve yazma
-- `backend`: OpenCASCADE ile katı model, STEP/IGES/DXF okuma, 3B modelden 2B görünüş ve kesit çıkarma, analiz (`simulate.py`, `fem.py`, `meshing.py`, `nonlinear.py`, `thin.py`, `shells.py`, `impact.py`)
-- `backend/cam`: takım yolları (freze, torna) ve kumandaların G-kodu çıktısı
-- `dwg`: DWG dosyalarını DXF'e ve geri çeviren Rust kodu, derlenmişi `frontend/public/dwg` içinde
-- `desktop`: masaüstü penceresi, kurulum dosyası ve paket denemesi
+Kaynak koddan çalıştırma, testler ve klasör yapısı: [docs/GELISTIRME.md](docs/GELISTIRME.md).
 
 ## Lisans
 

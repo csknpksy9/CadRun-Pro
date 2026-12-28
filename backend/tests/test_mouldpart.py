@@ -1,0 +1,44 @@
+"""The part of an injection mould: how it opens, where its halves meet, and the inserts that are cut from it."""
+import cad_engine
+import pytest
+from test_parametric import F, circle, rect, sketch
+
+COVER = [sketch("s", {"std": "XY"}, *rect(-30, -20, 30, 20)), F("b", "extrude", sketch="s", op="new", h=20), sketch("t", {"std": "XY"}, *rect(-28, -18, 28, 18)), F("c", "extrude", sketch="t", op="cut", h=18, flip=1, target="b")]
+
+
+def test_a_cover_stands_on_its_core():
+    q = cad_engine.mould_part(COVER, {})
+    assert q["box"] == pytest.approx([-30, -20, 0, 30, 20, 20], abs=1e-3) and q["way"] == "z" and q["side"] == 0
+    assert q["V"] == pytest.approx(60 * 40 * 20 - 56 * 36 * 18) and q["proj"] == pytest.approx(2400, rel=0.02)
+    assert q["s"] == pytest.approx(2, abs=0.05) and q["cores"] == pytest.approx([18], abs=1e-2)
+    assert q["gate"] == {"x": pytest.approx(-30, abs=1e-2), "s": 1} and q["top"][:3] == pytest.approx([0, 0, 20], abs=1e-3)
+    assert q["pins"] and all(abs(x) + r < 28.7 and abs(y) + r < 18.7 and z == pytest.approx(18, abs=1e-2) for x, y, z, r in q["pins"])
+
+
+def test_an_open_tray_is_turned_over_and_a_round_cup_parts_at_its_rim():
+    tray = [sketch("s", {"std": "YZ"}, *rect(-50, -30, 50, 30)), F("b", "extrude", sketch="s", op="new", h=12), sketch("t", {"std": "YZ", "d": 2.5}, *rect(-47.5, -27.5, 47.5, 27.5)), F("c", "extrude", sketch="t", op="cut", h=20, flip=1, target="b")]
+    q = cad_engine.mould_part(tray, {})
+    assert q["way"] == "x" and q["box"][2] == pytest.approx(0, abs=1e-3) and q["cores"] == pytest.approx([9.5], abs=1e-2)
+    cup = [sketch("s", {"std": "XY"}, circle(0, 0, 35)), F("b", "extrude", sketch="s", op="new", h=40), sketch("t", {"std": "XY"}, circle(0, 0, 33)), F("c", "extrude", sketch="t", op="cut", h=37.5, flip=1, target="b"), sketch("u", {"std": "XY", "d": 20}, circle(0, 0, 5)), F("d", "extrude", sketch="u", op="add", h=19, target="b")]
+    q = cad_engine.mould_part(cup, {})  # the boss inside, half way up, does not draw the parting to its end
+    assert q["box"] == pytest.approx([-35, -35, 0, 35, 35, 40], abs=1e-2) and q["side"] == 0
+
+
+def test_a_hole_in_a_wall_asks_for_a_slide():
+    side = COVER + [sketch("w", {"std": "YZ", "d": -40}, circle(0, 10, 3)), F("g", "extrude", sketch="w", op="cut", h=20, flip=1, target="b")]
+    assert cad_engine.mould_part(side, {})["side"] == 1
+    assert cad_engine.mould_part(COVER, {"dir": "-z"})["cores"] == []  # the other way up nothing stands on the lower half
+
+
+def test_inserts_of_a_given_size():
+    q = cad_engine.mould_part(COVER, {})
+    size = [-50, 50, -40, 40, -26, 47]
+    V = {}
+    for keep in ("up", "low", "part"):
+        r = cad_engine.build([F("i", "imported", brep=q["brep"], format="BREP"), F("m", "mold", target="i", shrink=1, size=size, level=0, keep=keep, hide=1)])
+        assert not r["errors"] and [b["id"] for b in r["bodies"]] == ["m"]
+        V[keep] = r["bodies"][0]["volume"]
+    assert V["part"] == pytest.approx(q["V"] * 1.01 ** 3, rel=1e-6) and sum(V.values()) == pytest.approx(100 * 80 * 73, rel=1e-6)
+    assert V["up"] == pytest.approx(100 * 80 * 47 - 60 * 40 * 20 * 1.01 ** 3, rel=1e-6)
+    r = cad_engine.build([F("i", "imported", brep=q["brep"], format="BREP"), F("m", "mold", target="i", size=[-20, 50, -40, 40, -26, 47], level=0, keep="up")])
+    assert "sığmıyor" in r["errors"][0]["message"]

@@ -92,7 +92,7 @@ export const MachineDialog = () => {
   const all = r?.rows.filter((q) => q[3] != null) || [], bad = all.filter((q) => !q[3]).length;
   return (
     <DialogContent className={`${DLG} max-w-[1080px]`} data-testid="machine-modal" onKeyDown={(e) => e.stopPropagation()}>
-      <Head title={D.group === "kalip" ? "Sac Metal Kalıpları" : "Makine Elemanları"}>Değerleri yazdıkça sonuç yenilenir. Tasarım hesabıdır; standardın tam denetiminin yerine geçmez.</Head>
+      <Head title={D.title ? D.title : D.group === "kalip" ? "Sac Metal Kalıpları" : "Makine Elemanları"}>Değerleri yazdıkça sonuç yenilenir. Tasarım hesabıdır; standardın tam denetiminin yerine geçmez.</Head>
       <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
         <Wide w="w-52" data-testid="mach-kind" aria-label="Hesap" value={s.kind} onChange={(e) => go(e.target.value)}>{Object.entries(GROUPS).map(([g, l]) => <optgroup key={g} label={l}>{Object.entries(MACH).filter(([, m]) => m.group === g).map(([k, m]) => <option key={k} value={k}>{m.label}</option>)}</optgroup>)}</Wide>
         {!!doc.mech?.length && <Wide w="w-52" data-testid="mach-saved" aria-label="Kayıtlı hesaplar" value={s.id || ""} onChange={(e) => { const m = doc.mech.find((q) => q.id === e.target.value); go(m?.kind || s.kind, m?.id); }}><option value="">Yeni hesap</option>{doc.mech.map((m) => <option key={m.id} value={m.id}>{m.name}{m.name === MACH[m.kind].label ? "" : ` (${MACH[m.kind].label})`}</option>)}</Wide>}
