@@ -149,6 +149,14 @@ async def cad_flat(body: FlatIn):
         raise HTTPException(400, str(e))
 
 
+@api_router.post("/cad/cup")
+async def cad_cup(body: FlatIn):
+    try:
+        return await run_in_threadpool(cad_engine.cup, body.features, body.params)
+    except (ValueError, KeyError) as e:
+        raise HTTPException(400, str(e))
+
+
 class EvaluateIn(FeaturesIn):
     params: dict = {}
 
