@@ -2,7 +2,7 @@
 
 ## Kaynak koddan çalıştırma
 
-Gerekenler: Python 3.13, Node.js 22, Yarn 1.
+Gerekenler: Python 3.13, Node.js (22 serisinde 22.22.2 ve sonrası ya da 24.15.0 ve sonrası; daha eskisinde `yarn install` durur), Yarn 1.
 
 ```bash
 python3 -m venv .venv
@@ -17,7 +17,7 @@ Linux'ta analiz ağı için ek olarak `libglu1-mesa libxft2 libxcursor1 libxiner
 
 Ardından http://localhost:8001 adresini açın.
 
-Arayüzü geliştirirken sunucuyu açık bırakıp `frontend` klasöründe `yarn start` çalıştırın (http://localhost:3000).
+Arayüzü geliştirirken sunucuyu açık bırakıp `frontend` klasöründe `yarn start` çalıştırın (http://localhost:3000). Arayüz Vite ile derlenir, testleri Vitest ile çalışır; ikisinin ayarı `frontend/vite.config.mjs` içindedir.
 
 ## Masaüstü programını derleme
 
@@ -45,6 +45,8 @@ CLERK_PUBLISHABLE_KEY=...
 CLERK_SECRET_KEY=...
 ```
 
+`DB_NAME` yazılmazsa projeler `cadrun` adlı veritabanında tutulur; projeleri eski `opencad` adında duran bir sunucu onları orada kullanmayı sürdürür.
+
 Arayüz sunucudan ayrı bir adreste duruyorsa o adres `CORS_ORIGINS` ile bildirilir; bildirilmeyen sitelerin istekleri reddedilir.
 
 ## Testler
@@ -53,6 +55,8 @@ Arayüz sunucudan ayrı bir adreste duruyorsa o adres `CORS_ORIGINS` ile bildiri
 cd frontend && yarn lint && CI=true yarn test
 cd backend && ../.venv/bin/python -m pytest     # sunucu 8001 portunda açıkken
 ```
+
+Kalıp dosyaları (`frontend/src/cad/die*.js`, `mould*.js`) Prettier ile biçimlenir: her satırda tek ifade, en çok 120 karakter. Değiştirdikten sonra `frontend` içinde `npx prettier@3 --write src/cad/die*.js src/cad/mould*.js`.
 
 ## Klasörler
 

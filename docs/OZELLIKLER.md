@@ -15,10 +15,11 @@ Bu sayfa her bölümün ne yaptığını, neyle denendiğini ve neyi yapmadığ�
 | 2B | CADRUN (eski KADRAN ve OCAD), DWG, DXF, DWT, DWS, yedekler (BAK, SV$), PDF, AI (PDF uyumlu), SVG, PLT/HPGL, nokta listesi (CSV, TXT, XYZ), PNG/JPG/BMP/GIF/WebP | CADRUN, DWG ve DWT (2000-2018), DXF (R12-2018), PDF, SVG, PLT, PNG |
 | 3B | STEP (parça ve montaj), IGES, BREP, FreeCAD (FCStd) | STEP, IGES, BREP |
 | Başka programların 3B dosyaları | SolidWorks (SLDPRT, SLDASM), CATIA V5 (CATPart, CATProduct), NX (PRT), Parasolid (X_T, X_B), Inventor, Solid Edge, Rhino, ACIS | |
-| Üçgen ağ | STL, 3MF, OBJ, PLY, GLTF/GLB, AMF, DAE, FBX, 3DS, WRL, VTK, OFF | STL, 3MF, OBJ, PLY, GLB |
+| Üçgen ağ | STL, 3MF, OBJ, PLY, GLTF/GLB, AMF, DAE, FBX, 3DS, WRL, VTK, OFF | STL, 3MF, OBJ, PLY, GLB, USD (.usda) |
 
 Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [cadmpeg](https://crates.io/crates/cadmpeg) ile okunur ve her dosya açılmayabilir. Ölçülü katılar gelir, komut geçmişi (ağaç) gelmez.
 
+- GLB ve USD (`backend/scenefile.py`) sunum, web ve görselleştirme içindir. Montaj ağacı, parça adları ve yerleri, gövde ve yüz renkleri, malzemenin parlaklığı ve saydamlığı yazılır; aynı parça dosyada bir kez durur, yuvarlak yüzeyler pürüzsüz görünür. Ahşap ve fırça deseni gibi dokular yazılmaz.
 - Gerçek dosyalarla denenenler: üç SolidWorks montajı, iki NX parçası, on dört CATIA parçası (biri üç yüzeyi eksik açılıyor) ve üç CATIA montajı. Parasolid yalnız üretilmiş deneme dosyalarıyla denendi. Inventor, Solid Edge, Rhino ve ACIS denenmedi.
 - Okuyucunun eksik bıraktığı yüzeyleri `backend/native_mend.py` tamamlar. Yalnız çevresinden hesaplanan yüzey varsa program bunu açılışta söyler. Yüzeyleri okunan ama birleştirilemeyen CATIA parçalarını `backend/native_display.py`, dosyadaki görüntü üçgenlerinden yararlanarak katıya çevirir.
 - CATIA montajının (CATProduct) düzeni üç örnekten çözüldü (biri 2002, ikisi V5R21); başka sürümlerin montajları açılmayabilir. O zaman STEP olarak alınmalıdır.
@@ -53,6 +54,15 @@ Hesabın kapsamı (kullanmadan önce bilinmesi iyi olur):
 - Sonuçlar, elle hesaplanabilen örneklerle otomatik testlerde karşılaştırılır (`backend/tests/test_simulate.py`, `test_nonlinear.py`). Başka bir analiz programıyla karşılaştırma henüz yapılmadı. Her analiz programında olduğu gibi, sonuç tasarım onayının yerini tutmaz.
 
 **Analiz Hazırlığı** sekmesi geometriyi denetler, küçük delik ve kavisleri ayıklar, yük bölgesi için yüzleri böler.
+
+## Üretim (CAM)
+
+- **Simülasyon** talaş kaldırmayı bütün işlemlerde gösterir: tornalama, frezeleme, alın kanalı, eksen dışı delik, alttan kesme, döner eksen ve 5 eksen. Hızlı hareketin malzemeye girmesini, torna kaleminin gövdesinin parçaya ve aynaya çarpmasını denetler. Ayna, ham parçanın arka ucunda sayılır. Freze takımlarında sap ve tutucu yalnızca "Tutucudan çıkma" yazılıysa denetlenir; tezgahın kendisi, mengene ve pabuçlar modelde yoktur.
+- **Toleranslı boylar:** tornada omuzlar ve boylar da çaplar gibi toleranslarının ortasına işlenir.
+- **Trokoidal boşaltma:** Kaba boşaltma ve Cep işlemlerinde "Desen" altında seçilir. Takım tam kesme boyuyla iner, yana ince paso alır ve dar yerde halkalar çizerek ilerler. Dalış yerinde ve dar köşelerde takım kısa süre daha geniş sarılır.
+- **İkinci iş mili:** Bağlama > İkinci İş Mili, parçayı karşı aynaya aktarır, çubuktan keser ve arka yüzü aynı programda işler. Ayna, eş dönüş ve eksen kodları tezgah üreticisine göre değişir; Tezgah penceresinde yazılır. Fanuc'taki hazır kodlar Haas tipi tezgahlar içindir, Siemens'te ayna kodları boştur. Eksik kod varken program yazılmaz. Mazatrol çıktılarında aktarma yoktur.
+- **Tezgahta ölçme:** Delik > Prob ile Sıfır Alma, düz yüz, X veya Y'ye dik yan yüz, delik ya da göbekten sıfır noktasını düzeltir. Prob ile Ölçü Denetleme, ölçü tolerans dışındaysa programı durdurur. Fanuc ve Mazak EIA çıktısı Renishaw Inspection Plus makrolarını ister, Heidenhain kendi TCH PROBE çevrimlerini, Siemens ve LinuxCNC kendi dokunma komutlarını kullanır. GRBL'de, tornada ve eğik düzlemde yoktur.
+- **Denenmedi:** hiçbir program gerçek tezgahta çalıştırılmadı. İlk çalıştırmayı parçasız, düşük hızda ve tek satır ile yapın.
 
 ## Makine elemanları
 
@@ -125,5 +135,6 @@ Sınırlar: adımlı kalıp bir büküm ya da bir büküm çifti yapar, bir vuru
 - Modelden okunanlar: açılma yönü (elle de seçilir), ayırma düzeyi, et kalınlığı, hacim, izdüşüm alanı, erkeğe sarılan yükseklik, yolluğun ve itici pimlerin girebileceği yerler. Çekme payı ve soğuma değerleri 10 plastik için hazırdır
 - Hesap: kapama kuvveti ve makine, akış yolunun et kalınlığına oranı, soğuma ve çevrim süresi, soğutma gücü ve suyu, yolluk, dağıtıcı ve yolluk ağzı ölçüleri, itme kuvveti, pim sayısı ve çapı, erkek plakanın esnemesi ve destek kolonları
 - 1, 2 ya da 4 göz; parçadan kesilen dişi ve erkek lokmalar, kalıp seti plakaları, ayaklar, itici grubu, kılavuz sütun ve burçlar, geri itme pimleri, yolluk burcu, merkezleme bileziği, soğutma kanalları, O-ring ve rakorlar, cıvata ve pimler ayrı parçalar olarak; montaj ve parça resimleri "Teknik resim" düğmesiyle
+- Yan maça: açılma yönünde çıkmayan yan delikler ve dışa bakan girintiler bulunur, bunları kapatan burunlar dişi lokmadan ayrılır. Kızak yolu, çekme kuvveti, eğik pimin çapı ve açısı, kilit takozuna gelen kuvvet hesaplanır; kızak, eğik pim, kilit takozu, kılavuz çıtalar, bilyalı pimler ve dayama pimi plakalardaki yuvalarıyla kurulur. Parçanın bir yanında 1, 2 ya da 4 gözle, karşılıklı iki yanında tek gözle çalışır
 
-Sınırlar: yan maça, sıyırıcı plaka, sıcak yolluk ve üç plakalı kalıp yoktur; açılma yönünde takılan yeri olan parça reddedilir. Yan yüzeylere çıkma eğimi kendiliğinden verilmez. Plastiklerin sıcakken esneklik modülü, sürtünme ve hava kanalı derinlikleri tipik değerlerdir, malzeme üreticisinin verisiyle değiştirin. Dolum, katılaşma ve çarpılma benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+Sınırlar: yan maçalar tek eksende çalışır; iki eksende yan deliği ya da içe bakan tırnağı olan parça reddedilir (eğik itici ve hidrolik yan maça yoktur). Yan maça içinde soğutma kanalı yoktur, eğik pimin 300 MPa eğilme gerilmesi tipik değerdir. Sıyırıcı plaka, sıcak yolluk ve üç plakalı kalıp yoktur. Yan yüzeylere çıkma eğimi kendiliğinden verilmez. Plastiklerin sıcakken esneklik modülü, sürtünme ve hava kanalı derinlikleri tipik değerlerdir, malzeme üreticisinin verisiyle değiştirin. Dolum, katılaşma ve çarpılma benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.

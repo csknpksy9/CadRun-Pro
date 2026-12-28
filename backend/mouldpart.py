@@ -7,13 +7,12 @@ import math
 
 import cadquery as cq
 import numpy as np
-from OCP.Bnd import Bnd_Box
-from OCP.BRepBndLib import BRepBndLib
 
 import evaluate
 import kernel
 import molds
 from kernel import Body
+from molds import box_of
 
 GRID = 96  # rays along the longer side of the part
 FLAT = 0.985  # how level a place must be for a pin or a sprue
@@ -37,6 +36,8 @@ def wall(body):
     tri, pick = evaluate.triangles(body), np.random.default_rng(1)
     n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     size = np.linalg.norm(n, axis=1)
+    if not size.sum() > 0:
+        return None
     near = pick.choice(len(tri), 800, p=size / size.sum())  # places spread evenly over the skin
     u, v = pick.random((2, 800, 1))
     u, v = np.where(u + v > 1, 1 - u, u), np.where(u + v > 1, 1 - v, v)
@@ -55,19 +56,11 @@ def wall(body):
     return float(np.percentile(best, 90)) if len(best) else None
 
 
-def box_of(shape):
-    """The box of a shape measured on its surfaces; the box of its triangles is too small, the quick one of the kernel too large."""
-    b = Bnd_Box()
-    BRepBndLib.AddOptimal_s(shape.wrapped, b, False, False)
-    b.SetGap(0)
-    return cq.BoundBox(b)
-
-
 def looks(body, n=GRID):
     """The lowest and the highest skin of the part over a grid in its plan: (xs, ys, low, high, flat below, flat above, step)."""
     b, tri = body.cq().BoundingBox(), evaluate.triangles(body)
     step = max(b.xlen, b.ylen) / n
-    xs, ys = (np.arange(a + step / 2 + 1e-4 * step, e, step) for a, e in ((b.xmin, b.xmax), (b.ymin, b.ymax)))
+    xs, ys = (np.arange(a + step / 2 + 1e-4 * step, e, step) if e - a > 1.5 * step else np.array([(a + e) / 2 + 1e-4 * (e - a)]) for a, e in ((b.xmin, b.xmax), (b.ymin, b.ymax)))  # a part thinner than a step is looked at along its middle
     X, Y = np.meshgrid(xs, ys, indexing="ij")
     n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     size = np.linalg.norm(n, axis=1)
@@ -101,19 +94,68 @@ def places(xs, ys, Z, flat, step, least):
     return sorted(out, key=lambda q: -q[3])
 
 
+def chained(P):
+    """Pieces of a closed outline as one row of points; they may come in any order and run either way."""
+    loop, rest = list(P[0]), list(P[1:])
+    while rest:
+        k, back = min(((k, back) for k in range(len(rest)) for back in (0, 1)), key=lambda c: math.dist(rest[c[0]][-c[1]], loop[-1]))
+        q = rest.pop(k)
+        loop += (q[::-1] if back else q)[1:]
+    return loop
+
+
 def wires(shape, z):
     """The outlines of the part at a height."""
     out = []
     for f in shape.intersect(cq.Face.makePlane(1e5, 1e5, (0, 0, z), (0, 0, 1))).Faces():
         for w in [f.outerWire(), *f.innerWires()]:
-            P = []
-            for e in w.Edges():
-                P.append([q.toTuple()[:2] for q in e.positions(np.linspace(0, 1, 2 if e.geomType() == "LINE" else 13))])
-            loop = P[0] if len(P) == 1 or min(math.dist(P[0][-1], q) for q in (P[1][0], P[1][-1])) < 1e-4 else P[0][::-1]
-            for q in P[1:]:
-                loop = loop + (q if math.dist(q[0], loop[-1]) < 1e-4 else q[::-1])[1:]
-            out.append([[round(c, 3) for c in q] for q in loop])
+            P = [[q.toTuple()[:2] for q in e.positions(np.linspace(0, 1, 2 if e.geomType() == "LINE" else 13))] for e in w.Edges()]
+            if P:
+                out.append([[round(c, 3) for c in q] for q in chained(P)])
     return out
+
+
+ROOM = 5  # how far the window of a slide reaches beyond what it moulds
+
+
+def drawn(side, part, core, b):
+    """Which way the pieces that the part holds can be drawn out: ({way: pieces}, pieces that cannot leave). As few ways as will do."""
+    ways = {"+x": (1, 0, 0), "-x": (-1, 0, 0), "+y": (0, 1, 0), "-y": (0, -1, 0)}
+    far = max(b.xlen, b.ylen)
+    can = [{k for k, v in ways.items() if molds.leaves(q, (part, core), cq.Vector(*v), far)} for q in side]
+    stay = [q for q, c in zip(side, can) if not c]
+    free = [(q, c) for q, c in zip(side, can) if c]
+    for use in (["+x"], ["-x"], ["+y"], ["-y"], ["+x", "-x"], ["+y", "-y"]):
+        if free and all(set(use) & c for _, c in free):
+            out = {k: [] for k in use}
+            for q, c in free:  # a piece that can leave both ways goes to the side it is nearer to
+                mid = q.cq().BoundingBox().center.dot(cq.Vector(*ways[use[0]]))
+                out[use[0] if len(use) == 1 or (use[0] in c and (use[1] not in c or mid >= 0)) else use[1]].append(q)
+            return {k: L for k, L in out.items() if L}, stay
+    return {}, side
+
+
+def slides_of(part, up, core, side, b):
+    """The slides along X that free the part: ([{way, y0, y1, top, in, out}], how many pieces are left). `in` and `out`: how deep the
+    piece reaches and where the part ends, both along the way out."""
+    found, stay = drawn(side, part, core, b)
+    slides = []
+    for k, L in found.items():
+        q = [molds.bounds(s) for s in L]
+        if k[1] != "x" or min(c[2] for c in q) < -1e-3:  # it has to stand on the plane where the halves meet
+            return [], len(side)
+        way, y0, y1 = (1 if k[0] == "+" else -1), min(c[1] for c in q) - ROOM, max(c[4] for c in q) + ROOM
+        top = min(max(c[5] for c in q) + ROOM, b.zmax)
+        slides.append({"way": way, "y0": round(y0, 4), "y1": round(y1, 4), "top": round(top, 4), "in": round(min(c[0] if way > 0 else -c[3] for c in q), 4), "out": round(b.xmax if way > 0 else -b.xmin, 4)})
+    if slides:
+        try:
+            _, noses, left = molds.with_slides(part, up, side, [[s["way"], s["y0"], s["y1"], s["top"]] for s in slides], "p")
+        except ValueError:
+            return [], len(side)
+        if not all(molds.leaves(q, (part, core), cq.Vector(s["way"], 0, 0), b.xlen) for q, s in zip(noses, slides)):
+            return [], len(side)
+        stay = left
+    return slides, len(stay)
 
 
 def read(st, p):
@@ -147,7 +189,19 @@ def read(st, p):
     part = Body(shape.wrapped, fid="p")
     b = box_of(shape)
     m = 10
-    up, core, side = molds.halves(part, cq.Vector(0, 0, 1), "p", lambda q: (q[0] - m, q[3] + m, q[1] - m, q[4] + m, q[2] - m, q[5] + m), 0)
+
+    def cut():
+        return molds.halves(part, cq.Vector(0, 0, 1), "p", lambda q: (q[0] - m, q[3] + m, q[1] - m, q[4] + m, q[2] - m, q[5] + m), 0)
+
+    up, core, side = cut()
+    if side:  # slides move along X, and a single one away from the sprue: the part is turned until that fits
+        ways = set(drawn(side, part, core, b)[0])
+        turn = 180 if ways == {"-x"} else -90 if ways and ways <= {"+y", "-y"} and ways != {"-y"} else 90 if ways == {"-y"} else 0
+        if turn:
+            shape = shape.moved(cq.Location(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), turn))
+            part, b = Body(shape.wrapped, fid="p"), box_of(shape)
+            up, core, side = cut()
+    slides, stuck_left = slides_of(part, up, core, side, b) if side else ([], 0)
     slab = cq.Solid.makeBox(b.xlen + 4 * m, b.ylen + 4 * m, b.zlen + 2 * m, cq.Vector(b.xmin - 2 * m, b.ymin - 2 * m, 1e-3))
     heights = [round(box_of(s).zmax, 3) for s in core.cq().intersect(slab).Solids()]
     xs, ys, zl, zh, fl, fh, step = looks(part)
@@ -160,15 +214,19 @@ def read(st, p):
     else:
         s = 1 if gate[1] is None or (gate[0] is not None and gate[0] <= gate[1] + 1e-3) else -1
         gate = {"x": round(gate[0 if s > 0 else 1], 3), "s": s}
-    mid = np.nanmean(np.where(np.isfinite(zh), 1, np.nan)[:, :, None] * np.stack(np.meshgrid(xs, ys, indexing="ij"), 2), axis=(0, 1))
+    seen = np.isfinite(zh)
+    if not seen.any():
+        raise ValueError("Parça açılma yönünde okunamayacak kadar ince; açılma yönünü elle seçin")
+    mid = np.stack(np.meshgrid(xs, ys, indexing="ij"), 2)[seen].mean(axis=0)
+    cell = (step if len(xs) > 1 else b.xlen) * (step if len(ys) > 1 else b.ylen)
     tops = sorted(places(xs, ys, zh, fh, step, 2), key=lambda k: math.dist(k[:2], mid))
     if tops and math.dist(tops[0][:2], mid) < step:  # the middle itself, not the grid place beside it
         tops[0] = [*(0.0 if abs(c) < step / 2 else round(float(c), 3) for c in mid), tops[0][2], round(tops[0][3] - step, 2)]
     pins = places(xs, ys, zl, fl, step, 1.2)
     vol, area = shape.Volume(), shape.Area()
-    seen = wires(shape, (gate or {"s": 1})["s"] * 1e-3)
+    outline = wires(shape, (gate or {"s": 1})["s"] * 1e-3)
     return {
-        "box": [round(v, 4) for v in (b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax)], "V": round(vol, 3), "A": round(area, 3), "proj": round(float(np.isfinite(zh).sum()) * step * step, 2),
-        "s": round(wall(part) or 2 * vol / area, 3), "sm": round(2 * vol / area, 3), "side": len(side), "cores": heights, "gate": gate, "top": tops[0] if tops else None,
-        "pins": pins[:: max(1, len(pins) // 400)], "outline": seen, "way": ("-" if str(p.get("dir") or "").startswith("-") else "") + way,
+        "box": [round(v, 4) for v in (b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax)], "V": round(vol, 3), "A": round(area, 3), "proj": round(float(seen.sum()) * cell, 2),
+        "s": round(wall(part) or 2 * vol / area, 3), "sm": round(2 * vol / area, 3), "side": stuck_left, "slides": slides, "cores": heights, "gate": gate, "top": tops[0] if tops else None,
+        "pins": pins[:: max(1, len(pins) // 400)], "outline": outline, "way": ("-" if str(p.get("dir") or "").startswith("-") else "") + way,
     }, shape

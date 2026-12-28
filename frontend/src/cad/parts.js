@@ -61,6 +61,23 @@ export function countParts(doc, features) {
 const TINT = ["#9aa9bd", "#c9a46a", "#7fb0a0", "#b08cb8", "#8aa7d8", "#c98a7a", "#a3b56f", "#8f9aa8"];
 export const partColor = (doc, id) => doc.parts?.[id]?.color || TINT[Math.max(0, Object.keys(doc.parts || {}).indexOf(id)) % TINT.length];
 
+// The colour that a part or an assembly around it was given, for a computed body: the outermost counts, then what is inside; null: none was
+export function givenColor(doc, id) {
+  let list = doc.features, rest = id;
+  for (let deep = 0; list && deep < 20; deep++) {
+    const head = rest && rest.split("/")[0], f = head ? list.find((x) => x.id === head) : list.find((x) => isComponent(x) && !x.suppressed), part = f && isComponent(f) && doc.parts?.[f.params.part];
+    if (!part) return null;
+    if (part.color) return part.color;
+    list = part.features; rest = head ? rest.slice(head.length + 1) : "";
+  }
+  return null;
+}
+// The colour a placed body is shown in without a look of its own; undefined for a body of what is open itself
+export function bodyTint(doc, id) {
+  const f = (doc.features || []).find((x) => x.id === id.split("/")[0]);
+  return f && isComponent(f) ? givenColor(doc, id) || partColor(doc, f.params.part) : undefined;
+}
+
 // ---------- bringing in another document ----------
 const WORD = /[A-Za-z0-9_]+/g, RAW = new Set(["name", "brep", "text", "positions", "expr", "color", "part_name", "form", "k", "letter"]);
 function swapIds(v, map, key) {
