@@ -1,4 +1,5 @@
 // Injection moulds: the numbers behind the mould, where its parts stand and what it refuses
+import { HOT, heating, manifoldLine, nozzleFor } from "./mouldhot";
 import { PLATE3, pointGate } from "./mould3";
 import { fresh, passes, solve } from "./machcalc";
 import { MOULDSAMPLE, PLASTICS, coolingTime, farthest, pushOff } from "./mould";
@@ -71,6 +72,12 @@ const THREE = {
   three4: { runner: "top", n: "4", plastic: "PP" },
   threeBig: { runner: "top", part: tray(120, 80, 30, 2.5) },
   threeAside: { runner: "top", part: { ...MOULDSAMPLE, top: [10, 4, 20, 6] } }, // over a channel, unless that steps aside
+};
+const HEATED = {
+  hot2: { runner: "hot" },
+  hot4: { runner: "hot", n: "4", plastic: "PC" },
+  hotBig: { runner: "hot", part: tray(120, 80, 30, 2.5) },
+  hotAside: { runner: "hot", n: "4", part: { ...MOULDSAMPLE, top: [10, 4, 20, 6] } },
 };
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
@@ -231,7 +238,40 @@ test("three plates open far enough for the runner and stay on their columns", ()
   expect(run({ runner: "top", part: { ...MOULDSAMPLE, gate: null } }).out.three.S2).toBe(8);
   expect(() => run({ runner: "top", part: { ...MOULDSAMPLE, top: null } })).toThrow(/yandan yolluk/);
   expect(() => run({ runner: "top", eject: "plate" })).toThrow(/sıyırıcı plaka kurulmaz/);
-  expect(() => run({ runner: "top", part: SIDED })).toThrow(/Yan maçalı/);
+  expect(() => run({ runner: "top", part: SIDED })).toThrow(/yan maça kurulmaz/);
+});
+test("the nozzle fits the shot and the heat follows its formula", () => {
+  expect(nozzleFor(20, 1).body).toBe(19);
+  expect(nozzleFor(20, 1.8).body).toBe(27); // the same weight of a plastic that flows badly
+  expect(() => nozzleFor(3000, 1)).toThrow(/aşıyor/);
+  expect(heating(10, 200, 20)).toBeCloseTo(1, 9); // 1,2·10 kg·0,5 kJ/kgK·200 K in 1200 s
+  expect(manifoldLine({ x: 50, y: 0, h: 20, w: 20 }, 10)[2]).toEqual([60, 30]);
+  expect(manifoldLine({ x: 50, y: 60, h: 20, w: 15 }, -4)).toHaveLength(12);
+});
+test("a hot runner fits over the cavity plate and grows into its place", () => {
+  for (const [k, v] of Object.entries(HEATED)) {
+    const o = run(v).out;
+    const g = o.hot;
+    const ok = (what, x) => expect([k, what, x]).toEqual([k, what, true]);
+    ok("one nozzle for each part", g.drops.length === o.n);
+    o.cool.forEach((x) => ok("channel", Math.abs(g.spot[0] - x) >= o.d / 2 + g.wide / 2 + 2));
+    o.hold.forEach((h) => ok("screw of the insert", far(g.spot, h) >= g.head / 2 + 2));
+    ok(
+      "the pocket keeps clear of the screws",
+      g.form.x + HOT.side + o.M / 2 + 4 <= Math.max(...o.bolts.map((c) => c[0])),
+    );
+    ok("the pocket ends in the plate", g.form.y + g.form.h + HOT.side < o.L / 2);
+    g.drops.forEach((c) => {
+      const [x, y] = [Math.abs(c[0]), Math.abs(Math.abs(c[1]) - g.form.y)];
+      ok("the head lies under the manifold", x + g.head / 2 < g.form.x && y + g.head / 2 < g.form.h);
+      ok("grows to the nozzle", Math.abs(far([0, 0], c) * (1 - g.k)) <= g.move + 1e-9);
+    });
+    ok("the seal stands in the insert", g.z2 < o.hu && g.z1 > g.spot[2]);
+    ok("only the parts push the mould open", o.F < run({ ...v, runner: "side" }).out.F);
+  }
+  expect(run({ runner: "hot", n: "1" }).out.hot).toBe(null);
+  expect(() => run({ runner: "hot", eject: "plate" })).toThrow(/Sıcak yolluklu kalıpta sıyırıcı/);
+  expect(() => run({ runner: "hot", part: SIDED })).toThrow(/yan maça kurulmaz/);
 });
 test("a long way for the melt fails the check", () => {
   expect(passes(run({}))).toBe(true);
@@ -266,7 +306,7 @@ test("points are spread as far from one another as can be", () => {
   ).toHaveLength(1);
 });
 test("the mould is complete and has no broken number", () => {
-  for (const [k, v] of Object.entries({ ...CASES, ...SLIDES, ...STRIPPED, ...THREE })) {
+  for (const [k, v] of Object.entries({ ...CASES, ...SLIDES, ...STRIPPED, ...THREE, ...HEATED })) {
     let n = 0;
     const e = { id: "h", kind: "mould", name: "K", v: { ...fresh("mould"), ...v }, at: [0, 0, 0] };
     const d = { ...newDoc(), mech: [e] };
@@ -287,7 +327,17 @@ test("the mould is complete and has no broken number", () => {
       "İtici tutucu plaka",
       "Ön bağlama plakası",
       "Arka bağlama plakası",
-      "Yolluk burcu",
+      ...(k in HEATED
+        ? [
+            "Sıcak yolluk dağıtıcısı",
+            "Sıcak yolluk memesi",
+            "Dağıtıcı çerçeve plakası",
+            "Boru rezistans",
+            "Basınç pulu",
+            "Isıtmalı giriş burcu",
+            "Bağlantı prizi",
+          ]
+        : ["Yolluk burcu"]),
       "Merkezleme bileziği",
       "Kılavuz sütun",
       "Kılavuz burç",
