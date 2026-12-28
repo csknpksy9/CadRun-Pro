@@ -55,4 +55,20 @@ test("each kind of die is complete and passes its checks", () => {
     expect(JSON.stringify(w.doc.parts)).not.toMatch(/null|NaN/); for (const p of q.parts) if (p.spec) expect([k, p.key, /null|NaN/.test(JSON.stringify(p.spec))]).toEqual([k, p.key, false]);
   }
 });
+test("side cutters set the step, take their strip and keep the wall of the die", () => {
+  for (const [k, v] of Object.entries({ sample: {}, ...PARTS, thin: { S: 0.2, part: PARTS.washer.part } })) for (const [stopby, n] of [["side", 1], ["both", 2]]) {
+    const r = run({ ...v, stopby }), { side: q, step, B, W0, N, xm, th, o } = r.out, P = points(moved(r.out.outer, th, [o[0] + N * step, o[1]])), b = P.map((p) => p[0]), id = `${k} ${stopby}`; let i = 0;
+    expect([id, passes(r), q.K.length, r.out.stop]).toEqual([id, true, n, null]); expect(W0).toBeCloseTo(B + n * q.trim, 6); expect(q.long - step).toBeCloseTo(r.out.pilots.length ? 0.05 : 0, 6);
+    for (const c of q.K) {
+      expect(gap(points(c.loop), P)).toBeGreaterThanOrEqual(5); for (const h of r.out.punches) expect(gap(points(c.loop), points(moved(h.loop, th, [o[0] + h.st * step, o[1]])))).toBeGreaterThanOrEqual(5);
+      const phase = (Math.min(...b) - c.x) / step; expect(phase - Math.floor(phase + 0.5)).toBeLessThan(0.1); expect(phase - Math.floor(phase + 0.5)).toBeGreaterThan(0); // a new strip ends between two parts
+      expect(c.x0 - xm).toBeGreaterThan(-r.out.LP / 2 + 10);
+    }
+    const e = { id: "h1", kind: "diecut", name: "K", v: { ...fresh("diecut"), ...v, stopby }, at: [0, 0, 0] }, d = { ...newDoc(), mech: [e] }, m = projectFor(d, e), K = m.parts.map((p) => p.key), w = withProject(d, e, m, (x) => `${x}${++i}`);
+    for (const p of ["sidecut", "sidestop", "sidepin", "railf", "strip"]) expect([id, p, K.includes(p)]).toEqual([id, p, true]);
+    expect(K.includes("stop")).toBe(false); expect(JSON.stringify(w.doc.parts)).not.toMatch(/null|NaN/); for (const p of m.parts) if (p.spec) expect([id, p.key, /null|NaN/.test(JSON.stringify(p.spec))]).toEqual([id, p.key, false]);
+  }
+  const a = run({}), b = run({ stopby: "side" }); expect(b.out.use).toBeLessThan(a.out.use); expect(b.out.F - a.out.F).toBeCloseTo(b.out.side.F, 6); expect(b.out.side.heel).toBeGreaterThan(0); expect(run({ stopby: "side", heel: "flat" }).out.side.heel).toBe(0);
+  expect(() => run({ stopby: "side", S: 5 })).toThrow(/yan çakı/);
+});
 test("what cannot be made is told", () => { expect(() => run({ S: 20 })).toThrow(/kalınlığı/); expect(() => run({ part: null })).toThrow(/modelden/); expect(() => run({ gapby: "own", pc: 60 })).toThrow(/boşluğu/); });

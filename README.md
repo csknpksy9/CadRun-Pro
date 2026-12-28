@@ -95,6 +95,7 @@ Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir;
 "Kalıp Araçları" sekmesindeki "Sac Metal" bölümünde **Kesme ve Delme Kalıbı** (`KESMEKALIBI`) açık modeldeki sac parçayı okur (bükümlü parçanın açınımını alır) ve kalıbı kurar:
 
 - Band yerleşimi ve malzeme verimi, istasyonlar, kesme boşluğu, kesme, sıyırma ve pres kuvveti, basınç merkezi, plaka kalınlıkları, zımbada basma ve burkulma, pres önerisi
+- Adım: dayama pimi, tek yan çakı (`YANCAKILIKALIP`) ya da karşılıklı iki yan çakı; yan çakı kesme payı, ökçe ve sertleştirilmiş bant dayaması hesaba ve kalıba girer (4 mm kalınlığa kadar)
 - Kolonlu, kılavuz plakalı veya serbest kalıp: plakalar, zımbalar, pilotlar, dayama, sap, kolon ve burçlar, cıvata ve pimler ayrı parçalar olarak; montaj ve parça resimleri "Teknik resim" düğmesiyle
 
 **Bükme Kalıbı** (`BUKMEKALIBI`) bükümlü sac parçanın bükümlerini modelden okur:
@@ -103,7 +104,7 @@ Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir;
 - Geri yaylanmaya göre zımba yarıçapı ve açısı, kalıp ağzı, sac boşluğu, bükme ve karşı baskı kuvveti, en küçük yarıçap ve en kısa kol denetimi, yay ve pres seçimi, pres stroku
 - Bir kalıp bir V ya da bir U bükümünü yapar; daha çok bükümü olan parçada kalıpta yapılacak büküm seçilir
 
-Sınırlar: kesme ve bükme ayrı kalıplardır; birleşik, çekme ve yan çakılı kalıplar henüz yoktur. Bağıntılar yayımlanmış kalıpçılık kaynaklarındandır, sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+Sınırlar: kesme ve bükme ayrı kalıplardır; birleşik ve çekme kalıpları henüz yoktur. Bağıntılar yayımlanmış kalıpçılık kaynaklarındandır, sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ## İsteğe bağlı bulut kaydı
 
