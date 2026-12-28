@@ -808,7 +808,7 @@ export const Viewport3D = () => {
       paced(now);
       const sight = camera.getWorldDirection(new THREE.Vector3());
       for (const o of planeG.children) if (o.userData.edge) o.visible = Math.abs(o.userData.edge.dot(sight)) > 0.02; // a plane seen from its edge is only a line across the picture
-       cam.tick(Math.min(0.1, clock.getDelta()));
+       cam.tick(Math.min(0.1, clock.getDelta()), camera);
       const turn = results.group.visible ? results.tick(performance.now()) : null;
       if (turn != null && turn !== getState().sim.view.frame) setResultView({ frame: turn });
       sun.position.copy(camera.position).addScaledVector(camera.up, camera.position.distanceTo(controls.target) * 0.35);
