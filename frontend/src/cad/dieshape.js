@@ -96,6 +96,49 @@ export function gap(P, Q) {
   return Math.min(...P.map((p) => toEdge(p, Q)), ...Q.map((q) => toEdge(q, P)));
 }
 
+// ---------- pieces of a loop ----------
+const sharp = (v) => Math.abs(v) < 1e-7;
+const endOf = (c) => (c.t === "line" ? c.p2 : c.t === "poly" ? c.pts.at(-1) : on(c, c.rev ? c.a0 : c.a0 + sweep(c)));
+// Mirrored in the X axis and walked the other way round, so that it keeps its sense
+export const mirrored = (loop) => [...loop].reverse().map((c) => (c.t === "line" ? { ...c, p1: [c.p2[0], -c.p2[1]], p2: [c.p1[0], -c.p1[1]] } : c.t === "poly" ? { ...c, pts: [...c.pts].reverse().map(([x, y]) => [x, -y]) } : { ...c, c: [c.c[0], -c.c[1]], a0: -c.a1, a1: -c.a0 }));
+// The same loop walked counterclockwise
+export function ccw(loop) {
+  const P = points(loop, 6), A = P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0);
+  return A > 0 ? loop : [...loop].reverse().map((c) => (c.t === "line" ? { ...c, p1: c.p2, p2: c.p1 } : c.t === "poly" ? { ...c, pts: [...c.pts].reverse() } : { ...c, rev: c.rev ? 0 : 1 }));
+}
+// Where the loop crosses the height y: [{ i, p }]
+function crossings(loop, y) {
+  const out = [];
+  loop.forEach((c, i) => {
+    if (c.t === "line") { if ((c.p1[1] > y) !== (c.p2[1] > y)) out.push({ i, p: [c.p1[0] + ((y - c.p1[1]) / (c.p2[1] - c.p1[1])) * (c.p2[0] - c.p1[0]), y] }); }
+    else if (c.t === "poly") c.pts.slice(1).forEach((b, j) => { const a = c.pts[j]; if ((a[1] > y) !== (b[1] > y)) out.push({ i, j, p: [a[0] + ((y - a[1]) / (b[1] - a[1])) * (b[0] - a[0]), y] }); });
+    else { const s = (y - c.c[1]) / c.r; if (Math.abs(s) < 1) for (const a of [Math.asin(s), PI - Math.asin(s)]) { const w = (((a - c.a0) % TAU) + TAU) % TAU; if (w < sweep(c)) out.push({ i, p: [c.c[0] + c.r * Math.cos(a), y] }); } }
+  });
+  return out;
+}
+// A curve cut in two at a point on it
+function split(c, { p, j }) {
+  if (c.t === "line") return [{ ...c, p2: p }, { ...c, p1: p }];
+  if (c.t === "poly") return [{ ...c, pts: [...c.pts.slice(0, j + 1), p] }, { ...c, pts: [p, ...c.pts.slice(j + 1)] }];
+  const a = Math.atan2(p[1] - c.c[1], p[0] - c.c[0]), low = { ...c, a1: a }, high = { ...c, a0: a }; return c.rev ? [high, low] : [low, high];
+}
+// The upper end of a counterclockwise outline above the height y: { up: from its right side at y to the top, down: from the top to its
+// left side at y, top, flat: the top is a straight edge along X }
+export function crest(loop, y) {
+  const X = crossings(loop, y); if (X.length < 2) return null;
+  const right = X.reduce((a, b) => (b.p[0] > a.p[0] ? b : a)), left = X.reduce((a, b) => (b.p[0] < a.p[0] ? b : a)), n = loop.length, path = [split(loop[right.i], right)[1]];
+  for (let k = (right.i + 1) % n; k !== left.i; k = (k + 1) % n) path.push(loop[k]);
+  path.push(split(loop[left.i], left)[0]);
+  const top = Math.max(...points(path, 3).map((p) => p[1]), ...path.map((c) => endOf(c)[1])), e = path.findIndex((c) => c.t === "line" && sharp(c.p1[1] - top) && sharp(c.p2[1] - top));
+  if (e >= 0) return { up: path.slice(0, e), down: path.slice(e + 1), top, flat: true, right: right.p, left: left.p, a: path[e].p1, b: path[e].p2 };
+  for (let k = 0; k < path.length; k++) { // the highest point lies between two curves or on an arc
+    const c = path[k]; if (sharp(endOf(c)[1] - top)) return { up: path.slice(0, k + 1), down: path.slice(k + 1), top, right: right.p, left: left.p, a: endOf(c), b: endOf(c) };
+    if (c.t === "arc" && Math.abs(c.c[1] + c.r - top) < 2e-3 * c.r + 1e-6 && ((((PI / 2 - c.a0) % TAU) + TAU) % TAU) < sweep(c)) { const p = [c.c[0], c.c[1] + c.r], [q, r] = split(c, { p }); return { up: [...path.slice(0, k), q], down: [r, ...path.slice(k + 1)], top: p[1], right: right.p, left: left.p, a: p, b: p }; }
+    if (c.t === "poly") { const j = c.pts.findIndex((p) => sharp(p[1] - top)); if (j > 0) return { up: [...path.slice(0, k), { ...c, pts: c.pts.slice(0, j + 1) }], down: [{ ...c, pts: c.pts.slice(j) }, ...path.slice(k + 1)], top, right: right.p, left: left.p, a: c.pts[j], b: c.pts[j] }; }
+  }
+  return null;
+}
+
 // ---------- the strip ----------
 // The shortest step along x after which the same outline keeps the gap `web` to the one before
 export function stepOf(P, web) {

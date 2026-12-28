@@ -9,14 +9,14 @@ const G = 9.80665, PI = Math.PI, E = 210000, f2 = (v) => String(+v.toFixed(2)).r
 // Least wall between two cutting edges of the lower punch by thickness of the sheet, for an inverted compound die (values in common use, not found in the sources at hand; `wm` in the form overrides them)
 const WALL = [[0.4, 1.4], [0.5, 1.6], [0.6, 1.8], [0.7, 2], [0.8, 2.3], [0.9, 2.5], [1, 2.7], [1.2, 3.2], [1.5, 3.8], [1.75, 4], [2, 4.9], [2.5, 5.8], [3, 6.7], [3.5, 7.8], [4, 8.5], [4.5, 9.3], [5, 10]];
 // Rubber springs, 90 Shore A, sizes of ISO 10069-1: outside, bore, [free lengths]; the shoulder screw through the bore (ISO 7379): shoulder, thread, head, its height
-const RUBBER = [[20, 8.5, [16, 20, 25, 32]], [25, 10.5, [20, 25, 32, 40]], [32, 13.5, [32, 40, 50, 63]], [40, 13.5, [32, 40, 50, 63, 80]], [50, 17, [32, 40, 50, 63, 80, 100]], [63, 17, [32, 40, 50, 63, 80, 100]], [80, 21, [32, 40, 50, 63, 80, 100]]];
-const SCREWS = [[8, 6, 13, 5.5], [10, 8, 16, 7], [12, 10, 18, 9], [16, 12, 24, 11], [20, 16, 30, 14]];
+export const RUBBER = [[20, 8.5, [16, 20, 25, 32]], [25, 10.5, [20, 25, 32, 40]], [32, 13.5, [32, 40, 50, 63]], [40, 13.5, [32, 40, 50, 63, 80]], [50, 17, [32, 40, 50, 63, 80, 100]], [63, 17, [32, 40, 50, 63, 80, 100]], [80, 21, [32, 40, 50, 63, 80, 100]]];
+export const SCREWS = [[8, 6, 13, 5.5], [10, 8, 16, 7], [12, 10, 18, 9], [16, 12, 24, 11], [20, 16, 30, 14]];
 const RODS = { 20: 6, 25: 8, 32: 10, 40: 14, 50: 18, 64: 22 }; // knock-out rod through the shank
 const YOUNG = (0.0981 * (56 + 7.62336 * 90)) / (0.137505 * (254 - 2.54 * 90));
 export const RUBBER_MOST = 0.3; // after Gent, by hardness; share of its length that it may be pressed together
 export const pushOf = (D, d, part) => { const l = 1 - part; return ((YOUNG / 3) * (1 / (l * l) - l) * PI * (D * D - d * d)) / 4; };
 export const wallOf = (S) => between(WALL, S);
-const BULGE = 1.18;
+export const BULGE = 1.18; // a rubber spring grows wider when pressed
 
 export const COMPDIES = {
   diecomp: {

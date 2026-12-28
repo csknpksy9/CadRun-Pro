@@ -103,9 +103,22 @@ def _meet(s, t, near):
     return min(P, key=lambda p: _dist(p, near))
 
 
+def _bridge(s, t):
+    """Straight pieces that carry two pieces on along their directions until they meet, where a small rounding no longer reaches."""
+    a, b, u, v = s.b, t.a, s.tangent(s.b), t.tangent(t.a)
+    p = _meet(Line(a, (a[0] + u[0], a[1] + u[1]), None), Line(b, (b[0] + v[0], b[1] + v[1]), None), a)
+    if p is None or (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1] < -EPS or (b[0] - p[0]) * v[0] + (b[1] - p[1]) * v[1] < -EPS:
+        return None
+    return [Line(q, w, None) for q, w in ((a, p), (p, b)) if _dist(q, w) > 1e-6]
+
+
 def _joined(S):
     """The pieces cut to length at their common corners. A piece that has no length left goes, and its neighbours meet."""
     S = list(S)
+    for i in reversed(range(len(S))):
+        s, t = S[i - 1], S[i]
+        if _dist(s.b, t.a) > 1e-6 and _meet(s, t, s.b) is None:
+            S[i:i] = _bridge(s, t) or []
     while len(S) > 1:
         P = []
         for i, s in enumerate(S):
