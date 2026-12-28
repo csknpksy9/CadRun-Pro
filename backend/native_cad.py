@@ -9,9 +9,7 @@ import logging
 import os
 import shutil
 import subprocess
-import struct
 import tempfile
-import zlib
 from pathlib import Path
 
 import cadquery as cq
@@ -22,6 +20,7 @@ import catproduct
 import embedded
 import exchange
 import kernel
+import matdata
 import native_display
 import native_mend
 
@@ -53,32 +52,9 @@ def stem(name):
     return base(name).rsplit(".", 1)[0]
 
 
-BLOCK = b"\x14\0\x06\0\x08\0"
-
-
 def inside(data):
     """The parts and sub-assemblies that a SolidWorks assembly carries in itself: [(name, bytes)]"""
-    out, i, room = {}, 0, exchange.UNPACKED
-    while (i := data.find(BLOCK, i)) >= 0:
-        i += len(BLOCK)
-        if i + 20 > len(data):
-            break
-        _, crc, packed, size, n = struct.unpack_from("<5I", data, i)
-        at = i + 20
-        if n > 2000 or at + n + packed > len(data) or not 0 < size <= room:
-            continue
-        name = bytes((b << 4 | b >> 4) & 255 for b in data[at:at + n]).decode("utf-8", "replace")
-        if ext_of(name) not in ("sldprt", "sldasm"):
-            continue
-        try:
-            body = zlib.decompressobj(-15).decompress(data[at + n:at + n + packed], size)
-        except zlib.error:
-            continue  # an entry of the list of contents, which looks alike
-        if zlib.crc32(body) == crc:
-            out[base(name)] = body
-            room -= size
-            i = at + n + packed
-    return list(out.items())
+    return list({base(n): body for n, body in matdata.streams(data, lambda n: ext_of(n) in ("sldprt", "sldasm"), exchange.UNPACKED)}.items())
 
 
 def _run(*args):
@@ -122,7 +98,7 @@ class Reader:
         self.files = {base(n).lower(): (base(n), d) for n, d in files}
         self.given = set(self.files)
         for _, data in list(self.files.values()):
-            if data[8:].find(BLOCK, 0, 64) >= 0:
+            if data[8:].find(matdata.BLOCK, 0, 64) >= 0:
                 for n, d in inside(data):
                     self.files.setdefault(n.lower(), (n, d))
         self.asm = exchange.Assembly("")

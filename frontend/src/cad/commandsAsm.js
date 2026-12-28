@@ -5,6 +5,7 @@ import { getState, setState, commit, log } from "./store";
 import { fmt, uid } from "./geom";
 import { addFeature } from "./commands3d";
 import { densityOf } from "./materials";
+import { partMaterials } from "./matfile";
 import { closePart, countParts, everyFeature, freshIds, isAssembly, isComponent, mapFeatures, openPart, swap, usedParts, wouldLoop } from "./parts";
 import { namesOf, payload, rewrite } from "./solid";
 import { renameInConfs } from "./configs";
@@ -166,12 +167,15 @@ export function asPart(d, data, name) {
 export function addAssembly(data, name) {
   const got = freshIds({ features: data.components, parts: data.parts }, uid), base = outOfSpace(doc()), d0 = loosePart(base) ? toAssembly(base, "Parça1") : base, parts = { ...d0.parts };
   for (const [k, p] of Object.entries(got.parts)) parts[k] = { ...p, name: fresh({ parts }, p.name) };
-  if (!d0.features.length) commit(() => ({ ...d0, parts, features: got.features, ...(data.info ? { info: data.info } : {}) }));
-  else { const id = uid("p"); parts[id] = { name: fresh({ parts }, name), features: got.features, ...(data.info ? { info: data.info } : {}) }; commit(() => ({ ...d0, parts })); place(id, besides(id)); }
+  let mats = [];
+  const told = (d) => { const r = partMaterials(d, d0); mats = r.said; return r.d; };
+  if (!d0.features.length) commit(() => told({ ...d0, parts, features: got.features, ...(data.info ? { info: data.info } : {}) }));
+  else { const id = uid("p"); parts[id] = { name: fresh({ parts }, name), features: got.features, ...(data.info ? { info: data.info } : {}) }; commit(() => told({ ...d0, parts })); place(id, besides(id)); }
+  mats.slice(0, 8).forEach((t) => log(t, "result"));
   shown({ zoomFit3d: Date.now() });
   log(`${name}: ${got.features.length} bileşen, ${usedParts(got.features, got.parts).size} parça`, "result");
-  const told = Object.values(got.parts).filter((p) => p.info).length;
-  if (told) log(`${told} parçanın dosyasında özellik ya da not var; bileşeni seçince sağdaki Parça Bilgileri listesinde görünür`, "result");
+  const n = Object.values(got.parts).filter((p) => p.info).length;
+  if (n) log(`${n} parçanın dosyasında özellik ya da not var; bileşeni seçince sağdaki Parça Bilgileri listesinde görünür`, "result");
 }
 async function addPartFile(file, beside = []) {
   const ext = file.name.split(".").pop().toLowerCase(), base = file.name.replace(/\.[^.]+$/, "");
@@ -185,8 +189,9 @@ async function addPartFile(file, beside = []) {
       data = got.one ? { ...got.own, features: [{ id: got.own.features[0].id, type: "imported", name: base, params: got.one }] } : { features: got.components, parts: got.parts, ...(got.info ? { info: got.info } : {}) };
     }
     if (!data.features?.length) throw new Error("dosyada 3B model yok");
-    const d = outOfSpace(doc()), start = loosePart(d) ? toAssembly(d, "Parça1") : d, r = asPart(start, data, data.name || base);
-    commit(() => r.doc);
+    const d = outOfSpace(doc()), start = loosePart(d) ? toAssembly(d, "Parça1") : d, r = asPart(start, data, data.name || base), m = partMaterials(r.doc, start);
+    commit(() => m.d);
+    m.said.slice(0, 8).forEach((t) => log(t, "result"));
     place(r.id, besides(r.id));
     setState({ zoomFit3d: Date.now() });
   } catch (e) { log(`${file.name} eklenemedi: ${e.response?.data?.detail || e.message}`, "err"); } finally { setState({ building: false }); }

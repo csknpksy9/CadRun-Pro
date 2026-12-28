@@ -1,13 +1,17 @@
 """What a part file says beside its shape: part properties, notes, revision lines, and sizes and tolerances whose place on the
 shape is not known. For one part:
 
-{ props: [{n, v}], notes: [{g, n, v}], tols: [{k, t}], draw: [{n, l, f, at, s}] }
+{ props: [{n, v}], notes: [{g, n, v}], tols: [{k, t}], draw: [{n, l, f, at, s}], mat: {name, rho, E, ...}, mass }
+
+mat is the material (matdata.py) and mass is in kg.
 
 g is std, part, flag, rev or note. draw is what a file only draws: lines l and triangles f in the coordinates of the part, or a
 text s at a point. Everything here comes from the file as it stands; nothing is worked out."""
 import math
 import re
 from xml.etree import ElementTree
+
+import matdata
 
 SIGNS = {"straightness": "⏤", "flatness": "⏥", "roundness": "○", "cylindricity": "⌭", "line_profile": "⌒", "surface_profile": "⌓", "parallelism": "∥", "perpendicularity": "⊥",
          "angularity": "∠", "position": "⌖", "coaxiality": "◎", "concentricity": "◎", "symmetry": "⌯", "circular_runout": "↗", "total_runout": "⌰"}
@@ -24,7 +28,7 @@ def num(v):
 
 class Info:
     def __init__(self):
-        self.props, self.notes, self.tols, self.draw = {}, {}, [], []
+        self.props, self.notes, self.tols, self.draw, self.mat, self.mass = {}, {}, [], [], None, None
 
     def say(self, name, value):
         """A named text: a note where its name or its folder says so, a property otherwise"""
@@ -49,6 +53,8 @@ class Info:
         self.notes.update(other.notes)
         self.tols += other.tols
         self.draw += other.draw
+        self.mat = self.mat or other.mat
+        self.mass = self.mass or other.mass
 
     def see(self, q):
         """One of what `gdt.read` found without a face"""
@@ -60,7 +66,9 @@ class Info:
     def out(self):
         o = {"props": [{"n": n, "v": v} for n, v in self.props.items()], "notes": [{"g": g, "n": n, "v": v} for g, n, v in sorted(self.notes, key=_order)],
              "tols": self.tols, "draw": self.draw}
-        return {k: v[:MOST] for k, v in o.items() if v}
+        o = {k: v[:MOST] for k, v in o.items() if v}
+        mat = self.mat or matdata.told(self.props)
+        return {**o, **({"mat": mat} if mat else {}), **({"mass": self.mass} if self.mass else {})}
 
 
 def _order(q):
@@ -72,7 +80,10 @@ def _order(q):
 SW = {"Title": "Başlık", "Author": "Yazar", "Subject": "Konu", "Keywords": "Anahtar kelimeler", "Created Date": "Oluşturma tarihi", "Last Saved Date": "Son kayıt", "Last Saved By": "Son kaydeden"}
 
 
-def solidworks(whole, info):
+def solidworks(whole, data, info):
+    info.mat, fields, info.mass = matdata.solidworks(data)
+    for name, value in fields:
+        info.say({"Description": "Tanım"}.get(name, name), value)
     # they stand in the file in no order
     for a in sorted((whole.get("model") or {}).get("attributes") or [], key=lambda a: (a["name"].startswith("SW-"), a["name"])):
         v = a.get("values") or []
@@ -101,12 +112,15 @@ def nx(data, info):
         return
     for a in root.iter("Attribute"):
         name = a.get("utf8title") or a.get("title") or ""
+        if name == "NX_Material":
+            name = "Malzeme"
         if a.get("owner", "part") == "part" and not name.startswith("NX_"):  # those are the program's own
             info.say(name, a.get("utf8value") or a.get("value") or "")
 
 
 def catia(data, info):
     """The part number is the first text after the name of the product container"""
+    info.mat = matdata.catia(data)
     i = data.find(b"\x0bASMPRODUCT")
     n = data[i + 11] - 1 if 0 <= i < len(data) - 12 else 0
     if n > 0:
@@ -223,13 +237,13 @@ def native(ext, data, whole, known=()):
         catia(data, info)
     elif ext == "prt":
         nx(data, info)
+    elif ext == "sldprt":
+        solidworks(whole or {}, data, info)
     if whole:
         for d in (whole.get("model") or {}).get("product_definitions") or []:
             if (d.get("storage") or {}).get("kind") == "file":
                 for name, v in (("Parça numarası", d.get("part_number")), ("Başlık", d.get("title")), ("Tanım", d.get("description")), *(d.get("bom_properties") or {}).items()):
                     info.say(name, v or "")
-        if ext == "sldprt":
-            solidworks(whole, info)
         parameters(whole, info)
         annotations(whole, info, known)
     return info.out()
@@ -303,7 +317,7 @@ def step(data):
             for n, v in (("Parça numarası", number if name and number != name and not number.isdigit() else ""), ("Tanım", about if about != name else "")):
                 if v.lower() not in WITHOUT:
                     info(i).say(n, v)
-        elif k.startswith("PRODUCT_DEFINITION_FORMATION") and f and re.search(r"[A-Z]", text(f[0]), re.I) and text(f[0]).lower() not in WITHOUT | {"any", "last_version", "version", "unknown"}:
+        elif k.startswith("PRODUCT_DEFINITION_FORMATION") and f and re.search(r"[A-Z]", text(f[0]), re.I) and text(f[0]).lower() not in WITHOUT | {"any", "last_version", "version", "unknown"} and not text(f[0]).startswith("HERHANG"):  # SolidWorks in Turkish writes "any" so
             info(i).say("Revizyon", text(f[0]))
     values = {}
     for i, (k, f) in E.items():
@@ -313,6 +327,20 @@ def step(data):
     shown = set()
     for i, items in values.items():
         name, about = text(of(i, 0)), text(of(i, 1))
+        if kind(i) == "PROPERTY_DEFINITION" and name.lower() == "material property":
+            part = info(next(iter(refs(of(i, 2))), 0))
+            for q in items:
+                shown.add(q)
+                m = re.search(r"[-+]?\d[\d.]*(?:E[-+]?\d+)?", of(q, 1)) if kind(q) == "MEASURE_REPRESENTATION_ITEM" else None
+                if m and "density" in (about + text(of(q, 0))).lower() and (rho := matdata.density(float(m[0]))):
+                    part.mat = {**(part.mat or {}), "rho": rho}
+                elif kind(q) == "DESCRIPTIVE_REPRESENTATION_ITEM" and "name" in about.lower():
+                    word, more = text(of(q, 0)), text(of(q, 1))
+                    if word.lower() in WITHOUT | {"material name", "name"}:
+                        word, more = more, ""
+                    if word.lower() not in WITHOUT:
+                        part.mat = {**(part.mat or {}), "name": word, **({"about": more} if more.lower() not in WITHOUT else {})}
+            continue
         if kind(i) != "PROPERTY_DEFINITION" or OWN.search(name + " " + about):
             continue
         for q in items:
@@ -334,4 +362,7 @@ def step(data):
             rest.note(text(f[0]), text(f[1]))
         elif k == "DESCRIPTIVE_REPRESENTATION_ITEM" and i not in shown and len(f) > 1 and re.search("unicode string|semantic text|^note|text", text(f[0]), re.I):
             rest.note("", text(f[1]))
+    for q in (*out.values(), rest):
+        if q.mat and "name" not in q.mat:
+            q.mat = None
     return out, rest

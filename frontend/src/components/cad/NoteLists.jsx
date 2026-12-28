@@ -5,6 +5,7 @@ import { KINDS, said, solve } from "@/cad/pmi";
 import { dropPmi } from "@/cad/commandsPmi";
 import { dropMarkView, openMark } from "@/cad/commandsMark";
 import { groups, has, infoFor } from "@/cad/partinfo";
+import { massText, materialRows, weightText } from "@/cad/matfile";
 import { Icon } from "./Icon";
 
 const NONE = [];
@@ -19,6 +20,8 @@ export const InfoList = () => {
     <>
       <div className={`${head} flex items-center justify-between`}><span className="truncate">Parça Bilgileri{name ? `: ${name}` : ""}</span>{!name && info.draw && <button data-testid="info-eye" title="Göster / gizle" onClick={() => setState({ showPmi: !shown })} className="hover:text-white"><Icon name={shown ? "Eye" : "EyeOff"} size={12} /></button>}</div>
       <div className="max-h-80 overflow-y-auto pb-1.5" data-testid="info-list">
+        {info.mat && <div data-testid="info-mat"><Sub>Malzeme</Sub>{materialRows(info.mat).map((q) => <Pair key={q.n} {...q} />)}</div>}
+        {info.mass > 0 && <div title="Dosyayı kaydeden programın hesapladığı değer"><Sub>Dosyada yazan kütle</Sub><Pair n="Kütle" v={massText(info.mass * 1e6)} /><Pair n="Ağırlık" v={weightText(info.mass * 1e6)} /></div>}
         {info.props && <><Sub>Özellikler</Sub>{info.props.map((q, i) => <Pair key={i} {...q} />)}</>}
         {groups(info).map(([title, L]) => <div key={title}><Sub>{title}</Sub>{L.map((q, i) => <Pair key={i} n={q.n} v={q.v} />)}</div>)}
         {info.tols && <div title="Dosya bunların hangi yüze ait olduğunu söylemiyor ya da yeri okunamadı"><Sub>Yüzü belirtilmemiş ölçü ve toleranslar</Sub>{info.tols.map((q, i) => <Pair key={i} n={KINDS[q.k]} v={q.t} />)}</div>}
