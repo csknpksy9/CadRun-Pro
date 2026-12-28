@@ -2,7 +2,7 @@
 // commandsCam.js, the paths come from the server (backend/cam). doc.cam = { mat, post, prog, mach, tools, setups: [{ …, ops }], tbm }.
 import { uid } from "./geom";
 import { COARSE, LIBRARY, TOOL_FIELDS, TOOL_KINDS, kindOf, mm, newTool, toolName, widest } from "./camtools";
-import { sizesOn } from "./tbm";
+import { lensOn, sizesOn } from "./tbm";
 import { overhang } from "./turntool";
 
 const R2 = (v, n = 2) => +v.toFixed(n);
@@ -328,6 +328,8 @@ export function plan(rows, setup, cam, o = {}) {
 }
 const bore = (t) => (t.d || 0) + overhang(t) + 0.6; // the least hole that a boring bar can go into and come off the wall
 function turning(rows, crib, add, notes, o, setup) {
+  // a shoulder or floor whose length has a tolerance lies where that puts it
+  const shifted = (z, same = R2(z, 3)) => { const a = o.lens?.lens?.find((q) => Math.abs(q.z - z) < 0.01)?.a; return a ? R2(z + a, 4) : same; };
   const of = (k) => rows.filter((r) => r.k === k), rough = crib.first("tod", (t) => t.ang >= 60) || crib.first("tod"), fine = crib.first("tod", (t) => t.ang < 60) || rough;
   if (of("front")[0]) add("tface", rough);
   if (of("outside")[0]) add("trough", rough, { allow: 0.4 });
@@ -335,7 +337,7 @@ function turning(rows, crib, add, notes, o, setup) {
   if (of("inside")[0]?.milled) notes.push("Ortadaki boşluk yuvarlak değil; tornalanmaz, alından frezelenir");
   if (beside.length && o.live === false) { notes.push("Eksen dışı delikler var; seçili tezgahta canlı takım olmadığı için plana eklenmedi"); beside.length = 0; }
   if (hole) {
-    const straight = Math.abs(hole.big - hole.d) < 0.02, whole = straight && hole.d <= 20 && !o.tight, d = whole ? hole.d : Math.min(20, Math.floor(hole.d - 0.8)), z = R2(hole.z, 3);
+    const straight = Math.abs(hole.big - hole.d) < 0.02, whole = straight && hole.d <= 20 && !o.tight, d = whole ? hole.d : Math.min(20, Math.floor(hole.d - 0.8)), z = shifted(hole.z);
     if (d < 1) notes.push("Ortadaki delik kater için çok dar");
     else {
       add("tdrill", crib.drill(d), { bot: z, ...(hole.through ? { through: 1 } : {}), name: `Delme Ø${mm(d)}` });
@@ -348,13 +350,13 @@ function turning(rows, crib, add, notes, o, setup) {
   const back = of("behind"), room = Math.min(...back.map((q) => q.l)), deep = of("outside")[0] && back.length ? (+setup.stock?.d || of("outside")[0].d + 2 * (setup.stock?.side ?? 2)) / 2 - Math.min(...back.map((q) => q.d)) / 2 : 0;
   if (back.length) {
     const L = crib.all.filter((q) => q.k === "groove" && q.w <= room + 1e-6), t = [...L.filter((q) => (q.dep || 0) >= deep)].sort((a, b) => Math.abs(a.w - 3) - Math.abs(b.w - 3))[0] || L.sort((a, b) => (b.dep || 0) - (a.dep || 0))[0] || { k: "groove", w: Math.max(0.5, Math.floor(room * 2) / 2), rc: 0.2, dep: Math.ceil(deep) + 1, mat: "carb" };
-    add("tback", crib.put(t), { allow: 0.3, name: "Omuz arkası (aynaya bakan)", ...(o.turned?.sizes ? { sizes: o.turned.sizes } : {}) });
+    add("tback", crib.put(t), { allow: 0.3, name: "Omuz arkası (aynaya bakan)", ...(o.turned?.sizes ? { sizes: o.turned.sizes } : {}), ...(o.turned?.lens ? { lens: o.turned.lens } : {}) });
     if ((t.dep || 0) < deep) notes.push(`Omuz arkası için kanal kateri ${mm(t.dep || 0)} mm derine iner, ${mm(R2(deep, 1))} mm gerekiyor; daha uzun bir kater tanımlayın`);
   }
   if (of("outside")[0]) add("tfinish", fine, { ...(o.turned || {}) });
   for (const g of of("groove")) {
     const t = crib.all.filter((q) => q.k === "groove" && q.w <= g.w + 1e-6).sort((a, b) => b.w - a.w)[0];
-    add("groove", crib.put(t || { k: "groove", w: Math.max(0.5, Math.floor(g.w * 2) / 2), rc: 0, mat: "carb" }), { z0: g.z0, z1: g.z1, name: `Kanal ${mm(g.w)} mm`, ...sizesOn((o.grooves || []).filter((s) => Math.abs(s.d - g.d) < 1e-3)) });
+    add("groove", crib.put(t || { k: "groove", w: Math.max(0.5, Math.floor(g.w * 2) / 2), rc: 0, mat: "carb" }), { z0: shifted(g.z0, g.z0), z1: shifted(g.z1, g.z1), name: `Kanal ${mm(g.w)} mm`, ...lensOn(o.lens || {}, sizesOn((o.grooves || []).filter((s) => Math.abs(s.d - g.d) < 1e-3))) });
   }
   // holes beside the axis, with a driven tool and the spindle as a C axis
   const ways = o.ways || new Map(), of1 = (h) => (ways.get(h)?.way === "ream" ? "ream" : "drill");
@@ -370,7 +372,7 @@ function turning(rows, crib, add, notes, o, setup) {
     if (back < 2) notes.push(`Hamın arkasında ${mm(back)} mm var; parçayı kesmek için yer kalmadığından kesme işlemi eklenmedi. Bağlamada "Arkada (ayna)" değerini büyütün`);
     else {
       const fits = crib.all.filter((t) => t.k === "cutoff" && t.w <= back + 1e-6), t = fits.filter((q) => q.dep >= deep).sort((a, b) => a.w - b.w)[0] || fits.sort((a, b) => b.dep - a.dep)[0] || { k: "cutoff", w: Math.min(3, Math.floor(back)), rc: 0.2, dep: Math.ceil(deep) + 1, mat: "carb" };
-      add("partoff", crib.put(t), { ...(bored ? { pilot: bored } : {}), name: "Parçayı kesme" });
+      add("partoff", crib.put(t), { ...lensOn(o.lens || {}), ...(bored ? { pilot: bored } : {}), name: "Parçayı kesme" });
       if (t.dep < deep) notes.push(`Kesme kalemi ${mm(t.dep)} mm derine iner, bu çubuk ${mm(R2(deep, 1))} mm ister; daha uzun bir kalem tanımlayın veya kalanı testereyle kesin`);
     }
   }

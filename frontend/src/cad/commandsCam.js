@@ -7,7 +7,7 @@ import { payload } from "./solid";
 import { number, pick } from "./commandsSketch";
 import { Crib, OPS, autoValues, camOf, dropSetup, featureText, mapSetup, newCam, newOp, newSetup, newTilt, opName, plan, postName, putTilt, leftOut, machining, otherMaterial, ready, suits, fitsMachine, spindleOf, toolName, machineOf } from "./cam";
 import { sentTool } from "./camtools";
-import { asks, demands, feedForRa, sizesOn, turnedTo } from "./tbm";
+import { asks, demands, feedForRa, lensOn, sizesOn, turnedTo } from "./tbm";
 
 // every command of CAM opens its tab: paths and simulation are only shown there
 const register = (name, fn, o) => add(name, (api) => { if (getState().ribbon !== "cam" || getState().mode !== "3d") setState({ mode: "3d", ribbon: "cam" }); return fn(api); }, o);
@@ -157,7 +157,7 @@ export async function makePlan(sid, tbm) {
   if (tbm) {
     const D = demands(rows, d.pmi, c, facesNow(), s.kind === "turn" ? null : rows.frame);
     Object.assign(o, { ways: D.ways, walls: D.walls, surface: D.surface, floor: D.floor, top: D.top, outside: s.kind === "turn" ? undefined : D.outside() });
-    if (s.kind === "turn") { const t = turnedTo(d.pmi, c, facesNow(), rows); D.table = withTurned(D.table, t.table); o.turned = { ...sizesOn(t.out.sizes), ...(t.out.ra ? { f: feedForRa(t.out.ra, 0.4) } : {}) }; o.tight = [...D.ways.keys()].some((h) => !h.off); o.bore = sizesOn(t.out.bore); o.grooves = t.out.sizes; }
+    if (s.kind === "turn") { const t = turnedTo(d.pmi, c, facesNow(), rows, rows.frame); D.table = withTurned(D.table, t.table); o.turned = { ...lensOn(t.out, sizesOn(t.out.sizes)), ...(t.out.ra ? { f: feedForRa(t.out.ra, 0.4) } : {}) }; o.tight = [...D.ways.keys()].some((h) => !h.off); o.bore = lensOn(t.out, sizesOn(t.out.bore)); o.lens = t.out; o.grooves = t.out.sizes; }
     table = D.table;
   }
   const { ops, tools, notes } = plan(rows, s, { ...c, tools: cam().tools }, o);
@@ -331,7 +331,7 @@ register("CAMTBMLIST", async () => {
   if (!s) return;
   try {
     const rows = await find(s), c = cam(), d = doc(), D = demands(rows, d.pmi, c, facesNow(), s.kind === "turn" ? null : rows.frame);
-    if (s.kind === "turn") D.table = withTurned(D.table, turnedTo(d.pmi, c, facesNow(), rows).table); else { const W = rows.filter((r) => r.k === "pocket" || r.k === "step"); D.walls(W); W.forEach(D.floor); D.outside(); const f = rows.find((r) => r.k === "surface"); if (f) D.surface(f, new Crib(c.tools, ownTools()).most("ball", (t) => t.d <= 10)); }
+    if (s.kind === "turn") D.table = withTurned(D.table, turnedTo(d.pmi, c, facesNow(), rows, rows.frame).table); else { const W = rows.filter((r) => r.k === "pocket" || r.k === "step"); D.walls(W); W.forEach(D.floor); D.outside(); const f = rows.find((r) => r.k === "surface"); if (f) D.surface(f, new Crib(c.tools, ownTools()).most("ball", (t) => t.d <= 10)); }
     const left = (d.pmi || []).filter((q) => asks(q) && !D.table.some((t) => t.id === q.id)).length;
     setState({ camTbm: { setup: s.id, table: D.table, left }, dialog: "camtbm" });
   } catch (e) { log(`Toleranslar okunamadı: ${why(e)}`, "err"); }
