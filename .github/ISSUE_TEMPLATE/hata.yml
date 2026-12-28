@@ -1,0 +1,35 @@
+name: Hata bildir / Report a bug
+description: Çalışmayan, yanlış sonuç veren ya da açılmayan bir şey
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Yazdıklarınız ve ekleriniz herkese açıktır. Paylaşma izniniz olmayan dosyaları eklemeyin. English is fine too.
+  - type: textarea
+    id: ne
+    attributes:
+      label: Ne oldu? / What happened?
+      description: Ne yaptınız, ne beklediniz, ne oldu? Komut satırındaki son mesajları da yazın.
+      placeholder: |
+        1. Bir dikdörtgen çizdim
+        2. Extrude dedim, 20 yazdım
+        3. Komut satırında "..." çıktı
+    validations: { required: true }
+  - type: input
+    id: surum
+    attributes:
+      label: Sürüm / Version
+      description: Pencerenin başlığında ve açılış ekranında yazar.
+      placeholder: 0.27.1
+    validations: { required: true }
+  - type: dropdown
+    id: bolum
+    attributes:
+      label: Bölüm / Area
+      options: [2B çizim, 3B ve yüzey, Montaj, Teknik resim, Analiz (CAE), Üretim (CAM), Makine elemanları, Sac metal kalıpları, Dosya açma veya kaydetme, Kurulum, Diğer]
+    validations: { required: true }
+  - type: textarea
+    id: ek
+    attributes:
+      label: Ekran görüntüsü veya örnek dosya / Screenshot or file
+      description: Resmi buraya sürükleyebilirsiniz. .cadrun dosyasını ZIP olarak ekleyin.
