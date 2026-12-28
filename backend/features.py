@@ -1121,6 +1121,8 @@ def repeat(st, fid, p, moves):
     else:
         for i, c in enumerate(copies, 1):
             st.bodies[f"{fid}.{i}"] = c
+            if bid in st.bars:
+                st.bars[f"{fid}.{i}"] = {**members.moved(st.bars[bid], moves[i - 1]), "of": st.bars[bid].get("of") or src}
 
 
 def count(p, k, d):
