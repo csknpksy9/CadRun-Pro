@@ -294,7 +294,7 @@ async def cae_small(body: SmallIn):
 
 @api_router.post("/cad/export/{fmt}")
 async def cad_export(fmt: str, body: FeaturesIn):
-    if fmt not in ("step", "stl", "brep", "iges", *exchange.MESHES):
+    if fmt not in ("step", "stl", "brep", "iges", *exchange.MESHES, *cad_engine.SCENES):
         raise HTTPException(400, "Desteklenmeyen biçim")
     try:
         data, errors = await run_in_threadpool(cad_engine.export, body.features, fmt, body.pmi, body.looks, body.paint, body.title)
