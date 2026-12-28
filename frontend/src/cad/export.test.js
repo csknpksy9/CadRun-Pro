@@ -2,7 +2,7 @@ import axios from "axios";
 import { download, exportSolid } from "./io";
 import { getState, newDoc, setState } from "./store";
 
-jest.mock("axios", () => ({ __esModule: true, default: { post: jest.fn(), get: jest.fn(), interceptors: { request: { use() {} }, response: { use() {} } } } }));
+vi.mock("axios", () => ({ __esModule: true, default: { post: vi.fn(), get: vi.fn(), interceptors: { request: { use() {} }, response: { use() {} } } } }));
 
 const said = () => getState().log.map((l) => l.t).join("\n");
 const blobOf = (text) => new Blob([text]);
