@@ -64,8 +64,8 @@ Mil, rulman, dişli, cıvata, yay, kayış ve daha fazlası için 66 hesap; meng
 </td>
 <td valign="top">
 <img src="docs/resimler/sac-metal-kalip.png" alt="Hesaptan kurulmuş bükmeli adımlı kalıp">
-<h3>Sac metal kalıpları</h3>
-Sac parçayı modelden okur, hesabını yapar ve kalıbı bütün elemanlarıyla kurar: kesme, kombine, bükme, kenar kıvırma, yuvarlama, çekme ve adımlı kalıp.
+<h3>Kalıp tasarımı</h3>
+Sac parçayı modelden okur, hesabını yapar ve kalıbı bütün elemanlarıyla kurar: kesme, kombine, bükme, kenar kıvırma, yuvarlama, çekme ve adımlı kalıp. Plastik parçalar için iki plakalı enjeksiyon kalıbı da aynı yolla kurulur.
 </td>
 </tr>
 </table>
@@ -89,7 +89,7 @@ Arayüz Türkçedir. Kılavuz dört dildedir: [Türkçe](frontend/public/manual/
 | **2B** | DWG, DXF, PDF, SVG, PLT ve resimler | DWG, DXF, PDF, SVG, PLT, PNG |
 | **3B** | STEP, IGES, BREP, FreeCAD | STEP, IGES, BREP |
 | **Diğer CAD programları** | SolidWorks, CATIA V5, NX, Parasolid (Inventor, Solid Edge, Rhino ve ACIS denenmedi) | |
-| **Üçgen ağ** | STL, 3MF, OBJ, PLY, GLB ve diğerleri | STL, 3MF, OBJ, PLY, GLB |
+| **Üçgen ağ** | STL, 3MF, OBJ, PLY, GLB ve diğerleri | STL, 3MF, OBJ, PLY, GLB, USD |
 
 SolidWorks, CATIA ve NX dosyaları ölçülü katı olarak gelir, komut geçmişi gelmez; her dosya açılmayabilir. Hangi dosyalarla denendiği [özellikler sayfasında](docs/OZELLIKLER.md#dosya-türleri) yazılıdır.
 
