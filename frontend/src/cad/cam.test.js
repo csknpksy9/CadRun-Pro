@@ -1,6 +1,6 @@
 import { Crib, autoValues, dropSetup, newCam, newSetup, newTilt, plan, putTilt, ready, suits, threadOf, toolName } from "./cam";
 import { MillStock, TurnStock, arcPoints, insertOf, pieces, profileOf } from "./camsim";
-import { demands, facing, feedForRa, onFaces, sizesOn, turnedTo, zone } from "./tbm";
+import { demands, facing, feedForRa, lensOn, onFaces, sizesOn, turnedTo, zone } from "./tbm";
 
 const ref = (f) => ({ f, i: 0, n: 1, p: [0, 0, 0] });
 const hole = (d, depth, id, o = {}) => ({ k: "hole", d, depth, through: true, x: 0, y: 0, refs: [ref(`${id}/s/0.1`)], sink: null, bore: null, ...o });
@@ -87,6 +87,18 @@ test("turning takes every diameter to the middle of its own tolerance", () => {
   expect([op("tfinish").sizes.length, op("borefin").sizes.length, op("groove").sizes[0].a, op("trough").sizes]).toEqual([3, 1, -0.0325, undefined]);
   expect(op("borefin").note).toContain("16,009");
   expect(turnedTo(pmi, { ...cam, tbm: { mid: 0 } }, [], rows).out).toEqual({});
+});
+test("turned lengths go to the middle of their tolerances, chained from the front end", () => {
+  const F = (f, z, n) => ({ f, i: 0, p: [3, 0, z], fr: { n: [0, 0, n] } }), faces = [F("r/s/f", 100, 1), F("r/s/a", 60, 1), F("r/s/b", 40, -1), F("r/s/e", 0, -1)], frame = { o: [0, 0, 100], n: [0, 0, 1] };
+  const len = (id, a, b, v, up, lo) => ({ id, k: "dist", refs: [ref(a), ref(b)], v, tol: { t: "dev", up, lo } }), pmi = [len(1, "r/s/f", "r/s/a", 40, 0.1, 0), len(2, "r/s/a", "r/s/b", 20, 0, -0.2), len(3, "r/s/f", "r/s/e", 100, 0.05, -0.05)];
+  const rows = [{ k: "front" }, { k: "outside", d: 40, l: 100, rounds: [] }, { k: "groove", z0: -60, z1: -50, d: 28, h: 3, w: 10 }], { out, table } = turnedTo(pmi, cam, faces, rows, frame), at = (f) => out.lens.find((q) => q.refs[0].f === f)?.a;
+  expect(at("r/s/a")).toBeCloseTo(-0.05, 6); expect(at("r/s/b")).toBeCloseTo(-0.05 + 0.1, 6); expect(at("r/s/f")).toBeUndefined(); expect(at("r/s/e")).toBeUndefined();
+  expect(table.map((t) => t.way)).toEqual(["Toleransın ortasına tornalanır (40,05)", "Toleransın ortasına tornalanır (19,9)", "Toleransın ortasına tornalanır (100)"]);
+  const p = plan(rows, newSetup(cam, "turn"), cam, { turned: lensOn(out), bore: lensOn(out), lens: out, tight: true }), op = (k) => p.ops.find((o) => o.k === k);
+  expect([op("tfinish").lens.length, op("groove").z0, op("groove").z1, op("partoff").lens.length]).toEqual([2, -59.95, -50, 2]);
+  const more = turnedTo([...pmi, len(4, "r/s/f", "r/s/b", 60, 0.2, 0.1)], cam, faces, rows, frame).table.map((t) => t.way); // three sizes that can not all be in the middle
+  expect(more.filter((w) => w.includes("çelişiyor"))).toHaveLength(1);
+  expect(turnedTo(pmi, { ...cam, tbm: { mid: 0 } }, faces, rows, frame).out).toEqual({});
 });
 
 // ---------- simulation ----------

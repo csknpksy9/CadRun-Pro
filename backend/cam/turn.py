@@ -137,10 +137,56 @@ def seats(job):
     return [q for q in rounds(job) if math.hypot(q["x"], q["y"]) < 1e-3 and abs(q["r0"] - q["r1"]) < 1e-6]
 
 
-def sized(job, sizes):
-    """The turned shape with every diameter that has a tolerance at its own size → (shape, whether all were found).
-    sizes: [{refs, a}], a: how much larger the radius is to be. Shoulders stay where they are; what lies between two
-    diameters (chamfers, roundings) goes along with both."""
+def sized(job, sizes, lens=None):
+    """The turned shape with every size that has a tolerance at its own place → (shape, whether all were found).
+    sizes: [{refs, a}], a: how much larger the radius is to be; lens: the same for shoulders and ends, a: how far along the axis.
+    What lies between two diameters (chamfers, roundings) goes along with both, a chamfer beside a shoulder with that."""
+    g, ok = diameters(job, sizes)
+    if not lens:
+        return g, ok
+    S, m = [], job.mesh
+    for s in lens:
+        for ref in s.get("refs") or []:
+            try:
+                T = m.tris[m.own == m.number(find_face(job.bodies, ref)[1])]
+            except ValueError:
+                T = []
+            if len(T) and np.ptp(T[:, :, 2]) < 1e-4:
+                r = np.hypot(T[:, :, 0], T[:, :, 1])
+                S.append((float(r.min()), float(r.max()), float(T[0, 0, 2]), float(s.get("a") or 0)))
+            else:
+                ok = False
+
+    def ring_of(C):
+        C = C[:-1]
+        n, flat = len(C), [abs(C[i][0] - C[(i + 1) % len(C)][0]) < 1e-6 for i in range(len(C))]
+        if not any(flat):
+            return C
+        D = [None] * n
+        for i in range(n):
+            if flat[i]:
+                j, (lo, hi) = (i + 1) % n, sorted((C[i][1], C[(i + 1) % n][1]))
+                d = next((q[3] for q in S if abs(q[2] - C[i][0]) < 1e-3 and q[0] - 0.2 < (lo + hi) / 2 < q[1] + 0.2), 0.0)
+                D[i] = D[j] = d
+        i = next(i for i in range(n) if D[i] is not None)
+        k = i
+        while k < i + n:
+            e = k + 1
+            while D[e % n] is None:
+                e += 1
+            run = [(C[q % n], C[(q + 1) % n]) for q in range(k, e)]
+            long = [math.dist(a, b) if abs(a[1] - b[1]) < 1e-6 else 0.0 for a, b in run]  # a cylinder takes up the difference
+            long = np.cumsum(long if sum(long) > 0 else [math.dist(a, b) for a, b in run])
+            d0, d1 = D[k % n], D[e % n]
+            for q in range(k + 1, e):
+                D[q % n] = d0 + (d1 - d0) * long[q - k - 1] / long[-1]
+            k = e
+        return [(z + d, r) for (z, r), d in zip(C, D)]
+
+    return (union([shapely.Polygon(ring_of(list(q.exterior.coords)), [ring_of(list(r.coords)) for r in q.interiors]).buffer(0) for q in polys(g)]) if S else g), ok
+
+
+def diameters(job, sizes):
     g, S, all_ = job.turned()["g"], [], True
     around = {q["k"]: q for q in seats(job)}
     for s in sizes or []:
@@ -201,7 +247,7 @@ class Turn:
     def __init__(self, job, op, tool):
         self.job, self.op, self.tool = job, op, tool
         self.s = -1 if op.get("inside") or op["k"] in ("bore", "borefin") else 1  # radius counted downwards when working inside
-        g, found = sized(job, op.get("sizes"))
+        g, found = sized(job, op.get("sizes"), op.get("lens"))
         self.g = g
         self.part = self.filled(g)
         self.f = self.more("f", 0.2, "İlerleme")
@@ -212,7 +258,7 @@ class Turn:
         self.out = self.R + 2 if self.s > 0 else -max(0.0, self.pilot - 0.5)  # radius for moving along the part
         self.allow = fnum(op, "allow")
         if not found:
-            self.path.note("Toleranslı bir çap modelde bulunamadı; orası anma ölçüsüne işlenir. Toleranslı planı yenileyin")
+            self.path.note("Toleranslı bir çap veya boy modelde bulunamadı; orası anma ölçüsüne işlenir. Toleranslı planı yenileyin")
 
     def filled(self, g):
         """The part as the side being worked on sees it: solid behind the surface, and going on at the back where it is held."""
@@ -520,7 +566,7 @@ class Turn:
         square grooving insert goes straight in beside them, then finishes the wall and as much of the floor as the other can not reach."""
         w, rn = self.wide(), max(1e-3, min(self.rn, self.wide() / 2 - 1e-3))
         fine = self.op.get("fine") or {"rc": 0.4, "ang": 35, "lead": 3}
-        cones = Turn(self.job, {"k": "tfinish", "f": 0.1, "sizes": self.op.get("sizes")}, fine).out_of_reach()
+        cones = Turn(self.job, {"k": "tfinish", "f": 0.1, "sizes": self.op.get("sizes"), "lens": self.op.get("lens")}, fine).out_of_reach()
         if not cones:
             raise ValueError("Aynaya bakan, katerin giremediği dik bir omuz yok; bu işleme gerek yok")
         u = np.linspace(math.pi, 2 * math.pi, 24)
@@ -704,7 +750,7 @@ class Turn:
 
     def part_off(self):
         w = self.wide()
-        z = fnum(self.op, "bot", self.job.part_bottom) - w
+        z = fnum(self.op, "bot", self.g.bounds[0] if self.op.get("lens") else self.job.part_bottom) - w
         if z < self.job.bottom - 1e-6:
             self.path.note(f"Ham parça arkada {self.job.part_bottom - self.job.bottom:g} mm uzun; {w:g} mm kesici ayna tarafına girebilir")
         self.start()

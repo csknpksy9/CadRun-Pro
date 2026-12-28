@@ -228,6 +228,20 @@ def test_every_diameter_at_the_middle_of_its_own_tolerance():
         assert all(re.search(rf"(?<!\d){d}(?!\d)", t) for d in (r"30\.00(?:85|9)", r"39\.992", r"40\.006", r"33\.9")), t
 
 
+def test_lengths_at_the_middle_of_their_tolerances():
+    job = J.job_of(stepped(), LATHE)[1]
+    g0 = job.turned()["g"]
+    top = g0.bounds[2]
+    lens = [{"refs": [{"f": "r/s/" + k, "i": 0, "n": 1, "p": [0, 0, 0]}], "a": a} for k, a in (("q3", 0.05), ("q6", -0.1))]
+    g, ok = sized(job, None, lens)
+    assert ok
+    Z0, Z1 = (sorted({round(c[0] - top, 3) for q in shapely.get_parts(x) for c in q.exterior.coords}) for x in (g0, g))
+    moved = {round(b - a, 3) for a, b in zip(Z0, Z1)}
+    assert len(Z0) == len(Z1) and {0.05, -0.1} <= moved and Z0[0] == Z1[0] and Z0[-1] == Z1[-1], (Z0, Z1)
+    assert g.symmetric_difference(g0).area < 1.5  # radii stay
+    assert not sized(job, None, [{"refs": [{"f": "r/yok", "i": 0}], "a": 0.1}])[1]
+
+
 def stepped():
     P = [(0, 0), (14, 0), (15, 1), (15, 40), (19, 40), (20, 41), (20, 140), (17.5, 140), (17.5, 200), (15, 200), (15, 239), (14, 240), (0, 240)]
     return [sketch("s1", {"std": "XZ"}, [{"id": f"q{i}", "t": "line", "p1": P[i], "p2": P[(i + 1) % len(P)]} for i in range(len(P))]), F("r", "revolve", sketch="s1", axis={"axis": "Z"}, op="new")]
