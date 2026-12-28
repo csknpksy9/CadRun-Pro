@@ -1,0 +1,63 @@
+# Geliştirme
+
+## Kaynak koddan çalıştırma
+
+Gerekenler: Python 3.13, Node.js 22, Yarn 1.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r backend/requirements.txt      # Windows: .venv\Scripts\pip
+cd frontend && yarn install && yarn build && cd ..
+cd backend && ../.venv/bin/uvicorn server:app --port 8001
+```
+
+SolidWorks, CATIA ve NX dosyalarını açmak için ek olarak Rust 1.89 veya sonrasıyla `sh backend/cadmpeg.sh` çalıştırın (15-30 dakika sürer). Windows kurulumunda bu parça hazırdır.
+
+Linux'ta analiz ağı için ek olarak `libglu1-mesa libxft2 libxcursor1 libxinerama1` paketleri gerekir.
+
+Ardından http://localhost:8001 adresini açın.
+
+Arayüzü geliştirirken sunucuyu açık bırakıp `frontend` klasöründe `yarn start` çalıştırın (http://localhost:3000).
+
+## Masaüstü programını derleme
+
+Aynı arayüz ve 3B motoru tek bir pencerede, internetsiz çalışır (`desktop/main.py`). Windows kurulum dosyasını GitHub Actions'taki `windows` işi üretir ve kurup dener. Windows 10/11 ve WebView2 gerekir; WebView2, Windows 11 ile birlikte gelir.
+
+Sürüm numaralarının anlamı ve her sürümün getirdikleri: [SURUMLER.md](../SURUMLER.md).
+
+Kendiniz derlemek için, `frontend` klasöründe `yarn build` çalıştırdıktan sonra:
+
+```bash
+pip install -r desktop/requirements.txt
+pyinstaller desktop/cadrun.spec      # sonuç: dist/CADRUN
+```
+
+Kurulumu herkese açık sürüm olarak yayımlamak için Actions sayfasındaki `yayim` işi, denemelerden geçmiş bir `windows` çalışmasının numarasıyla elle başlatılır.
+
+## İsteğe bağlı bulut kaydı
+
+Program bu ayarlar olmadan da çalışır; çizimler tarayıcıda saklanır ve `.cadrun` olarak indirilir. Google ile giriş ve bulut projeleri için `backend/.env` dosyasına şunlar yazılır:
+
+```
+MONGO_URL=...
+DB_NAME=cadrun
+CLERK_PUBLISHABLE_KEY=...
+CLERK_SECRET_KEY=...
+```
+
+Arayüz sunucudan ayrı bir adreste duruyorsa o adres `CORS_ORIGINS` ile bildirilir; bildirilmeyen sitelerin istekleri reddedilir.
+
+## Testler
+
+```bash
+cd frontend && yarn lint && CI=true yarn test
+cd backend && ../.venv/bin/python -m pytest     # sunucu 8001 portunda açıkken
+```
+
+## Klasörler
+
+- `frontend/src/cad`: çizim çekirdeği, komutlar, dosya okuma ve yazma
+- `backend`: OpenCASCADE ile katı model, STEP/IGES/DXF okuma, 3B modelden 2B görünüş ve kesit çıkarma, analiz (`simulate.py`, `fem.py`, `meshing.py`, `nonlinear.py`, `thin.py`, `shells.py`, `impact.py`)
+- `backend/cam`: takım yolları (freze, torna) ve kumandaların G-kodu çıktısı
+- `dwg`: DWG dosyalarını DXF'e ve geri çeviren Rust kodu, derlenmişi `frontend/public/dwg` içinde
+- `desktop`: masaüstü penceresi, kurulum dosyası ve paket denemesi
