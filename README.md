@@ -9,7 +9,7 @@
 [![Sürüm](https://img.shields.io/github/v/release/csknpksy9/CadRunCAD-Pro?label=s%C3%BCr%C3%BCm&color=00b8d4)](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest)
 [![GPL-3.0](https://img.shields.io/badge/lisans-GPL--3.0-blue)](LICENSE)
 
-**[Windows için indir](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest)** · [Kullanım kılavuzu](frontend/public/manual/cadrun-tr.pdf) · [Özellikler](docs/OZELLIKLER.md) · [Sürüm geçmişi](SURUMLER.md) · [English](README.en.md)
+**[Windows ve Mac için indir](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest)** · [Kullanım kılavuzu](frontend/public/manual/cadrun-tr.pdf) · [Özellikler](docs/OZELLIKLER.md) · [Sürüm geçmişi](SURUMLER.md) · [English](README.en.md)
 
 <img src="docs/resimler/freze-simulasyonu.gif" alt="CADRUN'da bir flanşın freze simülasyonu: ham blok adım adım işleniyor" width="880">
 
@@ -74,11 +74,25 @@ Sac parçayı modelden okur, hesabını yapar ve kalıbı bütün elemanlarıyla
 
 ## İndirme ve kurulum
 
+### Windows
+
 1. [Son sürüm](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest) sayfasından `CADRUN-Kurulum-….exe` dosyasını indirin (yaklaşık 300 MB).
 2. Çalıştırın. Yönetici izni gerekmez.
 3. Kurulum dosyası henüz imzalı olmadığı için Windows bir uyarı gösterebilir. "Ek bilgi", ardından "Yine de çalıştır" ile devam edebilirsiniz.
 
-Windows 10 veya 11 (64 bit) gerekir. Linux ve macOS'ta program [kaynak koddan](docs/GELISTIRME.md) tarayıcıda çalıştırılır; hazır paketi yoktur, macOS'ta denenmemiştir.
+Windows 10 veya 11 (64 bit) gerekir.
+
+### Mac
+
+1. [Son sürüm](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest) sayfasından `CADRUN-Kurulum-…-Mac.dmg` dosyasını indirip açın, CADRUN'u yanındaki Applications klasörüne sürükleyin.
+2. CADRUN'u açın. Apple'ın ücretli geliştirici imzası olmadığı için macOS ilk seferde programı açmaz. "Bitti" ile kapatın (çöp sepetine taşımayın).
+3. Sistem Ayarları > Gizlilik ve Güvenlik sayfasının altında CADRUN satırındaki "Yine de Aç" düğmesine basın ve parolanızla onaylayın. Bu yalnız bir kez gerekir.
+
+Apple Silicon işlemcili (M1 ve sonrası) bir Mac ve macOS 14 veya sonrası gerekir. Intel işlemcili Mac'ler için hazır paket yoktur. Kısayollarda Ctrl yerine ⌘ kullanılır. İzleme dörtgeninde iki parmakla kaydırmak veya parmakları açmak yakınlaştırır; 2B çizimde Shift ile iki parmak görünümü kaydırır.
+
+### Linux
+
+Hazır paketi yoktur; program [kaynak koddan](docs/GELISTIRME.md) tarayıcıda çalıştırılır.
 
 Arayüz Türkçedir. Kılavuz dört dildedir: [Türkçe](frontend/public/manual/cadrun-tr.pdf), [English](frontend/public/manual/cadrun-en.pdf), [Deutsch](frontend/public/manual/cadrun-de.pdf), [Español](frontend/public/manual/cadrun-es.pdf).
 
