@@ -19,8 +19,12 @@ jobs:
       - run: gh run download "$RUN" --name CADRUN-Windows --dir paket
       - name: Release
         run: |
-          file=$(ls paket/CADRUN-Kurulum-*.exe)
+          shopt -s nullglob
+          files=(paket/CADRUN-Kurulum-*.exe)
+          [ ${#files[@]} -eq 1 ] || { echo "::error::Pakette tek kurulum dosyası bekleniyordu, ${#files[@]} tane var"; exit 1; }
+          file=${files[0]}
           v=$(basename "$file" .exe); v=${v#CADRUN-Kurulum-}
+          [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Dosya adındaki sürüm okunamadı: $v"; exit 1; }
           sha=$(jq -r .head_sha run.json)
           gh api "repos/$GH_REPO/contents/SURUMLER.md?ref=$sha" -H "Accept: application/vnd.github.raw" > surumler.md
           news=$(awk -F' [|] ' -v k="| ${v%.*}" '$1 == k { sub(/ [|]$/, "", $3); print $3 }' surumler.md)
@@ -36,4 +40,11 @@ jobs:
             echo "SHA-256: \`$(sha256sum "$file" | cut -d' ' -f1)\`"
           } > notes.md
           cat notes.md
-          gh release create "v$v" "$file" --target "$sha" --title "CADRUN $v" --notes-file notes.md --latest
+          # A second run for the same version completes or refreshes its release; another commit never takes over the number
+          if old=$(gh release view "v$v" --json targetCommitish --jq .targetCommitish 2>/dev/null); then
+            [ "$old" = "$sha" ] || { echo "::error::v$v başka bir değişiklikten ($old) yayımlanmış"; exit 1; }
+            gh release upload "v$v" "$file" --clobber
+            gh release edit "v$v" --title "CADRUN $v" --notes-file notes.md --draft=false
+          else
+            gh release create "v$v" "$file" --target "$sha" --title "CADRUN $v" --notes-file notes.md
+          fi

@@ -66,8 +66,8 @@ Works out the cost and carbon footprint per part from the material and the times
 </td>
 <td valign="top">
 <img src="docs/resimler/sac-metal-kalip.png" alt="Progressive die built from the calculation">
-<h3>Sheet metal dies</h3>
-Reads the sheet part from the model, does the calculation and builds the die with all its elements: cutting, compound, bending, hemming, curling, drawing and progressive dies.
+<h3>Die and mould design</h3>
+Reads the sheet part from the model, does the calculation and builds the die with all its elements: cutting, compound, bending, hemming, curling, drawing and progressive dies. Two-plate injection moulds for plastic parts are built the same way.
 </td>
 </tr>
 </table>
