@@ -81,10 +81,107 @@ def full(S):
     return S[..., np.array([[0, 3, 5], [3, 1, 4], [5, 4, 2]])]
 
 
+MANDEL = np.array([1, 1, 1, 2 ** 0.5, 2 ** 0.5, 2 ** 0.5])
+
+
+class Rubber:
+    """Material that stretches to several times its length and hardly changes its volume. Energy per volume
+    c10 (I1 - 3) + c01 (I2 - 3) + c20 (I1 - 3)² + c30 (I1 - 3)³ + k/2 (J - 1)², I1 and I2 without the change of volume:
+    neo-Hooke, Mooney-Rivlin and Yeoh are cases of it.
+
+    The volume of an element changes as a whole, by one pressure, so that it does not lock. That pressure is found by
+    repeated correction with a softer bulk modulus, which the solver for large systems can take."""
+
+    def __init__(self, body, laws):
+        """laws: (c10, c01, c20, c30, k) for each body, or None for a body of another kind"""
+        self.on = np.array([q is not None for q in laws])[body]
+        self.c = np.array([q or (0,) * 5 for q in laws], float)[body].T
+        self.k = self.c[4]
+        self.soft = np.minimum(self.k, 80 * (self.c[0] + self.c[1]))
+        self.lag = np.zeros(len(body))  # the part of the pressure that does not come from the softer modulus
+        self.last = np.zeros(len(body))
+
+    def look(self, rows, d, g, v, warm, stiff):
+        """rows: elements, d: slopes of the movement, g, v: slopes of the shape functions and volume, warm: free strain
+        → stress (second Piola-Kirchhoff), stiffness blocks"""
+        c10, c01, c20, c30, _ = self.c[:, rows][:, :, None]
+        F = np.eye(3) + d
+        J = np.linalg.det(F)
+        if not (J > 0.02).all():
+            return None, None
+        C = F.swapaxes(2, 3) @ F
+        inv = np.linalg.inv(C)
+        i1 = np.trace(C, axis1=2, axis2=3)
+        i2 = (i1 ** 2 - (C ** 2).sum((2, 3))) / 2
+        a, b = J ** (-2 / 3), J ** (-4 / 3)
+        x = a * i1 - 3
+        w1, w11, w2 = c10 + 2 * c20 * x + 3 * c30 * x ** 2, 2 * c20 + 6 * c30 * x, c01
+        six = lambda M: M[..., I6, J6] * MANDEL  # noqa: E731
+        ci, one, cc = six(inv), ONE, six(C)
+        A = a[..., None] * (one - (i1 / 3)[..., None] * ci)
+        rest = i1[..., None] * one - cc
+        B = b[..., None] * (rest - (2 / 3 * i2)[..., None] * ci)
+        vol = v.sum(1)
+        size = (J * v).sum(1) / vol - (0 if warm is None else 3 * (warm * v).sum(1) / vol)
+        p = self.lag[rows] + self.soft[rows] * (size - 1)
+        self.last[rows] = p
+        pj = p[:, None] * J
+        S = 2 * w1[..., None] * A + 2 * w2[..., None] * B + pj[..., None] * ci
+        if not stiff:
+            return S / MANDEL, None
+        out = lambda q, r: q[..., :, None] * r[..., None, :]  # noqa: E731
+        ici = 0.5 * (inv[..., I6[:, None], I6] * inv[..., J6[:, None], J6] + inv[..., I6[:, None], J6] * inv[..., J6[:, None], I6]) * MANDEL[:, None] * MANDEL
+        ones = np.broadcast_to(one, ci.shape)
+        dA = -out(A, ci) / 3 + a[..., None, None] * (-out(ci, ones) / 3 + (i1 / 3)[..., None, None] * ici)
+        dB = -out(B, ci) * 2 / 3 + b[..., None, None] * (out(ones, ones) - np.eye(6) - out(ci, rest) * 2 / 3 + (2 / 3 * i2)[..., None, None] * ici)
+        D = 4 * (w1[..., None, None] * dA + w2[..., None, None] * dB + w11[..., None, None] * out(A, A)) + pj[..., None, None] * (out(ci, ci) - 2 * ici)
+        m, q = len(rows), g.shape[1]
+        H = slants(g, F)
+        K = (H.swapaxes(2, 3) @ (D @ H * v[..., None, None])).sum(1)
+        n = np.einsum("eqk,eqkn,eq->en", ci, H, v * J)
+        K = (K + (self.soft[rows] / vol)[:, None, None] * n[:, :, None] * n[:, None, :]).reshape(m, 10, 3, 10, 3).swapaxes(2, 3)
+        return S / MANDEL, K + np.einsum("eqai,eqij,eqbj,eq->eab", g, full(S / MANDEL), g, v, optimize=True)[..., None, None] * np.eye(3)
+
+    def settle(self, enough):
+        """Brings the pressure closer to what the real bulk modulus gives. → how far it was off, as a change of volume"""
+        new = np.where(self.on, self.last * (1 - self.soft / np.maximum(self.k, 1e-300)), 0)
+        far = np.abs(new - self.lag)[self.on] / self.soft[self.on]
+        off = float(np.sqrt((far ** 2).mean()))
+        if off > enough:  # a smaller change stays out, so that the balance found holds for the pressure it was found with
+            self.lag = new
+        return off
+
+
+def longest(X, T, u):
+    """How many times its length the most stretched line has become, at the points of the elements."""
+    out = np.empty((len(T), 4))
+    for s in fem.parts(len(T)):
+        g, _ = fem.slopes(X, T[s])
+        F = np.eye(3) + np.einsum("eqaj,eai->eqij", g, u[T[s]])
+        out[s] = np.sqrt(np.linalg.eigvalsh(np.swapaxes(F, 2, 3) @ F)[..., -1])
+    return out
+
+
+def slants(g, F=None):
+    """Movement of the nodes → strain at the points (e, q, 6, 30), with shear × √2 so that sums over the tensor become plain products."""
+    m, q = g.shape[:2]
+    B = np.zeros((m, q, 6, 10, 3))
+    for k in range(6):
+        i, j = I6[k], J6[k]
+        w = 0.5 if k < 3 else np.sqrt(0.5)
+        if F is None:
+            B[:, :, k, :, i] += w * g[..., j]
+            B[:, :, k, :, j] += w * g[..., i]
+        else:
+            B[:, :, k] = w * (g[..., j][..., None] * F[:, :, None, :, i] + g[..., i][..., None] * F[:, :, None, :, j])
+    return B.reshape(m, q, 6, 30)
+
+
 class Solid:
     """The bodies: forces and stiffness for a given movement, and what they remember of earlier steps."""
 
-    def __init__(self, X, T, metal, pat, large=False, heat=None):
+    def __init__(self, X, T, metal, pat, large=False, heat=None, rubber=None):
+        self.rubber = rubber
         self.X, self.T, self.metal, self.pat, self.large, self.heat = X, T, metal, pat, large, heat
         self.ep, self.p = np.zeros((len(T), 4, 6)), np.zeros((len(T), 4))
         self.geo = [fem.slopes(X, T[s]) for s in fem.parts(len(T))]
@@ -100,6 +197,20 @@ class Solid:
             if self.heat is not None:
                 e = e - share * self.heat[s][..., None] * ONE
             rows = np.arange(s.start, s.stop)
+            if self.rubber is not None and self.rubber.on[s].any():
+                r = np.flatnonzero(self.rubber.on[s])
+                S, K = self.rubber.look(rows[r], d[r], g[r], v[r], None if self.heat is None else share * self.heat[s][r], stiff)
+                if S is None:
+                    return np.full((n, 3), np.nan), data, S_, (self.ep, self.p)
+                S_[rows[r]], ep_[rows[r]], p_[rows[r]] = S, 0, 0
+                np.add.at(f, T[rows[r]].ravel(), np.einsum("eqij,eqaj,eq->eai", (np.eye(3) + d[r]) @ full(S), g[r], v[r], optimize=True).reshape(-1, 3))
+                if stiff:
+                    self.pat.add(data, 0, K, rows[r])
+                r = np.flatnonzero(~self.rubber.on[s])
+                if not len(r):
+                    continue
+                rows, g, v, d, e = rows[r], g[r], v[r], d[r], e[r]
+            s = rows
             S, ep_[s], p_[s], (theta, bar, N) = self.metal.answer(rows, e, self.ep[s], self.p[s])
             S_[s] = S
             F = np.eye(3) + d if self.large else None
@@ -108,20 +219,7 @@ class Solid:
             if not stiff:
                 continue
             m, q = len(rows), g.shape[1]
-            # movement of the nodes → strain, with shear × √2 so that sums over the tensor become plain products
-            B = np.zeros((m, q, 6, 10, 3))
-            if F is None:
-                for k in range(6):
-                    i, j = I6[k], J6[k]
-                    w = 0.5 if k < 3 else np.sqrt(0.5)
-                    B[:, :, k, :, i] += w * g[..., j]
-                    B[:, :, k, :, j] += w * g[..., i]
-            else:
-                for k in range(6):
-                    i, j = I6[k], J6[k]
-                    w = 0.5 if k < 3 else np.sqrt(0.5)
-                    B[:, :, k] = w * (g[..., j][..., None] * F[:, :, None, :, i] + g[..., i][..., None] * F[:, :, None, :, j])
-            B = B.reshape(m, q, 6, 30)
+            B = slants(g, F)
             lam, mu = self.metal.lam[rows][:, None], self.metal.mu[rows][:, None]
             C = np.zeros((m, q, 6, 6))
             C[..., range(6), range(6)] = (2 * mu * theta)[..., None]
@@ -196,12 +294,13 @@ class Touch:
         return out / np.maximum(w, 1e-300)
 
 
-def follow(solid, touch, base, f, Q, held, val, shares, tell=lambda i, n, k: None, tol=1e-3):
+def follow(solid, touch, base, f, Q, held, val, shares, tell=lambda i, n, k: None, tol=1e-3, bolts=None):
     """Goes through the shares of the load one after the other. base: stiffness of springs, blocks. → for each share reached
     {share, u, S, p, pull (force that the supports give), touch}, and the share where it stopped (None when it went to the end)"""
     X, pat = solid.X, solid.pat
     u = np.zeros_like(X)
     out, done, B = [], 0.0, pat.matrix(base) if np.any(base) else None
+    turns = bolts.turns if bolts else None
     free, largest, most = 1.0 - held, [np.linalg.norm(f)], []
     turn = lambda v: np.einsum("nij,ni->nj", Q, v)
 
@@ -212,6 +311,10 @@ def follow(solid, touch, base, f, Q, held, val, shares, tell=lambda i, n, k: Non
             if stiff:
                 data += base
         state = None
+        if bolts is not None:
+            pull = bolts.look(u, pat, data)
+            g += pull
+            largest[0] = max(largest[0], np.linalg.norm(pull))
         if touch is not None:
             q, state = touch.look(u, pat, data)
             g += q
@@ -224,34 +327,58 @@ def follow(solid, touch, base, f, Q, held, val, shares, tell=lambda i, n, k: Non
         for k in range(40):
             tell(i, len(shares), k)
             due = share * val - turn(u) * held
-            system = fem.System(pat, data, solid.T, X, Q, held, fem.rigid(X + u if solid.large else X))
+            system = fem.System(pat, data, solid.T, X, Q, held, fem.rigid(X + u if solid.large else X, turns))
             K = pat.matrix(data)
             step = system.answer(K, share * f - g, due, tol=1e-4, most=300)
-            if not most:  # the supports never pull much harder than they would if nothing gave way
+            if not most and share:  # the supports never pull much harder than they would if nothing gave way
                 most.append(3 * np.linalg.norm(turn((K @ step.ravel()).reshape(u.shape)) * held) / max(abs(share), 1e-9))
             for cut in (1, 0.5, 0.25):  # shorter when the full step makes things worse; a thin part that turns may well go through that
                 new = u + (step if k == 0 or cut == 1 else cut * step)
                 g, data, S, after, state = balance(new, share)
                 rest = np.linalg.norm(turn(share * f - g) * free)
+                if not np.isfinite(rest) and cut > 0.25:
+                    continue
                 if k == 0 or not rest > 2 * (first if solid.large else best) or cut == 0.25:
                     break
             u = new
             if not np.isfinite(rest):
                 raise Unsolved("denge bulunamadı")
-            largest[0] = max(largest[0], min(np.linalg.norm(turn(g) * held), most[0]), 1e-300)
+            largest[0] = max(largest[0], min(np.linalg.norm(turn(g) * held), most[0] if most else 1e300), 1e-300)
             size = largest[0]
+            first = first or rest
+            if solid.rubber is not None and rest < 0.05 * size:
+                if solid.rubber.settle(1e-4) > 1e-4:
+                    g, data, S, after, state = balance(u, share)
+                    best = max(best, np.linalg.norm(turn(share * f - g) * free))
+                    continue
             moved = np.linalg.norm(step) / max(np.linalg.norm(u), 1e-300)
             if rest < tol * size and (moved < 2e-2 or rest < 0.1 * tol * size):
                 return u, g, S, after, state
             if solid.large and np.linalg.norm(u, axis=1).max() > 50 * np.ptp(X, axis=0).max():
                 raise Unsolved("denge bulunamadı")
-            first = first or rest
             if k > 12 and rest > 0.5 * best and rest > 20 * tol * size:
                 raise Unsolved("denge bulunamadı")
             best = min(best, rest)
         if rest < 10 * tol * size:
             return u, g, S, after, state
         raise Unsolved("denge bulunamadı")
+    if bolts is not None:  # they are tightened first, before anything else acts
+        for part in ((1.0,), (0.2, 0.5, 1.0), None):
+            if part is None:
+                raise Unsolved("Cıvatalar sıkılırken denge bulunamadı. Mesnetleri, temas ayarını ve cıvataların deliklerini denetleyin")
+            try:
+                w = np.zeros_like(u)
+                for bolts.share in part:
+                    w, g, S, after, state = go(w, 0.0, 0)
+                    solid.ep, solid.p = after
+                    if touch is not None:
+                        touch.keep(state)
+                break
+            except Unsolved:
+                solid.ep, solid.p = np.zeros_like(solid.ep), np.zeros_like(solid.p)
+        u = w
+        bolts.lock(u)
+        out.append({"share": 0.0, "u": u, "S": S, "p": solid.p, "pull": g, "touch": state})
     stop, before = None, None
     for i, goal in enumerate(shares):
         step, tries = goal - done, 0
@@ -273,7 +400,7 @@ def follow(solid, touch, base, f, Q, held, val, shares, tell=lambda i, n, k: Non
             if touch is not None:
                 touch.keep(state)
         if stop is None or not out or abs(out[-1]["share"] - done) > 1e-9:
-            if done or i:
+            if done or i or bolts:
                 out.append({"share": done, "u": u, "S": S, "p": solid.p, "pull": g - done * f, "touch": state})
         if stop is not None:
             break

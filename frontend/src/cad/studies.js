@@ -1,5 +1,5 @@
 // Studies of the model: what they hold and what is sent to the solver. Pure functions; the commands are in commandsSim.js.
-// doc.studies = [{ id, name, type, part?, off: [bodies left out], fixtures: [], loads: [], pairs: [], contact, mesh: { level | size, refine, curved }, mu, opts }]
+// doc.studies = [{ id, name, type, part?, off: [bodies left out], fixtures: [], loads: [], pairs: [], bolts?: [], contact, mesh: { level | size, refine, curved }, mu, opts }]
 import { evalFormula, namesOf } from "./solid";
 import { material } from "./materials";
 
@@ -23,6 +23,7 @@ export const FIXES = {
   hinge: { label: "Menteşe", icon: "CircleDot", cmd: "SIMHINGE", params: [{ ...FACE, l: "Silindirik yüzler" }, { k: "slide", l: "Eksen boyunca kayabilir", t: "bool", d: 0 }] },
   disp: { label: "Verilen yer değiştirme", icon: "MoveDiagonal", cmd: "SIMDISP", params: [PLACE, { k: "x", l: "X (mm, boş: serbest)", t: "opt" }, { k: "y", l: "Y (mm, boş: serbest)", t: "opt" }, { k: "z", l: "Z (mm, boş: serbest)", t: "opt" }] },
   spring: { label: "Yaylı mesnet", icon: "Tally4", cmd: "SIMSPRING", params: [FACE, { k: "kn", l: "Dik rijitlik (N/mm)", t: "num", d: 1000 }, { k: "kt", l: "Yüzey boyunca (N/mm)", t: "num", d: 0 }] },
+  pin: { label: "Dönebilen uç", icon: "Triangle", cmd: "SIMPIN", beam: true, params: [FACE], tip: "Uç yerinden oynamaz ama her yöne dönebilir. Yalnızca kiriş analizinde kullanılır" },
 };
 const heat = true;
 export const LOADS = {
@@ -42,7 +43,14 @@ export const LOADS = {
   power: { label: "Isı gücü", icon: "Zap", cmd: "SIMPOWER", heat, params: [{ ...FACE, none: "Bütün hacim" }, V("Güç (W, toplam)", 10)] },
 };
 export const PAIR = { params: [FACE, { k: "kind", l: "Davranış", t: "sel", d: "contact", o: [["bonded", "Yapışık (kaynaklı gibi)"], ["contact", "Temas (ayrılabilir)"], ["free", "Birbirini görmez"]] }, { k: "mu", l: "Sürtünme katsayısı", t: "num", d: 0, when: (p) => p.kind === "contact" }] };
-export const defOf = (list, it) => (list === "fixtures" ? FIXES[it.kind] : list === "loads" ? LOADS[it.kind] : PAIR);
+// Bolts: every hole that is picked gets one. Nothing else has to be drawn
+export const BOLT = {
+  label: "Cıvata", icon: "Bolt", cmd: "SIMBOLT", tip: "Cıvata önce sıkılır, yük sonra uygulanır. Aynı eksendeki deliklerin hepsinden geçer; dar olan delik dişli sayılır. Gövdesi deliğe dayanmaz, yanal yükü sürtünme taşır",
+  params: [{ ...FACE, l: "Delik yüzleri" }, { k: "d", l: "Çap M (0: deliğe göre)", t: "num", d: 0 }, { k: "cls", l: "Sınıfı", t: "sel", d: "8.8", o: ["4.6", "5.6", "5.8", "6.8", "8.8", "10.9", "12.9", "A2-70", "A4-80"].map((c) => [c, c]) },
+    { k: "how", l: "Ön yük", t: "sel", d: "part", o: [["part", "Akmanın yüzdesi"], ["force", "Kuvvet"], ["torque", "Sıkma torku"]] }, { k: "part", l: "Akmanın yüzdesi", t: "num", d: 70, when: (p) => (p.how || "part") === "part" }, { ...V("Ön yük (N)", 10000), when: (p) => p.how === "force" },
+    { k: "torque", l: "Sıkma torku (N·m)", t: "num", d: 40, when: (p) => p.how === "torque" }, { k: "k", l: "Tork katsayısı K", t: "num", d: 0.2, when: (p) => p.how === "torque" }, { k: "dw", l: "Baş altı çapı (0: standart)", t: "num", d: 0 }, { ...FLIP, l: "Başı öbür yanda" }],
+};
+export const defOf = (list, it) => (list === "fixtures" ? FIXES[it.kind] : list === "loads" ? LOADS[it.kind] : list === "bolts" ? BOLT : PAIR);
 
 const COUNT = (l, d) => ({ k: "modes", l, t: "num", d });
 const HEAT = { k: "heat", l: "Sıcaklıklar", t: "heat" };
@@ -50,13 +58,15 @@ const SOFT = { k: "soft", l: "Serbest kalanı yumuşak yayla tut", t: "bool", d:
 const ADAPT = { k: "adapt", l: "Ağı kendiliğinden incelt", t: "sel", d: "0", o: [["0", "Kapalı"], ["1", "1 tur"], ["2", "2 tur"], ["3", "3 tur"]] };
 const REST = { k: "t0", l: "Gerilmesiz sıcaklık (°C)", t: "num", d: 20 };
 // Thin parts as shells; this goes with none of what the shells can not do
-const bends = (p) => !!(p.plastic || p.large), solidOnly = (d) => ({ ...d, when: (p) => !p.shell });
-const SHELL = [{ k: "shell", l: "İnce parçayı kabuk olarak çöz", t: "bool", d: 0, when: (p) => !!p.shell || !bends(p) }, { k: "thick", l: "Yüzey gövdelerinin kalınlığı (mm)", t: "num", d: 0, when: (p) => !!p.shell }];
+const bends = (p) => !!(p.plastic || p.large), solidOnly = (d) => ({ ...d, when: (p) => !p.shell && !p.beam });
+// The members of the Profil tab as beams
+const BEAM = { k: "beam", l: "Profilleri kiriş olarak çöz", t: "bool", d: 0, when: (p) => !!p.beam || !(p.shell || bends(p)) };
+const SHELL = [{ k: "shell", l: "İnce parçayı kabuk olarak çöz", t: "bool", d: 0, when: (p) => !!p.shell || !(bends(p) || p.beam) }, { k: "thick", l: "Yüzey gövdelerinin kalınlığı (mm)", t: "num", d: 0, when: (p) => !!p.shell }];
 const YIELD = { k: "plastic", l: "Kalıcı şekil değiştirme", t: "bool", d: 0 };
 export const OPTS = {
-  static: [solidOnly(YIELD), { k: "unload", l: "Yükü sonra kaldır", t: "bool", d: 0, when: (p) => !!p.plastic && !p.shell }, solidOnly({ k: "large", l: "Büyük yer değiştirme", t: "bool", d: 0 }), { k: "steps", l: "Yük adımı (0: kendiliğinden)", t: "num", d: 0, when: (p) => bends(p) && !p.shell }, ...SHELL, { ...ADAPT, when: (p) => !p.shell && !bends(p) }, solidOnly(HEAT), REST, SOFT],
-  modal: [COUNT("Biçim sayısı", 6), ...SHELL],
-  buckling: [COUNT("Biçim sayısı", 3), ...SHELL, solidOnly(HEAT), REST, SOFT],
+  static: [solidOnly(YIELD), { k: "unload", l: "Yükü sonra kaldır", t: "bool", d: 0, when: (p) => !!p.plastic && !p.shell && !p.beam }, solidOnly({ k: "large", l: "Büyük yer değiştirme", t: "bool", d: 0 }), { k: "steps", l: "Yük adımı (0: kendiliğinden)", t: "num", d: 0, when: (p) => bends(p) && !p.shell && !p.beam }, BEAM, ...SHELL, { ...ADAPT, when: (p) => !p.shell && !p.beam && !bends(p) }, solidOnly(HEAT), REST, SOFT],
+  modal: [COUNT("Biçim sayısı", 6), BEAM, ...SHELL],
+  buckling: [COUNT("Biçim sayısı", 3), BEAM, ...SHELL, solidOnly(HEAT), REST, SOFT],
   drop: [{ k: "how", l: "Veri", t: "sel", d: "height", o: [["height", "Düşme yüksekliği"], ["speed", "Çarpma hızı"]] }, { k: "height", l: "Yükseklik (mm)", t: "num", d: 1000, when: (p) => p.how !== "speed" }, { k: "speed", l: "Hız (m/s)", t: "num", d: 5, when: (p) => p.how === "speed" }, { k: "way", l: "Hareket yönü", t: "sel", d: "-z", o: ["x", "y", "z"].flatMap((a) => [[`-${a}`, `Ters ${a.toUpperCase()}`], [a, a.toUpperCase()]]) }, YIELD, { k: "time", l: "Süre (ms, 0: kendiliğinden)", t: "num", d: 0 }],
   fatigue: [{ k: "cycles", l: "İstenen ömür (çevrim)", t: "num", d: 1e6 }, { k: "R", l: "Gerilme oranı R (en az/en çok)", t: "num", d: -1 }, { k: "mean", l: "Ortalama gerilme düzeltmesi", t: "sel", d: "goodman", o: [["goodman", "Goodman"], ["gerber", "Gerber"], ["soderberg", "Soderberg"], ["none", "Yok"]] }, { k: "finish", l: "Yüzey katsayısı (0-1)", t: "num", d: 0.8 }, ADAPT, HEAT, REST, SOFT],
   harmonic: [{ k: "f0", l: "Başlangıç (Hz)", t: "num", d: 0 }, { k: "f1", l: "Bitiş (Hz, 0: son biçim)", t: "num", d: 0 }, { k: "damping", l: "Sönüm oranı (%)", t: "num", d: 2 }, COUNT("Kullanılan biçim sayısı", 10)],
@@ -67,16 +77,17 @@ export const LEVELS = [["coarse", "Kaba (hızlı)"], ["medium", "Orta"], ["fine"
 export const studiesOf = (doc) => (doc.studies || []).filter((s) => (s.part || null) === (doc.part || null));
 export const loadFits = (type, kind) => type !== "drop" && (type === "thermal") === !!LOADS[kind].heat;
 export const heldBy = (type) => type !== "thermal" && type !== "drop"; // supports count
+export const boltsFit = (s) => s.type === "static" && !s.opts.beam && !s.opts.shell;
 export const patchStudy = (doc, id, f) => ({ ...doc, studies: doc.studies.map((s) => (s.id === id ? f(s) : s)) });
-export const patchItem = (doc, id, list, item, p) => patchStudy(doc, id, (s) => ({ ...s, [list]: s[list].map((q) => (q.id === item ? { ...q, ...p } : q)) }));
+export const patchItem = (doc, id, list, item, p) => patchStudy(doc, id, (s) => ({ ...s, [list]: (s[list] || []).map((q) => (q.id === item ? { ...q, ...p } : q)) }));
 export function freshStudy(doc, type, id, name) {
   const have = new Set((doc.studies || []).map((s) => s.name)), base = name || TYPES[type].label;
   let n = base;
   for (let k = 2; have.has(n); k++) n = `${base} ${k}`;
-  return { id, name: n, type, ...(doc.part ? { part: doc.part } : {}), off: [], fixtures: [], loads: [], pairs: [], contact: "bonded", mesh: { level: "medium", refine: [], curved: 1 }, opts: {} };
+  return { id, name: n, type, ...(doc.part ? { part: doc.part } : {}), off: [], fixtures: [], loads: [], pairs: [], bolts: [], contact: "bonded", mesh: { level: "medium", refine: [], curved: 1 }, opts: {} };
 }
 export function itemName(s, list, label) {
-  const have = new Set(s[list].map((q) => q.name));
+  const have = new Set((s[list] || []).map((q) => q.name));
   let k = 1;
   while (have.has(`${label} ${k}`)) k++;
   return `${label} ${k}`;
@@ -87,7 +98,7 @@ export const canEnter = (s, b) => b.solid || (!!s?.opts.shell && b.faces?.length
 export const bodiesIn = (doc, bodies, s) => bodies.filter((b) => canEnter(s, b) && !s.off?.includes(b.id)).map((b) => ({ b, mat: doc.mats?.[b.src || b.id] || "" }));
 
 // What a result depends on: while these stay the same objects, it is up to date
-export const stampOf = (doc, s) => { const h = s.opts.heat && doc.studies.find((q) => q.id === s.opts.heat); return [doc.features, doc.params, doc.parts, doc.rollback, doc.mats, doc.matprops, s.type, s.off, s.fixtures, s.loads, s.pairs, s.contact, s.mu, s.mesh, s.opts, h?.loads, h?.opts]; };
+export const stampOf = (doc, s) => { const h = s.opts.heat && doc.studies.find((q) => q.id === s.opts.heat); return [doc.features, doc.params, doc.parts, doc.rollback, doc.mats, doc.matprops, s.type, s.off, s.fixtures, s.loads, s.pairs, s.bolts, s.contact, s.mu, s.mesh, s.opts, h?.loads, h?.opts]; };
 export const sameStamp = (a, b) => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i]);
 
 // → { study } for the server or { error }
@@ -97,7 +108,8 @@ export function toSolver(doc, bodies, s, only) {
   if (!here.length) return { error: "Analize girecek katı gövde yok" };
   const none = here.filter((q) => !q.mat);
   if (none.length && only !== "mesh") return { error: `Malzemesi seçilmemiş gövde var: ${none.slice(0, 4).map((q) => q.b.name).join(", ")}${none.length > 4 ? "…" : ""}. Analiz panelindeki Malzemeler bölümünden verin` };
-  const items = (list) => s[list].filter((q) => !q.skip).map((q) => {
+  const items = (list) => (s[list] || []).filter((q) => !q.skip).map((q) => {
+    if (list === "fixtures" && FIXES[q.kind].beam && !s.opts.beam) bad.push(`${q.name}: bu mesnet yalnızca kiriş analizinde kullanılır`);
     const out = { id: q.id, name: q.name, kind: q.kind };
     for (const d of defOf(list, q).params) {
       if (d.when && !d.when({ ...defaults(defOf(list, q)), ...q })) continue;
@@ -114,7 +126,7 @@ export function toSolver(doc, bodies, s, only) {
   for (const d of OPTS[s.type]) { if (d.when && !d.when(s.opts)) continue; const v = s.opts[d.k] ?? d.d; if (d.t === "num") opts[d.k] = val(v, d.l); else if (d.k === "adapt") opts.adapt = +v; else if (d.t !== "heat" && v != null) opts[d.k] = v; }
   const { level = "medium", size, refine = [], curved = 1 } = s.mesh, mesh = { ...(level === "size" ? { size: val(size, "Eleman boyu") } : { level }), curved: !!curved, refine: refine.filter((r) => r.refs?.length).map((r) => ({ refs: r.refs, size: val(r.size, "Yerel eleman boyu") })) };
   if (level === "size" && !(mesh.size > 0)) bad.push("Eleman boyu sıfırdan büyük olmalı");
-  const study = { type: s.type, bodies: Object.fromEntries(here.map((q) => [q.b.id, material(doc, q.mat) || {}])), fixtures: only || !heldBy(s.type) ? [] : items("fixtures"), loads: only ? [] : items("loads").filter((q) => loadFits(s.type, q.kind)), pairs: items("pairs").map(({ mu, ...q }) => (mu && s.type === "static" ? { ...q, mu } : q)), contact: s.contact, ...(s.type === "static" && s.contact === "contact" && s.mu ? { mu: val(s.mu, "Sürtünme katsayısı") } : {}), mesh, opts, ...(opts.shell ? { shell: 1, thick: opts.thick } : {}), ...(only ? { only } : {}) };
+  const study = { type: s.type, bodies: Object.fromEntries(here.map((q) => [q.b.id, material(doc, q.mat) || {}])), fixtures: only || !heldBy(s.type) ? [] : items("fixtures"), loads: only ? [] : items("loads").filter((q) => loadFits(s.type, q.kind)), pairs: items("pairs").map(({ mu, ...q }) => (mu && s.type === "static" ? { ...q, mu } : q)), contact: s.contact, ...(s.type === "static" && s.contact === "contact" && s.mu ? { mu: val(s.mu, "Sürtünme katsayısı") } : {}), mesh, opts, ...(s.type === "static" && !only && boltsFit(s) && s.bolts?.length ? { bolts: items("bolts") } : {}), ...(opts.beam ? { beam: 1 } : {}), ...(opts.shell ? { shell: 1, thick: opts.thick } : {}), ...(only ? { only } : {}) };
   if (s.opts.heat && !only && OPTS[s.type].some((d) => d.k === "heat" && (!d.when || d.when(s.opts)))) {
     const h = doc.studies.find((q) => q.id === s.opts.heat && q.type === "thermal");
     if (!h) bad.push("Sıcaklıkların alınacağı ısı analizi silinmiş");

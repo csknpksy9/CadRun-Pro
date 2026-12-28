@@ -1,5 +1,5 @@
 // Studies of the model: what goes to the solver, when a result is out of date, and how values become colours and words
-import { curveText, material, readCurve, readSn, setMaterial, snText, MECH } from "./materials";
+import { curveText, material, propsOf, pullText, readCurve, readPull, readSn, sourceOf, setMaterial, snText, MECH } from "./materials";
 import { MATERIALS } from "./featuredefs";
 import { FIXES, LOADS, OPTS, TYPES, freshStudy, itemName, loadFits, missing, patchItem, sameStamp, stampOf, studiesOf, toSolver } from "./studies";
 import { at, autoScale, fieldsOf, firstFrame, follows, frameName, part, ramp, read, scaleOf, show, shown, valuesOfField } from "./results";
@@ -117,4 +117,34 @@ test("frames of a growing load and of a fall", () => {
   expect(r.frames.map((f, i) => frameName("static", f, i))).toEqual(["yük: %50", "yük: %100", "yük kaldırıldı"]);
   expect(frameName("drop", { value: 0.25 }, 0)).toBe("0,25 ms");
   expect(headline(r).map((q) => q[1])).toEqual(["1", "1", "%42", "%1", "%20", "0,3", "1,2"]);
+});
+test("members as beams: what does not belong to them stays out", () => {
+  const hold = { id: "f", name: "Dönebilen uç 1", kind: "pin", refs: [FACE] }, load = { id: "l", name: "Yük", kind: "force", refs: [FACE], v: 10 };
+  const bolt = { id: "c", name: "Cıvata 1", refs: [FACE], g: "8.8", how: "part", part: 70 };
+  const d = start("static", { fixtures: [hold], loads: [load], bolts: [bolt], opts: { beam: true } });
+  const { study, error } = send(d);
+  expect(error).toBeUndefined();
+  expect(study.beam).toBeTruthy();
+  expect(study.bolts || []).toEqual([]);
+  expect(study.fixtures[0].kind).toBe("pin");
+  expect(send(start("static", { fixtures: [hold], loads: [load] })).error).toMatch("kiriş");
+});
+test("bolts go along in a static study, and drawings from before them still work", () => {
+  const base = { fixtures: [{ id: "f", name: "A", kind: "fixed", refs: [FACE] }], loads: [{ id: "l", name: "Yük", kind: "force", refs: [FACE], v: 10 }] };
+  const bolt = { id: "c", name: "Cıvata 1", refs: [FACE], d: "=P/25" };
+  expect(send(start("static", { ...base, bolts: [bolt] })).study.bolts).toMatchObject([{ id: "c", name: "Cıvata 1", refs: [FACE], d: 10 }]);
+  expect(send(start("static", { ...base, bolts: [{ ...bolt, skip: true }] })).study.bolts || []).toEqual([]);
+  const old = start("static", base);
+  delete old.studies[0].bolts;
+  expect(send(old).error).toBeUndefined();
+});
+test("rubber has its own values, and ready materials name their source", () => {
+  const m = material(null, "NBR kauçuk (70 Shore A)");
+  expect(propsOf(m).map(([k]) => k)).toContain("shore");
+  expect(propsOf(material(null, "Çelik")).map(([k]) => k)).not.toContain("shore");
+  expect(readPull(pullText([[0.2, 0.5], [1, 1.6], [2, 2.7]]))).toEqual([[0.2, 0.5], [1, 1.6], [2, 2.7]]);
+  expect(readPull("20 0,5; 100 1,6; 200 2,7")).toEqual([[0.2, 0.5], [1, 1.6], [2, 2.7]]);
+  expect(sourceOf(null, "Çelik")).toMatch("Salzgitter");
+  expect(sourceOf({ matprops: { Çelik: { sy: 240 } } }, "Çelik")).toMatch("bu çizimde");
+  expect(sourceOf(null, "Pirinç")).toBe(null);
 });

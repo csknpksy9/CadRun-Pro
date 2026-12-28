@@ -36,10 +36,13 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 
 ## Analiz
 
-**Simülasyon** sekmesi 3B parçayı veya montajı sonlu elemanlarla (on düğümlü dörtyüzlü, ince parçalarda istenirse kabuk) çözer:
+**Simülasyon** sekmesi 3B parçayı veya montajı sonlu elemanlarla (on düğümlü dörtyüzlü, ince parçalarda istenirse kabuk, profil çerçevelerinde kiriş) çözer:
 
 - Statik dayanım: yer değiştirme, gerilme, emniyet katsayısı, mesnet tepkileri, montajda yapışık, sürtünmesiz veya sürtünmeli temas
 - Statik dayanımda istenirse kalıcı şekil değiştirme (akma eğrisi, yük kalkınca kalan şekil) ve büyük yer değiştirme
+- Kiriş: Yapı ve Profil sekmesiyle kurulan çerçeveler profillerinin kesitiyle çözülür; her eleman için eksenel kuvvet, kesme, eğilme, burulma, gerilme ve emniyet, ayrıca doğal frekans ve burkulma
+- Cıvata: seçilen deliklerden geçen, önce sıkılan sonra yüklenen cıvatalar (M3 ile M48 arası, 4.6 ile 12.9 arası ve paslanmaz sınıflar, somunlu ya da dişli delik); ön yük, ayrılma, sürtünmeyle taşınan yük ve cıvata emniyeti
+- Kauçuk gibi çok uzayan malzemeler: Shore A sertliğinden, hazır katsayılardan (Mooney-Rivlin, Yeoh) ya da çekme deneyinin noktalarından
 - Düşürme ve çarpma: sert zemine çarpan parçada zamana göre gerilme, çarpma kuvveti, kalıcı ezilme, geri sıçrama
 - Doğal frekans, titreşen yük, burkulma, yorulma, kalıcı ve zamana bağlı ısı, ısıl gerilme
 - Sonuçta renkli görünüm, şekil büyütme, canlandırma, kesit, değer okuma ve HTML rapor
@@ -49,9 +52,11 @@ Hesabın kapsamı (kullanmadan önce bilinmesi iyi olur):
 - Temasta yüzeylerin birbiri üstünde az kaydığı kabul edilir ve başta değen yüzler hesaba girer.
 - Kabuk hesabı, et kalınlığı her yerde aynı olan tek gövdeler içindir: statik dayanım, doğal frekans ve burkulma. Kalıcı şekil değiştirme ve büyük yer değiştirme katı elemanlarla hesaplanır.
 - Düşürmede zemin düz, sert ve sürtünmesizdir, parça eksenlerden biri yönünde düşer. Malzemenin hızlı yüklemede sertleşmesi ve kopma hesaba girmez.
-- Kiriş elemanı, cıvata bağlantısı ve kauçuk gibi çok uzayan malzemeler henüz yoktur.
-- Hazır malzeme değerleri tipik değerlerdir; kendi malzemenizin değerlerini girebilirsiniz.
-- Sonuçlar, elle hesaplanabilen örneklerle otomatik testlerde karşılaştırılır (`backend/tests/test_simulate.py`, `test_nonlinear.py`). Başka bir analiz programıyla karşılaştırma henüz yapılmadı. Her analiz programında olduğu gibi, sonuç tasarım onayının yerini tutmaz.
+- Kiriş hesabı küçük yer değiştirme ve elastik malzeme içindir. Değen profiller tam kaynaklı sayılır, levhalar rijittir. Kirişin yana dönerek burkulması ve ince kesit duvarlarının yerel burkulması hesaplanmaz.
+- Cıvata statik dayanımda hesaba girer. Gövdesi deliğin duvarına dayanmaz sayılır; dişlerin sıyrılması ve cıvata yorulması ayrıca denetlenmelidir.
+- Kauçukta sönüm, zamanla gevşeme ve ilk yüklemelerdeki yumuşama hesaba girmez. Yalnızca sertlik verilirse davranış yaklaşıktır; büyük uzamalarda çekme deneyinin noktalarını girin.
+- Hazır malzemelerin çoğunda değerin kaynağı yazar (çelik, alüminyum ve kauçuk üreticilerinin bilgi föyleri); pirinç, bakır, titanyum, naylon, ABS, PLA ve betonda tipik değerler vardır. Kendi malzemenizin sertifikasındaki değerleri girebilirsiniz.
+- Sonuçlar, elle hesaplanabilen örneklerle otomatik testlerde karşılaştırılır (`backend/tests/test_simulate.py`, `test_nonlinear.py`, `test_beams.py`, `test_bolts.py`). Analiz programlarının sınandığı üç NAFEMS örneğinde (LE1, LE10, FV2) fark %1,5'in altındadır (`test_benchmarks.py`). Ticari bir programla yan yana karşılaştırma henüz yapılmadı. Her analiz programında olduğu gibi, sonuç tasarım onayının yerini tutmaz.
 
 **Analiz Hazırlığı** sekmesi geometriyi denetler, küçük delik ve kavisleri ayıklar, yük bölgesi için yüzleri böler.
 
