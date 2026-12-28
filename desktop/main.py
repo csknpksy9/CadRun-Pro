@@ -265,6 +265,10 @@ def main():
     if sys.stdout is None or sys.stderr is None or (mac and FROZEN and not debug_port):  # windowed programs have no console
         sys.stdout = sys.stderr = open(data / "cadrun.log", "w", encoding="utf-8", buffering=1)
 
+    if mac:  # where the engine was, should it bring the program down
+        import faulthandler
+        faulthandler.enable(sys.stderr)
+
     sock = listen()
     url = f"http://127.0.0.1:{sock.getsockname()[1]}"
     os.environ["CORS_ORIGINS"] = url

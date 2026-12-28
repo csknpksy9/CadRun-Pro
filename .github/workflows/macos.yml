@@ -7,6 +7,23 @@ on:
 permissions:
   contents: read
 jobs:
+  engine:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: "*/requirements.txt" }
+      - uses: actions/cache/restore@v6
+        with: { path: backend/bin, key: "cadmpeg-${{ runner.os }}-${{ hashFiles('backend/cadmpeg.sh') }}" }
+      - run: pip install -r backend/requirements.txt
+      - name: Backend tests
+        working-directory: backend
+        env: { OPENBLAS_NUM_THREADS: 1, OMP_NUM_THREADS: 1, PYTHONFAULTHANDLER: 1 }
+        run: |
+          uvicorn server:app --port 8001 &
+          curl --retry 60 --retry-all-errors --retry-delay 2 -sf http://localhost:8001/api/
+          python -m pytest
   package:
     runs-on: macos-26
     timeout-minutes: 120
@@ -75,7 +92,7 @@ jobs:
         if: always()
         run: |
           ls smoke || exit 0
-          ls -t ~/Library/Logs/DiagnosticReports | head
+          for f in ~/Library/Logs/DiagnosticReports/CADRUN*.ips; do [ -f "$f" ] && head -c 60000 "$f"; done
           for f in desktop finder window cam; do [ -f smoke/$f.png ] || continue; sips -s format jpeg -s formatOptions 60 -Z 1300 smoke/$f.png --out $f.jpg >/dev/null; echo "PICTURE $f $(base64 -i $f.jpg | tr -d '\n')"; done
       - uses: actions/upload-artifact@v7
         if: always()
@@ -114,7 +131,7 @@ jobs:
         if: always()
         run: |
           ls smoke || exit 0
-          ls -t ~/Library/Logs/DiagnosticReports | head
+          for f in ~/Library/Logs/DiagnosticReports/CADRUN*.ips; do [ -f "$f" ] && head -c 60000 "$f"; done
           for f in desktop finder window cam; do [ -f smoke/$f.png ] || continue; sips -s format jpeg -s formatOptions 60 -Z 1300 smoke/$f.png --out $f.jpg >/dev/null; echo "PICTURE $f $(base64 -i $f.jpg | tr -d '\n')"; done
       - uses: actions/upload-artifact@v7
         if: always()
