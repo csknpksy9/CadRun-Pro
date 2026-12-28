@@ -56,6 +56,8 @@ cd frontend && yarn lint && CI=true yarn test
 cd backend && ../.venv/bin/python -m pytest     # sunucu 8001 portunda açıkken
 ```
 
+Kalıp dosyaları (`frontend/src/cad/die*.js`, `mould*.js`) Prettier ile biçimlenir: her satırda tek ifade, en çok 120 karakter. Değiştirdikten sonra `frontend` içinde `npx prettier@3 --write src/cad/die*.js src/cad/mould*.js`.
+
 ## Klasörler
 
 - `frontend/src/cad`: çizim çekirdeği, komutlar, dosya okuma ve yazma

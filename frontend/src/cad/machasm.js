@@ -123,7 +123,7 @@ function bridge(v, o, mono) {
   const g = drumSet(q, o.drum, [0, zd], { base: false, foot }), LP = Math.max(g.LB, 2 * (xp + 60));
   q.add(platePart({ key: "deck", name: "Taşıyıcı sac", t: 20, P: box4(-LP / 2, -pw / 2, LP / 2, pw / 2, 15), holes: [] }), place([0, 0, low - 20]));
   flip(q, "stand", 0, zd);
-  const zb = zd - o.drum.Dt / 2 - 500, k = block(q, o.block, [0, 0, zb]), R = k.xs.flatMap((x, i) => [[[x, o.block.Dm / 2, zb], [x, g.rope, zd]], [[x, -o.block.Dm / 2, zb], [x, -o.block.Dm / 2 - (i ? 0 : 0), low - 20]]]);
+  const zb = zd - o.drum.Dt / 2 - 500, k = block(q, o.block, [0, 0, zb]), R = k.xs.flatMap((x, i) => [[[x, o.block.Dm / 2, zb], [x, g.rope, zd]], [[x, -o.block.Dm / 2, zb], [x, -o.block.Dm / 2, low - 20]]]);
   q.add(ropePart("rope", o.drum.d, R, RTEXT(v)), place([0, 0, 0]));
   q.asm = asmSpec(q, { views: [{ ...FRONT, hidden: false }, { ...LEFT, hidden: false }, ISO], dims: [{ v: "left", k: "h", a: [-Lg / 2, s.h / 2], b: [Lg / 2, s.h / 2], side: 1 }, { v: "left", k: "h", a: [-base / 2, reach], b: [base / 2, reach], side: 1 }], table: [["Kaldırma yükü", `${o.m} kg`], ["Açıklık", `${Lg} mm`]] });
   return q;
