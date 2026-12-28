@@ -26,7 +26,9 @@ def test_an_open_tray_is_turned_over_and_a_round_cup_parts_at_its_rim():
 
 def test_a_hole_in_a_wall_asks_for_a_slide():
     side = COVER + [sketch("w", {"std": "YZ", "d": -40}, circle(0, 10, 3)), F("g", "extrude", sketch="w", op="cut", h=20, flip=1, target="b")]
-    assert cad_engine.mould_part(side, {})["side"] == 1
+    q = cad_engine.mould_part(side, {})
+    assert q["side"] == 0 and q["slides"] == [{"way": 1, "y0": pytest.approx(-8), "y1": pytest.approx(8), "top": pytest.approx(18), "in": pytest.approx(28), "out": pytest.approx(30)}]
+    assert q["gate"]["x"] == pytest.approx(-30, abs=1e-2)  # the slide moves away from the sprue
     assert cad_engine.mould_part(COVER, {"dir": "-z"})["cores"] == []  # the other way up nothing stands on the lower half
 
 
@@ -42,3 +44,24 @@ def test_inserts_of_a_given_size():
     assert V["up"] == pytest.approx(100 * 80 * 47 - 60 * 40 * 20 * 1.01 ** 3, rel=1e-6)
     r = cad_engine.build([F("i", "imported", brep=q["brep"], format="BREP"), F("m", "mold", target="i", size=[-20, 50, -40, 40, -26, 47], level=0, keep="up")])
     assert "sığmıyor" in r["errors"][0]["message"]
+
+
+def test_which_way_slides_go():
+    hole = lambda k, std, flip: [sketch(k, {"std": std}, circle(0, 10, 3)), F(f"{k}x", "extrude", sketch=k, op="cut", h=40, flip=flip, target="b")]  # noqa: E731
+    both = cad_engine.mould_part(COVER + hole("w", "YZ", 0) + hole("v", "YZ", 1), {"dir": "z"})
+    assert [s["way"] for s in both["slides"]] == [1, -1] and both["side"] == 0
+    turned = cad_engine.mould_part(COVER + hole("w", "XZ", 0), {"dir": "z"})  # along Y: the part is turned by a quarter
+    assert turned["box"][3:5] == pytest.approx([20, 30], abs=1e-2) and [s["way"] for s in turned["slides"]] == [1]
+    assert cad_engine.mould_part(COVER + hole("w", "YZ", 0) + hole("v", "XZ", 0), {"dir": "z"})["side"] == 2  # two axes
+
+
+def test_the_nose_of_a_slide_fills_what_the_cavity_gives_up():
+    cup = [sketch("s", {"std": "XY"}, circle(0, 0, 30)), F("b", "extrude", sketch="s", op="new", h=40), sketch("t", {"std": "XY"}, circle(0, 0, 28)), F("c", "extrude", sketch="t", op="cut", h=38, flip=1, target="b"), sketch("u", {"std": "YZ"}, circle(0, 20, 5)), F("d", "extrude", sketch="u", op="cut", h=60, target="b")]
+    q = cad_engine.mould_part(cup, {"dir": "z"})  # the seam of the round wall runs through the hole
+    assert q["side"] == 0 and len(q["slides"]) == 1 and q["cores"] == pytest.approx([38], abs=1e-2)
+    s, size, V = q["slides"][0], [-50, 50, -50, 50, -26, 67], {}
+    for keep in ("up", "low", "part", "slide0"):
+        r = cad_engine.build([F("i", "imported", brep=q["brep"], format="BREP"), F("m", "mold", target="i", size=size, level=0, keep=keep, hide=1, slides=[[s["way"], s["y0"], s["y1"], s["top"]]])])
+        assert not r["errors"] and len(r["bodies"]) == 1
+        V[keep] = r["bodies"][0]["volume"]
+    assert sum(V.values()) == pytest.approx(100 * 100 * 93, rel=1e-5) and V["slide0"] > 20 * 20 * 24
