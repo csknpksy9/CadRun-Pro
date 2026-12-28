@@ -375,15 +375,22 @@ class Turn:
         self.rapid(z=self.job.top + 2)
         edge = max(lines(shapely.boundary(bad)), key=lambda q: q.length)
         prev, did, done = {}, 0, []
-        for i in range(n):
-            r = r0 - (r0 - low) * (i + 1) / n
+        # going down behind a shoulder, the material must stay below the end of the real edge: finer layers there for an insert whose
+        # edge at the back rises little, or its heel and the holder would press on what lies in front
+        rise, le = math.radians(90 - fnum(self.tool, "lead", 5) - fnum(self.tool, "ang", 80)), fnum(self.tool, "le") or (12 if self.s > 0 else min(12, max(4, 0.55 * fnum(self.tool, "d", 16))))
+        ap1 = (r0 - low) / n
+        m = max(1, math.ceil(ap1 / max(0.3, le * math.sin(rise)) - 1e-6)) if rise > 0 and self.tool.get("ins") != "R" else 1
+        for i in range(n * m):
+            r = r0 - (r0 - low) * (i + 1) / (n * m)
             free = LineString([(ze + self.rn, r + self.rn), (zf + 1, r + self.rn)]).difference(bad)
             for k, q in enumerate(sorted(lines(free), key=lambda q: -q.bounds[2])):
                 a, b = q.bounds[2], q.bounds[0]
                 if a - b < 0.05 or not LineString([(a - self.rn, r), (b - self.rn, r)]).buffer(0.05).intersects(cut):
                     continue
-                did += 1
                 front = a > self.job.part_top + self.rn
+                if front and (i + 1) % m:
+                    continue
+                did += 1
                 a0 = self.job.top + 1 + self.rn if front else a
                 za = self.tip((a, 0))[0]
                 back = min((q[2] for q in done if q[0] < za <= q[1] + 1e-3), default=r0)  # what earlier layers really left here
@@ -763,7 +770,7 @@ class Turn:
     def fits(self):
         """What the sizes of the tool say against the work."""
         k, P = self.op["k"], [m for m in self.path.moves if m[0] not in (0, "comp")]
-        if self.s < 0 and k != "thread" and 0 < 2 * self.pilot < fnum(self.tool, "d") + 0.5:
+        if self.s < 0 and k != "thread" and 0 < 2 * self.pilot < fnum(self.tool, "d") + min(4, 0.2 * fnum(self.tool, "d")) + 0.5:
             self.path.note(f"Bara Ø{fnum(self.tool, 'd'):g}, ön delik Ø{2 * self.pilot:g}: bara deliğe girmiyor veya sıkışıyor")
         if self.s < 0 and fnum(self.tool, "out") > 0 and P and self.job.part_top - min(m[3] for m in P) > fnum(self.tool, "out"):
             self.path.note(f"Bara {fnum(self.tool, 'out'):g} mm çıkıyor, delik {self.job.part_top - min(m[3] for m in P):.4g} mm derin: tutucu alına değer")
