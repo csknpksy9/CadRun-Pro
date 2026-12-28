@@ -264,7 +264,7 @@ export function camScene(scene) {
       if (q.leg !== me.leg) enter(me, q.leg);
       if (!p) { me.k++; me.i = 0; me.part_ = 0; me.now = Math.max(me.now, q.start + q.time); continue; }
       const left = p.t * (1 - me.part_), room = end - me.now, f = left <= room + 1e-12 ? 1 : me.part_ + room / p.t, at = (v) => p.a.map((x, i) => x + (p.b[i] - x) * v), lean = (v) => p.da.map((x, i) => x + (p.db[i] - x) * v), piece = me.part_ || f < 1 ? { ...p, a: at(me.part_), b: at(f), ...(p.da ? { da: lean(me.part_), db: lean(f) } : {}) } : p;
-      const blind = needs(q) && q.op.k !== "five", flat = me.turn ? me.stock.cut(piece, q.t, q.op) : OPS[q.o.k].round ? 0 : me.stock.cut(upright(piece, q.t.d / 2), q.prof, (q.n % 254) + 1);
+      const blind = needs(q) && q.op.k !== "five", flat = q.op.k === "probe" ? 0 : me.turn ? me.stock.cut(piece, q.t, q.op) : OPS[q.o.k].round ? 0 : me.stock.cut(upright(piece, q.t.d / 2), q.prof, (q.n % 254) + 1);
       const cut = me.needs ? whole(me, q, piece) : 0, deep = !blind ? flat : piece.rapid && cut > 0.5 * me.solid.h + 0.05 ? cut : 0;
       if (deep > 0.02) hit(me, q, p, deep, "rapid");
       if (me.turn) { const T = me.stock.body(piece, q.t, q.op); if (T.part) hit(me, q, p, T.part, "body"); if (T.chuck) hit(me, q, p, T.chuck, "chuck"); }
