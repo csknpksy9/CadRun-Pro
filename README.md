@@ -123,7 +123,14 @@ Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir;
 - Tarafsız eksene göre yuvarlama boyu, yuvarlama kuvveti, dik duran sacda burkulma, gövdede eğilme; açınımla fark varsa uyarı
 - 180° ile 340° arası, iç çap en az 2·S
 
-Sınırlar: kesme ve bükme ayrı kalıplardır; kesme ile bükmeyi birleştiren adımlı kalıplar ve çekme kalıpları henüz yoktur. Bağıntılar yayımlanmış kalıpçılık kaynaklarındandır, sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+**Çekme Kalıbı** (`CEKMEKALIBI`) düz tabanlı silindirik kabı modelden okur (flanşlı ya da flanşsız) ya da ölçüleri elle alır:
+
+- Sacın orta yüzeyinden açınım çapı, kesme payı, S/D oranına göre çekme sayısı ve her çekmenin çapı, derinliği, yarıçapları ve kuvveti
+- Ters kalıp: zımba altta, pot çemberi pres yastığının pimleri üstünde, çekme halkası ve itici üst kalıpta. Sonraki çekmelerde pot çemberi, önceki kabın geçtiği bir kovandır; kaçıncı çekmenin kalıbı kurulacağı seçilir
+- Çekme boşluğu, halka ve zımba yarıçapları, pot basıncı, çekme işi, pres kuvveti ve stroku
+- Flanşlı kap yalnızca tek çekmede; kare, konik ve kademeli kaplar için değildir
+
+Sınırlar: kesme ve bükme ayrı kalıplardır; kesme ile bükmeyi birleştiren adımlı kalıplar henüz yoktur. Bağıntılar yayımlanmış kalıpçılık kaynaklarındandır, sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ## İsteğe bağlı bulut kaydı
 
