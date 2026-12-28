@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.28 | 29 Aralık | Kalıp Araçları > Plastik: Enjeksiyon Kalıbı. Parçanın açılma yönü, et kalınlığı ve itici yerleri modelden okunur; kapama kuvveti, soğuma, yolluk ve itme hesaplanır, 1, 2 ya da 4 gözlü iki plakalı kalıp teknik resimleriyle kurulur. Büyük montajların yan görünüşü çok daha hızlı çizilir |
 | 0.27 | 28 Aralık | Kalıp Araçları > Sac Metal: Bükmeli Adımlı Kalıp. Delme, çentik, bükme ve ayırma tek kalıpta; istasyon düzeni, kuvvetler, 3B kalıp ve teknik resimler |
 | 0.26 | 28 Aralık | Sac Metal altında çekme kalıbı: silindirik kabı modelden okuyan, açınımını, çekme sayısını ve kuvvetleri hesaplayan, her çekme için pot çemberli ters kalıbı 3B montajı ve teknik resimleriyle kuran bölüm |
 | 0.25 | 28 Aralık | Sac Metal altında yuvarlama kalıbı: menteşe gözü gibi kenarları saran kalıp, uç bükme operasyonu L kalıbında; çizgi üzerinden bükümde açı 340°'ye kadar |

@@ -85,7 +85,8 @@ register("QDIM", function* () {
   if (!off) return;
   const D = make(off);
   addEnts(...D);
-  log(`${D.length} ${D[0].pre ? "çap ölçüsü" : "sürekli ölçü"} oluşturuldu. Pah ve kavisler atlandı; pah için DIMCHAMFER`, "result");
+  const across = D.some((d) => d.pre === "Ø"), ch = D.filter((d) => d.ch).length, r = D.filter((d) => d.kind === "radius").length;
+  log(`${D.length} ölçü oluşturuldu${ch || r ? ` (${[ch && `${ch} pah`, r && `${r} kavis`].filter(Boolean).join(", ")} dahil)` : ""}.${across ? " Pah, kavis ve kama yuvası boyu, parça ekseni boyunca ölçülünce gelir" : ""}`, "result");
 }, { alias: ["HIZLIOLCU"] });
 
 register("DIMCHAMFER", function* () {

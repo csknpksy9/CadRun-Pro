@@ -221,6 +221,57 @@ def _axes(shape, n, x, y):
     return out
 
 
+def _minus(a, b, e=1e-6):
+    """The rectangle a without b, as rectangles [u0, v0, u1, v1]."""
+    lo, hi = (max(a[0], b[0]), max(a[1], b[1])), (min(a[2], b[2]), min(a[3], b[3]))
+    if lo[0] >= hi[0] or lo[1] >= hi[1]:
+        return [a]
+    L = [(a[0], a[1], lo[0], a[3]), (hi[0], a[1], a[2], a[3]), (lo[0], a[1], hi[0], lo[1]), (lo[0], hi[1], hi[0], a[3])]
+    return [q for q in L if q[2] - q[0] > e and q[3] - q[1] > e]
+
+
+def _covered(shapes, n, x, y):
+    """Indexes of the shapes that surely cannot be seen along n. Either they stand behind flat rectangular faces, clear of their
+    openings, or exactly behind an equal shape. HLR would find the same, but takes very long over bores and pins that fit one
+    another, seen from the side."""
+    def span(P):
+        U, V = [q.dot(x) for q in P], [q.dot(y) for q in P]
+        return min(U), min(V), max(U), max(V)
+
+    at = [(span(c), max(q.dot(n) for q in c)) for c in ([cq.Vector(*q) for q in _corners(s)] for s in shapes)]
+    out, walls = set(), []
+    for i, s in enumerate(shapes):
+        for f in s.Faces() if s.Solids() else ():
+            if f.geomType() != "PLANE" or f.normalAt().dot(n) < 1 - 1e-9:
+                continue
+            w, inner = f.outerWire(), f.innerWires()
+            r = span([v.Center() for v in w.Vertices()])
+            size = (r[2] - r[0]) * (r[3] - r[1])
+            if len(w.Edges()) == 4 and size > 0 and abs(cq.Face.makeFromWires(w).Area() - size) < 1e-6 * size:
+                walls.append((r, f.Center().dot(n), i, [span([cq.Vector(*q) for q in _corners(h)]) for h in inner]))
+    for i, (b, top) in enumerate(at):
+        rest = [b]  # what the walls in front leave of it; several plates on top of one another can cover it together
+        for r, h, j, holes in walls:
+            if j != i and top <= h + 1e-6 and rest and all(o[2] < b[0] or o[0] > b[2] or o[3] < b[1] or o[1] > b[3] for o in holes):
+                rest = [q for c in rest for q in _minus(c, r)]
+        if not rest:
+            out.add(i)
+    rows = {}
+    for i, s in enumerate(shapes):
+        V = [v.Center() for v in s.Vertices()]
+        if i not in out and V and s.Solids():
+            rows.setdefault((len(V), len(s.Faces()), round(s.Volume(), 3), round(s.Area(), 3)), []).append((i, V, at[i][1]))
+    for L in rows.values():
+        L.sort(key=lambda e: -e[2])
+        front = []
+        for i, V, far in L:
+            if any(top - far > 1e-6 and all((a - b - n * (top - far)).Length < 1e-5 for a, b in zip(W, V)) for W, top in front):
+                out.add(i)
+            else:
+                front.append((V, far))
+    return out
+
+
 def project(shapes, n, x, hidden=True, cut=None, smooth=False, whole=(), thin=False, names=None):
     """One view. cut: a point of the cutting plane; whole: indexes of shapes that are not cut (shafts, bolts; ISO 128-3);
     thin: only what lies in the cutting plane, not what is seen behind it;
@@ -262,9 +313,10 @@ def project(shapes, n, x, hidden=True, cut=None, smooth=False, whole=(), thin=Fa
             raise ValueError("Kesit düzlemi modele değmiyor")
     if not shapes:
         raise ValueError("Görünüşte gövde yok")
-    algo = HLRBRep_Algo()
-    for s in shapes:
-        algo.Add(s.wrapped)
+    algo, back = HLRBRep_Algo(), set() if hidden else _covered(shapes, n, x, y)
+    for i, s in enumerate(shapes):
+        if i not in back:
+            algo.Add(s.wrapped)
     algo.Projector(HLRAlgo_Projector(gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(n.x, n.y, n.z), gp_Dir(x.x, x.y, x.z))))
     algo.Update()
     algo.Hide()
@@ -280,7 +332,7 @@ def project(shapes, n, x, hidden=True, cut=None, smooth=False, whole=(), thin=Fa
         xs += [a for a, _ in q]
         ys += [b for _, b in q]
     spots = {"spots": _spots(shapes, names, n, x, y)} if names else {}
-    axes = [a for s in shapes for a in _axes(s, n, x, y)]
+    axes = [a for i, s in enumerate(shapes) if i not in back for a in _axes(s, n, x, y)]
     return {**spots, "visible": vis, "hidden": hid, "smooth": soft, "axes": axes, "hatches": hatches, "bbox": [min(xs), min(ys), max(xs), max(ys)] if xs else [0, 0, 0, 0],
             "x": [x.x, x.y, x.z], "y": [y.x, y.y, y.z], "n": [n.x, n.y, n.z]}
 

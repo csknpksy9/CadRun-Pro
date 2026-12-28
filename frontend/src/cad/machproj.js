@@ -20,7 +20,7 @@ export function withProject(d, e, q, uid) {
   for (const p of q.parts) {
     const pid = (asm[p.key] ||= uid("p")), features = partFeatures(p, pid), old = parts[pid];
     parts[pid] = { ...old, name: free(p.name), features, ...(p.std ? { std: p.std } : {}) };
-    for (const f of features) if (["new", undefined].includes(f.params.op) && ["extrude", "revolve", "sweep", "circular"].includes(f.type)) if (!mats[f.id] || !old) mats[f.id] = p.mat;
+    for (const f of features) if (["new", undefined].includes(f.params.op) && ["extrude", "revolve", "sweep", "circular", "mold"].includes(f.type)) if (!mats[f.id] || !old) mats[f.id] = p.mat;
   }
   const at = e.at || [0, 0, 0], fresh = q.places.map(({ key, m }, i) => { const L = (comps[key] ||= []), id = e.comps?.[key]?.[L.length] || uid("f"); L.push(id); const base = parts[asm[key]].name; return { id, type: "component", name: L.length > 1 ? `${base}_${L.length}` : base, params: { part: asm[key], m: moved(m || ONE, at), fixed: 1 }, suppressed: false }; });
   for (const key of Object.keys(asm)) if (!q.parts.some((p) => p.key === key)) { delete parts[asm[key]]; delete asm[key]; }

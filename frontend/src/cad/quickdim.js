@@ -2,10 +2,9 @@
 // that no line or text lies on another. Also the dimension of a chamfer (1×45°).
 import { add, sub, mul, dot, dist, norm, polySegs, polar, span, segInter, distToSeg } from "./geom";
 import { dimGeom } from "./dims";
+import { along, chamfersOf, isAxis, isHidden, keywaysOf, more, near, radiusDims, roundingsOf, spineOf } from "./features2d";
 
-const DEG = Math.PI / 180, near = (a, b, t = 1e-3) => Math.abs(a[0] - b[0]) < t && Math.abs(a[1] - b[1]) < t;
-const isAxis = (e) => e.layer === "Eksen" || e.layer === "Konstrüksiyon" || e.ltype === "Center";
-const isHidden = (e) => e.layer === "Gizli" || e.ltype === "Hidden";
+const DEG = Math.PI / 180;
 // The straight pieces, small roundings and single places of an object
 function partsOf(e) {
   const L = { lines: [], arcs: [], points: [] }, one = (s) => { if (s.t === "line") L.lines.push([s.p1, s.p2]); else if (span(s.a0, s.a1) > 170 * DEG) L.points.push(s.c); else L.arcs.push([polar(s.c, s.r, s.a0), polar(s.c, s.r, s.a1)]); };
@@ -18,7 +17,6 @@ function partsOf(e) {
   else if (e.c) L.points.push(e.c);
   return L;
 }
-const along = ([p, q], k) => Math.abs(p[1 - k] - q[1 - k]) < 1e-3 && Math.abs(p[k] - q[k]) > 1e-3;
 
 // Where a curve goes on without a corner: exactly two pieces end there, in opposite directions
 function smoothAt(ents) {
@@ -85,18 +83,36 @@ export function quickDims(ents, vert, c, { mk, gap, there = [], round = () => fa
   const views = new Map(); // of several views the one next to the picked place is measured
   for (const e of ents) if (!["dim", "sym", "text", "leader", "hatch", "table"].includes(e.type)) views.set(e.view || "", [...(views.get(e.view || "") || []), e]);
   const groups = [...views.values()], mine = groups.length > 1 && !views.has("") ? groups.sort((a, b) => boxFar(a, c) - boxFar(b, c))[0] : groups.flat();
-  const real = mine.filter((e) => !isAxis(e) && !(e.view && isHidden(e)) && !(e.view && /:s\d+$/.test(e.id))), k = vert ? 1 : 0, S = places(real.length ? real : mine, k);
+  const seen = mine.filter((e) => !isAxis(e) && !(e.view && isHidden(e)) && !(e.view && /:s\d+$/.test(e.id))), k = vert ? 1 : 0, y0 = spineOf(mine, k), turn = spineOf(mine, 1 - k), keys = keywaysOf(mine, k, y0), cuts = keywaysOf(mine, 1 - k, turn);
+  // a keyway has its own sizes
+  const slots = new Set([...keys, ...cuts].flatMap((q) => q.ids)), real = seen.filter((e) => !slots.has(e.id)), S = places(real.length ? real : mine, k);
   if (S.length < 2) return [];
   const mid = (Math.min(...S.flatMap((s) => s.pts.map((p) => p[1 - k]))) + Math.max(...S.flatMap((s) => s.pts.map((p) => p[1 - k])))) / 2, side = c[1 - k] < mid ? -1 : 1;
   const face = (s) => s.pts.reduce((a, b) => (Math.abs(b[1 - k] - c[1 - k]) < Math.abs(a[1 - k] - c[1 - k]) ? b : a)), near1 = (d) => d.kind !== "angular" && d.p1 && d.p2;
   const dim = (a, b, more) => mk({ kind: "linear", rotated: vert ? "v" : "h", p1: face(a), p2: face(b), off: c, ...more }), old = there.filter((d) => near1(d) && (() => { const g = dimGeom(d); return g.dl && Math.abs(g.dl[0][1 - k] - g.dl[1][1 - k]) < 1e-6; })());
   // a turned part measured across its axis has diameters, one outside the other
+  const drawnAs = (d) => old.some((o) => [[o.p1, o.p2], [o.p2, o.p1]].some(([p, q]) => Math.abs(p[k] - d.p1[k]) < 1e-3 && Math.abs(q[k] - d.p2[k]) < 1e-3)), at = (x, y) => (vert ? [y, x] : [x, y]), line = (p1, p2, o) => mk({ kind: "linear", rotated: vert ? "v" : "h", p1, p2, off: c, ...o });
+  // across the axis a keyway shows its width, or from its floor to the other side of the shaft
+  const deep = cuts.map((q) => { const x = c[1 - k] < mid ? q.a : q.b, [lo, hi] = q.w || [Math.min(...q.floor), Math.max(...q.floor)]; return line(at(lo, x), at(hi, x)); }).filter((d) => !drawnAs(d));
   const axes = mine.filter((e) => isAxis(e) && e.type === "line" && along([e.p1, e.p2], 1 - k)).map((e) => e.p1[k]);
   for (const x of axes) {
     const pairs = S.filter((s) => s.at > x + 1e-3).map((s) => [S.find((q) => Math.abs(q.at + s.at - 2 * x) < 2e-3), s]).filter(([q]) => q), vs = real[0]?.vs || 1, dia = pairs.filter(([q, s]) => round((s.at - q.at) / vs));
-    if (dia.length) return inRows(dia.map(([q, s]) => dim(q, s, { pre: "Ø" })), k, side, gap, old, (d) => d.p2[k] - d.p1[k]);
+    if (dia.length) return inRows([...dia.map(([q, s]) => dim(q, s, { pre: "Ø" })), ...deep], k, side, gap, old, (d) => d.p2[k] - d.p1[k]);
   }
-  return inRows(S.slice(1).map((s, i) => dim(S[i], s)), k, side, gap, old);
+  const chain = S.slice(1).map((s, i) => dim(S[i], s)), extra = [...deep];
+  for (const q of keys) { // its length, and how far it is from the nearest step
+    const by = S.flatMap((s) => (s.at < q.a - 1e-3 ? [[q.a - s.at, s, q.a]] : s.at > q.b + 1e-3 ? [[s.at - q.b, s, q.b]] : [])).sort((x, y) => x[0] - y[0])[0], own = line(at(q.a, q.y), at(q.b, q.y));
+    extra.push(own); if (by) { const p = face(by[1]), z = at(by[2], q.y); extra.push(p[k] < z[k] ? line(p, z) : line(z, p)); }
+  }
+  if (turn !== null) return inRows([...chain, ...extra.filter((d) => !drawnAs(d))], k, side, gap, old); // chamfers and roundings of a turned part are measured along its axis
+  const is = { y0, round }, to = (f) => Math.abs(f.at[1 - k] - c[1 - k]);
+  for (const g of chamfersOf(real, k, is)) {
+    if (there.some((d) => d.ch && g.all.some((f) => (near(f.p1, d.p1) && near(f.p2, d.p2)) || (near(f.p1, d.p2) && near(f.p2, d.p1))))) continue;
+    const f = g.all.reduce((a, b) => (to(b) < to(a) - 1e-3 || (to(b) < to(a) + 1e-3 && b.at[k] > a.at[k]) ? b : a)); // the last one: there is room for its text
+    extra.push(line(f.p1, f.p2, { ch: 1, ...more(g) }));
+  }
+  const rows = inRows([...chain, ...extra.filter((d) => d.ch || !drawnAs(d))], k, side, gap, old), R = roundingsOf(real, k, is).filter((g) => !there.some((d) => d.kind === "radius" && g.all.some((f) => near(f.c, d.c) && Math.abs(f.r - d.r) < 1e-3)));
+  return [...rows, ...radiusDims(R, seen, k, c, { mk, there: [...there, ...rows] })];
 }
 
 // ---------- chamfers ----------
