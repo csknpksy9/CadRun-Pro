@@ -122,3 +122,24 @@ def test_spots_lie_on_what_is_seen_of_a_body():
     assert ((top["a"][0] - 30) ** 2 + (top["a"][1] - 20) ** 2) ** 0.5 > 10
     assert 40 < front["b"][1] < 60  # the bar is only seen above the block
     assert {b["id"]: round(b["volume"]) for b in r["bodies"]} == {"a": 83434, "b": 18850}
+
+
+def test_what_stands_behind_a_wall_is_left_out_without_a_change():
+    """Two plates with a pin inside, bolts in a row behind one another, and a pin that shows through an opening."""
+    box = lambda i, x, y, z, l, w, h: {"id": i, "type": "box", "params": {"l": l, "w": w, "h": h, "x": x, "y": y, "z": z}}  # noqa: E731
+    pin = lambda i, x, y, z, r, h: {"id": i, "type": "cylinder", "params": {"r": r, "h": h, "x": x, "y": y, "z": z}}  # noqa: E731
+    parts = [box("a", 0, 0, 0, 60, 40, 20), box("b", 0, 0, 20, 60, 40, 20), box("w", 70, 0, 0, 5, 40, 20), box("v", 70, 0, 25, 5, 40, 15),
+             pin("p", 0, 0, 5, 4, 30), pin("q", 90, 10, 0, 3, 60), pin("r", 80, 10, 0, 3, 60), pin("s", 85, -10, 10, 3, 20)]
+    from cad_engine import build_state
+    S = [b.cq() for b in build_state(parts, False).bodies.values()]
+    look = lambda: [drawing.project(S, n, x, False)["visible"] for n, x in (((1, 0, 0), (0, 1, 0)), ((-1, 0, 0), (0, -1, 0)), ((0, 0, 1), (1, 0, 0)))]  # noqa: E731
+    keys = lambda views: [sorted(str(s) for s in v) for v in views]  # noqa: E731
+    was, lean = drawing._covered, look()
+    x, y, z = drawing.cq.Vector(1, 0, 0), drawing.cq.Vector(0, 1, 0), drawing.cq.Vector(0, 0, 1)
+    gone = was(S, x, y, z)
+    assert {4, 6} & gone and 7 not in gone and 5 not in gone
+    drawing._covered = lambda *a: set()
+    try:
+        assert keys(look()) == keys(lean)
+    finally:
+        drawing._covered = was

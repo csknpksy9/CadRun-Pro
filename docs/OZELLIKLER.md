@@ -108,3 +108,13 @@ Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir;
 - 0,3 ile 3 mm arası sac, tek 90° büküm ya da karşılıklı iki 90° büküm, en çok 70 mm kol
 
 Sınırlar: adımlı kalıp bir büküm ya da bir büküm çifti yapar, bir vuruşta bir parça verir. Bağıntılar yayımlanmış kalıpçılık kaynaklarındandır, sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+
+## Plastik kalıpları
+
+"Kalıp Araçları" sekmesindeki "Plastik" bölümünde **Enjeksiyon Kalıbı** (`ENJEKSIYONKALIBI`) açık modeldeki plastik parçayı okur ve iki plakalı kalıbını kurar:
+
+- Modelden okunanlar: açılma yönü (elle de seçilir), ayırma düzeyi, et kalınlığı, hacim, izdüşüm alanı, erkeğe sarılan yükseklik, yolluğun ve itici pimlerin girebileceği yerler. Çekme payı ve soğuma değerleri 10 plastik için hazırdır
+- Hesap: kapama kuvveti ve makine, akış yolunun et kalınlığına oranı, soğuma ve çevrim süresi, soğutma gücü ve suyu, yolluk, dağıtıcı ve yolluk ağzı ölçüleri, itme kuvveti, pim sayısı ve çapı, erkek plakanın esnemesi ve destek kolonları
+- 1, 2 ya da 4 göz; parçadan kesilen dişi ve erkek lokmalar, kalıp seti plakaları, ayaklar, itici grubu, kılavuz sütun ve burçlar, geri itme pimleri, yolluk burcu, merkezleme bileziği, soğutma kanalları, O-ring ve rakorlar, cıvata ve pimler ayrı parçalar olarak; montaj ve parça resimleri "Teknik resim" düğmesiyle
+
+Sınırlar: yan maça, sıyırıcı plaka, sıcak yolluk ve üç plakalı kalıp yoktur; açılma yönünde takılan yeri olan parça reddedilir. Yan yüzeylere çıkma eğimi kendiliğinden verilmez. Plastiklerin sıcakken esneklik modülü, sürtünme ve hava kanalı derinlikleri tipik değerlerdir, malzeme üreticisinin verisiyle değiştirin. Dolum, katılaşma ve çarpılma benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
