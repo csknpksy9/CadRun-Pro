@@ -15,9 +15,10 @@ import { payload, sketchData } from "./solid";
 import { pack } from "./spaces";
 import { waysHere } from "./dieprog";
 
-const doc = () => getState().doc, CUT = "diecut", BEND = "diebend", COMP = "diecomp", HEM = "diehem", CURL = "diecurl", DRAW = "diedraw", PROG = "dieprog", BENT = [BEND, HEM, CURL, DRAW, PROG]; // BENT: dies whose part only a solid can tell
+const doc = () => getState().doc, CUT = "diecut", BEND = "diebend", COMP = "diecomp", HEM = "diehem", CURL = "diecurl", DRAW = "diedraw", PROG = "dieprog", MOULD = "mould", BENT = [BEND, HEM, CURL, DRAW, PROG, MOULD]; // BENT: dies whose part only a solid can tell
 const opened = (kind, id, v, extra) => {
   if (kind === DRAW) { openCalc(kind, id, { v: { ...v, stage: "1" } }); return log(`${v.part.name}: iç çap ${v.d}, iç derinlik ${v.h}, sac ${v.S} mm${v.dfl ? `, flanş çapı ${v.dfl}` : ""} okundu`.replace(/(\d)\.(\d)/g, "$1,$2"), "result"); }
+  if (kind === MOULD) { const { box: b, side } = v.part; openCalc(kind, id, { v: { ...v, s: 0, n: v.part.gate ? "2" : "1" } }); return log(`${v.part.name}: ${[b[3] - b[0], b[4] - b[1], b[5] - b[2]].map((c) => +c.toFixed(1)).join(" × ")} mm, et ${v.part.s} mm, açılma yönü ${v.part.way.toUpperCase()}${side ? `; ${side} yer yan maça ister` : ""}`.replace(/(\d)\.(\d)/g, "$1,$2"), side ? "warn" : "result"); }
   if (kind === BEND && !v.part.folds?.length) return log(`${v.part.name}: parçada büküm yok, bükme kalıbı yapılamaz. Düz parça için KESMEKALIBI komutunu kullanın`, "err");
   if (kind === COMP && v.part.loops.length < 2) return log(`${v.part.name}: parçada delik yok, kombine kalıp gerekmez. KESMEKALIBI komutunu kullanın`, "err");
   if (kind === HEM && !v.part.folds?.some(isHem)) return log(`${v.part.name}: parçada üst üste katlanan (180°) kenar yok. Kenar, Sac Levha sekmesindeki Kıvırma ile katlanır`, "err");
@@ -33,6 +34,12 @@ export async function readCup(body) {
   const d = doc(), { data: q } = await axios.post(`${API}/cad/cup`, { features: payload(d), params: { body: body.id } }), { name, mat } = naming(d, body);
   return { part: { name, cup: true, holes: q.holes }, d: q.d, h: q.h, S: q.S, r: q.r, dfl: q.dfl, ...(q.dfl ? { rf: q.rf } : {}), ...mat };
 }
+// What an injection mould needs to know about its part
+const PLASTIC = { "ABS": "ABS", "POM": "POM", "Naylon (PA)": "PA6", PP: "PP", "PE-HD": "HDPE", PS: "PS", PC: "PC", PMMA: "PMMA", PBT: "PBT" };
+export async function readPlastic(body, dir) {
+  const d = doc(), { data: q } = await axios.post(`${API}/cad/mouldpart`, { features: payload(d), params: { body: body.id, dir } }), plastic = PLASTIC[d.mats?.[body.src]];
+  return { part: { ...q, mould: true, name: naming(d, body).name }, ...(plastic ? { plastic } : {}) };
+}
 // The values that a part of the model brings along
 export async function readPart(where, body, k = 0.44) {
   const d = doc(), { data: q } = await axios.post(`${API}/cad/flat`, { features: payload(d), params: { ...where, k, sheet: 1 } }), { name, mat } = naming(d, body);
@@ -42,18 +49,18 @@ export function readLines(d, ids) {
   const own = new Set(ids), { curves } = sketchData(d.entities.filter((e) => own.has(e.id)));
   return { part: { name: d.name || "Parça", bends: 0, loops: loopsOf(curves) } };
 }
-function* read(kind, id, extra) {
+function* read(kind, id, extra, dir) {
   const s = getState();
   if (!BENT.includes(kind) && s.mode === "2d" && s.selection.length) { try { return opened(kind, id, readLines(s.doc, s.selection), extra); } catch (e) { return log(e.message, "err"); } }
   const B = s.bodies.filter((b) => b.solid);
   if (!B.length) { openCalc(kind, id, extra && !extra.one && { v: extra }); return log(`Açık çizimde katı parça yok; örnek parçayla açıldı. Kendi parçanız için parçayı açıp komutu yeniden verin${!BENT.includes(kind) ? " ya da 2B çizimde kapalı çizgileri seçin" : ""}`, "warn"); }
   let body = B.find((b) => b.id === s.selectedBody) || (B.length === 1 && B[0]), where = body && { body: body.id };
   if (!body) {
-    const q = yield* pick(kind === DRAW ? "Kalıbı yapılacak kabın bir yüzünü seçin" : "Kalıbı yapılacak sac parçanın geniş düz yüzünü seçin", ["face"]);
+    const q = yield* pick(kind === DRAW ? "Kalıbı yapılacak kabın bir yüzünü seçin" : kind === MOULD ? "Kalıbı yapılacak plastik parçanın bir yüzünü seçin" : "Kalıbı yapılacak sac parçanın geniş düz yüzünü seçin", ["face"]);
     if (!q) return undefined;
     where = { face: q.ref }; body = B.find((b) => b.id === q.body) || B.find((b) => b.faces.some((f) => f.f === q.ref.f));
   }
-  (kind === DRAW ? readCup(body) : readPart(where, body)).then((v) => opened(kind, id, v, extra)).catch((e) => log(`Parça okunamadı: ${e.response?.data?.detail || e.message}`, "err"));
+  (kind === MOULD ? readPlastic(body, dir) : kind === DRAW ? readCup(body) : readPart(where, body)).then((v) => opened(kind, id, v, extra)).catch((e) => log(`Parça okunamadı: ${e.response?.data?.detail || e.message}`, "err"));
   return undefined;
 }
 const start = (kind, extra) => function* () {
@@ -70,9 +77,10 @@ register("DIEHEM", start(HEM), { alias: ["KIVIRMAKALIBI"] });
 register("DIECURL", start(CURL), { alias: ["YUVARLAMAKALIBI"] });
 register("DIEDRAW", start(DRAW), { alias: ["CEKMEKALIBI"] });
 register("DIEPROG", start(PROG), { alias: ["BUKMELIADIMLIKALIP"] });
+register("MOULD", start(MOULD), { alias: ["ENJEKSIYONKALIBI", "PLASTIKKALIBI"] });
 let into = null;
-export const readInto = (kind, id) => { into = [kind, id || null]; };
-register("DIEREAD", function* () { const [kind, id] = into || [CUT, null]; into = null; yield* read(kind, id); }, { alias: ["KALIPPARCASI"] });
+export const readInto = (kind, id, dir) => { into = [kind, id || null, dir]; }; // dir: the opening direction of a mould, when it is chosen by hand
+register("DIEREAD", function* () { const [kind, id, dir] = into || [CUT, null]; into = null; yield* read(kind, id, null, dir); }, { alias: ["KALIPPARCASI"] });
 const values = (kind) => () => openCalc(kind, listOf().filter((e) => e.kind === kind).at(-1)?.id);
 register("DIEOPEN", values(CUT), { alias: ["KESMEKALIBIHESABI"] });
 register("DIECOMPOPEN", values(COMP), { alias: ["KOMBINEKALIPHESABI"] });
@@ -80,4 +88,5 @@ register("DIEHEMOPEN", values(HEM), { alias: ["KIVIRMAKALIBIHESABI"] });
 register("DIECURLOPEN", values(CURL), { alias: ["YUVARLAMAKALIBIHESABI"] });
 register("DIEDRAWOPEN", values(DRAW), { alias: ["CEKMEKALIBIHESABI"] });
 register("DIEPROGOPEN", values(PROG), { alias: ["BUKMELIADIMLIKALIPHESABI"] });
+register("MOULDOPEN", values(MOULD), { alias: ["ENJEKSIYONKALIBIHESABI"] });
 register("DIEBENDOPEN", values(BEND), { alias: ["BUKMEKALIBIHESABI"] });
