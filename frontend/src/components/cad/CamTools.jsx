@@ -4,7 +4,7 @@ import { DialogContent } from "@/components/ui/dialog";
 import { setState, useStore } from "@/cad/store";
 import { OPS, autoValues, camOf, fitsOp } from "@/cad/cam";
 import { GROUPS, INSERTS, LIBRARY, MAKES, NEW_FORM, TOOL_FIELDS, TOOL_KINDS, cutting, faulty, freshTool, holdFields, holding, kindOf, mm, newTool, nextNo, toolName, widest } from "@/cad/camtools";
-import { insertOf } from "@/cad/camsim";
+import { turnTool } from "@/cad/turntool";
 import { keepTools, ownTools, setCam } from "@/cad/commandsCam";
 import { DLG, Head, MAIN, inputCls } from "./DraftDialogs";
 import { Icon } from "./Icon";
@@ -57,20 +57,16 @@ export const ToolDrawing = ({ t, hot, w = W, h = H, plain }) => {
 const cuttingR = (C, z) => { for (let i = 1; i < C.length; i++) if (z <= C[i][1] + 1e-9 && C[i][1] > C[i - 1][1]) return C[i - 1][0] + ((C[i][0] - C[i - 1][0]) * (z - C[i - 1][1])) / (C[i][1] - C[i - 1][1]); return C[C.length - 1][0]; };
 // A turning tool: the insert over the profile that it cuts, seen as on the machine (axis to the right)
 const TurnDrawing = ({ t, hot, w, h }) => {
-  const inside = t.k === "tid" || t.k === "gin", s = t.k === "tod" || t.k === "tid" ? Math.min(9, 60 / Math.max(+t.rc || 0.4, 1.2), 90 / (+t.le || 11)) : 9, len = t.k === "tod" || t.k === "tid" ? Math.max(6, +t.le || 11) : 14, S = insertOf(t, { inside }) || [], sg = inside ? -1 : 1, x0 = w * 0.38, y0 = inside ? h * 0.34 : h * 0.72, X = (z) => x0 + z * s, Y = (r) => y0 - r * s;
-  let P = S;
-  if (["tod", "tid"].includes(t.k) && S.length > 2 && t.ang > 0) { // the real length of the edges, closed as the insert is
-    const a = S[1], b = S[S.length - 2], A = S[0], B = S[S.length - 1], u = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [p[0] + ((q[0] - p[0]) * len) / l, p[1] + ((q[1] - p[1]) * len) / l]; }, p = u(a, A), q = u(b, B);
-    P = [p, ...S.slice(1, -1), q, ...(["T", "W"].includes(t.ins) ? [] : [[p[0] + q[0] - (a[0] + b[0]) / 2, p[1] + q[1] - (a[1] + b[1]) / 2]])];
-  } else if (t.ins === "R" || (["tod", "tid"].includes(t.k) && !(t.ang > 0))) P = Array.from({ length: 40 }, (_, i) => { const r = +t.rc || 4, a = (i / 40) * 2 * Math.PI; return [r + r * Math.cos(a), sg * (r + r * Math.sin(a))]; });
-  else P = S.map(([z, r]) => [Math.abs(r) > 20 ? (z / Math.abs(r)) * 20 : z, Math.sign(r) * Math.min(Math.abs(r), 20)]);
-  if (t.k === "gface") { const q = +t.w || 3, l = (+t.dep || 10) + 4; P = [[0, 0], [0, q], [l, q * 0.9], [l, q * 0.1]]; }
+  const T = turnTool(t), inside = T.inside, tip = T.insert.P, big = Math.max(...tip.map((p) => p[0]), ...tip.map((p) => Math.abs(p[1])), 4), s = Math.min(9, 90 / big), x0 = w * 0.38, y0 = inside ? h * 0.34 : h * 0.72, X = (z) => x0 + z * s, Y = (r) => y0 - r * s;
+  const poly = (P) => P.map(([z, r]) => `${X(z).toFixed(1)},${Y(r).toFixed(1)}`).join(" "), body = [...T.solids.map((q) => q.P), ...T.bars.map((q) => [[q.z0, q.r - q.R], [q.z1, q.r - q.R], [q.z1, q.r + q.R], [q.z0, q.r + q.R]])];
   const lab = [t.k !== "thread" && ["rc", `R${mm(t.rc || 0)}`], ["tod", "tid"].includes(t.k) && t.ang > 0 && ["ang", `Uç ${mm(t.ang)}°`], ["tod", "tid"].includes(t.k) && t.ang > 0 && ["lead", `Yaklaşma (KAPR) ${mm(90 + (+t.lead || 0))}°`], t.w && ["w", `Genişlik ${mm(t.w)}`], t.dep && ["dep", `Derinlik ≤ ${mm(t.dep)}`], t.k === "thread" && ["ang", `Diş ${t.ang || 60}°`], inside && t.d && ["d", `Bara Ø${mm(t.d)}`]].filter(Boolean);
   return (
     <svg width={w} height={h} data-testid="camtool-drawing">
       {t.k === "gface" ? <rect x={0} y={h * 0.4} width={x0} height={h * 0.5} fill="#27303D" /> : <><rect x={0} y={inside ? 0 : y0} width={w * 0.9} height={inside ? y0 : h - y0 - 30} fill="#27303D" /><line x1={0} x2={w * 0.9} y1={y0} y2={y0} stroke="#69768A" /></>}
       {!inside && t.k !== "gface" && <text x={6} y={y0 + 16} fontSize="10" fill="#8C97A7">parça</text>}{inside && <text x={6} y={14} fontSize="10" fill="#8C97A7">parça</text>}
-      <polygon points={P.map(([z, r]) => `${X(z).toFixed(1)},${Y(r).toFixed(1)}`).join(" ")} fill="#D9A93A" stroke="#FFE3A0" strokeWidth="0.9" strokeLinejoin="round" />
+      {body.map((P, i) => <polygon key={i} points={poly(P)} fill="#4A5463" stroke="#69768A" strokeWidth="0.7" />)}
+      <polygon points={poly(tip)} fill="#D9A93A" stroke="#FFE3A0" strokeWidth="0.9" strokeLinejoin="round" />
+      {T.screw && <circle cx={X(T.screw.c[0])} cy={Y(T.screw.c[1])} r={T.screw.r * s} fill="#2A303A" stroke="#7A5A10" />}
       <line x1={X(0) - 8} x2={X(0) + 8} y1={Y(0)} y2={Y(0)} stroke="#FF5A5A" /><line x1={X(0)} x2={X(0)} y1={Y(0) - 8} y2={Y(0) + 8} stroke="#FF5A5A" />
       <g stroke="#5E8FC4"><line x1={w * 0.62} x2={w * 0.42} y1={h - 14} y2={h - 14} /><path d={`M${w * 0.42} ${h - 14}l7 -3.5v7z`} fill="#5E8FC4" /></g><text x={w * 0.64} y={h - 10} fontSize="10" fill="#8C97A7">aynaya doğru</text>
       {lab.map(([f, l], i) => <text key={f} x={w - 6} y={(inside ? h * 0.72 : 16) + 14 * i} textAnchor="end" fontSize="11" fill={hot === f ? DIM : INK}>{l}</text>)}

@@ -1,9 +1,10 @@
 // What CAM shows in the 3D view: the axes of the setup, the raw stock, the tool paths, and the simulation of the cutting.
 import * as THREE from "three";
 import { getState, log, runtime, setState } from "@/cad/store";
-import { MillStock, TurnStock, arcPoints, between, dents, sharp, insertOf, pieces, profileOf } from "@/cad/camsim";
+import { MillStock, TurnStock, arcPoints, between, dents, sharp, pieces, profileOf } from "@/cad/camsim";
 import { OPS, camOf, machining, opName, ready } from "@/cad/cam";
 import { cutting, holding } from "@/cad/camtools";
+import { turnTool } from "@/cad/turntool";
 import { setupNow } from "@/cad/commandsCam";
 import { canvasMap } from "@/cad/overlay3d";
 import { tone } from "@/cad/theme";
@@ -70,10 +71,19 @@ export function camScene(scene) {
   // ---------- simulation ----------
   const toolMesh = (t, op, turn) => {
     const steel = new THREE.MeshStandardMaterial({ color: "#E0B040", metalness: 0.4, roughness: 0.4, transparent: true, opacity: 0.85, side: THREE.DoubleSide }), grey = new THREE.MeshStandardMaterial({ color: "#7C8798", metalness: 0.5, roughness: 0.5, transparent: true, opacity: 0.55 }), out = new THREE.Group();
-    if (turn && insertOf(t, op)) {
-      const S = insertOf(t, op), y0 = Math.min(...S.map((p) => Math.abs(p[1]))), cut = 14, P = clipTall(S, y0 + cut), sh = new THREE.Shape(P.map(([z, r]) => new THREE.Vector2(r, z))), m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 4, bevelEnabled: false }), steel);
-      m.rotation.x = Math.PI / 2; // the plane of the shape (r, z) becomes the plane x, z
-      m.position.y = 0; out.add(m);
+    const T = turn && turnTool(t, op);
+    if (T) { // an insert with its screw on its holder; the rake face lies in the plane where the lathe cuts, the rest is under it
+      const metal = new THREE.MeshStandardMaterial({ color: "#A9B4C2", metalness: 0.25, roughness: 0.55, side: THREE.DoubleSide }), dark = new THREE.MeshStandardMaterial({ color: "#2A303A", metalness: 0.5, roughness: 0.5 }), th = T.insert.th;
+      Object.assign(steel, { transparent: false, opacity: 1, metalness: 0.2 });
+      for (const m of [steel, metal, dark]) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: m === dark ? -12 : m === steel ? -8 : -4 }); // the grid may lie in the same plane
+      const slab = (P, y0, y1, mat) => { const m = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(P.map(([z, r]) => new THREE.Vector2(r, z))), { depth: y0 - y1, bevelEnabled: false }), mat); m.rotation.x = Math.PI / 2; m.position.y = y0; out.add(m); };
+      slab(T.insert.P, 0, -th, steel);
+      for (const q of T.solids) slab(q.P, q.y0, q.y1, metal);
+      for (const { r, R, z0, z1, half } of T.bars) {
+        const a = half ? Math.asin(Math.min(0.9, (th * 0.3) / R)) : 0, sh = new THREE.Shape(half ? Array.from({ length: 33 }, (_, i) => { const u = Math.PI + a + ((Math.PI - 2 * a) * i) / 32; return new THREE.Vector2(R * Math.cos(u), R * Math.sin(u)); }) : Array.from({ length: 48 }, (_, i) => new THREE.Vector2(R * Math.cos((i * Math.PI) / 24), R * Math.sin((i * Math.PI) / 24))));
+        const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: z1 - z0, bevelEnabled: false }), metal); m.position.set(r, 0, z0); out.add(m);
+      }
+      if (T.screw) { const { c, r } = T.screw, m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.3, 24), dark); m.position.set(c[1], 0.05, c[0]); out.add(m); }
       return out;
     }
     // the cutting part, then neck, shank and holder
@@ -83,7 +93,6 @@ export function camScene(scene) {
     q.rotation.x = Math.PI / 2; out.add(q);
     return out;
   };
-  const clipTall = (S, top) => { const s = Math.sign(S.reduce((a, p) => a + p[1], 0)) || 1; return S.map((p, i) => { if (Math.abs(p[1]) <= top || p[1] * s < 0) return p; const n = [S[i - 1], S[i + 1], S[0], S[S.length - 1]].filter(Boolean).find((q) => Math.abs(q[1]) < top); if (!n) return [p[0], s * top]; const k = (s * top - n[1]) / (p[1] - n[1]); return [n[0] + (p[0] - n[0]) * k, s * top]; }); };
   // The whole clamping, in the order of the program: the main setup, what is milled from other directions, cutting off. Each part of
   // it (leg) has its own coordinates and its own kind of stock.
   const begin = (s) => {
@@ -251,8 +260,23 @@ export function camScene(scene) {
     compare: () => sim && compare(sim),
     get state() { return sim; },
   };
-  const tick = (dt) => {
+  // The open quarter of the turned stock and the rake face of the tool are turned to where one looks from: turning is the same on both
+  // sides of its plane. What was milled beside the axis is not, that stock is closed and stays as it is.
+  const seen = new THREE.Vector3();
+  const facing = (me, camera) => {
+    if (!me.turn) return;
+    seen.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inverse.copy(g.matrix).invert());
+    if (!me.side || Math.abs(seen.y) > 0.03 * seen.length()) me.side = seen.y < 0 ? -1 : 1;
+    me.mesh.scale.y = me.stock.dents ? 1 : -me.side;
+    if (me.tool) me.tool.scale.y = me.side;
+  };
+  const inverse = new THREE.Matrix4();
+  const tick = (dt, camera) => {
     if (!sim) return;
+    advance(dt);
+    if (sim) facing(sim, camera);
+  };
+  const advance = (dt) => {
     const q = getState().camSim;
     if (!q) return;
     if (sim.want != null) { if (go(sim, Math.max(0, sim.want - sim.now), 30)) sim.want = null; } else if (q.playing && !sim.done) go(sim, (dt * q.speed) / 60, 24); else return;
