@@ -1,0 +1,123 @@
+// Progressive dies that also bend ("Kalıp Araçları > Sac Metal"): the calculation; dieprogmodel.js builds the die from `out`.
+// The bends run along the strip. Holes are pierced first, then the legs are freed by two notches between neighbouring parts; the parts
+// hang together by a web in their flat base. One stroke wipes the legs down beside an island of the die, the last one cuts the web.
+// The strip runs towards +X, its middle is y = 0; the part at station i has its middle at x = i·step.
+import { need, num, roundUp, say, sel, upTo } from "./machfields";
+import { CAPS, EDGE, LAND, PINS, PLATES, POSTS, PRESSES, PULL, SHANKS, TOOLS, clearance, factor, row, webs } from "./diecalc";
+import { along, boxOfPts, ccw, circleLoop, crest, gap, inside, mirrored, moved, plateLoop, points, roundOf, toEdge, turnedOver, within } from "./dieshape";
+import { BULGE, RUBBER, RUBBER_MOST, SCREWS, pushOf } from "./diecomp";
+import { laid, leastRadius, mouthOf, openBy, reach, touch, wallGap, waysOf, zone } from "./diebend";
+
+const PI = Math.PI, f2 = (v) => String(+v.toFixed(2)).replace(".", ","), deg = (a) => (a * 180) / PI, seg = (p1, p2) => ({ t: "line", p1, p2 }), chain = (...P) => P.slice(1).map((p, i) => seg(P[i], p)).filter((q) => Math.hypot(q.p2[0] - q.p1[0], q.p2[1] - q.p1[1]) > 1e-9);
+const OVER = 2, LAP = 0.5; // how far a notch reaches beyond the strip, how far the last cut reaches into the notches
+export const PROGSAMPLE = { name: "Örnek köprü", bends: 2, loops: [plateLoop(44, 84, 3), circleLoop([-12, 0], 6), circleLoop([12, 0], 6), circleLoop([0, 34], 6), circleLoop([0, -34], 6)], folds: [-22, 22].map((y) => ({ p1: [-22, y], p2: [22, y], angle: 90, r: 2, up: true })) };
+export const waysHere = (part, S) => waysOf(part, S).filter((w) => w.kind === "U" || (w.kind === "L" && Math.abs(part.folds[w.on[0]].angle - 90) <= 0.5));
+
+// The part on the strip: bends along X and downwards; a single one lies at y > 0, on the side of the shorter arm
+export function onStrip(part, on) {
+  const arm = (q) => [-1, 1].map((i) => reach(points(q.loops[0], 4), q.F[0], i)[1]), one = laid(part, on), A = arm(one), q = on.length === 1 && A[0] < A[1] ? laid(part, on, 180) : one;
+  const over = turnedOver({ loops: q.loops, folds: [] }).loops.map((L) => ccw(moved(L, -90))); // seen from below, x of the bend becomes y
+  const b = boxOfPts(points(over[0], 3)), o = [-(b[0] + b[2]) / 2, -(b[1] + b[3]) / 2];
+  return { loops: over.map((L) => moved(L, 0, o)), F: q.F.map((f) => ({ y: f.x + o[1], r: f.r, L: f.L, s: q.F.length === 1 || f.x > 0 ? 1 : -1 })), w: b[2] - b[0], h: b[3] - b[1] };
+}
+// The piece that a notch takes out above the height y between the part at 0 and the next one, and what of it is really cut
+function notchOf(loop, y, step, edge) {
+  const c = crest(loop, y); if (!c) return null;
+  const next = (L) => L.map((q) => moved([q], 0, [step, 0])[0]), far = edge + OVER, b = [c.b[0] + step, c.b[1]], shape = [...c.up, ...chain(c.a, [c.a[0], far], [b[0], far], b), ...next(c.down), ...chain([c.left[0] + step, y], c.right)];
+  return { loop: shape, L: along([...c.up, ...next(c.down), ...chain([c.left[0] + step, y], c.right)]), top: c.top, flat: c.flat };
+}
+// The piece that the last cut takes out of the web, between the heights y0 and y1
+function webOf(loop, y0, y1, step) {
+  const Y = Array.from({ length: 13 }, (_, i) => y0 + ((y1 - y0) * i) / 12), C = Y.map((y) => crest(loop, y)); if (!C.every(Boolean)) return null;
+  const slim = (P) => (P.every((p) => Math.abs(p[0] - P[0][0]) < 1e-6) ? [P[0], P.at(-1)] : P), R = slim(C.map((c, i) => [c.right[0], Y[i]])), L = slim(C.map((c, i) => [c.left[0] + step, Y[i]]).reverse()), long = (P) => P.slice(1).reduce((q, p, i) => q + Math.hypot(p[0] - P[i][0], p[1] - P[i][1]), 0);
+  return { loop: chain(...R, ...L, R[0]), L: long(R) + long(L) };
+}
+// Places for n round things of the radius r: inside the plate, clear of everything else, as far from one another as they go
+function places(n, r, inPlate, avoid, circles, box) {
+  const C = []; for (let x = box[0]; x <= box[2]; x += 2) for (let y = box[1]; y <= box[3]; y += 2) { const p = [+x.toFixed(2), +y.toFixed(2)]; if (inPlate(p, r) && circles.every((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) >= r + q[2]) && avoid.every((P) => !within(p, P) && toEdge(p, P) >= r + 2)) C.push(p); }
+  if (C.length < n) return null; const out = [C.reduce((a, b) => (b[0] - Math.abs(b[1]) * 0.01 > a[0] - Math.abs(a[1]) * 0.01 ? b : a))]; // the one nearest to the bend first
+  while (out.length < n) { let best = null, far = 0; for (const p of C) { const m = Math.min(...out.map((q) => Math.hypot(q[0] - p[0], q[1] - p[1]))); if (m > far) { far = m; best = p; } } if (far < 2 * r + 2) return null; out.push(best); }
+  return out;
+}
+
+export const PROGDIES = {
+  dieprog: {
+    label: "Bükmeli Adımlı Kalıp", group: "kalip", icon: "Workflow", src: "S. Ataşimşek, Sac Kalıpları (1977), 1., 2. ve 7. bölüm; istasyon düzeni bu programın kuralıdır",
+    note: "Delme, çentik açma, bükme ve ayırma tek kalıpta, her vuruşta bir parça. Bükümler bant boyunca yatar ve aşağı yapılır; parçalar ayırma istasyonuna kadar tabanlarındaki köprüyle birbirine bağlı kalır.",
+    inputs: [
+      { k: "part", l: "Bükümlü parça", t: "part", d: PROGSAMPLE }, sel("way", "Bu kalıpta yapılacak büküm", "auto", (v) => [["auto", "Kendiliğinden"], ...waysHere(v.part, v.S).map((w) => [w.id, w.l])]), num("S", "Sac kalınlığı", "mm", 1), { k: "mat", l: "Sac malzemesi", t: "mat", d: "Çelik" }, num("Rm", "Çekme dayanımı", "MPa", 360, { when: (v) => !v.mat }),
+      num("tol", "Sac kalınlık toleransı (artı)", "mm", 0.05), num("web", "Parçalar arası (0: kendiliğinden)", "mm", 0), num("es", "Deliğin esneme payı", "mm", 0.015), num("mw", "Dişide en az et", "mm", 5), sel("tool", "Zımba ve dişi çeliği", "2379", Object.entries(TOOLS).map(([k, [n]]) => [k, n])), num("eks", "Pres emniyet katsayısı", "", 1.5), num("rate", "Vuruş sayısı", "1/dk", 40),
+    ],
+    run(v) {
+      const { S, part, Rm } = v, warn = [], pass = (x) => x === true, E = v.E > 0 ? v.E : 210000;
+      need(part?.loops?.length, "Önce parçayı modelden okuyun"); need(part.folds?.length, "Bu parçada büküm yok; düz parça için KESMEKALIBI yeterli"); need(S >= 0.3 && S <= 3, "Bu kalıp için sac kalınlığı 0,3 ile 3 mm arasında olmalı"); need(Rm > 0, "Malzemenin çekme dayanımı bilinmiyor; Elle yazacağım seçeneğiyle girin"); need(v.eks >= 1, "Pres emniyet katsayısı 1 ya da daha büyük olmalı"); need(v.mw >= 2, "Dişide en az et 2 mm'den küçük olamaz"); need(v.tol <= S / 2, "Kalınlık toleransı sac kalınlığının yarısından küçük olmalı");
+      const ways = waysHere(part, S); need(ways.length, "Bu kalıp tek 90° büküm ya da karşılıklı iki 90° büküm içindir"); const size = (w) => w.on.length * 1e6 + w.on.reduce((s, i) => s + Math.hypot(part.folds[i].p2[0] - part.folds[i].p1[0], part.folds[i].p2[1] - part.folds[i].p1[1]), 0), way = ways.find((w) => w.id === v.way) || ways.reduce((m, w) => (size(w) > size(m) ? w : m));
+      const { loops, F, w, h: tall } = onStrip(part, way.on), [outer, ...holes] = loops, tau = 0.8 * Rm, r = F[0].r, Z = zone(PI / 2, r, S), P0 = points(outer, 4), up = F.find((f) => f.s > 0), dn = F.find((f) => f.s < 0);
+      // ---------- strip: its edges are the straight ends of the part where it has them ----------
+      const a = v.web > 0 ? v.web : Math.max(6, roundUp(2.5 * S + 2, 0.5)); need(a >= 2 * S + 1 && a >= 4, `Parçalar arası en az ${f2(Math.max(4, 2 * S + 1))} mm olmalı`); const step = +roundUp(w + a, 0.1).toFixed(2), probe = [crest(outer, tall / 2 - 0.02), crest(mirrored(outer), tall / 2 - 0.02)], side = webs(S, w, tall)[1], edge = probe.map((c) => (c?.flat ? tall / 2 : tall / 2 + side)), mid = (edge[0] - edge[1]) / 2, B = edge[0] + edge[1];
+      // the faces of the legs, inside: there the island of the die ends; the web keeps clear of the bends
+      const face = (f) => f.y - (f.s * Z) / 2 + f.s * r, keep = Math.max(5.5, r + 1), rimWeb = Math.max(4, 0.12 * tall), y1 = up ? face(up) - keep : tall / 2 - rimWeb, y0 = dn ? face(dn) + keep : -tall / 2 + rimWeb; need(y1 - y0 >= Math.max(6, 3 * S), "Düz taban köprü için çok dar; bu kalıp tipi uygun değil");
+      const notch = [notchOf(outer, y1, step, edge[0]), notchOf(mirrored(outer), -y0, step, edge[1])], lower = notch[1] && { ...notch[1], loop: mirrored(notch[1].loop) }, last = webOf(outer, y0 - LAP, y1 + LAP, step); need(notch[0] && lower && last, "Parçanın çevresi bant üstünde çözülemedi"); const N2 = [notch[0], lower];
+      // ---------- stations ----------
+      const at = (loop, i) => moved(loop, 0, [i * step, 0]), set = [], H = holes.map((loop) => ({ loop, round: roundOf(loop), ...along(loop), ...inside(loop) })).sort((p, q) => q.A - p.A), free = (P) => set.every((Q) => gap(P, Q) >= v.mw);
+      H.forEach((q) => { let i = 0; while (i < 6 && !free(points(at(q.loop, i), 12))) i++; need(i < 6, "Delikler dişi plakada birbirine çok yakın; en az et değerini küçültün"); q.st = i; const b = boxOfPts(points(q.loop, 5)); q.w = q.round?.d || Math.min(b[2] - b[0], b[3] - b[1]); set.push(points(at(q.loop, i), 12)); });
+      let gn = H.length ? Math.max(...H.map((q) => q.st)) : 0; const cutHere = (g) => N2.every((q) => free(points(at(q.loop, g), 12))); while (gn < 9 && !cutHere(gn)) gn++; need(cutHere(gn), "Delik istasyonu ile çentik istasyonu arasında yeterli et kalmıyor");
+      const Nb = gn + 3, Nc = Nb + 1; // the stop stands behind the notches, where the die is still wide; then the bend and the last cut
+      const inner = [up && face(up), dn && face(dn)], rounds = H.filter((q) => q.round && q.round.d >= Math.max(3, S) && q.round.c[1] < (up ? face(up) - r - q.round.d / 2 - 2 : tall / 2 - q.round.d / 2 - 2) && q.round.c[1] > (dn ? face(dn) + r + q.round.d / 2 + 2 : -tall / 2 + q.round.d / 2 + 2)), pilots = [];
+      if (rounds.length) { let best = [rounds[0]], far = 0; rounds.forEach((p, i) => rounds.slice(i + 1).forEach((q) => { const d = Math.hypot(p.round.c[0] - q.round.c[0], p.round.c[1] - q.round.c[1]); if (d > far) { far = d; best = [p, q]; } })); best.forEach((q) => [gn + 1, Nb, Nc].forEach((i) => pilots.push({ c: [q.round.c[0] + i * step, q.round.c[1]], d: +(q.round.d - 0.05).toFixed(3), hole: q.round.d }))); }
+      else warn.push("Tabanda arama pimi için uygun yuvarlak delik yok; adım yalnız dayamayla sağlanır. Tabana en az 3 mm çaplı bir delik ekleyin");
+      // ---------- forces ----------
+      const Sp = clearance(S, tau); H.forEach((q) => { q.F = q.L * S * tau * factor(q.w, S); }); const Fn = N2.map((q) => q.L.L * S * tau), Fc = last.L * S * tau, Fcut = Fn[0] + Fn[1] + Fc + H.reduce((s, q) => s + q.F, 0), sumL = F.reduce((s, f) => s + f.L, 0), Pb = 0.22 * S * sumL * Rm, hold = 0.3 * Pb, [, k1, k2] = row(PULL, S), Fs = Math.max(k1, k2) * Fcut;
+      // ---------- the bend ----------
+      const legs = F.map((f) => { const X = P0.filter((p) => (p[1] - f.y) * f.s > 0).map((p) => p[0]), out = f.s > 0 ? tall / 2 : tall / 2, flat = out - Math.abs(f.y); return { ...f, face: face(f), x0: Math.min(...X), x1: Math.max(...X), H: flat - Z / 2 + r + S }; }), tallest = Math.max(...legs.map((q) => q.H)), rm = mouthOf(S), gapW = +wallGap(S, tallest, v.tol).toFixed(3), Db = roundUp(rm + r + 2 * S + 2, 0.5), da = openBy(S, r, rm, Rm, E), least = leastRadius(S, Rm, E); need(tallest <= 70, "Kol boyu 70 mm'yi aşıyor; bu kalıp tipi uygun değil");
+      const shortest = Math.min(...F.map((f) => reach(points(outer.map((q) => moved([q], -90)[0]), 4), { ...f, x: f.y, y0: -legs.find((q) => q.s === f.s).x1, y1: -legs.find((q) => q.s === f.s).x0 }, f.s)[0] - Z / 2 + r + S));
+      const T = +(S + Db + 1).toFixed(2), nose = Math.max(0, ...pilots.map((p) => 0.5 * p.d)), ds = B <= 110 && S <= 2 ? 8 : 10, [capD, capH] = CAPS[ds];
+      const h = upTo(Math.max(22, Math.cbrt(Fcut / 9.80665), tallest - S + 3, Db + 4 + nose + 1, 2.2 * ds + 3), PLATES), ts = upTo(Math.max(18, Db + 4), PLATES), island = (inner[0] ?? edge[0]) - (inner[1] ?? -edge[1]);
+      // ---------- plates and springs ----------
+      const xl0 = Math.min(-step / 2, ...H.map((q) => boxOfPts(points(at(q.loop, q.st)))[0])) - 14, stopGap = gn + 1, xn0 = (Nb - 0.5) * step, xr0 = Nc * step + boxOfPts(points(last.loop))[2] + Math.max(10, v.mw);
+      const wall = legs.map((q) => { const y = Math.abs(q.face - mid) + gapW, end = B / 2; return { s: q.s, in: q.face + q.s * gapW, y, t: roundUp(Math.max(20, end + 2 - y), 0.5), x0: Nb * step + q.x0 - 1, x1: Nb * step + q.x1 + 1 }; }), Yw = Math.max(...wall.map((q) => q.y + q.t));
+      const press0 = v.eks * (Fcut + Pb + Math.max(Fs, hold)), press1 = PRESSES.find((p) => p * 1000 >= press0); need(press1, "Gereken kuvvet listedeki en büyük presi aşıyor"); const shank = SHANKS[press1 <= 100 ? 1 : press1 <= 250 ? 2 : press1 <= 800 ? 3 : 4];
+      const C = [...H.map((q) => [q.F, [q.c[0] + q.st * step, q.c[1]]]), ...N2.map((q, i) => [Fn[i], [q.L.c[0] + gn * step, i ? -q.L.c[1] : q.L.c[1]]]), [Fc, [(Nc + 0.5) * step, (y0 + y1) / 2]], ...legs.map((q) => [Pb * (q.L / sumL), [Nb * step, q.face + q.s * gapW]])], sumF = C.reduce((s, q) => s + q[0], 0), cop = [0, 1].map((i) => C.reduce((s, [f, p]) => s + f * p[i], 0) / sumF);
+      const openings = [...H.map((q) => points(at(q.loop, q.st), 12)), ...N2.map((q) => points(at(q.loop, gn), 8)), points(at(last.loop, Nc))];
+      let pad = null; const mx = (xl0 + xr0) / 2, need2 = Math.max(Fs, hold);
+      for (const [D, rodD, L] of RUBBER) { const screw = SCREWS.filter((q) => q[0] < rodD).at(-1); if (!screw) continue; for (const L0 of L) { const pre = Math.max(1, 0.04 * L0), sum = T + pre; if (sum > RUBBER_MOST * L0) continue; const one = pushOf(D, rodD, sum / L0), n = Math.max(4, Math.ceil(need2 / one)); if (n > 14) continue;
+        const Y = roundUp(Math.max(B / 2 + 9 + Math.max(D * BULGE + 4, 2 * EDGE), Yw + 8, shank[0] / 2 + capD + 12), 5), X = roundUp((xr0 - xl0) / 2, 2.5), box = [mx - X, mid - Y, mx + X, mid + Y], cost = 4 * X * Y * 0.02 + n * D * 2 + 6 * L0; if (pad && pad.cost <= cost) continue;
+        const xs = X - EDGE, ys = Y - EDGE, bolts = [-1, 1].flatMap((i) => (X > 90 ? [-1, 0, 1] : [-1, 1]).map((j) => [mx + j * xs, mid + i * ys])), pinsU = [[mx - xs + 2.4 * ds, mid + ys], [mx + xs - 2.4 * ds, mid - ys]], narrow = [dn ? inner[1] - gapW + 0.5 : -Infinity, up ? inner[0] + gapW - 0.5 : Infinity];
+        const inPlate = ([x, y], q) => x - q >= box[0] + 4 && x + q <= box[2] - 4 && y - q >= box[1] + 4 && y + q <= box[3] - 4 && (x + q < xn0 - 2 || (y - q >= narrow[0] + 2 && y + q <= narrow[1] - 2)), rr = (D * BULGE) / 2 + 0.5;
+        const spots = places(n, rr, inPlate, openings, [...bolts.map((p) => [...p, capD / 2 + 2]), ...pinsU.map((p) => [...p, ds / 2 + 2]), ...pilots.map((p) => [...p.c, p.d / 2 + 3.5]), [...cop, shank[0] / 2 + 1], ...[[xl0 + 8, 0], [(gn + 1) * step, 0]].flatMap(([x]) => [1, -1].map((s) => [x, mid + s * (B / 2 + 3), 5.5]))], box); if (!spots) continue;
+        pad = { cost, D, rod: rodD, L0, n, len: +(L0 - sum).toFixed(2), F: n * one, F0: n * pushOf(D, rodD, pre / L0), screw, spots, X, Y, bolts, pinsU, narrow }; } }
+      need(pad, "Sıyırıcı için gereken lastik yaylar kalıba sığmıyor; parçalar arasını büyütün ya da bükmeyi ayrı kalıpta yapın");
+      const total = Fcut + Pb + pad.F, need1 = v.eks * total, press = PRESSES.find((p) => p * 1000 >= need1); need(press, "Gereken kuvvet listedeki en büyük presi aşıyor");
+      // stop: in the notch behind the first one, against the leading edge of the part there
+      const rs = +Math.min(3, (a - 0.8) / 2).toFixed(2), ystop = up ? (Math.max(y1, up.y) + tall / 2) / 2 : (y1 + tall / 2) / 2, hit = touch(P0, [w / 2 + a / 2, ystop], [-0.02, 0], rs), stop = hit && { x: +(hit[0] + stopGap * step + (pilots.length ? 0.05 : 0)).toFixed(3), y: hit[1], r: rs }; need(stop, "Dayama pimi çentiğe sığmıyor");
+      const hd = Math.max(...wall.map((q) => q.t)), a1 = upTo(Math.max(2.2 * ds + 1, 18), [18, 22, 28, 38]), ps = Math.min(a1 - 4, Math.max(0, pad.len - 6)), Op = +(pad.len - ps).toFixed(2), l = a1 + Op + ts + S + 1, tb = Fcut > 250e3 ? 10 : 8, lift = 6;
+      const t1 = upTo(Math.max(28, 1.25 * h * 0.8, capH + 14), PLATES), t2 = upTo(Math.max(22, shank[5] - shank[3] + 1, capH + 9, lift + T + pad.screw[3] + 2), PLATES), shut = +(t1 + h + S + ts + Op + a1 + tb + t2).toFixed(2), post = POSTS.find(([k]) => 4 * pad.X * pad.Y <= k).slice(1), land = row(LAND, S)[1];
+      // the block behind each bending punch takes its side thrust
+      const heelH = h + S + rm + 5, thrust = (Pb / F.length) * (heelH - 5), heelL = Math.max(...wall.map((q) => q.x1 - q.x0), 2 * EDGE + 5 * ds), bendAt = (t) => thrust / ((heelL * t * t) / 6); let th = Math.max(25, 2 * ds + 10); while (bendAt(th) > 150) th += 5;
+      const lf = l - a1, buckle = H.map((q) => { const d = q.round ? q.round.d + v.es : null, I = d ? (PI * d ** 4) / 64 : q.I; return (2 * PI * PI * E * I) / (lf * lf) / q.F; }), worst = buckle.length ? Math.min(...buckle) : 0, area = inside(outer).A - H.reduce((s, q) => s + q.A, 0), use = area / (step * B), small = H.filter((q) => q.w < S).length;
+      if (r < 1.5 * least) warn.push(`Büküm çizgisi bandın hadde yönüne paralel; iç yarıçap ${f2(r)} mm çatlamaya yakın olabilir (hadde yönüne dik bükümde en az ${f2(least)}). Bandı enine hadde yönlü kestirin ya da yarıçapı büyütün`);
+      if (small) warn.push(`Sac kalınlığından küçük ${small} delik var; zımba kırılabilir`);
+      const near = H.filter((q) => { const b = boxOfPts(points(q.loop, 10)); return F.some((f) => f.y > b[1] - r - 2 * S && f.y < b[3] + r + 2 * S); }).length; if (near) warn.push(`${near} delik büküme çok yakın (${f2(r + 2 * S)} mm içinde); bükülünce şekli bozulur`);
+      const others = part.folds.length - way.on.length; if (others) warn.push(`Parçada başka ${others} büküm var; onlar bu kalıptan sonra ayrı kalıpta yapılmalı`);
+      if (Math.abs(cop[0] - mx) > pad.X / 3) warn.push("Basınç merkezi kalıp ortasından uzak; bağlama sapı basınç merkezine kondu"); if (island < 30) warn.push("Bükme adası dar olduğu için adada cıvataya yer kalmayabilir; dişi plaka geniş bölümünden bağlanır");
+      const work = ((Fcut * 0.5 * S + Pb * 0.63 * Db + ((pad.F + pad.F0) / 2) * T) / 1000);
+      const shown = (q) => points(q, 6), ghosts = [], now = [], first = xl0 - 6, stations = Array.from({ length: Nc + 1 }, (_, i) => i);
+      H.forEach((q) => stations.forEach((i) => { if (i === q.st) now.push([shown(at(q.loop, i)), "p"]); else if (i > q.st) ghosts.push([shown(at(q.loop, i)), "n"]); })); N2.forEach((q) => { now.push([shown(at(q.loop, gn)), "p"]); for (let g = gn + 1; g <= Nc; g++) ghosts.push([shown(at(q.loop, g)), "n"]); }); now.push([shown(at(last.loop, Nc)), "p"]);
+      const xe = (Nc + 0.5) * step + a / 2, blocks = wall.map((q) => { const f = legs.find((x) => x.s === q.s), y = [f.y, f.s > 0 ? edge[0] : -edge[1]]; return [[[q.x0, y[0]], [q.x1, y[0]], [q.x1, y[1]], [q.x0, y[1]]], "s"]; }), gone = legs.map((f) => { const y = [f.face + f.s * S, f.s > 0 ? edge[0] + OVER : -edge[1] - OVER], x = [(Nb + 0.5) * step - a / 2, xe]; return [[[x[0], y[0]], [x[1], y[0]], [x[1], y[1]], [x[0], y[1]]], "n"]; }), dots = [[stop.x, stop.y, stop.r, "w"], ...pilots.map((p) => [...p.c, p.d / 2, "e"])].map(([x, y, q, k]) => [points(circleLoop([x, y], 2 * q), 15), k]);
+      return {
+        warn, figure: { title: "Bant ve istasyonlar, üstten (besleme soldan sağa)", label: "Bükmeli adımlı kalıbın bant planı", polys: [[[[first, -edge[1]], [xe, -edge[1]], [xe, edge[0]], [first, edge[0]]], "a"], ...ghosts, ...gone, ...now, ...blocks, ...dots], key: [["p", "Bu vuruşta kesilen"], ["s", "Bu vuruşta aşağı bükülen kol"], ["w", "Dayama pimi"], ...(pilots.length ? [["e", "Arama pimi"]] : []), ["a", "Bant"]] },
+        out: { S, r, loops, F, legs, w, tall, step, a, edge, mid, B, y0, y1, notch: N2.map((q) => q.loop), last: last.loop, punches: H.map((q) => { const d = q.round ? q.round.d + v.es : null; return { loop: q.loop, st: q.st, c: q.round ? [q.round.c[0] + q.st * step, q.round.c[1]] : [q.c[0] + q.st * step, q.c[1]], d, sh: d ? (d >= 6 ? d : upTo(d + 2, [5, 6, 8, 10])) : null }; }), pilots, gn, Nb, Nc, inner, wall, gapW, rm, Db, da, T, ds, CAP: CAPS[ds], h, ts, a1, ps, Op, l, tb, lift, t1, t2, xn: xn0, mx, pad, stop, heelH, heelL, th, cop, shank, post, land, Sp, es: v.es, tool: TOOLS[v.tool], shut, press, F0: total, use, name: part.name, LAP, hd },
+        rows: [
+          ["Kalıp", way.on.length > 1 ? "U parça" : "L parça", way.l.split(": ")[1]], ["Bant genişliği", B, probe.every((c) => c?.flat) ? "mm (kolların ucu bandın kenarıdır)" : `mm (kenar payı ${f2(side)})`], ["Adım", step, "mm"], ["Malzemeden yararlanma", use * 100, "%"], ["İstasyon sayısı", Nc + 1, `çentik ${gn + 1}., bükme ${Nb + 1}., ayırma ${Nc + 1}. istasyonda`], ["Köprü genişliği", y1 - y0, `mm (en az ${f2(Math.max(6, 3 * S))})`, pass(y1 - y0 >= Math.max(6, 3 * S))],
+          ["Kesme kuvveti", Fcut / 1000, "kN"], ["Bükme kuvveti", Pb / 1000, "kN"], ["Sıyırıcı yayları", `${pad.n} × Ø${pad.D}/${f2(pad.rod)}×${pad.L0}`, `poliüretan, 90 Shore A; sonda ${say(pad.F / 1000)} kN (en az ${say(need2 / 1000)})`, pass(pad.F >= need2 - 1e-6)], ["Seçilen pres", press, `kN (gereken ${say(need1 / 1000)} kN)`], ["Bir vuruşun işi", work, "J"], ["Volan gücü", (work * v.rate) / 60000 / 0.7, "kW"],
+          ["Kesme boşluğu, bir yan", Sp, "mm"], ["Bükmede sac boşluğu", gapW, `mm (sac ${f2(S)})`], ["Bükme adasının yan açısı", deg(da), "° (içeri, geri yaylanma için)"], ["Parçadaki iç yarıçap", r, `mm (en az ${f2(least)})`, pass(r >= least - 1e-6)], ["En kısa kol, dıştan", shortest, `mm (en az ${f2(r + 2 * S)})`, pass(shortest >= r + 2 * S - 1e-6)], ...(H.length ? [["Burkulma emniyeti (en ince zımba)", worst, "en az 1,78", pass(worst >= 1.78)]] : []), ["Arka dayamada eğilme", bendAt(th), "MPa (en çok 150)", pass(bendAt(th) <= 150)],
+          ["Kalıp plakaları", `${f2(2 * pad.X)}×${f2(2 * pad.Y)}`, "mm"], ["Kapalı kalıp yüksekliği", shut, "mm (sap hariç)"], ["Pres stroku", T + S + 15, "mm (en az)"], ["1 m banttan", Math.floor(1000 / step), "parça"],
+        ],
+        steps: [
+          ["Kesme dayanımı", "τ = 0,8·Rm", `${say(tau)} MPa`], ["Kesme kuvveti", "ΣU·S·τ: delikler, iki çentik, köprü", `${say(H.reduce((s, q) => s + q.F, 0) / 1000)} + ${say((Fn[0] + Fn[1]) / 1000)} + ${say(Fc / 1000)} kN`], ["Kesme boşluğu", "Sp = c·S·√τ, c = 0,005", `${f2(Sp)} mm`], ["Bükme kuvveti", "Pb = 0,22·S·L·σb", `L = ${say(sumL)} mm ; ${say(Pb / 1000)} kN`], ["Baskı", "Sıyırma ile 0,3·Pb değerinin büyüğü", `${say(Fs / 1000)} ; ${say(hold / 1000)} kN`],
+          ["Sıyırıcı yolu", "S + bükme zımbasının dalması + 1", `${f2(T)} mm`], ["Bükme zımbasının dalması", "rm + r + 2·S + 2", `${f2(Db)} mm`], ["Geri yaylanma", "tan Δα = 0,75·l·σb/((1 − k)·S·E)", `${f2(deg(da))}°`], ["Pres", `${f2(v.eks)}·(kesme + bükme + yaylar)`, `${say(need1 / 1000)} kN`], ["Basınç merkezi", "Kuvvetlerin ağırlık merkezi, kalıp ortasından", `${f2(cop[0] - mx)} ; ${f2(cop[1] - mid)} mm`],
+        ],
+      };
+    },
+  },
+};

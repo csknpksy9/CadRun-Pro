@@ -1,6 +1,6 @@
 // "Kalıp Araçları > Sac Metal": reads the sheet part of the open model, or closed lines picked in the 2D drawing, and opens the
 // calculation of its cutting, compound, bending, hemming, curling or drawing die with it. The die itself is made like the projects (commandsProj.js) from
-// diemodel.js, diecompmodel.js, diebendmodel.js, diehemmodel.js, diecurlmodel.js and diedrawmodel.js.
+// diemodel.js, diecompmodel.js, diebendmodel.js, diehemmodel.js, diecurlmodel.js, diedrawmodel.js and dieprogmodel.js.
 import axios from "axios";
 import { register } from "./engine";
 import { getState, log } from "./store";
@@ -13,15 +13,17 @@ import { madeOf } from "./machproj";
 import { material } from "./materials";
 import { payload, sketchData } from "./solid";
 import { pack } from "./spaces";
+import { waysHere } from "./dieprog";
 
-const doc = () => getState().doc, CUT = "diecut", BEND = "diebend", COMP = "diecomp", HEM = "diehem", CURL = "diecurl", DRAW = "diedraw", BENT = [BEND, HEM, CURL, DRAW]; // BENT: dies whose part only a solid can tell
+const doc = () => getState().doc, CUT = "diecut", BEND = "diebend", COMP = "diecomp", HEM = "diehem", CURL = "diecurl", DRAW = "diedraw", PROG = "dieprog", BENT = [BEND, HEM, CURL, DRAW, PROG]; // BENT: dies whose part only a solid can tell
 const opened = (kind, id, v, extra) => {
   if (kind === DRAW) { openCalc(kind, id, { v: { ...v, stage: "1" } }); return log(`${v.part.name}: iç çap ${v.d}, iç derinlik ${v.h}, sac ${v.S} mm${v.dfl ? `, flanş çapı ${v.dfl}` : ""} okundu`.replace(/(\d)\.(\d)/g, "$1,$2"), "result"); }
   if (kind === BEND && !v.part.folds?.length) return log(`${v.part.name}: parçada büküm yok, bükme kalıbı yapılamaz. Düz parça için KESMEKALIBI komutunu kullanın`, "err");
   if (kind === COMP && v.part.loops.length < 2) return log(`${v.part.name}: parçada delik yok, kombine kalıp gerekmez. KESMEKALIBI komutunu kullanın`, "err");
   if (kind === HEM && !v.part.folds?.some(isHem)) return log(`${v.part.name}: parçada üst üste katlanan (180°) kenar yok. Kenar, Sac Levha sekmesindeki Kıvırma ile katlanır`, "err");
   if (kind === CURL && !v.part.folds?.some((f, i) => isCurl(v.part, i, v.S))) return log(`${v.part.name}: parçada yuvarlatılmış kenar yok. Kenar, Sac Levha sekmesindeki Kıvırma ile, türü Yuvarlak seçilerek yapılır`, "err");
-  openCalc(kind, id, { v: kind === HEM || kind === CURL ? { ...v, way: "auto" } : kind === BEND ? { ...v, way: (extra?.one && waysOf(v.part, v.S).find((w) => w.kind === "L")?.id) || "auto" } : { ...v, ...extra } }); log(`${v.part.name}: ${v.part.loops.length - 1} delik${v.part.bends ? `, ${v.part.bends} büküm (açınımı alındı)` : ""} okundu`, "result");
+  if (kind === PROG && !waysHere(v.part, v.S).length) return log(`${v.part.name}: tek 90° büküm ya da karşılıklı iki 90° büküm bulunamadı. ${v.part.folds?.length ? "BUKMEKALIBI" : "KESMEKALIBI"} komutunu kullanın`, "err");
+  openCalc(kind, id, { v: [HEM, CURL, PROG].includes(kind) ? { ...v, way: "auto" } : kind === BEND ? { ...v, way: (extra?.one && waysOf(v.part, v.S).find((w) => w.kind === "L")?.id) || "auto" } : { ...v, ...extra } }); log(`${v.part.name}: ${v.part.loops.length - 1} delik${v.part.bends ? `, ${v.part.bends} büküm (açınımı alındı)` : ""} okundu`, "result");
   return undefined;
 };
 // What the body is called and made of
@@ -67,6 +69,7 @@ register("DIEBENDL", start(BEND, { one: true }), { alias: ["LBUKMEKALIBI"] });
 register("DIEHEM", start(HEM), { alias: ["KIVIRMAKALIBI"] });
 register("DIECURL", start(CURL), { alias: ["YUVARLAMAKALIBI"] });
 register("DIEDRAW", start(DRAW), { alias: ["CEKMEKALIBI"] });
+register("DIEPROG", start(PROG), { alias: ["BUKMELIADIMLIKALIP"] });
 let into = null;
 export const readInto = (kind, id) => { into = [kind, id || null]; };
 register("DIEREAD", function* () { const [kind, id] = into || [CUT, null]; into = null; yield* read(kind, id); }, { alias: ["KALIPPARCASI"] });
@@ -76,4 +79,5 @@ register("DIECOMPOPEN", values(COMP), { alias: ["KOMBINEKALIPHESABI"] });
 register("DIEHEMOPEN", values(HEM), { alias: ["KIVIRMAKALIBIHESABI"] });
 register("DIECURLOPEN", values(CURL), { alias: ["YUVARLAMAKALIBIHESABI"] });
 register("DIEDRAWOPEN", values(DRAW), { alias: ["CEKMEKALIBIHESABI"] });
+register("DIEPROGOPEN", values(PROG), { alias: ["BUKMELIADIMLIKALIPHESABI"] });
 register("DIEBENDOPEN", values(BEND), { alias: ["BUKMEKALIBIHESABI"] });

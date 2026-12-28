@@ -9,16 +9,16 @@ import { roundUp, upTo } from "./machfields";
 import { boxOfPts, entities, moved, points } from "./dieshape";
 
 const XY = (d) => ({ std: "XY", d }), YZ = { std: "YZ", d: 0 }, row = (c, v, ...d) => ({ c, v, d }), f3 = (v) => String(+v.toFixed(3)).replace(".", ","), STEEL = "Çelik", HEAD = 5, LIFT = 1.5; // LIFT: how far a strip pin stands above the strip
-const PITCH = { 6: 11, 8: 13, 10: 16, 12: 18, 16: 22 }; // thread length of a shoulder screw
+export const PITCH = { 6: 11, 8: 13, 10: 16, 12: 18, 16: 22 }; // thread length of a shoulder screw
 const fitting = (from, most) => BOLTS.filter((x) => x <= from + most).at(-1), pins = (room) => PINS.filter((x) => x <= room).at(-1), xy = (L) => L.map((p) => [p.x, p.y]);
 const byKey = (L, key) => { const M = new Map(); L.forEach((p) => M.set(key(p), [...(M.get(key(p)) || []), p])); return [...M.values()]; };
 // Round holes of a block: every place once, measured from a corner, and each size once
-function located(L, [x, y], d, tol, more = {}) {
+export function located(L, [x, y], d, tol, more = {}) {
   const once = (i) => [...new Map(L.map((p) => [p.c[i].toFixed(3), p])).values()];
   return [...once(0).map((p) => ({ v: "front", k: "h", a: [x, y], b: p.c, side: -1, tol: "±0,01" })), ...once(1).map((p) => ({ v: "front", k: "v", a: [x, y], b: p.c, side: -1, tol: "±0,01" })), ...byKey(L, (p) => d(p).toFixed(3)).map((g, i) => ({ v: "front", k: "dia", c: g[0].c, r: d(g[0]) / 2, ang: [130, 50, 230, 310][i % 4], pre: g.length > 1 ? `${g.length}×` : "", text: `Ø${f3(d(g[0]))}`, tol, ...more }))];
 }
 // A block with the outline of the part, lying in XY and T high
-const block = ({ key, name, text, T, P, dims, notes, build, face = 0, cut = 0 }) => { const b = boxOfPts(P); return { key, name, mat: STEEL, text, build,
+export const block = ({ key, name, text, T, P, dims, notes, build, face = 0, cut = 0 }) => { const b = boxOfPts(P); return { key, name, mat: STEEL, text, build,
   spec: { views: [{ ...TOP, id: "front", at: undefined, hidden: false }, { id: "side", n: [-1, 0, 0], x: [0, 0, 1], at: "right", cut: [cut, 0, 0], hidden: false }], dims: [...dims, { v: "side", k: "h", a: [0, b[1]], b: [T, b[1]], side: -1, tol: "+0,05/0" }], datums: [{ v: "side", p: [T - face, b[1] + (b[3] - b[1]) * 0.3], dir: [face ? -1 : 1, 0], letter: "A" }], tols: [{ v: "side", p: [T * 0.45, b[3]], dir: [0, 1], rows: [row("⊥", "0,01", "A")] }], rough: [{ v: "side", p: [face, b[1] + (b[3] - b[1]) * 0.6], dir: [face ? 1 : -1, 0], a: "Ra 0,4" }], cuts: [], thin: [], notes: [...GENERAL.slice(0, 2), ...notes] } }; };
 
 export function dieComp(o) {

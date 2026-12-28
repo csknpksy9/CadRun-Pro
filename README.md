@@ -130,7 +130,14 @@ Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir;
 - Çekme boşluğu, halka ve zımba yarıçapları, pot basıncı, çekme işi, pres kuvveti ve stroku
 - Flanşlı kap yalnızca tek çekmede; kare, konik ve kademeli kaplar için değildir
 
-Sınırlar: kesme ve bükme ayrı kalıplardır; kesme ile bükmeyi birleştiren adımlı kalıplar henüz yoktur. Bağıntılar yayımlanmış kalıpçılık kaynaklarındandır, sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+**Bükmeli Adımlı Kalıp** (`BUKMELIADIMLIKALIP`) L ve U biçimli parçayı banttan tek kalıpta bitirir:
+
+- İstasyonlar sırayla delikleri deler, parçaların arasını çentikle açar, bandı dayar, kolları aşağı büker ve köprüyü keserek parçayı ayırır
+- Adım, bant genişliği, köprü ve malzeme verimi; kesme, bükme ve sıyırma kuvveti, basınç merkezi, pres seçimi
+- Bükme adası, bükme zımbaları ve arkalarındaki karşı dayamalar, bandı da tutan yaylı sıyırıcı, arama pimleri; bandın istasyonlardaki hali 3B montajda görünür
+- 0,3 ile 3 mm arası sac, tek 90° büküm ya da karşılıklı iki 90° büküm, en çok 70 mm kol
+
+Sınırlar: adımlı kalıp bir büküm ya da bir büküm çifti yapar, bir vuruşta bir parça verir. Bağıntılar yayımlanmış kalıpçılık kaynaklarındandır, sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ## İsteğe bağlı bulut kaydı
 
