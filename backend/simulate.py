@@ -11,6 +11,7 @@ import scipy.sparse as sp
 from OCP.TopoDS import TopoDS
 from scipy.sparse.csgraph import connected_components
 
+import bolts
 import fem
 import meshing
 import nonlinear
@@ -41,6 +42,53 @@ def unit(v, what="Yön"):
     return v / n
 
 
+def pulled(c, x):
+    """Force on the first area of a strip pulled to x times its length. c: c10, c01, c20, c30"""
+    q = x * x + 2 / x - 3
+    return 2 * (x - x ** -2) * (c[0] + 2 * c[2] * q + 3 * c[3] * q * q + c[1] / x)
+
+
+def fit_rubber(points):
+    """The energy constants that follow a pull test best: [(strain, force / first area)] → c10, c01, c20, c30.
+    Only laws that get stiffer or stay even over the measured range and in compression are taken."""
+    P = np.array(sorted((float(a), float(b)) for a, b in points if float(a) > 0), float)
+    if len(P) < 2 or not (P[:, 1] > 0).all():
+        raise ValueError("Çekme eğrisi için sıfırdan büyük en az iki nokta verin")
+    x, best = 1 + P[:, 0], None
+    test = np.concatenate([np.linspace(0.4, 1, 30), np.linspace(1, x.max() * 1.05, 60)[1:]])
+    for use in ((0,), (0, 1), (0, 2), (0, 2, 3)):
+        A = np.stack([pulled(np.eye(4)[k], x) for k in use], 1)
+        got = np.zeros(4)
+        got[list(use)] = np.linalg.lstsq(A / P[:, 1:], np.ones(len(P)), rcond=None)[0]
+        if got[0] + got[1] <= 0 or got[1] < 0 or (np.diff(pulled(got, test)) <= 0).any():
+            continue
+        far = float(np.sqrt((((pulled(got, x) - P[:, 1]) / P[:, 1]) ** 2).mean()))
+        if best is None or far < 0.8 * best[0]:
+            best = far, got
+    if best is None:
+        raise ValueError("Bu çekme eğrisine uyan kararlı bir kauçuk modeli bulunamadı; noktaları denetleyin")
+    return best[1], best[0]
+
+
+def rubber(m):
+    """→ (c10, c01, c20, c30, bulk modulus) of a rubber-like material, or None. From its constants, a pull test or its hardness."""
+    if not m.get("rubber"):
+        return None
+    c = np.array([num(m, k) for k in ("c10", "c01", "c20", "c30")])
+    if len(m.get("pull") or []) > 1:
+        c = fit_rubber(m["pull"])[0]
+    elif not c.any() and num(m, "shore") > 0:
+        s = num(m, "shore")
+        if not 10 <= s <= 90:
+            raise ValueError("Shore A sertliği 10 ile 90 arasında olmalı")
+        c[0] = 0.0981 * (56 + 7.62336 * s) / (0.137505 * (254 - 2.54 * s)) / 6  # Gent 1958: E from the hardness
+    if not c[0] + c[1] > 0:
+        raise ValueError("Kauçuk malzemenin sertliği, çekme eğrisi veya sabitleri eksik")
+    nu = num(m, "nu")
+    nu = min(nu, 0.49999) if nu > 0.45 else 0.4995
+    return (*c, 4 * (c[0] + c[1]) * (1 + nu) / (3 * (1 - 2 * nu)))
+
+
 class Case:
     """One study on one model: the mesh, and everything that is worked out on it."""
 
@@ -54,7 +102,14 @@ class Case:
         self.model = self._model(chosen)
         for a, b in self.model.clash:
             self.notes.append(f"{self.name(a)} ile {self.name(b)} iç içe geçiyor; ortak hacim ilk gövdeye sayıldı")
-        self.mats = [want[b] for b in self.model.ids]
+        self.mats = [dict(want[b]) for b in self.model.ids]
+        self.rubber = [rubber(m) for m in self.mats]
+        for m, r in zip(self.mats, self.rubber):
+            if r:  # small movements: what the analyses with straight lines use
+                m.update(E=6 * (r[0] + r[1]), nu=0.49, sy=0, su=0)
+        self.stretchy = self.type == "static" and any(self.rubber)
+        if any(self.rubber) and self.type != "static":
+            self.notes.append("Bu analiz türünde kauçuk, küçük uzamadaki sertliğiyle hesaba katıldı")
         self.mesh = None
 
     def _model(self, bodies):
@@ -66,7 +121,16 @@ class Case:
     # ---------- mesh and materials ----------
 
     def make_mesh(self, sizes=None):
-        self.mesh = m = meshing.build(self.model, self.study.get("mesh") or {}, lambda t: self.tell(0.05, t), sizes)
+        want = dict(self.study.get("mesh") or {})
+        self.bolts, self.joint, self.spare = [], None, 0
+        if self.type == "static":
+            self.bolts = bolts.find(self)
+            h = meshing.pick_size(self.model, want)
+            finer = [{"size": max(b.d / 5, min(b.d / 3, (b.wide - b.wall) / 2)), "faces": b.faces} for b in self.bolts]
+            want["refine"] = [*(want.get("refine") or []), *[q for q in finer if q["size"] < h]]
+        elif self.study.get("bolts"):
+            self.notes.append("Cıvatalar bu analiz türünde hesaba katılmaz")
+        self.mesh = m = meshing.build(self.model, want, lambda t: self.tell(0.05, t), sizes)
         self.vol = fem.volumes(m.X, m.T)
         self.copies = np.zeros(0, int)
         self.temp = None
@@ -182,7 +246,7 @@ class Case:
 
     def everywhere(self, nodes):
         """The nodes with those made on top of them."""
-        n0 = len(self.mesh.X) - len(self.copies)
+        n0 = len(self.mesh.X) - len(self.copies) - self.spare
         return np.concatenate([nodes, n0 + np.flatnonzero(np.isin(self.copies, nodes))]) if len(self.copies) else nodes
 
     def normals(self, faces):
@@ -341,8 +405,11 @@ class Case:
     def islands(self):
         """The number of the connected piece that each node belongs to."""
         T, n = self.mesh.T, len(self.mesh.X)
-        r = np.repeat(T[:, 0], 9)
-        return connected_components(sp.csr_matrix((np.ones(len(r), np.int8), (r, T[:, 1:].ravel())), shape=(n, n)), directed=False)
+        r, c = np.repeat(T[:, 0], 9), T[:, 1:].ravel()
+        if self.joint:
+            e = self.joint.edges()
+            r, c = np.concatenate([r, e[:, 0]]), np.concatenate([c, e[:, 1]])
+        return connected_components(sp.csr_matrix((np.ones(len(r), np.int8), (r, c)), shape=(n, n)), directed=False)
 
     def loose(self, Q, held, springs):
         """Pieces that can still move as a whole: [(piece, how)]"""
@@ -376,12 +443,17 @@ class Case:
     def static(self, linear=False, keep=False):
         m = self.mesh
         pairs = self.contacts(linear)
+        if self.bolts and not linear:
+            self.joint = J = bolts.Bolts(self, self.bolts)
+            m.X, self.spare = np.concatenate([m.X, J.own]), len(J.own)
+            if not len(pairs):
+                self.notes.append("Cıvatayla bağlanan parçalar yapışık sayıldı. Açılmayı ve kaymayı görmek için değen yüzleri Temas yapın")
         X, T, n = m.X, m.T, len(m.X)
         lam, mu = self.elastic()
         holds, where, springs = self.supports()
         Q, held, val = holds.close()
         f, heat = self.loads(lam, mu)
-        if not np.any(f) and not np.any(val):
+        if not np.any(f) and not np.any(val) and not self.joint:
             raise ValueError("Yük yok: kuvvet, basınç, ağırlık, sıcaklık veya verilen yer değiştirme ekleyin")
         loose = self.loose(Q, held, springs)
         soft = np.zeros(n)
@@ -396,12 +468,14 @@ class Case:
             if self.opts.get("soft"):
                 self.notes.append("Serbest kalan yönlerde çok yumuşak yaylar kullanıldı; yükler dengede değilse yer değiştirmeler gerçekçi olmaz")
         self.tell(0.2, "Denklemler kuruluyor")
-        pat = Pattern(T, n, [t for t, _ in springs] + ([pairs] if len(pairs) else []))
+        pat = Pattern(T, n, [t for t, _ in springs] + ([pairs] if len(pairs) else []) + (self.joint.sets if self.joint else []))
+        if self.joint:
+            self.joint.first = 1 + len(springs) + (len(pairs) > 0)
         data = fem.stiffness(X, T, lam, mu, pat, lambda q: self.tell(0.2 + 0.15 * q, "Denklemler kuruluyor"))
         for i, (tri, k) in enumerate(springs):
             pat.add(data, 1 + i, fem.face_blocks(X, tri, k))
         data[pat.diag] += soft[:, None, None] * np.eye(3)
-        if not (keep or linear) and (self.opts.get("plastic") or self.opts.get("large") or (len(pairs) and self.rub.any())):
+        if not (keep or linear) and (self.joint or self.stretchy or self.opts.get("plastic") or self.opts.get("large") or (len(pairs) and self.rub.any())):
             return self.bent(pat, data, pairs, len(springs) + 1, f, heat, Q, held, val, lam, mu, soft, springs, holds, where)
         u, press = None, None
         if len(pairs):
@@ -441,6 +515,8 @@ class Case:
             sy, own = num(m, "sy"), m.get("curve") or []
             if len(own) > 1:
                 out.append(own)
+            elif m.get("rubber"):
+                out.append(None)
             elif m.get("brittle") or not sy > 0:
                 self.notes.append(f"{self.name(bid)}: malzemesinin akma dayanımı yok; kalıcı şekil değiştirmesi hesaba katılmadı")
                 out.append(None)
@@ -467,28 +543,36 @@ class Case:
         """Strength where the answer does not grow in a straight line with the load: yielding, large movements, friction."""
         m, o = self.mesh, self.opts
         X, T, n = m.X, m.T, len(m.X)
-        plastic, large = bool(o.get("plastic")), bool(o.get("large"))
+        plastic, large = bool(o.get("plastic")), bool(o.get("large")) or self.stretchy
         f0 = f - fem.heat_force(X, T, heat, lam, mu, n) if heat is not None else f  # the steps work out themselves what heat does
         base = data - fem.stiffness(X, T, lam, mu, pat)
         metal = nonlinear.Yielding(lam, mu, m.body, self.curves() if plastic else [None] * len(self.mats))
-        solid = nonlinear.Solid(X, T, metal, pat, large, heat)
+        solid = nonlinear.Solid(X, T, metal, pat, large, heat, nonlinear.Rubber(m.body, self.rubber) if self.stretchy else None)
         touch = nonlinear.Touch(X, pairs, which, 40 * self.softer(pairs) / m.info["size"], self.rub) if len(pairs) else None
         steps = int(max(1, min(50, num(o, "steps") or (5 if plastic or large else 2))))
         shares = list(np.arange(1, steps + 1) / steps)
         if o.get("unload") and plastic:
             shares.append(0.0)
         said = lambda i, count, k: self.tell(0.35 + 0.5 * (i + k / (k + 4)) / count, f"Yük adımı {i + 1}/{count} (deneme {k + 1})")
-        R, stop = nonlinear.follow(solid, touch, base, f0, Q, held, val, shares, said)
+        R, stop = nonlinear.follow(solid, touch, base, f0, Q, held, val, shares, said, bolts=self.joint)
         top = max(range(len(R)), key=lambda i: R[i]["share"])
         if stop is not None and R[top]["share"] < 1 - 1e-9:
             why = "taşıma gücü bitiyor" if plastic else "parça kayıyor veya aniden biçim değiştiriyor"
             self.notes.append(f"Yükün %{R[top]['share'] * 100:.0f} kadarından sonra denge bulunamadı: orada {why}. Sonuçlar o yüke aittir")
-        frames, kept = [], []
+        frames, kept, soften = [], [], np.array([bool(q) for q in self.rubber])[m.body]
+        extra_nodes = self.joint.turns[0] if self.joint else []
+        for r in R:
+            if self.joint:
+                r["bolts"] = self.joint.results(r["u"])
+            r["u"] = r["u"].copy()
+            r["u"][extra_nodes] = 0  # angles, not movements
         for i, r in enumerate([*[q for j, q in enumerate(R) if j != top], R[top]]):  # the full load last: it is what is shown first
             press = touch.nodal(r["touch"][0], n) if touch else None
             extra = {}
             if plastic:
                 extra["peeq"] = (np.repeat(r["p"][..., None], 1, 2), "p")
+            if self.stretchy:
+                extra["stretch"] = (np.where(soften[:, None], nonlinear.longest(X, T, r["u"]) * 100 - 100, 0)[..., None], "p")
             if touch and self.rub.any():
                 extra["rub"] = (touch.nodal(np.linalg.norm(r["touch"][1], axis=2), n), "n")
             reactions = self.reactions(r["pull"], r["u"], springs, holds, where)
@@ -506,6 +590,19 @@ class Case:
             s["yielded"] = float((self.vol * (R[top]["p"] > 1e-6).mean(1)).sum() / self.vol.sum())
             if R[-1]["share"] == 0:
                 s["left"] = float(np.linalg.norm(R[-1]["u"], axis=1).max())
+        if self.stretchy:
+            s["stretch"] = float(out["raw"]["stretch"].max())
+            self.notes.append("Kauçuk, büyük uzamada hacmini neredeyse koruyan (hiperelastik) malzeme olarak hesaplandı. Emniyeti, kopma uzamasına göre verilir")
+        if self.joint:
+            s["bolts"] = R[top]["bolts"]
+            most = {q["name"]: q for q in s["bolts"]}
+            for r in R:
+                for q in r["bolts"]:
+                    if q["vm"] > most[q["name"]]["vm"]:
+                        most[q["name"]].update(vm=q["vm"], fos=q["fos"])
+            if min(q["fos"] for q in s["bolts"]) < 1:
+                self.notes.append("En az bir cıvatada gerilme akma sınırını aşıyor")
+            self.notes.append("Cıvata gövdesi deliğin duvarına dayanmaz sayıldı: yanal yük sürtünme ve cıvatanın eğilmesiyle taşınır")
         if touch:
             p, t, slip = R[top]["touch"]
             a = touch.area
@@ -622,6 +719,11 @@ class Case:
             fields["press"] = press[node]
         for k, (v, how) in (extra or {}).items():
             fields[k] = v[node] if how == "n" else np.maximum(fem.smooth(T, v, self.vol, m.body, n)[2][:, 0], 0)
+            if k == "stretch":  # rubber tears at a certain length, not at a stress
+                own = np.array([bool(q) for q in self.rubber])[body]
+                tears = np.array([num(q, "el") for q in self.mats])[body]
+                fields["strain"] = np.where(own, fields[k] / 100, fields["strain"])
+                fos = fields["fos"] = np.where(own, np.where(tears > 0, np.minimum(tears / np.maximum(fields[k], 1e-6), 1e6), np.nan), fos)
             if k == "peeq":
                 fields["strain"] = fields["strain"] + fields[k]
         most = vm
@@ -1048,7 +1150,9 @@ def cut(keep, o, n, field=None, frame=None):
 
 def solve(st, study, names=None, tell=lambda f, t: None):
     """→ (what the screen gets, what a cut needs)"""
-    if study.get("shell"):
+    if study.get("beam"):
+        from beams import Frame as kind
+    elif study.get("shell"):
         from thin import Thin as kind
     else:
         kind = Case

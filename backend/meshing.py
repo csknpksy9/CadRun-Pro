@@ -260,7 +260,7 @@ def build(model, mesh, tell=lambda m: None, sizes=None):
             opt("Mesh.HighOrderOptimize", 0)
             fields = []
             for r in mesh.get("refine") or []:
-                size, faces = float(r.get("size") or 0), sorted({q for ref in r.get("refs") or [] for q in model.faces_for(ref)})
+                size, faces = float(r.get("size") or 0), r.get("faces") or sorted({q for ref in r.get("refs") or [] for q in model.faces_for(ref)})
                 if not (size > 0 and faces):
                     continue
                 a, b = gmsh.model.mesh.field.add("Distance"), gmsh.model.mesh.field.add("Threshold")

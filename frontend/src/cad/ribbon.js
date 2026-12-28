@@ -238,10 +238,10 @@ export const RIBBON = {
   sim: { label: "Simülasyon", d3: 1, panels: [
     { title: "Analiz", tools: [["SIMNEW", "Yeni Analiz", "FlaskConical", 1, [["SIMNEW", "Yeni Analiz", "FlaskConical"], ["SIMCOPY", "Kopyala", "Copy"]]], ["SIMMATERIAL", "Malzeme", "Layers", 1]] },
     { title: "Koşullar", tools: [
-      ["SIMFIXED", "Mesnetler", "Anchor", 1, [["SIMFIXED", "Ankastre", "Anchor"], ["SIMSLIDER", "Kızak / Simetri", "MoveHorizontal"], ["SIMHINGE", "Menteşe", "CircleDot"], ["SIMDISP", "Yer Değiştirme", "MoveDiagonal"], ["SIMSPRING", "Yaylı", "Tally4"]]],
+      ["SIMFIXED", "Mesnetler", "Anchor", 1, [["SIMFIXED", "Ankastre", "Anchor"], ["SIMSLIDER", "Kızak / Simetri", "MoveHorizontal"], ["SIMHINGE", "Menteşe", "CircleDot"], ["SIMDISP", "Yer Değiştirme", "MoveDiagonal"], ["SIMSPRING", "Yaylı", "Tally4"], ["SIMPIN", "Dönebilen Uç (kiriş)", "Triangle"]]],
       ["SIMFORCE", "Yükler", "ArrowDown", 1, [["SIMFORCE", "Kuvvet", "ArrowDown"], ["SIMPRESSURE", "Basınç", "ArrowDownToLine"], ["SIMTORQUE", "Tork", "RotateCw"], ["SIMREMOTE", "Uzak Yük", "Crosshair"], ["SIMBEARING", "Yatak Yükü", "CircleArrowDown"], "-", ["SIMGRAVITY", "Yer Çekimi", "ArrowBigDownDash"], ["SIMSPIN", "Merkezkaç", "Fan"], ["SIMTEMP", "Sıcaklık", "ThermometerSun"], ["SIMMASS", "Kütle", "Weight"]]],
       ["SIMTFIX", "Isı", "Thermometer", 1, [["SIMTFIX", "Sabit Sıcaklık", "Thermometer"], ["SIMCONV", "Taşınım", "Wind"], ["SIMGLOW", "Işınım", "Sun"], ["SIMFLUX", "Isı Akısı", "Flame"], ["SIMPOWER", "Isı Gücü", "Zap"]]]] },
-    { title: "Bağlantı ve Ağ", tools: [["SIMCONTACT", "Temas", "Link2", 1], ["SIMMESH", "Ağ", "Grid3x3", 1, [["SIMMESH", "Ağı Gör", "Grid3x3"], ["SIMREFINE", "Yerel Ağ", "Grip"]]]] },
+    { title: "Bağlantı ve Ağ", tools: [["SIMCONTACT", "Temas", "Link2", 1], ["SIMBOLT", "Cıvata", "Bolt", 1], ["SIMBEAM", "Kiriş", "Frame", 1], ["SIMMESH", "Ağ", "Grid3x3", 1, [["SIMMESH", "Ağı Gör", "Grid3x3"], ["SIMREFINE", "Yerel Ağ", "Grip"]]]] },
     { title: "Hesap", tools: [["SIMRUN", "Çöz", "Play", 1], ["SIMSTOP", "Durdur", "CircleStop", 1]] },
     { title: "Sonuç", tools: [["SIMSHOW", "Sonuçlar", "ChartColumnBig", 1, [["SIMSHOW", "Göster / Kapat", "ChartColumnBig"], ["SIMANIM", "Canlandır", "Film"], ["SIMPROBE", "Değer Oku", "Pipette"], ["SECTION3D", "Kesit", "SquareSplitHorizontal"]]], ["SIMREPORT", "Rapor", "FileText", 1]] },
   ] },

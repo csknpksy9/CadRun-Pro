@@ -6,7 +6,7 @@ export const u32 = (s) => new Uint32Array(bytes(s));
 export const FIELDS = {
   vm: ["Gerilme (von Mises)", "MPa"], fos: ["Emniyet katsayısı", ""], disp: ["Yer değiştirme", "mm"], ux: ["Yer değiştirme X", "mm"], uy: ["Yer değiştirme Y", "mm"], uz: ["Yer değiştirme Z", "mm"],
   s1: ["1. asal gerilme", "MPa"], s2: ["2. asal gerilme", "MPa"], s3: ["3. asal gerilme", "MPa"], sx: ["Normal gerilme X", "MPa"], sy: ["Normal gerilme Y", "MPa"], sz: ["Normal gerilme Z", "MPa"], sxy: ["Kayma gerilmesi XY", "MPa"], syz: ["Kayma gerilmesi YZ", "MPa"], sxz: ["Kayma gerilmesi XZ", "MPa"],
-  strain: ["Eşdeğer uzama", ""], peeq: ["Kalıcı uzama", "mm/mm"], vmax: ["Süre boyunca en yüksek gerilme", "MPa"], press: ["Temas basıncı", "MPa"], rub: ["Sürtünme gerilmesi", "MPa"], temp: ["Sıcaklık", "°C"], flux: ["Isı akısı", "W/m²"], life: ["Ömür", "çevrim"], damage: ["Hasar oranı", ""], fsafe: ["Yorulma emniyeti", ""],
+  strain: ["Eşdeğer uzama", ""], peeq: ["Kalıcı uzama", "mm/mm"], stretch: ["Kauçuğun uzaması", "%"], bn: ["Eksenel kuvvet", "N"], bv: ["Kesme kuvveti", "N"], bm: ["Eğilme momenti", "N·m"], bt: ["Burulma momenti", "N·m"], vmax: ["Süre boyunca en yüksek gerilme", "MPa"], press: ["Temas basıncı", "MPa"], rub: ["Sürtünme gerilmesi", "MPa"], temp: ["Sıcaklık", "°C"], flux: ["Isı akısı", "W/m²"], life: ["Ömür", "çevrim"], damage: ["Hasar oranı", ""], fsafe: ["Yorulma emniyeti", ""],
 };
 export const LOW_IS_BAD = new Set(["fos", "fsafe", "life"]);
 const ORDER = Object.keys(FIELDS);
@@ -95,6 +95,6 @@ export function autoScale(r, frame) {
 export function frameName(type, f, i) {
   if (type === "modal") return `${i + 1}. biçim: ${show(f.value)} Hz`;
   if (type === "buckling") return `${i + 1}. biçim: katsayı ${show(f.value)}`;
-  if (type === "static") return f.value > 0 ? `yük: %${show(f.value * 100, 3)}` : "yük kaldırıldı";
+  if (type === "static") return f.value > 0 ? `yük: %${show(f.value * 100, 3)}` : i ? "yük kaldırıldı" : "yalnız cıvata ön yükü";
   return `${show(f.value)} ${type === "drop" ? "ms" : "s"}`;
 }

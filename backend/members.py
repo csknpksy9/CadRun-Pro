@@ -250,6 +250,18 @@ def profile(p):
     return section, pts, off, math.radians(features.num(p, "angle"))
 
 
+def record(bar, p, off, a):
+    """What later steps and the beam analysis need to know of a member: its line, and how the drawing of its section lies there."""
+    f = bar.frame(a, off)
+    return {"d": bar.d0.toTuple(), "name": (p.get("sec") or {}).get("name") or "", "l": None if bar.straight else round(bar.edge.Length(), 3), "p": bar.p.toTuple(), "q": bar.q.toTuple(),
+            "sec": p["sec"]["curves"], "o": f.o.toTuple(), "x": f.x.toTuple(), "y": f.y.toTuple(), "edge": bar.edge}
+
+
+def moved(bar, trsf):
+    """The record of a member that was copied to another place."""
+    return {**bar, "moves": [*(bar.get("moves") or []), trsf]}
+
+
 def make_member(st, fid, p):
     section, pts, off, a = profile(p)
     bars = ordered(lines(st, p))
@@ -261,7 +273,7 @@ def make_member(st, fid, p):
     for i, (b, m) in enumerate(zip(bars, made)):
         bid = fid if i == 0 else f"{fid}.{i}"
         st.bodies[bid] = m
-        st.bars[bid] = {"d": b.d0.toTuple(), "name": (p.get("sec") or {}).get("name") or "", "l": None if b.straight else round(b.edge.Length(), 3), "p": b.p.toTuple(), "q": b.q.toTuple()}
+        st.bars[bid] = record(b, p, off, a)
     st.tools[fid] = (made, "new", None)
     if crowded:
         st.errors.append({"id": fid, "message": "Yay ile çizginin köşeli birleştiği yer kesilmedi; araya teğet geçiş koyun", "warn": True})
@@ -343,7 +355,7 @@ def make_subs(st, fid, p):
     for i, (m, b) in enumerate(zip(made, bars)):
         bid = fid if i == 0 else f"{fid}.{i}"
         st.bodies[bid] = m
-        st.bars[bid] = {"d": b.d0.toTuple(), "name": (p.get("sec") or {}).get("name") or "", "l": None, "p": b.p.toTuple(), "q": b.q.toTuple()}
+        st.bars[bid] = record(b, p, off, a)
     st.tools[fid] = (made, "new", None)
 
 
