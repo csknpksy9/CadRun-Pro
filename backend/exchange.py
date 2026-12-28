@@ -1,7 +1,6 @@
 """Files of other programs: assemblies (STEP, IGES, FreeCAD), drawings in PDF, triangle meshes (written, and turned into solids)."""
 import gzip
 import io
-import json
 import math
 import os
 import struct
@@ -490,36 +489,4 @@ def _3mf(meshes):
     return out.getvalue()
 
 
-def _glb(meshes):
-    """glTF is in metres with y upwards; the turn and the scale stand on the root node, so the points keep our mm."""
-    buf, views, accessors, gm, nodes = bytearray(), [], [], [], []
-
-    def add(raw, target, **acc):
-        views.append({"buffer": 0, "byteOffset": len(buf), "byteLength": len(raw), "target": target})
-        buf.extend(raw + b"\0" * (-len(raw) % 4))
-        accessors.append({"bufferView": len(views) - 1, **acc})
-        return len(accessors) - 1
-
-    for name, pts, tris in meshes:
-        flat = [p for t in tris for i in t for p in [pts[i]]]  # sharp edges: every triangle has its own corners and normal
-        normals = bytearray()
-        for a, b, c in zip(flat[::3], flat[1::3], flat[2::3]):
-            n = cq.Vector(*b).sub(cq.Vector(*a)).cross(cq.Vector(*c).sub(cq.Vector(*a)))
-            n = n.normalized().toTuple() if n.Length > 1e-12 else (0, 0, 1)
-            normals += struct.pack("<9f", *n, *n, *n)
-        pos = add(b"".join(struct.pack("<3f", *p) for p in flat), 34962, componentType=5126, count=len(flat), type="VEC3",
-                  min=[min(p[k] for p in flat) for k in range(3)], max=[max(p[k] for p in flat) for k in range(3)])
-        nor = add(bytes(normals), 34962, componentType=5126, count=len(flat), type="VEC3")
-        gm.append({"name": str(name), "primitives": [{"attributes": {"POSITION": pos, "NORMAL": nor}, "material": 0}]})
-        nodes.append({"name": str(name), "mesh": len(gm) - 1})
-    h = math.sqrt(0.5)
-    nodes.append({"name": "CADRUN", "children": list(range(len(gm))), "rotation": [-h, 0, 0, h], "scale": [0.001] * 3})
-    doc = {"asset": {"version": "2.0", "generator": "CADRUN"}, "scene": 0, "scenes": [{"nodes": [len(nodes) - 1]}], "nodes": nodes, "meshes": gm,
-           "materials": [{"pbrMetallicRoughness": {"baseColorFactor": [0.6, 0.66, 0.74, 1], "metallicFactor": 0.2, "roughnessFactor": 0.6}}],
-           "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": len(buf)}]}
-    j = json.dumps(doc, separators=(",", ":")).encode()
-    j += b" " * (-len(j) % 4)
-    return struct.pack("<4sII", b"glTF", 2, 28 + len(j) + len(buf)) + struct.pack("<I4s", len(j), b"JSON") + j + struct.pack("<I4s", len(buf), b"BIN\0") + bytes(buf)
-
-
-MESHES = {"obj": _obj, "ply": _ply, "3mf": _3mf, "glb": _glb}
+MESHES = {"obj": _obj, "ply": _ply, "3mf": _3mf}

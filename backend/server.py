@@ -3,6 +3,7 @@ import math
 import os
 import tempfile
 import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -11,8 +12,9 @@ from urllib.parse import quote
 from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
-from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, model_validator
+from pymongo import AsyncMongoClient
+from pymongo.errors import OperationFailure
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.cors import CORSMiddleware
 
@@ -38,10 +40,17 @@ ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
 
 # Cloud projects are optional: without MONGO_URL everything except /projects works.
-client = AsyncIOMotorClient(os.environ["MONGO_URL"]) if os.environ.get("MONGO_URL") else None
-db = client[os.environ.get("DB_NAME", "opencad")] if client else None
+client = AsyncMongoClient(os.environ["MONGO_URL"]) if os.environ.get("MONGO_URL") else None
 
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)  # those pages load scripts from another company
+
+@asynccontextmanager
+async def lifespan(app):
+    yield
+    if client:
+        await client.close()
+
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)  # those pages load scripts from another company
 api_router = APIRouter(prefix="/api")
 
 
@@ -294,7 +303,7 @@ async def cae_small(body: SmallIn):
 
 @api_router.post("/cad/export/{fmt}")
 async def cad_export(fmt: str, body: FeaturesIn):
-    if fmt not in ("step", "stl", "brep", "iges", *exchange.MESHES):
+    if fmt not in ("step", "stl", "brep", "iges", *exchange.MESHES, *cad_engine.SCENES):
         raise HTTPException(400, "Desteklenmeyen biçim")
     try:
         data, errors = await run_in_threadpool(cad_engine.export, body.features, fmt, body.pmi, body.looks, body.paint, body.title)
@@ -381,9 +390,34 @@ async def dxf_export(body: dict):
 
 # ---------- projects (signed-in users only) ----------
 
+NOT_ALLOWED = 13  # MongoDB's code for an account that may not read this database
+db_name = os.environ.get("DB_NAME")
+
+
+async def find_db_name():
+    """Without DB_NAME the projects are in "cadrun". Until December 2026 the default was "opencad": a server that
+    already keeps projects there goes on using it, so that nobody's projects disappear after an update."""
+    for name in ("cadrun", "opencad"):
+        try:
+            if await client[name].projects.find_one({}, {"_id": 1}):
+                return name
+        except OperationFailure as e:
+            if e.code != NOT_ALLOWED:
+                raise
+    return "cadrun"
+
+
 def require_db():
-    if db is None:
+    if client is None:
         raise HTTPException(503, "Bulut kaydı bu kurulumda açık değil")
+
+
+async def projects():
+    """The collection of the projects; looked up at the first request, since the database may start after this server."""
+    global db_name
+    if not db_name:
+        db_name = await find_db_name()
+    return client[db_name].projects
 
 
 def _project(doc, full=False):
@@ -392,42 +426,42 @@ def _project(doc, full=False):
 
 
 @api_router.get("/projects", response_model=List[Project], dependencies=[Depends(require_db)])
-async def list_projects(user: dict = Depends(require_user)):
-    docs = await db.projects.find({"user_id": user["user_id"]}, {"_id": 0, "doc": 0}).sort("updated_at", -1).to_list(500)
+async def list_projects(user: dict = Depends(require_user), kept=Depends(projects)):
+    docs = await kept.find({"user_id": user["user_id"]}, {"_id": 0, "doc": 0}).sort("updated_at", -1).to_list(500)
     return [_project(d) for d in docs]
 
 
 @api_router.post("/projects", response_model=Project, dependencies=[Depends(require_db)])
-async def create_project(body: ProjectIn, user: dict = Depends(require_user)):
+async def create_project(body: ProjectIn, user: dict = Depends(require_user), kept=Depends(projects)):
     now = datetime.now(timezone.utc).isoformat()
     doc = {"id": str(uuid.uuid4()), "user_id": user["user_id"], "name": body.name, "doc": body.doc,
            "created_at": now, "updated_at": now}
-    await db.projects.insert_one(doc)
+    await kept.insert_one(doc)
     return _project(doc)
 
 
 @api_router.get("/projects/{pid}", response_model=Project, dependencies=[Depends(require_db)])
-async def get_project(pid: str, user: dict = Depends(require_user)):
-    doc = await db.projects.find_one({"id": pid, "user_id": user["user_id"]}, {"_id": 0})
+async def get_project(pid: str, user: dict = Depends(require_user), kept=Depends(projects)):
+    doc = await kept.find_one({"id": pid, "user_id": user["user_id"]}, {"_id": 0})
     if not doc:
         raise HTTPException(404, "Not found")
     return _project(doc, full=True)
 
 
 @api_router.put("/projects/{pid}", response_model=Project, dependencies=[Depends(require_db)])
-async def update_project(pid: str, body: ProjectIn, user: dict = Depends(require_user)):
+async def update_project(pid: str, body: ProjectIn, user: dict = Depends(require_user), kept=Depends(projects)):
     now = datetime.now(timezone.utc).isoformat()
-    res = await db.projects.find_one_and_update({"id": pid, "user_id": user["user_id"]},
-                                                {"$set": {"name": body.name, "doc": body.doc, "updated_at": now}},
-                                                projection={"_id": 0, "doc": 0}, return_document=True)
+    res = await kept.find_one_and_update({"id": pid, "user_id": user["user_id"]},
+                                         {"$set": {"name": body.name, "doc": body.doc, "updated_at": now}},
+                                         projection={"_id": 0, "doc": 0}, return_document=True)
     if not res:
         raise HTTPException(404, "Not found")
     return _project(res)
 
 
 @api_router.delete("/projects/{pid}", dependencies=[Depends(require_db)])
-async def delete_project(pid: str, user: dict = Depends(require_user)):
-    r = await db.projects.delete_one({"id": pid, "user_id": user["user_id"]})
+async def delete_project(pid: str, user: dict = Depends(require_user), kept=Depends(projects)):
+    r = await kept.delete_one({"id": pid, "user_id": user["user_id"]})
     if r.deleted_count == 0:
         raise HTTPException(404, "Not found")
     return {"ok": True}
@@ -487,9 +521,3 @@ async def web_app(path: str):
     # this rule the browser guesses, and after an update it went on showing the old program for hours.
     keep = "public, max-age=31536000, immutable" if found and f.is_relative_to(WEB_DIR.resolve() / "static") else "no-cache"
     return FileResponse(f if found else WEB_DIR / "index.html", headers={**web_rules(), "Cache-Control": keep})
-
-
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    if client:
-        client.close()
