@@ -35,6 +35,7 @@ export function sample() {
       E("insert", { name: "Vida M8", p: [300, 100], sx: 2, sy: -1, rot: 0.7, attrs: { KOD: "ŞÇ-1" }, clip: [[290, 90], [320, 90], [320, 120]] }),
       E("dim", { kind: "linear", p1: [0, 0], p2: [100, 40], off: [50, -20], anno: true, th: 2.5, tol: { t: "dev", up: 0.2, lo: -0.1 } }), E("dim", { kind: "aligned", p1: [0, 0], p2: [100, 40], off: [40, 60], anno: true, ds: "KABA" }),
       E("dim", { kind: "linear", p1: [0, 0], p2: [100, 40], off: [120, 60], rotated: 0.5, anno: true, th: 3.5, text: "2x <>", tOff: [5, 5] }),
+      E("dim", { kind: "radius", c: [50, 50], r: 20, off: [90, 80], anno: true, th: 2.5, back: 1, pre: "2× " }),
       E("dim", { kind: "radius", c: [50, 50], r: 20, off: [90, 80], anno: true, th: 2.5, tol: { t: "fit", code: "H7" } }), E("dim", { kind: "diameter", c: [50, 50], r: 20, off: [55, 52], anno: true, th: 2.5 }),
       E("dim", { kind: "angular", c: [0, 0], p1: [50, 0], p2: [0, 50], off: [30, 30], anno: true, th: 2.5 }), E("dim", { kind: "angular", c: [0, 0], p1: [50, 0], p2: [0, 50], off: [-30, -30], anno: true, th: 2.5 }),
       E("dim", { kind: "arclen", c: [50, 50], r: 30, a0: 0.5, a1: 2, off: [50, 95], anno: true, th: 2.5 }), E("dim", { kind: "jogged", c: [50, 50], r: 30, off: [90, 95], anno: true, th: 2.5 }),

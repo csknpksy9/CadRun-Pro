@@ -136,8 +136,8 @@ export function dimGeom(ent) {
     const c = outside ? add(end, mul(ur, tail + T * 0.4 + w / 2)) : mid(d1, d2);
     place(add(c, mul(perp(ur), central ? -T / 2 : gap)), rot, L, value);
   } else if (e.kind === "radius" || e.kind === "diameter" || e.kind === "jogged") {
-    const a = ang(e.c, e.off), v = [Math.cos(a), Math.sin(a)], p = polar(e.c, e.r, a), far = dist(e.off, e.c), dia = e.kind === "diameter", value = dia ? e.r * 2 : e.r;
-    const L = label(e, dia ? "Ø" : "R", value), w = L.w * T, inside = far <= e.r;
+    const back = !!e.back && e.kind === "radius", a = ang(e.c, e.off) + (back ? Math.PI : 0), v = [Math.cos(a), Math.sin(a)], p = polar(e.c, e.r, a), far = dist(e.off, e.c), dia = e.kind === "diameter", value = dia ? e.r * 2 : e.r;
+    const L = label(e, dia ? "Ø" : "R", value), w = L.w * T, inside = !back && far <= e.r; // back: the text stands on the side of the centre, as at the foot of a shoulder
     let from = dia ? polar(e.c, e.r, a + Math.PI) : e.c;
     if (e.kind === "jogged") {
       const o = e.jog || polar(e.c, e.r * 0.3, a + 0.6), m1 = add(o, mul(sub(p, o), 0.45)), m2 = add(m1, mul(perp(norm(sub(p, o))), T * 0.8));
@@ -151,8 +151,8 @@ export function dimGeom(ent) {
       out.lines.push([from, p]);
       place(add(e.kind === "jogged" ? mid(from, p) : c, mul(perp([Math.cos(rot), Math.sin(rot)]), gap)), rot, L, value);
     } else {
-      const s = v[0] >= -1e-9 ? 1 : -1, q = e.off;
-      out.lines.push([from, p], [p, q], [q, add(q, [s * (w + T * 0.6), 0])]);
+      const s = (back ? -v[0] : v[0]) >= -1e-9 ? 1 : -1, q = e.off;
+      out.lines.push(...(back ? [[q, p]] : [[from, p], [p, q]]), [q, add(q, [s * (w + T * 0.6), 0])]);
       place(add(q, [s * (w / 2 + T * 0.3), gap]), 0, L, value);
     }
   } else if (e.kind === "arclen" || e.kind === "angular") {
