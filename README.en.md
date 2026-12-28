@@ -89,7 +89,7 @@ Windows 10 or 11 (64-bit) is required. On Linux and macOS the program runs in th
 | **2D** | DWG, DXF, PDF, SVG, PLT and pictures | DWG, DXF, PDF, SVG, PLT, PNG |
 | **3D** | STEP, IGES, BREP, FreeCAD | STEP, IGES, BREP |
 | **Other CAD programs** | SolidWorks, CATIA V5, NX, Parasolid (Inventor, Solid Edge, Rhino and ACIS are untested) | |
-| **Meshes** | STL, 3MF, OBJ, PLY, GLB and others | STL, 3MF, OBJ, PLY, GLB |
+| **Meshes** | STL, 3MF, OBJ, PLY, GLB and others | STL, 3MF, OBJ, PLY, GLB, USD |
 
 SolidWorks, CATIA and NX files come in as exact solids without their feature history, and not every file opens.
 
