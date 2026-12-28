@@ -9,7 +9,7 @@ test("every language of the manual has its PDF in the program", () => {
   }
 });
 test("the desktop program opens it with the PDF reader, a browser in a new tab", async () => {
-  const open = jest.spyOn(window, "open").mockReturnValue({});
+  const open = vi.spyOn(window, "open").mockReturnValue({});
   expect(await openManual("de")).toBe(true);
   expect(open.mock.calls[0][0]).toBe("/manual/cadrun-de.pdf");
   const seen = [];

@@ -66,8 +66,8 @@ Works out the cost and carbon footprint per part from the material and the times
 </td>
 <td valign="top">
 <img src="docs/resimler/sac-metal-kalip.png" alt="Progressive die built from the calculation">
-<h3>Sheet metal dies</h3>
-Reads the sheet part from the model, does the calculation and builds the die with all its elements: cutting, compound, bending, hemming, curling, drawing and progressive dies.
+<h3>Die and mould design</h3>
+Reads the sheet part from the model, does the calculation and builds the die with all its elements: cutting, compound, bending, hemming, curling, drawing and progressive dies. Two-plate injection moulds for plastic parts are built the same way.
 </td>
 </tr>
 </table>
@@ -89,7 +89,7 @@ Windows 10 or 11 (64-bit) is required. On Linux and macOS the program runs in th
 | **2D** | DWG, DXF, PDF, SVG, PLT and pictures | DWG, DXF, PDF, SVG, PLT, PNG |
 | **3D** | STEP, IGES, BREP, FreeCAD | STEP, IGES, BREP |
 | **Other CAD programs** | SolidWorks, CATIA V5, NX, Parasolid (Inventor, Solid Edge, Rhino and ACIS are untested) | |
-| **Meshes** | STL, 3MF, OBJ, PLY, GLB and others | STL, 3MF, OBJ, PLY, GLB |
+| **Meshes** | STL, 3MF, OBJ, PLY, GLB and others | STL, 3MF, OBJ, PLY, GLB, USD |
 
 SolidWorks, CATIA and NX files come in as exact solids without their feature history, and not every file opens.
 
@@ -103,7 +103,7 @@ CADRUN is young and moving fast, which is why its version starts with 0.
 
 ## Run from source
 
-You need Python 3.13, Node.js 22 and Yarn 1.
+You need Python 3.13, Node.js (22.22.2 or later in the 22 series, or 24.15.0 and later; `yarn install` stops on older ones) and Yarn 1.
 
 ```bash
 python3 -m venv .venv

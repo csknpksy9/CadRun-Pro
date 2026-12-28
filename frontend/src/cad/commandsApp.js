@@ -76,7 +76,7 @@ register("PROJECTS", () => setState({ dialog: "projects" }), { alias: ["PROJELER
 register("EXPORTSTEP", () => exportSolid("step"), { alias: ["STEPOUT", "STEP", "STP"] });
 register("EXPORTSTL", () => exportSolid("stl"), { alias: ["STLOUT", "STL"] });
 register("EXPORTIGES", () => exportSolid("iges"), { alias: ["IGESOUT", "IGES"] });
-[["3MF", "3mf"], ["OBJ", "obj"], ["PLY", "ply"], ["GLB", "glb"], ["BREP", "brep"]].forEach(([n, f]) => register(`EXPORT${n}`, () => exportSolid(f), { alias: [`${n}OUT`] }));
+[["3MF", "3mf"], ["OBJ", "obj"], ["PLY", "ply"], ["GLB", "glb"], ["USD", "usda"], ["BREP", "brep"]].forEach(([n, f]) => register(`EXPORT${n}`, () => exportSolid(f), { alias: [`${n}OUT`] }));
 register("EXPORTPLT", () => savePLT(getState().doc), { alias: ["PLTOUT", "HPGLOUT"] });
 register("EXPORTDWG", () => exportDWG(), { alias: ["DWGOUT", "SAVEDWG", "DWG"] });
 register("EXPORTDXF", () => exportDXF(), { alias: ["DXFOUT", "DXF", "SAVEDXF"] });

@@ -6,7 +6,7 @@ import { toDoc } from "./importdoc";
 import { drawnAlone, layoutsOf, modelName, outOfSpace, pack, partAlone, everyEnt, shownName } from "./spaces";
 import { sheetFrom } from "./sheet";
 import { payload } from "./solid";
-import { stepExtras } from "./stepfile";
+import { sceneExtras, stepExtras } from "./stepfile";
 import { uid } from "./geom";
 import { IMPORT_ACCEPT, extOf, isNative, isPicture, kindOf, mayHoldParts, refusal } from "./formats";
 import { loadMesh } from "./meshfiles";
@@ -170,7 +170,7 @@ export async function exportSolid(fmt) {
   if (!feats.length) return log("Dışa aktarılacak 3B gövde yok. Önce EXTRUDE/BOX vb. ile katı oluşturun.", "err");
   log(`${fmt.toUpperCase()} oluşturuluyor...`);
   try {
-    const { lost, ...more } = fmt === "step" ? stepExtras(outOfSpace(doc), bodies) : {};
+    const { lost, ...more } = fmt === "step" ? stepExtras(outOfSpace(doc), bodies) : ["glb", "usda"].includes(fmt) ? sceneExtras(outOfSpace(doc), bodies) : {};
     const r = await axios.post(`${API}/cad/export/${fmt}`, { features: feats, name, ...(/^(Çizim|Parça|Montaj|Resim)\d*$/i.test(name) ? {} : { title: name }), ...more }, { responseType: "blob" });
     if (more.pmi?.length) log(`${more.pmi.length} ölçü ve tolerans da dosyaya yazıldı`, "result");
     if (lost) log(`${lost} ölçü yazılamadı: bağlı olduğu yüz artık yok ya da aynı referans harfi başka parçada da var`, "warn");
