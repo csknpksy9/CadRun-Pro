@@ -6,8 +6,10 @@ import { boxOfPts, moved, points } from "@/cad/dieshape";
 
 const pathOf = (loop) => `M${points(loop, 6).map(([x, y]) => `${x.toFixed(2)} ${(-y).toFixed(2)}`).join("L")}Z`;
 const size = (v) => String(+v.toFixed(2)).replace(".", ",");
-const SMALL = "h-6 shrink-0 rounded border border-[#00E5FF] px-2 text-[11px] text-white", reread = (kind, id) => { readInto(kind, id); setState({ dialog: null }); run("DIEREAD"); };
+const SMALL = "h-6 shrink-0 rounded border border-[#00E5FF] px-2 text-[11px] text-white", reread = (kind, id, dir) => { readInto(kind, id, dir); setState({ dialog: null }); run("DIEREAD"); };
 export const PartField = ({ part, id, kind }) => {
+  if (part.mould) { const b = part.box; return <div className="mb-2 rounded border border-[#2F3746] bg-[#151820] p-2" data-testid="die-part"><div className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-[#C9D1D9]" title={part.name}>{part.name}<span className="text-[#8C97A7]"> · {size(b[3] - b[0])} × {size(b[4] - b[1])} × {size(b[5] - b[2])} mm</span></span><button data-testid="die-read" title="3B modeldeki plastik parça; açılma yönü, et kalınlığı ve itici yerleri okunur" className={SMALL} onClick={() => reread(kind, id)}>Modelden oku</button></div>
+    <label className="mt-1.5 flex items-center gap-2 text-[#8C97A7]"><span className="flex-1">Açılma yönü (değişince yeniden okunur)</span><select data-testid="die-way" value={part.way || "z"} onChange={(e) => reread(kind, id, e.target.value)} className="h-6 rounded border border-[#2F3746] bg-[#0F1115] px-1 text-white">{["z", "-z", "x", "-x", "y", "-y"].map((k) => <option key={k} value={k}>{k.toUpperCase()}</option>)}</select></label></div>; }
   if (part.cup) return <div className="mb-2 flex items-center gap-2 rounded border border-[#2F3746] bg-[#151820] p-2" data-testid="die-part"><span className="min-w-0 flex-1 truncate text-[#C9D1D9]" title={part.name}>{part.name}</span><button data-testid="die-read" title="3B modeldeki silindirik kap; ölçüleri aşağıya yazılır" className={SMALL} onClick={() => reread(kind, id)}>Modelden oku</button></div>;
   const b = boxOfPts(points(part.loops[0], 6)), w = b[2] - b[0], h = b[3] - b[1], m = Math.max(w, h) * 0.06;
   return (

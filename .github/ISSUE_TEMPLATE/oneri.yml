@@ -1,0 +1,15 @@
+name: Öneri / Suggest a feature
+description: Eksik bir komut, dosya türü, tezgah ya da daha kolay bir yol
+labels: [enhancement]
+body:
+  - type: textarea
+    id: is
+    attributes:
+      label: Hangi işi yapmak istiyorsunuz? / What do you want to do?
+      description: Komutun adından önce yapmak istediğiniz işi anlatın.
+    validations: { required: true }
+  - type: textarea
+    id: bugun
+    attributes:
+      label: Bunu bugün nasıl yapıyorsunuz? / How do you do it today?
+      description: Başka bir programdaki karşılığı (AutoCAD, SolidWorks, CATIA...) varsa yazın.
