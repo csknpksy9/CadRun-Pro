@@ -16,6 +16,7 @@ import { SketchBar } from "@/components/cad/SketchBar";
 import { useStore, getState, setState, setSheet, runtime, goSpace, log, switchTab, tabDirty, untouched } from "@/cad/store";
 import { activeLayout, activeVp, layoutsOf, layoutSheet, modelName, patchVp } from "@/cad/spaces";
 import { begin, closeDoc } from "@/cad/session";
+import { pinchZoom, pressed } from "@/cad/mac";
 import { dropCon } from "@/cad/commandsCon";
 import { PALETTE_MODIFY } from "@/cad/menus";
 import { PAPERS, SCALES, scaleLabel } from "@/cad/sheet";
@@ -44,9 +45,11 @@ const DocTitle = () => {
 };
 
 function useGlobalKeys() {
+  useEffect(pinchZoom, []);
   useEffect(() => {
     const onKey = (e) => {
       if (getState().leaving) return;
+      const key = pressed(e);
       const inField = ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) && !(e.target.dataset.testid === "cmd-input" && !e.target.value && (e.ctrlKey || e.metaKey) && "zy".includes(e.key.toLowerCase())) && !((e.ctrlKey || e.metaKey) && !e.altKey && (e.key.toLowerCase() === "s" || (e.target.dataset.testid === "cmd-input" && "nop".includes(e.key.toLowerCase()))));
       const F = { F3: "osnap", F7: "grid", F8: "ortho", F9: "snap", F10: "polar", F11: "otrack", F12: "dyn" };
       if (F[e.key]) { e.preventDefault(); const k = F[e.key]; if (k === "grid") return flipGrid(); setState({ [k]: !getState()[k] }); log(`<${k.toUpperCase()} ${getState()[k] ? "açık" : "kapalı"}>`); return; }
@@ -55,10 +58,10 @@ function useGlobalKeys() {
       if (e.key === "Escape") { if (isActive()) cancel(); else { runtime.view2d?.dropWindow?.(); setState({ selection: [], selectedBody: null, hlBodies: [], conSel: null, selPmi: null, edit3d: null, pick3d: [], selectedFeature: getState().mode === "3d" ? null : getState().selectedFeature }); } return; }
       if (inField) return;
       const mod = e.ctrlKey || e.metaKey;
-      if (e.key === "Delete" && getState().conSel && !isActive()) return dropCon(getState().conSel);
-      if (e.key === "Delete" && getState().selection.length && !isActive()) { return run("ERASE"); }
-      if (e.key === "Delete" && getState().mode === "3d" && getState().selPmi && !isActive()) return run("PMIDELETE");
-      if (e.key === "Delete" && getState().mode === "3d" && getState().selectedFeature && !isActive()) return dropFeature(getState().selectedFeature);
+      if (key === "Delete" && getState().conSel && !isActive()) return dropCon(getState().conSel);
+      if (key === "Delete" && getState().selection.length && !isActive()) { return run("ERASE"); }
+      if (key === "Delete" && getState().mode === "3d" && getState().selPmi && !isActive()) return run("PMIDELETE");
+      if (key === "Delete" && getState().mode === "3d" && getState().selectedFeature && !isActive()) return dropFeature(getState().selectedFeature);
       if (!mod) return;
       const map = { z: "U", y: "REDO", s: "QSAVE", a: "SELECTALL", n: "NEW", o: "OPEN", c: e.shiftKey ? "COPYBASE" : "COPYCLIP", x: "CUTCLIP", v: "PASTECLIP", p: "PLOT" };
       const c = map[e.key.toLowerCase()];
@@ -76,12 +79,14 @@ function useDroppedFiles() {
     const files = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
     const over = (e) => { if (files(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } };
     const drop = (e) => { if (!files(e)) return; e.preventDefault(); const F = [...e.dataTransfer.files]; if (!F.length) return; const start = getState().dialog === "start"; if (start) setState({ dialog: null }); openFiles(F, start || untouched()); };
+    // on macOS also later: files opened from Finder while the program is open
     const started = async () => {
       const list = (await window.pywebview?.api?.start_files?.()) || [];
       if (!list.length) return;
       if (getState().dialog === "start") setState({ dialog: null });
       try { openFiles(await fetchGiven(list), true); } catch (e) { log(`Dosya açılamadı: ${e.message}`, "err"); }
     };
+    window.cadrunFiles = started;
     window.addEventListener("dragover", over); window.addEventListener("drop", drop);
     // the bridge to the desktop program is there before its functions are
     if (window.pywebview?.api?.start_files) started();

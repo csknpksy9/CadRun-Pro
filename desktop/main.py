@@ -10,6 +10,7 @@ import socket
 import sys
 import threading
 import time
+import unicodedata
 from pathlib import Path
 
 FROZEN = getattr(sys, "frozen", False)
@@ -100,7 +101,7 @@ class Api:
     def _hand(self, path):
         token = secrets.token_urlsafe(24)
         self._given[token] = path
-        return {"name": os.path.basename(path), "path": path, "url": f"/desktop/file/{token}"}
+        return {"name": unicodedata.normalize("NFC", os.path.basename(path)), "path": path, "url": f"/desktop/file/{token}"}
 
     def _give(self, path, alone=True):
         self._places.add(path)
@@ -116,6 +117,10 @@ class Api:
         """The files the program was started with (double click, "open with"), given out once."""
         out, self._files = [self._give(os.path.abspath(p)) for p in self._files if os.path.isfile(p)], []
         return out
+
+    def arrive(self, paths):
+        """Files that the system hands over while the program is open; the page fetches them with start_files."""
+        self._files += paths
 
     def _ask(self, exts, many=True):
         import webview
@@ -161,6 +166,8 @@ class Api:
                 if not picked:
                     return {"path": None}
                 path = picked if isinstance(picked, str) else picked[0]
+                if sys.platform == "darwin" and ext and not os.path.splitext(path)[1] and not os.path.exists(path + ext):
+                    path += ext  # its window lets the ending be deleted; Windows puts it back by itself
             write_whole(path, data)
             if path.lower().endswith(OWN):
                 self._places.add(path)
@@ -192,6 +199,9 @@ class Api:
                 return {"path": str(path)}
             if sys.platform == "win32":
                 os.startfile(path)
+            elif sys.platform == "darwin":
+                import subprocess
+                subprocess.run(["open", str(path)], check=True)
             else:
                 import webbrowser
                 webbrowser.open(path.as_uri())
@@ -251,7 +261,8 @@ class OwnPageOnly:
 
 def main():
     data = data_dir()
-    if sys.stdout is None or sys.stderr is None:  # windowed programs have no console
+    mac, debug_port = sys.platform == "darwin", os.environ.get("CADRUN_DEBUG_PORT")
+    if sys.stdout is None or sys.stderr is None or (mac and FROZEN and not debug_port):  # windowed programs have no console
         sys.stdout = sys.stderr = open(data / "cadrun.log", "w", encoding="utf-8", buffering=1)
 
     sock = listen()
@@ -287,13 +298,20 @@ def main():
             raise RuntimeError("The local engine did not start")
         time.sleep(0.05)
 
-    debug_port = os.environ.get("CADRUN_DEBUG_PORT")
-    if debug_port:
+    if debug_port and not mac:
         webview.settings["REMOTE_DEBUGGING_PORT"] = int(debug_port)
     start, version = first_page(BUNDLE / "frontend" / "build")
-    window = webview.create_window(f"CADRUN {version}".strip(), url + start, js_api=api, width=1440, height=900, min_size=(1000, 640), maximized=not debug_port, background_color="#0B0D10")
+    window = webview.create_window(f"CADRUN {version}".strip(), url + start, js_api=api, width=1440, height=900, min_size=(1000, 640), maximized=not debug_port and not mac, background_color="#0B0D10")
     window.events.closing += api.closing
-    webview.start(private_mode=False, storage_path=str(data / "web"))
+    words = {}
+    if mac:
+        import mac as system
+        words = system.WORDS
+        system.prepare(api, window, sys.argv[1:], fill=not debug_port)
+        if debug_port:
+            import mac_trial
+            mac_trial.serve(int(debug_port), window)
+    webview.start(private_mode=False, storage_path=str(data / "web"), localization=words)
     # The window is gone. Leave at once: a slow shutdown would keep the port, and a quick restart would then
     # open on another address where unsaved work is not found.
     logging.shutdown()

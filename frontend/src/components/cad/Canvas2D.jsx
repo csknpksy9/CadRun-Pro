@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { ghostPicture } from "@/cad/ghost3d";
 import { getState, setState, setEntities, subscribe, setCursor, layerOf, layerShown, runtime, expandGroups, goSpace } from "@/cad/store";
 import { gripsOf } from "@/cad/grips";
+import { zoomStep } from "@/cad/mac";
 import { startGrip } from "@/cad/commands2dx";
 import { openValue } from "@/cad/commandsValue";
 import { sizesOf, measured } from "@/cad/drive";
@@ -443,7 +444,7 @@ export const Canvas2D = () => {
       }
       let e = pickEnt(w);
       // Ctrl+click goes through the objects lying on top of each other
-      if (e && ev.ctrlKey) { const L = under(w), i = L.findIndex((x) => s.selection.includes(x.id)); e = L[(i + 1) % L.length]; return setState({ selection: expandGroups([e.id]), selWin: null }); }
+      if (e && (ev.ctrlKey || ev.metaKey)) { const L = under(w), i = L.findIndex((x) => s.selection.includes(x.id)); e = L[(i + 1) % L.length]; return setState({ selection: expandGroups([e.id]), selWin: null }); }
       if (e) {
         const sel = s.selection, grp = expandGroups([e.id]);
         setState({ selection: ev.shiftKey || s.removing ? sel.filter((i) => !grp.includes(i)) : [...new Set([...sel, ...grp])], selWin: null });
@@ -465,7 +466,9 @@ export const Canvas2D = () => {
     };
     const onWheel = (ev) => {
       ev.preventDefault();
-      zoomAt(ev.deltaY < 0 ? 1.18 : 1 / 1.18, view().toW(...local(ev)));
+      const k = zoomStep(ev), at = view().scale;
+      if (!k) { pan([-ev.deltaX / at, ev.deltaY / at]); return onMove(ev); } // Shift and two fingers on the pad of a Mac, which has no middle button
+      zoomAt(k, view().toW(...local(ev)));
       onMove(ev);
     };
     const onCtx = (ev) => { ev.preventDefault(); if (isActive() || !getState().selection.length) submitText(""); };
