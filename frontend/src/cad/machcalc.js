@@ -11,6 +11,7 @@ import { MORE } from "./machmore";
 import { DRIVES } from "./machdrives";
 import { LIFTS } from "./machlift";
 import { VISE } from "./machvise";
+import { DIES } from "./diecalc";
 
 export { say, toothForm };
 
@@ -327,8 +328,8 @@ export const MACH = {
   },
 };
 const segAt = (seg, x) => { let s = 0; for (const q of seg) { s += q.L; if (x < s - 1e-9) return q; } return seg[seg.length - 1]; };
-Object.assign(MACH, MORE, DRIVES, LIFTS, VISE);
-export const GROUPS = { mil: "Mil ve Yatak", gecme: "Geçme", baglanti: "Bağlantı", aktarma: "Güç Aktarma", kaplin: "Kaplin ve Kavrama", fren: "Fren ve Volan", yay: "Yay", mukavemet: "Mukavemet", vinc: "Vinç ve Halat", proje: "Projelerim" };
+Object.assign(MACH, MORE, DRIVES, LIFTS, VISE, DIES);
+export const GROUPS = { mil: "Mil ve Yatak", gecme: "Geçme", baglanti: "Bağlantı", aktarma: "Güç Aktarma", kaplin: "Kaplin ve Kavrama", fren: "Fren ve Volan", yay: "Yay", mukavemet: "Mukavemet", vinc: "Vinç ve Halat", proje: "Projelerim", kalip: "Sac Metal Kalıpları" };
 
 // ---------- filling in ----------
 export const shown = (f, v) => !f.when || f.when(v);
