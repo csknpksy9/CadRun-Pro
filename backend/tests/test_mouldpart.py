@@ -83,3 +83,15 @@ def test_an_outline_is_put_together_whatever_the_order_of_its_pieces():
 def test_a_skin_without_area_has_no_wall(monkeypatch):
     monkeypatch.setattr(mouldpart.evaluate, "triangles", lambda body: np.zeros((3, 3, 3)))
     assert mouldpart.wall(None) is None
+
+
+def test_a_stripper_surrounds_the_core():
+    q = cad_engine.mould_part(COVER, {})
+    assert q["rim"] == {"len": pytest.approx(2 * (56 + 36), abs=1e-2), "n": 1, "apart": None}
+    size, V = [-50, 50, -40, 40, -60, 45], {}
+    for keep in ("up", "low", "part", "strip"):
+        r = cad_engine.build([F("i", "imported", brep=q["brep"], format="BREP"), F("m", "mold", target="i", size=size, level=0, keep=keep, hide=1, strip=26)])
+        assert not r["errors"] and len(r["bodies"]) == 1
+        V[keep] = r["bodies"][0]["volume"]
+    assert sum(V.values()) == pytest.approx(100 * 80 * 105, rel=1e-6)
+    assert V["strip"] < 26 * (100 * 80 - 56.4 * 36.4)  # the hole widens downwards
