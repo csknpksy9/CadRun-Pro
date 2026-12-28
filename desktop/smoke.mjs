@@ -199,9 +199,12 @@ try {
   const own = () => fs.readdirSync(out).find((f) => f.endsWith(".cadrun"));
   await page.keyboard.down("Control"); await page.keyboard.press("s"); await page.keyboard.up("Control");
   const file = path.join(out, await until(async () => own(), "saved drawing")), size = fs.statSync(file).size;
-  await until(async () => !(await page.$eval("[data-testid=doc-title]", (e) => e.textContent)).includes("*"), "no unsaved changes after saving");
+  // the file is on disk a moment before the page knows it; closing in between rightly asks what to do
+  const settled = () => until(async () => !(await page.$eval("[data-testid=doc-title]", (e) => e.textContent)).includes("*"), "no unsaved changes after saving");
+  await settled();
   await cmd("2D", "LINE", "0,0", "77,77", "", "QSAVE");
   await until(async () => fs.statSync(file).size !== size, "saved again in the same file");
+  await settled();
   check(JSON.parse(fs.readFileSync(file, "utf8")).features.length > 0 && fs.readdirSync(out).filter((f) => f.endsWith(".cadrun")).length === 1, "drawing saved, and saved again in its own place");
   await stop(app);
   const fresh = async (what) => { await app.page.waitForSelector("[data-testid=start-modal]"); await sleep(2500); check(!(await text(app.page)).includes("Kutu1"), `${what}: the start screen, no old drawing`); };
