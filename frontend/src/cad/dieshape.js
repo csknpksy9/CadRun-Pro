@@ -128,6 +128,6 @@ export function layouts(part, S, margins, angles) {
 export const circleLoop = (c, d) => [{ t: "circle", c, r: d / 2 }];
 export function plateLoop(w, h, r) {
   const x = w / 2, y = h / 2, L = (a, b) => ({ t: "line", p1: a, p2: b }), A = (cx, cy, a) => ({ t: "arc", c: [cx, cy], r, a0: a, a1: a + PI / 2 });
-  return [L([-x + r, -y], [x - r, -y]), A(x - r, -y + r, -PI / 2), L([x, -y + r], [x, y - r]), A(x - r, y - r, 0), L([x - r, y], [-x + r, y]), A(-x + r, y - r, PI / 2), L([-x, y - r], [-x, -y + r]), A(-x + r, -y + r, PI)];
+  return [L([-x + r, -y], [x - r, -y]), A(x - r, -y + r, -PI / 2), L([x, -y + r], [x, y - r]), A(x - r, y - r, 0), L([x - r, y], [-x + r, y]), A(-x + r, y - r, PI / 2), L([-x, y - r], [-x, -y + r]), A(-x + r, -y + r, PI)].filter((q) => r > 0 || q.t === "line");
 }
 export const SAMPLE = { name: "Örnek parça", t: 2, bends: 0, loops: [plateLoop(60, 34, 5), circleLoop([-18, 0], 8), circleLoop([18, 0], 8)] };

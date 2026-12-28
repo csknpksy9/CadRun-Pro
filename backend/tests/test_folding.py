@@ -35,6 +35,15 @@ def test_bend_along_a_line_and_back(angle, flip, pos):
         assert (b["bbox"][5] > 30) == (not flip)
 
 
+def test_edge_rolled_up_along_a_line():
+    a = math.radians(300)
+    x = 100 - a * (3 + K * 2) / 2 - 0.02
+    f = PLATE + [sketch("l", TOP, line("a", [x, -5], [x, 70])), F("b", "smbend", sketch="l", angle=300, r=3, k=K, **FIX)]
+    b, q = one(f), flat(f)
+    assert b["solid"] and q["w"] == pytest.approx(100, abs=1e-3) and q["bends"][0]["angle"] == pytest.approx(300, abs=1e-3)
+    assert b["bbox"][3] == pytest.approx(x - a * (3 + K * 2) / 2 + 5, abs=1e-3) and b["bbox"][5] == pytest.approx(10, abs=1e-3)
+
+
 def test_slanted_and_several_lines():
     f = PLATE + [sketch("l", TOP, line("a", [40, -5], [40, 70]), line("b", [70, -5], [70, 70])), F("b", "smbend", sketch="l", angle=60, r=2, k=K, **FIX)]
     q = flat(f)
