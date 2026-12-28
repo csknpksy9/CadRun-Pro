@@ -1,0 +1,39 @@
+# Publishes the installer of a finished "windows" run as a release. Started by hand; nothing is built again.
+name: yayim
+on:
+  workflow_dispatch:
+    inputs:
+      run: { description: "windows çalışmasının numarası (adresindeki sayı)", required: true }
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", RUN: "${{ inputs.run }}" }
+    steps:
+      - name: Only an installer from main that passed its trial
+        run: |
+          gh api "repos/$GH_REPO/actions/runs/$RUN" > run.json
+          jq -e '.name == "windows" and .head_branch == "main" and .event == "push" and .conclusion == "success"' run.json
+      - run: gh run download "$RUN" --name CADRUN-Windows --dir paket
+      - name: Release
+        run: |
+          file=$(ls paket/CADRUN-Kurulum-*.exe)
+          v=$(basename "$file" .exe); v=${v#CADRUN-Kurulum-}
+          sha=$(jq -r .head_sha run.json)
+          gh api "repos/$GH_REPO/contents/SURUMLER.md?ref=$sha" -H "Accept: application/vnd.github.raw" > surumler.md
+          news=$(awk -F' [|] ' -v k="| ${v%.*}" '$1 == k { sub(/ [|]$/, "", $3); print $3 }' surumler.md)
+          {
+            echo "**Windows 10/11 (64 bit):** aşağıdaki \`$(basename "$file")\` dosyasını indirip çalıştırın. Yönetici izni gerekmez. Dosya henüz imzalı olmadığı için Windows uyarı gösterebilir: \"Ek bilgi\", ardından \"Yine de çalıştır\"."
+            echo
+            echo "**Bu sürümde:** $news"
+            echo
+            echo "[Sürüm geçmişi](https://github.com/$GH_REPO/blob/main/SURUMLER.md) · [Kullanım kılavuzu](https://github.com/$GH_REPO/tree/main/frontend/public/manual)"
+            echo
+            echo "**English:** download and run the \`.exe\` below. No administrator rights are needed. The installer is not signed yet; if Windows warns, choose \"More info\", then \"Run anyway\". The interface is in Turkish, the manual is also in English, German and Spanish."
+            echo
+            echo "SHA-256: \`$(sha256sum "$file" | cut -d' ' -f1)\`"
+          } > notes.md
+          cat notes.md
+          gh release create "v$v" "$file" --target "$sha" --title "CADRUN $v" --notes-file notes.md --latest

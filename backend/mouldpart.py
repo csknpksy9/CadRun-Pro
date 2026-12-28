@@ -1,0 +1,174 @@
+"""Reads a part for its injection mould: which way the mould opens, where its halves meet, how thick the walls are, where the plastic
+can come in and where pins can push the part out.
+
+The part is handed back standing in the mould: the pull is +Z, the halves meet at z = 0 and the middle of its box is on the axis. Its hollow
+side looks down, so that it shrinks onto the core of the half that carries the ejector."""
+import math
+
+import cadquery as cq
+import numpy as np
+from OCP.Bnd import Bnd_Box
+from OCP.BRepBndLib import BRepBndLib
+
+import evaluate
+import kernel
+import molds
+from kernel import Body
+
+GRID = 96  # rays along the longer side of the part
+FLAT = 0.985  # how level a place must be for a pin or a sprue
+WAYS = {"x": (1, 0, 0), "y": (0, 1, 0), "z": (0, 0, 1)}
+
+
+def held(body, d):
+    """The share of the surface that can leave the mould neither way."""
+    q = evaluate.affordable(body, 1500)
+    P, N, d = np.asarray(q.P), np.asarray(q.N), np.asarray(d, float)
+    tri, away = evaluate.triangles(body), q.diag * 1e-5
+    lean, D = N @ d, np.tile(d, (len(P), 1))
+    start = P + N * q.diag * 2e-3  # outside the skin, also where flat facets stand for a hollow round one
+    up, down = (np.isfinite(evaluate.first_hit(start, s * D, tri, away)[0]) for s in (1, -1))
+    stuck = np.where(lean > 1e-3, up, np.where(lean < -1e-3, down, up & down))
+    return float(stuck.mean())
+
+
+def wall(body):
+    """How thick the part is at most of its places: the largest ball that touches the skin there and stays inside."""
+    tri, pick = evaluate.triangles(body), np.random.default_rng(1)
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    size = np.linalg.norm(n, axis=1)
+    near = pick.choice(len(tri), 800, p=size / size.sum())  # places spread evenly over the skin
+    u, v = pick.random((2, 800, 1))
+    u, v = np.where(u + v > 1, 1 - u, u), np.where(u + v > 1, 1 - v, v)
+    P, N = tri[near, 0] + u * (tri[near, 1] - tri[near, 0]) + v * (tri[near, 2] - tri[near, 0]), -n[near] / size[near][:, None]
+    away = float(np.ptp(tri.reshape(-1, 3), axis=0).max()) * 1e-6
+    a = np.cross(N, np.where(np.abs(N[:, :1]) < 0.9, [[1.0, 0, 0]], [[0, 1.0, 0]]))
+    a /= np.linalg.norm(a, axis=1)[:, None]
+    c, best = np.cross(N, a), np.full(len(N), np.inf)
+    for lean in (0, 30, 55, 70):
+        w = math.radians(lean)
+        for k in range(8 if lean else 1):
+            t = k * math.pi / 4
+            D = N * math.cos(w) + (a * math.cos(t) + c * math.sin(t)) * math.sin(w)
+            best = np.minimum(best, evaluate.first_hit(P, D, tri, away, True)[0] / math.cos(w))
+    best = best[np.isfinite(best)]
+    return float(np.percentile(best, 90)) if len(best) else None
+
+
+def box_of(shape):
+    """The box of a shape measured on its surfaces; the box of its triangles is too small, the quick one of the kernel too large."""
+    b = Bnd_Box()
+    BRepBndLib.AddOptimal_s(shape.wrapped, b, False, False)
+    b.SetGap(0)
+    return cq.BoundBox(b)
+
+
+def looks(body, n=GRID):
+    """The lowest and the highest skin of the part over a grid in its plan: (xs, ys, low, high, flat below, flat above, step)."""
+    b, tri = body.cq().BoundingBox(), evaluate.triangles(body)
+    step = max(b.xlen, b.ylen) / n
+    xs, ys = (np.arange(a + step / 2 + 1e-4 * step, e, step) for a, e in ((b.xmin, b.xmax), (b.ymin, b.ymax)))
+    X, Y = np.meshgrid(xs, ys, indexing="ij")
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    size = np.linalg.norm(n, axis=1)
+    lean = np.abs(n[:, 2]) / np.where(size > 0, size, 1)
+    out = []
+    for z, s in ((b.zmin - 1, 1), (b.zmax + 1, -1)):
+        O = np.stack([X.ravel(), Y.ravel(), np.full(X.size, z)], 1)
+        t, hit = evaluate.first_hit(O, np.tile([0.0, 0.0, s], (len(O), 1)), tri)
+        out += [np.where(np.isfinite(t), z + s * np.where(np.isfinite(t), t, 0), np.nan).reshape(X.shape), (np.where(hit >= 0, lean[hit], 0) > FLAT).reshape(X.shape)]
+    return xs, ys, out[0], out[2], out[1], out[3], step
+
+
+def places(xs, ys, Z, flat, step, least):
+    """Level places of a skin and how large a circle fits there: [x, y, z, radius], largest first."""
+    ok, out = flat & np.isfinite(Z), []
+    n, m = Z.shape
+    for i, j in zip(*np.nonzero(ok)):
+        if (i + j) % 2:  # every other place is enough
+            continue
+        r, k, clear = 0, 0, True
+        while clear and r < 12 / step:  # rings of cells round the place, until one of them is of another height or lies outside
+            k += 1
+            a, b, c, e = i - k, i + k, j - k, j + k
+            if a < 0 or c < 0 or b >= n or e >= m:
+                break
+            ring = np.r_[Z[a:b + 1, c], Z[a:b + 1, e], Z[a, c:e + 1], Z[b, c:e + 1]]
+            clear = bool(np.all(np.abs(ring - Z[i, j]) < 0.02))  # nan is not less either
+            r = k if clear else r
+        if r * step >= least:
+            out.append([round(float(xs[i]), 3), round(float(ys[j]), 3), round(float(Z[i, j]), 4), round(float(r * step), 2)])
+    return sorted(out, key=lambda q: -q[3])
+
+
+def wires(shape, z):
+    """The outlines of the part at a height."""
+    out = []
+    for f in shape.intersect(cq.Face.makePlane(1e5, 1e5, (0, 0, z), (0, 0, 1))).Faces():
+        for w in [f.outerWire(), *f.innerWires()]:
+            P = []
+            for e in w.Edges():
+                P.append([q.toTuple()[:2] for q in e.positions(np.linspace(0, 1, 2 if e.geomType() == "LINE" else 13))])
+            loop = P[0] if len(P) == 1 or min(math.dist(P[0][-1], q) for q in (P[1][0], P[1][-1])) < 1e-4 else P[0][::-1]
+            for q in P[1:]:
+                loop = loop + (q if math.dist(q[0], loop[-1]) < 1e-4 else q[::-1])[1:]
+            out.append([[round(c, 3) for c in q] for q in loop])
+    return out
+
+
+def read(st, p):
+    ids = [k for k, b in st.bodies.items() if b.cq().Solids()]
+    bid = p.get("body") or (ids[0] if len(ids) == 1 else None)
+    if bid not in st.bodies or not st.bodies[bid].cq().Solids():
+        raise ValueError("Kalıbı yapılacak katı parça seçilmemiş")
+    if len(st.bodies[bid].cq().Solids()) > 1:
+        raise ValueError("Parça birden çok ayrı gövdeden oluşuyor; tek gövde seçin")
+    whole = Body(st.bodies[bid].cq().Solids()[0].wrapped, fid="p")
+    want = str(p.get("dir") or "auto").lstrip("+-")
+    stuck = {k: held(whole, v) for k, v in WAYS.items() if want in ("auto", k)}
+    if not stuck:
+        raise ValueError("Açılma yönü anlaşılamadı")
+    box = whole.cq().BoundingBox()
+    low = {"x": box.xlen, "y": box.ylen, "z": box.zlen}  # among ways that are as good, the one along which the part is shortest
+    way = min(stuck, key=lambda k: (round(stuck[k], 2), low[k]))
+    turn = {"z": [], "x": [((0, 1, 0), -90)], "y": [((1, 0, 0), 90)]}[way]
+    shape = whole.cq()
+    for a, w in turn:
+        shape = shape.moved(cq.Location(cq.Vector(0, 0, 0), cq.Vector(*a), w))
+    xs, ys, zl, zh, *_ = looks(Body(shape.wrapped, fid="p"), 32)
+    b = shape.BoundingBox()
+    hollow = float(np.nansum(zl - b.zmin) - np.nansum(b.zmax - zh))
+    if (hollow < -1e-6 * b.zlen * zl.size) != str(p.get("dir") or "").startswith("-"):  # a minus asks for the other way round
+        shape = shape.moved(cq.Location(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), 180))
+    b = box_of(shape)
+    shape = shape.moved(cq.Location(cq.Vector(-(b.xmin + b.xmax) / 2, -(b.ymin + b.ymax) / 2, 0)))
+    level = molds.parting_height(molds.parted(Body(shape.wrapped, fid="p"), cq.Vector(0, 0, 1), "p")[0], kernel.Frame((0, 0, 0), (0, 0, 1), (1, 0, 0)))
+    shape = shape.moved(cq.Location(cq.Vector(0, 0, -level)))
+    part = Body(shape.wrapped, fid="p")
+    b = box_of(shape)
+    m = 10
+    up, core, side = molds.halves(part, cq.Vector(0, 0, 1), "p", lambda q: (q[0] - m, q[3] + m, q[1] - m, q[4] + m, q[2] - m, q[5] + m), 0)
+    slab = cq.Solid.makeBox(b.xlen + 4 * m, b.ylen + 4 * m, b.zlen + 2 * m, cq.Vector(b.xmin - 2 * m, b.ymin - 2 * m, 1e-3))
+    heights = [round(box_of(s).zmax, 3) for s in core.cq().intersect(slab).Solids()]
+    xs, ys, zl, zh, fl, fh, step = looks(part)
+    tri, gate = evaluate.triangles(part), []
+    for s in (1, -1):  # where a gate along +X at y = 0 meets the part, just over and just under the place where the halves meet
+        far, _ = evaluate.first_hit(np.array([[b.xmin - 5, 1e-3, s * min(0.25, b.zlen / 20)]]), np.array([[1.0, 0, 0]]), tri)
+        gate.append(float(b.xmin - 5 + far[0]) if np.isfinite(far[0]) else None)
+    if gate[0] is None and gate[1] is None:
+        gate = None
+    else:
+        s = 1 if gate[1] is None or (gate[0] is not None and gate[0] <= gate[1] + 1e-3) else -1
+        gate = {"x": round(gate[0 if s > 0 else 1], 3), "s": s}
+    mid = np.nanmean(np.where(np.isfinite(zh), 1, np.nan)[:, :, None] * np.stack(np.meshgrid(xs, ys, indexing="ij"), 2), axis=(0, 1))
+    tops = sorted(places(xs, ys, zh, fh, step, 2), key=lambda k: math.dist(k[:2], mid))
+    if tops and math.dist(tops[0][:2], mid) < step:  # the middle itself, not the grid place beside it
+        tops[0] = [*(0.0 if abs(c) < step / 2 else round(float(c), 3) for c in mid), tops[0][2], round(tops[0][3] - step, 2)]
+    pins = places(xs, ys, zl, fl, step, 1.2)
+    vol, area = shape.Volume(), shape.Area()
+    seen = wires(shape, (gate or {"s": 1})["s"] * 1e-3)
+    return {
+        "box": [round(v, 4) for v in (b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax)], "V": round(vol, 3), "A": round(area, 3), "proj": round(float(np.isfinite(zh).sum()) * step * step, 2),
+        "s": round(wall(part) or 2 * vol / area, 3), "sm": round(2 * vol / area, 3), "side": len(side), "cores": heights, "gate": gate, "top": tops[0] if tops else None,
+        "pins": pins[:: max(1, len(pins) // 400)], "outline": seen, "way": ("-" if str(p.get("dir") or "").startswith("-") else "") + way,
+    }, shape
