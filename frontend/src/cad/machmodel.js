@@ -16,7 +16,7 @@ export const corners = (P) => P.map((p, i) => ({ id: i, p }));
 export const maker = (ref) => {
   const L = [];
   return {
-    L,
+    L, id: ref,
     sketch: (role, name, plane, ents) => { L.push({ role, type: "sketch", name, params: { plane, ents: ents.map((e) => ({ ...e, id: `${ref(role)}${e.id}` })) } }); return ref(role); },
     add: (role, type, name, params) => { L.push({ role, type, name, params }); return ref(role); },
   };

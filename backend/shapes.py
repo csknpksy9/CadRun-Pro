@@ -29,6 +29,7 @@ from OCP.gp import gp_Ax1, gp_Ax3, gp_Pln, gp_Pnt, gp_Pnt2d, gp_Vec
 
 import drawing2d
 import features
+import planes
 import shaping
 import surfaces
 from kernel import Body, Frame, Lost, boolean, carry, edges_of_face, face_frame, face_map, find_face, solid, translation
@@ -287,7 +288,23 @@ def groove(o, d, x, r, pitch, turns, left, prof):
     return sew, solid(BRepBuilderAPI_MakeSolid(shells[0].wrapped).Solid()), faces
 
 
+def cut_screw(st, fid, p):
+    """The gaps of a worm: prof = [[radius, place along the axis]] of one gap, moved along a screw round the normal of the base plane."""
+    fr, lead, n = st.frame(p.get("base")), features.positive(p, "pitch", 10, "Hatve"), int(features.num(p, "starts", 1))
+    turns = features.positive(p, "turns", 1, "Tur sayısı")
+    if turns > 80 or not 1 <= n <= 20:
+        raise ValueError("Vida en çok 80 tur ve 20 ağızlı olabilir")
+    tools = []
+    for i in range(n):
+        x = planes.turned(fr.x, fr.n, 360.0 * i / n)
+        sew, made, faces = groove(fr.o, fr.n, x, 0, lead, turns, bool(p.get("left")), [(float(r), float(h)) for r, h in p["prof"]])
+        tools.append(carry(sew, [], made, fid, [(sew.Modified(f) if sew.IsModified(f) else f, f"{fid}/{i}{k}") for f, k in faces]))
+    st.apply(fid, tools, "cut", p.get("target"))
+
+
 def make_thread(st, fid, p):
+    if p.get("prof"):
+        return cut_screw(st, fid, p)
     bid, (face, *_) = one_body(st, {"refs": [p["face"]] if p.get("face") else []})
     s = BRepAdaptor_Surface(face)
     if s.GetType() != GeomAbs_Cylinder:
