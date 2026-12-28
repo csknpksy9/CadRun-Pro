@@ -4,8 +4,9 @@ import { asmSpec, place, set } from "./machasm";
 import { arc, axis, circle, line, outline } from "./machmodel";
 import { GENERAL, ISO, LEFT, SECTION, TOP, box4, cylPart, platePart } from "./machparts";
 import { located } from "./diecompmodel";
-import { capScrew, downwards, pin, sinkRound, turned, upwards } from "./diemodel";
+import { capScrew, downwards, headed, pin, sinkRound, turned, upwards } from "./diemodel";
 import { HEADS } from "./mould";
+import { slideModel } from "./mouldslidemodel";
 
 const STEEL = "Çelik";
 const PI = Math.PI;
@@ -180,6 +181,7 @@ export function mould(o) {
   z.up = z.keep + e1;
   const X = W / 2;
   const Y = L / 2;
+  const slides = o.slide && slideModel(o, z, drawn);
   const plate = box4(-X, -Y, X, Y);
   const wide = box4(-X - over, -Y, X + over, Y);
   const into = 2.2 * M;
@@ -303,6 +305,7 @@ export function mould(o) {
           size,
           level: 0,
           keep: up ? "up" : "low",
+          ...(up && o.slide ? { slides: o.slide.wins.map((c) => c.cut) } : {}),
           hide: 1,
         });
         corners(m, body, rim, foot - 1, tall + Math.max(2, o.box[5] + 2));
@@ -460,6 +463,7 @@ export function mould(o) {
       notes: [
         `Lokma yuvaları derinlik ${f3(hu)} mm, köşeler R${RC}`,
         ...water(zu),
+        ...(slides?.notesUp || []),
         `Üstte 2 merkezleme pimi deliği Ø${dw} H7, derinlik 13`,
       ],
       extra: (m, body) => {
@@ -494,6 +498,7 @@ export function mould(o) {
         sinkRound(m, body, "dowels", "Pim delikleri", dowel(dowels), T1 - 13, 13);
         channels(m, body, zu);
         runner(m, body, 0);
+        slides?.upper(m, body, pocket);
       },
     }),
     place([0, 0, z.zp]),
@@ -527,6 +532,7 @@ export function mould(o) {
             ]
           : []),
         ...water(zl),
+        ...(slides?.notesLow || []),
         `Altta 2 merkezleme pimi deliği Ø${dw} H7, derinlik 13`,
       ],
       extra: (m, body) => {
@@ -572,6 +578,7 @@ export function mould(o) {
         sinkRound(m, body, "dowels", "Pim delikleri", dowel(dowels), 0, 13);
         channels(m, body, neat(T2 + zl));
         runner(m, body, T2);
+        slides?.lower(m, body, pocket);
       },
     }),
     place([0, 0, z.core]),
@@ -824,29 +831,8 @@ export function mould(o) {
   );
   // ---------- guides, pins, springless return ----------
   const Lp = neat(T1 + T2 - 5);
-  const head = (key, name, dia, hd, hk, len, more) =>
-    q.add(
-      more.std
-        ? {
-            ...cylPart(key, name, dia, len, { mat: STEEL, ...more }),
-            build: (m) => {
-              const body = m.add("body", "extrude", name, {
-                sketch: m.sketch("sk", "Gövde taslağı", { std: "YZ", d: 0 }, [circle("c", [0, 0], dia / 2)]),
-                op: "new",
-                h: neat(len),
-              });
-              m.add("head", "extrude", "Baş", {
-                sketch: m.sketch("hsk", "Baş taslağı", { std: "YZ", d: 0 }, [circle("c", [0, 0], hd / 2)]),
-                op: "add",
-                h: hk,
-                flip: 1,
-                target: body,
-              });
-            },
-          }
-        : null,
-      ...more.at,
-    );
+  const head = (key, name, dia, hd, hk, len, { at: places, ...more }) =>
+    q.add(headed(key, name, dia, [hd, hk], len, more), ...places);
   head("post", `Kılavuz sütun Ø${dp}×${f3(Lp)}`, dp, dp + 4.5, 6, Lp - 6, {
     std: "ISO 8017",
     text: "1.7131, 60 HRC",
@@ -964,6 +950,18 @@ export function mould(o) {
     const same = q.parts.find((x) => x.name === `Cıvata M${dia}×${len}`);
     q.add(same || capScrew(key, dia, len, H2), ...L2);
   };
+  slides?.add(q, {
+    size,
+    spots,
+    screw: (key, dia, len, C, h) =>
+      screw(
+        key,
+        dia,
+        longest(len),
+        HEADS[dia],
+        C.map((c) => downwards([c.x, c.y, neat(h)])),
+      ),
+  });
   screw(
     "boltu",
     M,
@@ -1026,6 +1024,7 @@ export function mould(o) {
     "dowel",
     "rest",
     "nipple",
+    ...(slides?.whole || []),
     ...q.parts.map((x) => x.key).filter((x) => /^pin\d/.test(x)),
   ];
   q.asm = asmSpec(q, {
@@ -1040,6 +1039,11 @@ export function mould(o) {
       "Kalıp kapalı konumda gösterildi; açılma yönü düşey çizildi, makinede yataydır",
       `Plastik ${o.plastic}, çekme payı % ${f3(o.sh)}`,
       `İtme yolu ${o.travel} mm`,
+      ...(slides
+        ? [
+            `Yan maça: kızak yolu ${f3(o.slide.S)} mm, eğik pim ${f3(o.slide.al)}°, takoz ${f3(o.slide.be)}°; kalıp makineye kızaklar yatay çalışacak biçimde bağlanacak`,
+          ]
+        : []),
       "Bir sütun 2 mm kaçıktır; yarımlar ters takılamaz",
       ...GENERAL.slice(0, 1),
     ],

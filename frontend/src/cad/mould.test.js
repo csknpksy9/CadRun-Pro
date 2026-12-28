@@ -1,6 +1,7 @@
 // Injection moulds: the numbers behind the mould, where its parts stand and what it refuses
 import { fresh, passes, solve } from "./machcalc";
 import { MOULDSAMPLE, PLASTICS, coolingTime, farthest, pushOff } from "./mould";
+import { angleD } from "./mouldslide";
 import { projectFor, withProject } from "./machproj";
 import { material } from "./materials";
 import { newDoc } from "./store";
@@ -49,6 +50,15 @@ const CASES = {
   big: { part: tray(160, 100, 40, 3), n: "1", plastic: "PC" },
   pair: { part: tray(120, 80, 30, 2.5), plastic: "PP" },
   thick: { part: tray(90, 90, 30, 5), plastic: "POM" },
+};
+const HOLE = { way: 1, y0: -8, y1: 8, top: 18, in: 28, out: 30 };
+const SIDED = { ...MOULDSAMPLE, slides: [HOLE] };
+const SLIDES = {
+  slide1: { part: SIDED, n: "1" },
+  slide2: { part: SIDED },
+  slide4: { part: SIDED, n: "4" },
+  slides: { part: { ...MOULDSAMPLE, slides: [HOLE, { ...HOLE, way: -1, y0: -3, y1: 13 }] }, n: "1" },
+  deep: { part: { ...tray(120, 120, 40, 3), slides: [{ way: 1, y0: -51, y1: 51, top: 36, in: 36, out: 60 }] } },
 };
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
@@ -107,12 +117,56 @@ test("cavities lie on both sides of the sprue and look at it", () => {
   }
 });
 test("parts that this mould cannot make are refused with the reason", () => {
-  expect(() => run({ part: { ...MOULDSAMPLE, side: 1 } })).toThrow(/yan maçasızdır/);
+  expect(() => run({ part: { ...MOULDSAMPLE, side: 1 } })).toThrow(/çıkmayan 1 yer/);
   expect(() => run({ part: { ...MOULDSAMPLE, gate: null } })).toThrow(/tek gözlü/);
   expect(() => run({ n: "1", part: { ...MOULDSAMPLE, top: null } })).toThrow(/2 gözlü/);
   expect(() => run({ part: { ...MOULDSAMPLE, pins: [] } })).toThrow(/sıyırıcı/);
   expect(() => run({ s: 20 })).toThrow(/0,4 ile 12/);
   expect(() => run({ n: "4", part: tray(400, 300, 40, 3) })).toThrow(/sığmıyor|makineyi aşıyor/);
+});
+test("the angle pin bears its load and lets go when the slide has gone its way", () => {
+  const Q = 5000;
+  const d = angleD(Q, 40, 20);
+  const M = (Q * 40) / Math.cos((20 * Math.PI) / 180) ** 2;
+  expect(M / (0.1 * d ** 3)).toBeCloseTo(300, 6);
+  for (const v of Object.values(SLIDES)) {
+    const { slide: g } = run(v).out;
+    const t = Math.tan((g.al * Math.PI) / 180);
+    expect(g.d).toBeGreaterThanOrEqual(g.least);
+    expect((g.hb - g.tip) * t).toBeCloseTo(g.S + 1, 1); // 1 mm: the play of the pin in its hole
+    expect(g.be).toBeGreaterThan(g.al);
+    g.wins.forEach((w) => expect(g.S).toBeGreaterThanOrEqual(w.out - w.in + 3 - 1e-9));
+  }
+  expect(() => run({ ...SLIDES.slide1, al: 40 })).toThrow(/10° ile 25°/);
+});
+test("slides fit into the mould and move away from the sprue", () => {
+  for (const [k, v] of Object.entries(SLIDES)) {
+    const o = run(v).out;
+    const g = o.slide;
+    const ok = (what, x) => expect([k, what, x]).toEqual([k, what, true]);
+    ok("one slide for each window of each cavity", g.faces.length === o.n * g.wins.length);
+    for (const f of g.faces) {
+      if (o.n > 1) ok("outwards", Math.sign(f.x) === f.u);
+      ok("in the plate", Math.abs(f.x) + Math.max(g.gl, g.xb + g.S + 8) < o.W / 2);
+      ok("in the plate across", Math.abs(f.y) + g.half < o.L / 2);
+      const box = [f.x, f.x + f.u * g.gl].sort((a, b) => a - b);
+      for (const [C, r] of [
+        [o.posts, o.db / 2],
+        [o.back, o.rp / 2],
+      ])
+        for (const [x, y] of C)
+          ok("clear of columns and pins", x + r < box[0] || x - r > box[1] || Math.abs(y - f.y) > g.half + r);
+    }
+    g.faces.forEach((f, i) =>
+      g.faces.slice(i + 1).forEach((e) => ok("apart", f.u !== e.u || Math.abs(f.y - e.y) >= 2 * g.half)),
+    );
+    ok("the pin stays behind the insert", g.x - o.hu * Math.tan((g.al * Math.PI) / 180) > g.d / 2);
+    ok("room over the slide", o.hu >= g.hb && o.T1 >= g.hb + 20 && o.T2 >= g.slot + 10);
+    for (const p of o.pins)
+      for (const w of g.wins)
+        ok("no ejector under a nose", !(w.way * (p[0] + o.shift[0]) > w.in && Math.abs(p[1] - w.y) < w.win / 2));
+  }
+  expect(() => run({ ...SLIDES.slides, n: "2" })).toThrow(/tek gözlü/);
 });
 test("a long way for the melt fails the check", () => {
   expect(passes(run({}))).toBe(true);
@@ -147,7 +201,7 @@ test("points are spread as far from one another as can be", () => {
   ).toHaveLength(1);
 });
 test("the mould is complete and has no broken number", () => {
-  for (const [k, v] of Object.entries(CASES)) {
+  for (const [k, v] of Object.entries({ ...CASES, ...SLIDES })) {
     let n = 0;
     const e = { id: "h", kind: "mould", name: "K", v: { ...fresh("mould"), ...v }, at: [0, 0, 0] };
     const d = { ...newDoc(), mech: [e] };
@@ -177,6 +231,7 @@ test("the mould is complete and has no broken number", () => {
       "O-ring",
       "Hortum rakoru",
       "Cıvata",
+      ...(k in SLIDES ? ["Yan maça", "Eğik pim", "Kilit takozu", "Kılavuz çıta", "Yaylı bilyalı pim"] : []),
     ])
       expect([k, what, names.includes(what)]).toEqual([k, what, true]);
   }
