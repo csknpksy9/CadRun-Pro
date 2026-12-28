@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.24 | 28 Aralık | Sac Metal altında kenar kıvırma kalıbı: üst üste katlanan kenarı önce yatıran, sonra ezen iki istasyonlu kalıp; 90° ön büküm için L kalıbı aynı parçadan okunur |
 | 0.23 | 28 Aralık | Sac Metal altında kombine kesme kalıbı: delikleri ve çevreyi tek vuruşta kesen, alt çakılı, yaylı sıyırıcılı ve iticili kalıp; tek 90° büküm için karşı dayamalı L bükme kalıbı, 3B montajları ve teknik resimleriyle |
 | 0.22 | 28 Aralık | Sac Metal altında bükme kalıbı: bükümleri modelden okuyan, geri yaylanmayı hesaba katan V ve karşı baskılı U kalıpları, 3B montajı ve teknik resimleriyle |
 | 0.21 | 28 Aralık | Kalıp Araçları altında Sac Metal: modeldeki parçayı okuyup banda yerleştiren, hesabını yapan ve bütün elemanlarıyla 3B kesme ve delme kalıbını, teknik resimlerini kuran bölüm |
