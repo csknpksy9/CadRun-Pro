@@ -1,7 +1,7 @@
 // Bending dies: worked examples of the source, the bends of a part, and the die that is made from the calculation
 import { fresh, passes, solve } from "./machcalc";
 import { BENTSAMPLE, waysOf } from "./diebend";
-import { circleLoop, plateLoop, sheetOf, turnedOver } from "./dieshape";
+import { circleLoop, plateLoop, points, sheetOf, turnedOver } from "./dieshape";
 import { projectFor, withProject } from "./machproj";
 import { material } from "./materials";
 import { newDoc } from "./store";
@@ -9,7 +9,7 @@ import { newDoc } from "./store";
 const G = 9.80665, mat = (n) => material(newDoc(), n), run = (v) => solve("diebend", { ...fresh("diebend"), ...v }, mat), value = (r, l) => r.rows.find(([n]) => n.startsWith(l))[1];
 const fold = (x, h, o = {}) => ({ p1: [x, -h], p2: [x, h], angle: 90, r: 3, up: true, ...o }), plate = (w, h, ...folds) => ({ name: "Parça", loops: [plateLoop(w, h, 1)], folds });
 const CASES = {
-  sample: {}, one: { way: "V1" }, pins: { pad: "pin" },
+  sample: {}, one: { way: "V1" }, ell: { way: "L1" }, other: { way: "L2", other: 1 }, plainell: { way: "L1", part: { name: "Köşebent", bends: 1, loops: [plateLoop(90, 50, 2)], folds: [{ p1: [15, -25], p2: [15, 25], angle: 90, r: 2, up: false }] }, S: 1.5 }, pins: { pad: "pin" },
   down: { S: 1, part: { ...plate(90, 60, fold(-10, 30, { angle: 60, up: false, r: 2 })), loops: [plateLoop(90, 60, 2), circleLoop([30, 0], 8)] } },
   long: { S: 3, part: plate(260, 200, fold(-60, 100, { r: 4 }), fold(50, 100, { r: 4 })) },
   narrow: { S: 1, part: plate(60, 20, fold(-9, 10, { r: 1 }), fold(9, 10, { r: 1 })) },
@@ -29,8 +29,8 @@ test("a U die agrees with the worked example", () => { // 5 mm, 34 kg/mm², both
   expect(Math.abs((value(r, "Bükme kuvveti") * 1000) / G - 66422)).toBeLessThan(5); expect(Math.abs((value(r, "Son bükme") * 1000) / G - 86348)).toBeLessThan(10);
 });
 test("bends that one stroke can make are found", () => {
-  expect(waysOf(BENTSAMPLE).map((w) => w.id)).toEqual(["U1-2", "V1", "V2"]);
-  for (const o of [{ up: false }, { angle: 60 }, { p1: [-20, 40], p2: [20, 40] }, { r: 5 }]) expect(waysOf(plate(200, 100, fold(-30, 20), fold(30, 20, o))).map((w) => w.kind)).toEqual(["V", "V"]);
+  expect(waysOf(BENTSAMPLE).map((w) => w.id)).toEqual(["U1-2", "V1", "V2", "L1", "L2"]);
+  for (const o of [{ up: false }, { angle: 60 }, { p1: [-20, 40], p2: [20, 40] }, { r: 5 }]) expect(waysOf(plate(200, 100, fold(-30, 20), fold(30, 20, o))).map((w) => w.kind).filter((k) => k !== "L")).toEqual(["V", "V"]);
   expect(waysOf(plate(90, 40, fold(0, 20, { angle: 180 })))).toEqual([]);
 });
 test("the bend lines stay with the sheet when it is centred and turned over", () => {
@@ -43,9 +43,15 @@ test("each kind of die is complete and passes its checks", () => {
     let n = 0; const e = { id: "h1", kind: "diebend", name: "K", v: { ...fresh("diebend"), ...v }, at: [0, 0, 0] }, d = { ...newDoc(), mech: [e] }, r = run(v), q = projectFor(d, e), K = q.parts.map((p) => p.key), w = withProject(d, e, q, (x) => `${x}${++n}`);
     expect([k, passes(r)]).toEqual([k, true]);
     for (const p of ["bottom", "punch", "top", "part", "gauge", ...(r.out.U ? ["jawr", "jawl", "cheek", "pad"] : ["die"])]) expect([k, p, K.includes(p)]).toEqual([k, p, true]);
-    expect([k, K.includes("spring")]).toEqual([k, k === "sample"]); expect(JSON.stringify(w.doc.parts)).not.toMatch(/null|NaN/); expect(JSON.stringify(r.section)).not.toMatch(/NaN/);
+    expect([k, K.includes("spring")]).toEqual([k, ["sample", "ell", "other", "plainell"].includes(k)]); expect(JSON.stringify(w.doc.parts)).not.toMatch(/null|NaN/); expect(JSON.stringify(r.section)).not.toMatch(/NaN/);
     for (const p of q.parts) if (p.spec) expect([k, p.key, /null|NaN/.test(JSON.stringify(p.spec))]).toEqual([k, p.key, false]);
   }
+});
+test("a single square bend is made on one side against a heel", () => {
+  const u = run({}), l = run({ way: "L1" }), o = run({ way: "L1", other: 1 }), b = (r) => { const X = points(r.out.loops[0]).map((p) => p[0]); return [Math.min(...X), Math.max(...X)]; };
+  expect(l.out.g.Pz * 2).toBeCloseTo(u.out.g.Pz, 6); expect(l.out.heel).toBeGreaterThan(l.out.S); expect(l.out.pegs.length).toBe(2);
+  for (const r of [l, o]) { const [x0] = b(r), { g, pegs, F, S, r: ri } = r.out; expect(x0).toBeGreaterThan(-g.back); expect(F[0].x - (Math.PI / 4) * (ri + 0.44 * S) + ri).toBeCloseTo(g.w / 2, 6); pegs.forEach((p) => expect(p.x).toBeLessThan(F[0].x - ri)); } // the flat leg fits between the walls, the bent one runs up the punch
+  expect(l.out.g.legs[0][1]).toBeLessThan(o.out.g.legs[0][1]);
 });
 test("what cannot be made is told", () => {
   expect(() => run({ part: plate(50, 50) })).toThrow(/büküm yok/); expect(() => run({ part: null })).toThrow(/modelden/); expect(() => run({ S: 20 })).toThrow(/kalınlığı/); expect(() => run({ part: plate(80, 40, fold(-5, 20), fold(5, 20)) })).toThrow(/yakın|dar|en az/);
