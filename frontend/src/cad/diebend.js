@@ -1,5 +1,5 @@
 // Bending dies ("Kalıp Araçları > Sac Metal"): the calculation; diebendmodel.js builds the die from `out`.
-// V dies, U dies with a pressure pad and one-sided ones for a single square bend (L), after S. Ataşimşek, Sac Kalıpları (1977), chapter 5, which reckons in kilograms;
+// V dies, U dies with a pressure pad and one-sided ones for a single square bend (L), after S. Ataşimşek, Sac Kalıpları (1977), chapter 2, which reckons in kilograms;
 // here forces are newtons. The rates of the springs are those of a maker of ISO 10243 springs for light load.
 import { need, num, roundUp, say, sel, upTo } from "./machfields";
 import { CAPS, PLATES, POSTS, PRESSES, SHANKS, TOOLS, between, row } from "./diecalc";
@@ -89,7 +89,7 @@ export const padEnds = (g) => [-(g.xo - 0.02), g.foot ? g.w / 2 - g.r1 - 0.07 : 
 
 export const BENDDIES = {
   diebend: {
-    label: "Bükme Kalıbı", group: "kalip", icon: "CornerRightUp", src: "S. Ataşimşek, Sac Kalıpları (1977), 5. bölüm; Sac Metal Kalıpları 10 (MEB, 2025), 8. bölüm; yaylar ISO 10243 hafif yük, üretici kataloğu (HPC)",
+    label: "Bükme Kalıbı", group: "kalip", icon: "CornerRightUp", src: "S. Ataşimşek, Sac Kalıpları (1977), 2. bölüm; Sac Metal Kalıpları 10 (MEB, 2025), 8. bölüm; yaylar ISO 10243 hafif yük, üretici kataloğu (HPC)",
     note: "Bükümler parçanın modelinden okunur. Karşılıklı iki 90° büküm karşı baskılı U kalıbıyla tek vuruşta, tek büküm V kalıbıyla ya da 90° ise tek yanlı L kalıbıyla yapılır. Kalıp kapalı konumda kurulur; parça kalıba açınımı kesilmiş olarak girer.",
     inputs: [
       { k: "part", l: "Bükülecek parça", t: "part", d: BENTSAMPLE }, sel("way", "Bu kalıpta yapılacak büküm", "auto", (v) => [["auto", "Kendiliğinden"], ...waysOf(v.part, v.S).map((w) => [w.id, w.l])]), num("S", "Sac kalınlığı", "mm", 2), { k: "mat", l: "Sac malzemesi", t: "mat", d: "Çelik" }, num("Rm", "Çekme dayanımı", "MPa", 360, { when: (v) => !v.mat }),

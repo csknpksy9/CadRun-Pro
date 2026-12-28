@@ -1,5 +1,5 @@
 // What the dies with a pillar set have in common: shoes, shank, backing plate, pillars, stop blocks, and the screws and pins that hold
-// the blocks of the die. A die puts its own blocks between them (diehemmodel.js, diecurlmodel.js).
+// the blocks of the die. A die puts its own blocks between them (diehemmodel.js, diecurlmodel.js, diedrawmodel.js).
 import { place } from "./machasm";
 import { circle } from "./machmodel";
 import { box4, cylPart, platePart } from "./machparts";
@@ -26,25 +26,28 @@ export function seats(x, away, Y, ds, apart) {
 }
 
 // X, Y: half the room that the blocks take; z: heights of the backing plate, the upper shoe and its top; lower, upper: screws; lowPins, upPins: pins;
-// bx: the backing plate along x, by: half its length; xm: where the shank stands
-export function frame(q, { ds, CAP, shank, post, t1, t2, tb, X, Y, z, lower, lowPins, upper, upPins, bx, by, xm, shankNote }) {
+// bx: the backing plate along x, by: half its length (tb = 0: no backing plate); xm: where the shank stands; base: what else the lower
+// shoe has { holes, wells: [{ x, y, d }] sunk by `rec` from above, notes }; rod: diameter of a knock-out rod through the shank;
+// guide: the least length of the pillar bushes, which then stand out below the upper shoe
+export function frame(q, { ds, CAP, shank, post, t1, t2, tb, X, Y, z, lower, lowPins, upper, upPins, bx, by, xm, shankNote, base = {}, rec = 0, rod = 0, guide = 0 }) {
   const [capD, capH] = CAP, { into, drive } = holding(ds), head = capH + 1, [sd, , sth, sl1, , sl4] = shank, sM = +sth.slice(1).split("×")[0];
   // ---------- shoes ----------
-  const [d1, d2] = post, D = (d) => roundUp(1.38 * d, 1), Dm = D(d2), yp = Y + Dm / 2 + 6, rd = 30, rs = 6, xp = Math.max((Dm + rd) / 4 + 3, X - Dm / 2), posts = [{ x: -xp, y: -yp, d: d1 }, { x: xp, y: yp, d: d2 }], Xs = roundUp(X + 10, 5), Ys = roundUp(yp + Dm / 2 + 10, 5), shoe = box4(-Xs, -Ys, Xs, Ys, 8), bush = (d) => ({ D: D(d), L: roundUp(1.6 * d, 5) }), rest = [{ x: -xp, y: yp }, { x: xp, y: -yp }];
+  const [d1, d2] = post, D = (d) => roundUp(1.38 * d, 1), Dm = D(d2), yp = Y + Dm / 2 + 6, rd = 30, rs = 6, xp = Math.max((Dm + rd) / 4 + 3, X - Dm / 2), posts = [{ x: -xp, y: -yp, d: d1 }, { x: xp, y: yp, d: d2 }], Xs = roundUp(X + 10, 5), Ys = roundUp(yp + Dm / 2 + 10, 5), shoe = box4(-Xs, -Ys, Xs, Ys, 8), bush = (d) => ({ D: D(d), L: roundUp(Math.max(1.6 * d, guide), 5) }), rest = [{ x: -xp, y: yp }, { x: xp, y: -yp }];
   const capText = `Ø${ds + 1}, havşa Ø${capD + 2} derinlik ${head}`, clear = (L) => L.map((p) => ({ ...p, d: ds + 1, text: capText })), fitted = (L) => L.map((p) => ({ ...p, d: ds, fit: "H7" }));
-  q.add(platePart({ key: "bottom", name: "Kalıp altlığı", t: t1, P: shoe, cutX: lower[0].x, holes: [...clear(lower), ...fitted(lowPins), ...posts.map((p) => ({ ...p, fit: "R7" })), ...rest.map((p) => ({ ...p, d: rs + 1 }))], notes: ["Cıvata havşaları alt yüzde", "Pim delikleri üstteki parçalarla birlikte delinip raybalanacak"], extra: (m, b) => { sinkRound(m, b, "caps", "Cıvata havşaları", lower.map((p) => ({ ...p, d: capD + 2 })), 0, head); sinkRound(m, b, "capr", "Takoz cıvatası havşaları", rest.map((p) => ({ ...p, d: 12 })), 0, 7); } }), place([0, 0, 0]));
+  q.add(platePart({ key: "bottom", name: "Kalıp altlığı", t: t1, P: shoe, cutX: lower[0].x, holes: [...clear(lower), ...fitted(lowPins), ...posts.map((p) => ({ ...p, fit: "R7" })), ...rest.map((p) => ({ ...p, d: rs + 1 })), ...(base.holes || [])], notes: ["Cıvata havşaları alt yüzde", ...(lowPins.length ? ["Pim delikleri üstteki parçalarla birlikte delinip raybalanacak"] : []), ...(base.notes || [])], extra: (m, b) => { sinkRound(m, b, "wells", "Merkezleme yuvası", base.wells || [], t1 - rec, rec); sinkRound(m, b, "caps", "Cıvata havşaları", lower.map((p) => ({ ...p, d: capD + 2 })), 0, head); sinkRound(m, b, "capr", "Takoz cıvatası havşaları", rest.map((p) => ({ ...p, d: 12 })), 0, 7); } }), place([0, 0, 0]));
   // ---------- upper half ----------
   const bore = { x: xm, y: 0, d: neat(sM * 0.94), text: sth };
-  q.add(platePart({ key: "backing", name: "Baskı plakası", mat: STEEL, text: "1.2842, 56 HRC", t: tb, tolT: "±0,02", P: box4(bx[0], -by, bx[1], by), holes: [...upper.map((p) => ({ ...p, d: ds + 1 })), ...fitted(upPins)], notes: ["İki yüzü paralel taşlanacak"] }), place([0, 0, z.back]));
+  if (tb) q.add(platePart({ key: "backing", name: "Baskı plakası", mat: STEEL, text: "1.2842, 56 HRC", t: tb, tolT: "±0,02", P: box4(bx[0], -by, bx[1], by), holes: [...upper.map((p) => ({ ...p, d: ds + 1 })), ...fitted(upPins)], notes: ["İki yüzü paralel taşlanacak"] }), place([0, 0, z.back]));
   q.add(platePart({ key: "top", name: "Kalıp üstlüğü", t: t2, P: shoe, cutX: xm, holes: [...clear(upper), ...fitted(upPins), bore, ...posts.map((p) => ({ x: p.x, y: p.y, d: D(p.d), fit: "H7" }))], notes: [shankNote, "Pim delikleri zımba ile birlikte delinip raybalanacak"], extra: (m, b) => sinkRound(m, b, "caps", "Cıvata havşaları", upper.map((p) => ({ ...p, d: capD + 2 })), t2 - head, head) }), place([0, 0, z.top]));
-  q.add({ key: "shank", name: `Bağlama sapı Ø${sd}`, mat: STEEL, text: "C45", std: `ISO 10242 ${sd}`, build: (m) => { const b = m.add("body", "extrude", "Bağlama sapı", { sketch: m.sketch("sk", "Sap taslağı", { std: "YZ", d: 0 }, [circle("c", [0, 0], sd / 2)]), op: "new", h: sl1 }); m.add("thread", "extrude", "Sap dişi", { sketch: m.sketch("tsk", "Sap dişi taslağı", { std: "YZ", d: 0 }, [circle("c", [0, 0], (sM * 0.94) / 2)]), op: "add", h: Math.min(sl4 - sl1, t2), flip: 1, target: b }); } }, upwards([xm, 0, z.end]));
+  const round = (d) => [circle("c", [0, 0], d / 2), ...(rod ? [circle("i", [0, 0], rod / 2 + 0.25)] : [])];
+  q.add({ key: "shank", name: `Bağlama sapı Ø${sd}${rod ? ", delikli" : ""}`, mat: STEEL, text: "C45", std: `ISO 10242 ${sd}`, build: (m) => { const b = m.add("body", "extrude", "Bağlama sapı", { sketch: m.sketch("sk", "Sap taslağı", { std: "YZ", d: 0 }, round(sd)), op: "new", h: sl1 }); m.add("thread", "extrude", "Sap dişi", { sketch: m.sketch("tsk", "Sap dişi taslağı", { std: "YZ", d: 0 }, round(sM * 0.94)), op: "add", h: Math.min(sl4 - sl1, t2), flip: 1, target: b }); } }, upwards([xm, 0, z.end]));
   // stop blocks that keep the height when the die is shut
   const Hr = neat(Math.floor((z.top - t1) * 20 + 0.01) / 20); q.add(cylPart("rest", `Kapanma takozu Ø${rd}×${f3(Hr)}`, rd, Hr, { di: rs * 0.85, mat: STEEL, text: "C45, 45 HRC" }), ...xy(rest).map(([a, b]) => upwards([a, b, t1]))); q.add(capScrew("boltr", rs, fitting(t1 - 7, 14), [10, 6]), ...xy(rest).map(([a, b]) => upwards([a, b, 7])));
   // ---------- pillars, screws, pins ----------
   const tall = Math.floor((z.end - 6) / 5) * 5, foot = Math.max(2, Math.min(5, z.end - tall - 2));
   posts.forEach((p, i) => { const u = bush(p.d); q.add(cylPart(`post${i + 1}`, `Kılavuz sütun Ø${p.d}×${tall}`, p.d, tall, { mat: STEEL, text: "C15E, 60 HRC", std: "ISO 9182-2" }), upwards([p.x, p.y, foot])); q.add(cylPart(`bush${i + 1}`, `Kılavuz burç Ø${p.d}/${u.D}×${u.L}`, u.D, u.L, { di: p.d, mat: STEEL, text: "Çelik, bronz kaplı", std: "ISO 9448" }), upwards([p.x, p.y, z.end - u.L])); });
   const screw = (key, l, ...M) => { const same = q.parts.find((p) => p.name === `Cıvata M${ds}×${l}`); q.add(same || capScrew(key, ds, l, CAP), ...M); }, dowels = (key, l, ...M) => { const same = q.parts.find((p) => p.name === `Pim Ø${ds}×${l}`); q.add(same || pin(key, ds, l), ...M); };
-  screw("boltl", fitting(t1 - head, into - 2), ...xy(lower).map(([a, b]) => upwards([a, b, head]))); screw("boltu", fitting(t2 - head + tb, into - 2), ...xy(upper).map(([a, b]) => downwards([a, b, z.end - head])));
-  const p1 = pins(t1 + drive - 2), p2 = pins(t2 + tb + drive - 2); dowels("pinl", p1, ...xy(lowPins).map(([a, b]) => upwards([a, b, t1 + drive - 1 - p1]))); dowels("pinu", p2, ...xy(upPins).map(([a, b]) => downwards([a, b, z.back - drive + 1 + p2])));
+  screw("boltl", fitting(t1 - head - rec, into - 2), ...xy(lower).map(([a, b]) => upwards([a, b, head]))); screw("boltu", fitting(t2 - head + tb, into - 2), ...xy(upper).map(([a, b]) => downwards([a, b, z.end - head])));
+  const p1 = pins(t1 + drive - 2), p2 = pins(t2 + tb + drive - 2); if (lowPins.length) dowels("pinl", p1, ...xy(lowPins).map(([a, b]) => upwards([a, b, t1 + drive - 1 - p1]))); dowels("pinu", p2, ...xy(upPins).map(([a, b]) => downwards([a, b, z.back - drive + 1 + p2])));
   return { Xs, Ys, dims: [{ v: "front", k: "h", a: [-Xs, 0], b: [Xs, 0], side: -1 }, { v: "front", k: "v", a: [-Xs, 0], b: [-Xs, z.end], side: -1 }, { v: "left", k: "h", a: [-Ys, 0], b: [Ys, 0], side: -1 }, { v: "front", k: "h", a: [0, z.end], b: [xm, z.end + sl1], side: 1 }] };
 }

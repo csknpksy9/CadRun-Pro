@@ -19,6 +19,7 @@ from OCP.IFSelect import IFSelect_RetDone
 
 import assembly
 import costing
+import cups
 import evaluate
 import exchange
 import features
@@ -489,6 +490,12 @@ def _speeds(feats):
 def flat_pattern(feats, p):
     with _lock:
         return sheet.drawing(build_state(feats), p)
+
+
+def cup(feats, p):
+    """The sizes of a drawn cup, for its drawing die."""
+    with _lock:
+        return cups.read(build_state(feats), p)
 
 
 def areas(feats, sketch):
