@@ -158,6 +158,16 @@ def slides_of(part, up, core, side, b):
     return slides, len(stay)
 
 
+def rim(part, core, b):
+    """What a stripper plate needs to know: how long the rim on the parting plane is, how many cores there are and how far apart. None: the
+    part does not end on that plane, so nothing can push it there."""
+    S = molds.sections(core)
+    if b.zmin < -1e-2 or not S:
+        return None
+    apart = min((f.distance(g) for i, f in enumerate(S) for g in S[i + 1:]), default=None)
+    return {"len": round(sum(f.outerWire().Length() for f in S), 3), "n": len(S), "apart": None if apart is None else round(apart, 3)}
+
+
 def read(st, p):
     ids = [k for k, b in st.bodies.items() if b.cq().Solids()]
     bid = p.get("body") or (ids[0] if len(ids) == 1 else None)
@@ -227,6 +237,6 @@ def read(st, p):
     outline = wires(shape, (gate or {"s": 1})["s"] * 1e-3)
     return {
         "box": [round(v, 4) for v in (b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax)], "V": round(vol, 3), "A": round(area, 3), "proj": round(float(seen.sum()) * cell, 2),
-        "s": round(wall(part) or 2 * vol / area, 3), "sm": round(2 * vol / area, 3), "side": stuck_left, "slides": slides, "cores": heights, "gate": gate, "top": tops[0] if tops else None,
+        "s": round(wall(part) or 2 * vol / area, 3), "sm": round(2 * vol / area, 3), "side": stuck_left, "slides": slides, "cores": heights, "rim": rim(part, core, b), "gate": gate, "top": tops[0] if tops else None,
         "pins": pins[:: max(1, len(pins) // 400)], "outline": outline, "way": ("-" if str(p.get("dir") or "").startswith("-") else "") + way,
     }, shape

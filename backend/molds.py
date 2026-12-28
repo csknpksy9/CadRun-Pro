@@ -318,9 +318,37 @@ def with_slides(part, up, side, slides, fid):
     return up, noses, left
 
 
+CLEAR = 0.2  # the stripper stays this far off the moulding face of the core, so that it cannot score it
+TAPER = 5  # degrees by which the core widens inside the stripper
+
+
+def sections(low):
+    """The sections of the core just over the plane z = 0, as faces without holes."""
+    cut = low.cq().intersect(cq.Face.makePlane(1e5, 1e5, (0, 0, 1e-3), (0, 0, 1)))
+    return [cq.Face.makeFromWires(f.outerWire()) for f in cut.Faces()]
+
+
+def with_stripper(low, deep, size, fid):
+    """The core with its foot below a stripper of the thickness `deep`, and the insert of the stripper that surrounds it."""
+    fr = Frame((0, 0, 0), (0, 0, 1), (1, 0, 0))
+    feet = []
+    for i, f in enumerate(sections(low)):
+        rim = max(f.outerWire().offset2D(CLEAR, "intersection"), key=lambda w: cq.Face.makeFromWires(w).Area()).moved(cq.Location(cq.Vector(0, 0, -1e-3)))
+        feet.append(Body(cq.Solid.extrudeLinear(rim, [], cq.Vector(0, 0, -deep), -TAPER).wrapped, fid=f"{fid}/f{i}"))
+    if not feet:
+        raise ValueError("Sıyırıcı plakanın çevreleyeceği bir erkek bulunamadı")
+    slab = box(fr, *size[:4], -deep, 0, f"{fid}/p")
+    ring = boolean("cut", slab, feet, fid)
+    core = boolean("add", boolean("cut", low, [slab], fid), feet, fid)
+    one = [max(solids(q, fid, t), key=lambda k: k.volume()) for q, t in ((core, "c"), (ring, "r"))]
+    if abs(sum(q.volume() for q in one) - core.volume() - ring.volume()) > 1e-3:
+        raise ValueError("Erkeğin parçaları sıyırıcı plakada birbirine çok yakın")
+    return one
+
+
 def make_mold(st, fid, p):
     """Parameters of the insert of an injection mould: size [u0, u1, v0, v1, lo, hi], level: where the halves meet, keep: "up", "low",
-    "part" or "slide0", "slide1"; slides: what is drawn out sideways, see with_slides."""
+    "part", "strip" or "slide0", "slide1"; strip: thickness of a stripper plate below z = 0; slides: what is drawn out sideways, see with_slides."""
     bid = st.real(p.get("target"))
     if bid not in st.bodies or not st.bodies[bid].cq().Solids():
         raise ValueError("Kalıbı yapılacak katı parça seçilmemiş")
@@ -346,10 +374,12 @@ def make_mold(st, fid, p):
     noses = []
     if p.get("slides"):
         up, noses, side = with_slides(part, up, side, p["slides"], fid)
-    keep = str(p.get("keep") or "")
+    keep, ring = str(p.get("keep") or ""), None
+    if features.num(p, "strip") and size:
+        low, ring = with_stripper(low, features.num(p, "strip"), block(None), fid)
     if keep.startswith("slide") and int(keep[5:]) >= len(noses):
         raise ValueError("Yan maça bulunamadı")
-    made = [noses[int(keep[5:])]] if keep.startswith("slide") else [part] if keep == "part" else [up] if p.get("keep") == "up" else [low] if p.get("keep") == "low" else [up, low, *noses, *side]
+    made = [noses[int(keep[5:])]] if keep.startswith("slide") else [part] if keep == "part" else [ring] if keep == "strip" and ring else [up] if p.get("keep") == "up" else [low] if p.get("keep") == "low" else [up, low, *noses, *side]
     for i, b in enumerate(made):
         st.bodies[fid if i == 0 else f"{fid}.{i}"] = b
     st.tools[fid] = (made, "new", None)
