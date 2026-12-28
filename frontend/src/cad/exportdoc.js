@@ -20,7 +20,7 @@ function shape(ent) {
     case "text": return { ...base, own: { h: ent.h, anno: ent.anno, text: ent.text, rich: ent.rich, wrap: ent.wrap, eh: e.h, shown: e.text } };
     case "spline": { const n = splineNurbs(e); return { ...base, pts: undefined, ...n, closed: isClosed(e), own: ent.pts && ent.pts.length < 200 ? { pts: ent.pts, closed: ent.closed } : null }; }
     case "hatch": return { ...base, fam: e.pattern === "SOLID" ? [] : hatchFamilies(e), own: { pattern: ent.pattern, scale: ent.scale, angle: ent.angle, anno: ent.anno, pat: ent.pat, org: ent.org, grad: ent.grad } };
-    case "dim": return { ...base, ...(e.ch && !e.text ? { lab: chamferText(e) } : {}), geo: parts(ent), own: slim(ent), dir: e.kind === "linear" ? linearDir(e) : e.kind === "aligned" ? norm(sub(e.p2, e.p1)) : undefined, tip: e.r != null ? polar(e.c, e.r, ang(e.c, e.off)) : undefined };
+    case "dim": return { ...base, ...(e.ch && !e.text ? { lab: chamferText(e) } : {}), geo: parts(ent), own: slim(ent), dir: e.kind === "linear" ? linearDir(e) : e.kind === "aligned" ? norm(sub(e.p2, e.p1)) : undefined, tip: e.r != null ? polar(e.c, e.r, ang(e.c, e.off) + (e.back ? Math.PI : 0)) : undefined };
     case "image": { const q = pictures.get(e.src); return { ...base, src: undefined, own: null, file: q?.name || e.file, px: q?.px || e.px }; }
     case "table": return { ...base, geo: parts(ent), own: slim(ent) };
     default: return isAnno(e) ? { ...base, geo: parts(ent), own: slim(ent) } : e;
