@@ -10,14 +10,14 @@ import { entities } from "./dieshape";
 
 const PI = Math.PI, STEEL = "Çelik", row = (c, v, ...d) => ({ c, v, d }), f3 = (v) => String(+v.toFixed(3)).replace(".", ","), neat = (v) => +v.toFixed(4), half = (o) => place(o, [-1, 0, 0], [0, -1, 0]);
 const PEG = 8, stem = (p) => +Math.min(12, p.d - 0.1).toFixed(2); // a peg that holds the sheet by a hole: how deep it sits in the pad, its shank
-const BOLTS = [16, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90, 100, 110, 120, 130, 140, 150], PINS = [16, 20, 24, 28, 32, 36, 40, 45, 50, 55, 60, 70, 80, 90, 100, 120, 140, 160];
+export const BOLTS = [16, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90, 100, 110, 120, 130, 140, 150], PINS = [16, 20, 24, 28, 32, 36, 40, 45, 50, 55, 60, 70, 80, 90, 100, 120, 140, 160];
 const HARD = "Sertleştirme sonrası çalışan yüzeyler taşlanıp parlatılacak";
 
 // ---------- a block with one section along Y ----------
 // prof: corners [x, z, r] of the section; y: [from, to]; holes: [{ x, y, d, z: where it starts, h: how far up it goes, fit, text }]
 // low: the lowest point where a rounding cuts the lowest corner off
 // The front view shows the section, the top view where the holes are, the left one the length
-function blockPart({ key, name, text, prof, y: [y0, y1], holes = [], notes = [], dims = [], tols = [], rough = [], cutY, extra, hidden = true, hard, low }) {
+export function blockPart({ key, name, text, prof, y: [y0, y1], holes = [], notes = [], dims = [], tols = [], rough = [], cutY, extra, hidden = true, hard, low }) {
   const xs = prof.map((p) => p[0]), zs = prof.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = low ?? Math.min(...zs), z1 = Math.max(...zs), sizes = new Map(), seen = [new Set(), new Set()], at = [];
   for (const h of holes) {
     [h.x, h.y].forEach((q, i) => { const s = q.toFixed(3), a = i ? [x0, y0] : [x0, y0]; if (!seen[i].has(s)) { seen[i].add(s); at.push({ v: "top", k: i ? "v" : "h", a, b: [h.x, h.y], side: i ? 1 : -1, tol: h.fit ? "±0,02" : undefined }); } });
@@ -37,7 +37,7 @@ function blockPart({ key, name, text, prof, y: [y0, y1], holes = [], notes = [],
 }
 
 // Places along Y for the screws of a long block, the pins further out
-const spread = (Y, first, most = 130) => { const n = Math.max(2, Math.ceil((2 * (Y - first)) / most) + 1); return Array.from({ length: n }, (_, i) => +(-(Y - first) + (2 * (Y - first) * i) / (n - 1)).toFixed(2)); };
+export const spread = (Y, first, most = 130) => { const n = Math.max(2, Math.ceil((2 * (Y - first)) / most) + 1); return Array.from({ length: n }, (_, i) => +(-(Y - first) + (2 * (Y - first) * i) / (n - 1)).toFixed(2)); };
 
 export function dieBend(o) {
   const { U, S, g, ds, dp, capP, t1, t2, tb, Lp, Hp, wp, X, Y, low, F, pinD } = o, pillar = o.guide === "pillar", q = set(o.one ? "L bükme kalıbı" : U ? "U bükme kalıbı" : "V bükme kalıbı"), [capD, capH] = o.CAP, Yp = Lp / 2, [toolName, hard] = [o.tool[0].split(" ")[0], o.tool[1]], steel = `${toolName}, ${hard}`;

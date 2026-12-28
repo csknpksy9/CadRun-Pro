@@ -12,7 +12,7 @@ export const PartField = ({ part, id, kind }) => {
     <div className="mb-2 rounded border border-[#2F3746] bg-[#151820] p-2" data-testid="die-part">
       <svg viewBox={`${b[0] - m} ${-b[3] - m} ${w + 2 * m} ${h + 2 * m}`} className="h-[96px] w-full" role="img" aria-label={`Parça ${size(w)} × ${size(h)} mm`}><path d={part.loops.map(pathOf).join("")} fill="#2B3444" fillRule="evenodd" stroke="#8FB7E0" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />{(part.folds || []).map((q, i) => <g key={i}><path d={`M${q.p1[0]} ${-q.p1[1]}L${q.p2[0]} ${-q.p2[1]}`} stroke="#ffb300" strokeDasharray="5 3" vectorEffect="non-scaling-stroke" /><text x={(q.p1[0] * 3 + q.p2[0]) / 4 + m * 0.2} y={-(q.p1[1] * 3 + q.p2[1]) / 4} fontSize={m * 1.7} fill="#ffb300">{i + 1}</text></g>)}</svg>
       <div className="mt-1 flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-[#C9D1D9]" title={part.name}>{part.name}<span className="text-[#8C97A7]"> · {size(w)} × {size(h)} mm, {part.loops.length - 1} delik</span></span>
-        <button data-testid="die-read" title={kind === "diebend" ? "3B modeldeki bükümlü sac parça" : "3B modeldeki sac parça ya da 2B çizimde seçili kapalı çizgiler"} className="h-6 shrink-0 rounded border border-[#00E5FF] px-2 text-[11px] text-white" onClick={() => { readInto(kind, id); setState({ dialog: null }); run("DIEREAD"); }}>Modelden oku</button></div>
+        <button data-testid="die-read" title={["diebend", "diehem"].includes(kind) ? "3B modeldeki bükümlü sac parça" : "3B modeldeki sac parça ya da 2B çizimde seçili kapalı çizgiler"} className="h-6 shrink-0 rounded border border-[#00E5FF] px-2 text-[11px] text-white" onClick={() => { readInto(kind, id); setState({ dialog: null }); run("DIEREAD"); }}>Modelden oku</button></div>
     </div>
   );
 };
@@ -57,6 +57,19 @@ export const BendPicture = ({ s }) => {
         <path d={poly([[P[0], h], [P[2], h], [P[2], h + S], [P[0], h + S]])} fill="none" stroke="#8C97A7" strokeDasharray="5 3" {...fine} />
       </svg>
       <div className="flex flex-wrap gap-x-4 text-[11px] text-[#8C97A7]">{key.map(([c, l]) => <span key={l} className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full" style={{ background: c }} />{l}</span>)}</div>
+    </div>
+  );
+};
+// Any section that the calculation has drawn itself: { title, label, polys: [[corners, what]], key: [[what, text]] }
+const PAINT = { a: ["#2B3444", "#5E6877"], s: ["#4A4034", "#A08050"], p: ["#1F3A4C", "#3E6F8E"], w: ["#ffb300", "#ffb300"], g: ["none", "#8C97A7"] };
+export const FigurePicture = ({ s }) => {
+  const b = boxOfPts(s.polys.flatMap(([P]) => P)), w = b[2] - b[0], h = b[3] - b[1], m = Math.max(w, h) * 0.03;
+  return (
+    <div className="mb-3" data-testid="die-figure"><div className="text-[11px] text-[#8C97A7]">{s.title}</div>
+      <svg viewBox={`${b[0] - m} ${-b[3] - m} ${w + 2 * m} ${h + 2 * m}`} className="max-h-[230px] w-full" role="img" aria-label={s.label}>
+        {s.polys.map(([P, k], i) => <path key={i} d={`M${P.map(([x, y]) => `${x.toFixed(2)} ${(-y).toFixed(2)}`).join("L")}Z`} fill={PAINT[k][0]} stroke={PAINT[k][1]} strokeDasharray={k === "g" ? "4 3" : undefined} vectorEffect="non-scaling-stroke" />)}
+      </svg>
+      <div className="flex flex-wrap gap-x-4 text-[11px] text-[#8C97A7]">{s.key.map(([k, l]) => <span key={k} className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full" style={{ background: PAINT[k][1] }} />{l}</span>)}</div>
     </div>
   );
 };

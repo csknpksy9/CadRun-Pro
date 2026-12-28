@@ -110,6 +110,12 @@ Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir;
 - Tek yanlı L kalıbı (`LBUKMEKALIBI`): 90° büküm tek çenede, düz kol karşı baskıda; yan itmeyi karşı dayama, kaymayı parçadaki deliğe giren merkezleme pimi karşılar
 - Bir kalıp bir V, bir L ya da bir U bükümünü yapar; daha çok bükümü olan parçada kalıpta yapılacak büküm seçilir
 
+**Kenar Kıvırma Kalıbı** (`KIVIRMAKALIBI`) üst üste katlanan kenarı bitirir:
+
+- İlk 90° büküm tek yanlı L kalıbında yapılır; bu kalıbın iki istasyonu kenarı 45° yüzle 135°'ye yatırır, sonra kapalı ya da aralıklı olarak ezer
+- Yatırma ve ezme kuvveti, karşı dayama ve cıvataları, iki istasyonun ortak basınç merkezi, kapanma takozlarıyla sınırlanan yükseklik
+- 0,3 ile 4 mm arası sac, düz parça; damla ve yuvarlak kıvrım için değildir
+
 Sınırlar: kesme ve bükme ayrı kalıplardır; kesme ile bükmeyi birleştiren adımlı kalıplar ve çekme kalıpları henüz yoktur. Bağıntılar yayımlanmış kalıpçılık kaynaklarındandır, sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ## İsteğe bağlı bulut kaydı
