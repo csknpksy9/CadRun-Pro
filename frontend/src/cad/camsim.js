@@ -15,20 +15,24 @@ export function arcPoints(m, a, turning, chord = 0.05) {
   return [...out, [x, y, z]];
 }
 export const LIVE = ["drill", "rotary", "rline"]; // done with a driven tool on a lathe
-// The moves of an operation as straight pieces: [{ a, b, rapid, l, t (min), i (move) }]
-export function pieces(moves, op, turning) {
+// The way from the tip to the holder at a place, for tools that point at an axis: { k: "x" | "y" | "z", c }
+const pointing = ({ k, c = [0, 0, 0] }) => { const n = "xyz".indexOf(k); return (p) => { const v = p.map((x, i) => (i === n ? 0 : x - c[i])), l = Math.hypot(...v); return l > 1e-9 ? v.map((x) => x / l) : [n === 0 ? 0 : 1, 0, n === 0 ? 1 : 0]; }; };
+// The moves of an operation as straight pieces: [{ a, b, rapid, l, t (min), i (move) }], with the directions da and db of a leaning tool
+export function pieces(moves, op, turning, axis) {
   const out = [], per = turning && op.k !== "tdrill" && !LIVE.includes(op.k);
-  let at = null;
+  const way = axis && pointing(axis), dirs = way ? (b) => way(b) : op.k === "five" ? (b, m) => (m[0] === 5 ? m.slice(4, 7) : [0, 0, 1]) : null;
+  let at = null, was = null;
   moves.forEach((m, i) => {
     if (m[0] === "comp") return;
     const arc = m[0] === 2 || m[0] === 3, P = !at ? [] : arc ? arcPoints(m, at, turning) : [m.slice(1, 4)], rapid = m[0] === 0, f = m[0] === "thread" ? m[4] : m[m.length - 1];
     for (const b of P) {
       const l = Math.hypot(b[0] - at[0], b[1] - at[1], b[2] - at[2]), r = Math.max(0.5, (Math.abs(at[0]) + Math.abs(b[0])) / 2);
       const v = rapid ? 15000 : turning && !LIVE.includes(op.k) ? f * (per && op.vc ? Math.min((op.vc * 1000) / (2 * Math.PI * r), op.smax || 3000) : op.s || 1000) : f;
-      if (l > 1e-9) out.push({ a: at, b, rapid, l, t: l / Math.max(v, 1e-6), i });
-      at = b;
+      const db = dirs?.(b, m);
+      if (l > 1e-9) out.push({ a: at, b, rapid, l, t: l / Math.max(v, 1e-6), i, ...(dirs ? { da: was, db } : {}) });
+      at = b; was = db;
     }
-    if (!at) at = m.slice(1, 4);
+    if (!at) { at = m.slice(1, 4); was = dirs?.(at, m); }
   });
   return out;
 }

@@ -1,6 +1,6 @@
 import { TurnStock, insertOf } from "./camsim";
 import { INSERTS, LIBRARY, TOOL_KINDS, freshTool, kindOf } from "./camtools";
-import { turnTool } from "./turntool";
+import { hull, rounded, turnTool } from "./turntool";
 
 const min = (P, i) => Math.min(...P.map((p) => p[i])), max = (P, i) => Math.max(...P.map((p) => p[i]));
 const LIB = LIBRARY.filter((t) => TOOL_KINDS[t.k].turn);
@@ -57,4 +57,13 @@ describe("the holder in the simulation", () => {
     expect(run(new TurnStock(box), od, { k: "trough" }, [[32, 2], [28, 2], [28, -59]]).chuck).toBe(0);
     expect(run(new TurnStock(box), od, { k: "trough" }, [[32, 2], [28, 2], [28, -64]]).chuck).toBeCloseTo(4, 0);
   });
+});
+
+test("points that coincide or lie on one line do no harm", () => {
+  const fine = (P) => P.every((p) => p.every(Number.isFinite)), sq = [[0, 0], [10, 0], [10, 10], [0, 10]];
+  expect(rounded([[0, 0], [0, 0], [10, 0], [10, 10], [10, 10], [0, 10], [0, 0]], 1)).toHaveLength(rounded(sq, 1).length);
+  for (const P of [[], [[1, 1]], [[1, 1], [1, 1], [1, 1]], [[0, 0], [5, 0]], [[0, 0], [5, 0], [10, 0]], [[0, 0], [10, 0], [0, 0], [10, 0]]]) { expect(fine(rounded(P, 1))).toBe(true); expect(fine(hull(P))).toBe(true); }
+  expect(hull([[0, 0], [5, 0], [10, 0], [5, 0]])).toEqual([[0, 0], [10, 0]]);
+  expect(hull([[2, 2], [2, 2]])).toEqual([[2, 2]]); expect(hull([...sq, [5, 5], ...sq])).toHaveLength(4);
+  expect(fine(hull([[0, 0], [NaN, 1], [4, 0], [2, 3]]))).toBe(true);
 });

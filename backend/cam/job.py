@@ -279,6 +279,8 @@ def compute(feats, setup, ops, tools, mach=None):
                 cleared = cleared + r["cleared"]
                 after.append([{k: v for k, v in op.items() if k not in ("id", "name", "s", "note")}, tool, top, before])
             r = {k: v for k, v in r.items() if k != "cleared"}
+            if op.get("axis"):
+                r = {**r, "axis": op["axis"]}  # the simulation turns the tool towards it
             out[op["id"]] = r
             if "error" not in r and op["k"] in ("tface", "trough", "tfinish", "groove", "tback") and not op.get("inside"):
                 done.append([{k: v for k, v in op.items() if k not in ("done", "fine")}, tool, r["moves"]])
