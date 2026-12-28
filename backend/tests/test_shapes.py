@@ -187,3 +187,15 @@ def test_wrap_from_every_side():
         assert r["errors"] == []
         got.append(r["bodies"][0]["volume"])
     assert min(got) > 50265.5 + 20 and max(got) - min(got) < 0.05
+
+
+def test_worm_gaps_are_cut_along_a_screw():
+    """One start at pitch 10: the gap takes about its cross section times the length of the helix."""
+    rod = {"id": "a", "type": "cylinder", "params": {"r": 20, "h": 60}}
+    prof = [[21, -3], [15, -1.5], [15, 1.5], [21, 3]]
+    cut = {"id": "w", "type": "thread", "params": {"prof": prof, "base": {"std": "XY", "d": 10}, "pitch": 10, "starts": 1, "turns": 3, "target": "a"}}
+    st = State([rod, cut])
+    assert st.errors == {} if isinstance(st.errors, dict) else st.errors == []
+    gone = math.pi * 400 * 60 - sum(b.shape.Volume() for b in st.bodies.values())
+    # width 5.5 at the outside, 3 at the floor, centre of the area at about 17.7
+    assert gone == pytest.approx((5.5 + 3) / 2 * 5 * 3 * 2 * math.pi * 17.75, rel=0.05)

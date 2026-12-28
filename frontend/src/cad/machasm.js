@@ -4,6 +4,9 @@ import { at2, circle, corners, line, MODELS, outline } from "./machmodel";
 import { keyFor, KEY_LENGTHS } from "./machtables";
 import { roundUp, upTo } from "./machfields";
 import { bevelGaps, ropeGroove, wheelGaps, wormThread } from "./machteeth";
+import { endCarriages, gearedPart, hungDrive, keyOn, motorSize, slewingGear, trolleyDrive } from "./machcrane";
+import { gearmotor } from "./machdrive";
+import { hookBeam, hookNeed, hookPart, hookReach, nutPart, thrustPart } from "./machhook";
 import { dieCut } from "./diemodel";
 import { dieBend } from "./diebendmodel";
 import { dieComp } from "./diecompmodel";
@@ -12,11 +15,10 @@ import { dieCurl } from "./diecurlmodel";
 import { dieDraw } from "./diedrawmodel";
 import { dieProg } from "./dieprogmodel";
 import { mould } from "./mouldmodel";
-import { FRONT, GENERAL, ISO, LEFT, SECTION, TOP, beamPart, bearingPart, bearingRow, boltPart, boreUnder, box4, cylPart, discPart, geoTol, hookPart, platePart, ropePart, ropeRim, shaftPart, veeRim } from "./machparts";
+import { FRONT, GENERAL, ISO, LEFT, SECTION, TOP, beamPart, bearingPart, bearingRow, boltPart, boreUnder, box4, cylPart, discPart, geoTol, place, platePart, ropePart, ropeRim, shaftPart, veeRim } from "./machparts";
 
 const rad = (a) => (a * Math.PI) / 180, row = (c, v, ...d) => ({ c, v, d });
-// The place of a part from its origin and the directions its own axes point in
-export const place = (o, X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1]) => [0, 1, 2].flatMap((i) => [X[i], Y[i], Z[i], o[i]]);
+export { place };
 const onto = (o) => place(o, [0, 1, 0], [0, 0, 1], [1, 0, 0]); // a plate stood up: its thickness along X
 const upright = (o, X = [0, 0, 1]) => (X[2] ? place(o, X, [0, 1, 0], [-1, 0, 0]) : place(o)), across = (o) => place(o, [0, 1, 0], [-1, 0, 0]); // a turned part along Z, along Y
 export const set = (name) => { const parts = [], places = [], q = { name, parts, places, add: (p, ...m) => { if (!parts.some((x) => x.key === p.key)) parts.push(p); m.forEach((x) => places.push({ key: p.key, m: x })); return p; } }; return q; };
@@ -24,7 +26,7 @@ const seat = (d, L, o) => ({ L, d, r: 0, fit: "", key: 0, ...o });
 
 // ---------- hoisting ----------
 // Drum, its shaft, bearings and the two plates that carry them; axis along X through (0, y, z)
-function drumSet(q, D, [y, z], { base = true, foot } = {}) {
+function drumSet(q, D, [y, z], { base = true, foot, slot, down } = {}) {
   const { d, Dt, p, zt, a, gap, L, wall } = D, ds = D.shaft, plain = D.plain, crest = D.plain ? Dt : Dt - 0.25 * d, inner = Dt - (D.plain ? 0 : d) - 2 * wall, Df = roundUp(D.Df || Dt + 5 * d, 5), tf = Math.max(12, roundUp(wall, 2)), dh = roundUp(1.7 * ds, 5), hub = Math.max(roundUp(0.45 * ds, 5), 15), W = L + 2 * tf + 2 * hub, x0 = -W / 2;
   const groups = plain ? [] : a === 2 ? [[0, zt], [zt * p + gap, zt]] : [[0, zt]], h0 = [[hub + tf, inner / 2], [hub + tf + L, inner / 2], [hub + tf + L, dh / 2], [hub + tf, dh / 2]];
   const drum = discPart({ key: "drum", name: "Tambur", keyed: true, bore: [{ L: W, d: ds, fit: "H7" }], hollow: [h0],
@@ -34,7 +36,7 @@ function drumSet(q, D, [y, z], { base = true, foot } = {}) {
     notes: [`Kaynaklı yapı: ISO 13920-BF, gövde ile yan saclar çepeçevre köşe kaynak a${Math.max(4, Math.round(0.5 * wall))}`, ...(D.plain ? [] : ["Halat kanalı helistir; resimde halka olarak gösterildi"])] });
   if (groups.length) { const build = drum.build; drum.build = (m, ref) => { build(m, ref); groups.forEach(([from, n], i) => ropeGroove(m, i, { d, Dt, p, n, x: hub + tf + from, left: i === 1, body: ref("body"), crest: crest / 2 })); }; }
   q.add(drum, place([x0, y, z]));
-  const b = bearingRow(boreUnder(Math.min(60, ds - 5))), plate = Math.max(b.B + 6, 20), gapX = 12, drive = boreUnder(b.d - 4), lead = roundUp(1.6 * drive, 5), kd = keyFor(drive);
+  const b = bearingRow(boreUnder(Math.min(60, ds - 5))), plate = Math.max(b.B + 6, 20), gapX = 12, drive = boreUnder(b.d - 4), gm = D.n && gearmotorOf(D), mz = gm && motorSize(gm, drive), lead = mz ? mz.w + 12 : roundUp(1.6 * drive, 5), kd = keyFor(drive);
   const seg = [seat(b.d, plate + 2, { fit: "k6" }), seat(ds, W + 2 * gapX - 4, { fit: "h6", key: 0 }), seat(b.d, plate + 8, { fit: "k6" }), seat(drive, lead, { fit: "k6", key: kd ? 1 : 0 })], xs = x0 - gapX - plate, k = keyFor(ds), kl = k && upTo(W * 0.6, KEY_LENGTHS.filter((l) => l <= W - 10).length ? KEY_LENGTHS.filter((l) => l <= W - 10) : [KEY_LENGTHS.at(-1)]);
   const kc = plate + 2 + (W + 2 * gapX - 4) / 2, sh = shaftPart({ key: "shaft", name: "Tambur mili", seg, bearings: [0, 2] });
   // the keyway for the drum lies in the middle of its seat, as long as the key of the hub
@@ -42,12 +44,17 @@ function drumSet(q, D, [y, z], { base = true, foot } = {}) {
     q.add({ key: "key", name: `Kama ${k.b}×${k.h}×${kl}`, mat: "C45 çelik", text: "C45", std: "DIN 6885-1 B", build: (m) => m.add("body", "extrude", "Kama", { sketch: m.sketch("sk", "Kama taslağı", { std: "XY", d: 0 }, outline(corners([[0, -k.b / 2], [kl, -k.b / 2], [kl, k.b / 2], [0, k.b / 2]]))), op: "new", h: k.h }) }, place([xs + kc - kl / 2, y, z + ds / 2 - k.t1])); }
   q.add(sh, place([xs, y, z]));
   q.add(bearingPart("bearing", b), place([xs + 2, y, z]), place([x0 + W + gapX - 2, y, z]));
-  const hw = Math.max(Df / 2, b.D / 2 + 40), low = foot ?? Df / 2 + 40, w = roundUp(Math.max(b.D * 2.2, Df * 0.7), 10), M = low > 400 ? 20 : 16;
+  if (gm) { const xe = xs + sum(seg); q.add(gearedPart("hmotor", gm, drive, "Kaldırma motoru", down ? [0, -1] : [0, 1]), place([xe - lead + 14, y, z], [1, 0, 0], down ? [0, -1, 0] : [0, 1, 0], down ? [0, 0, -1] : [0, 0, 1])); keyOn(q, "hkey", seg, 3, place([xs, y, z])); }
+  const hw = Math.max(Df / 2, b.D / 2 + 40), low = Math.max(foot ?? Df / 2 + 40, mz ? roundUp(mz.low + 5, 5) : 0), w = roundUp(Math.max(b.D * 2.2, Df * 0.7), 10), M = low > 400 ? 20 : 16;
   q.add(platePart({ key: "stand", name: "Yatak plakası", t: plate, P: [[-w / 2, -low], [w / 2, -low], [w / 2, -low + 40], [b.D / 2 + 25, b.D / 2 + 25, 15], [-b.D / 2 - 25, b.D / 2 + 25, 15], [-w / 2, -low + 40]], holes: [{ x: 0, y: 0, d: b.D, fit: "H7", main: 1 }], notes: ["Alt kenar taban sacına çepeçevre köşe kaynak a6"] }), onto([xs, y, z]), onto([x0 + W + gapX, y, z]));
-  const LB = roundUp(W + 2 * gapX + 2 * plate + 120, 10), wb = w + 60;
-  if (base) q.add(platePart({ key: "base", name: "Taban sacı", t: 20, P: box4(-LB / 2, -wb / 2, LB / 2, wb / 2), holes: [-1, 1].flatMap((i) => [-1, 1].map((j) => ({ x: i * (LB / 2 - 30), y: j * (wb / 2 - 25), d: M + 2 }))) }), place([0, y, z - low - 20]));
+  const LB = roundUp(W + 2 * gapX + 2 * plate + 120, 10), wb = Math.max(w + 60, slot ? 2 * slot[1] + 100 : 0);
+  if (base) q.add(platePart({ key: "base", name: "Taban sacı", t: 20, P: box4(-LB / 2, -wb / 2, LB / 2, wb / 2), holes: [-1, 1].flatMap((i) => [-1, 1].map((j) => ({ x: i * (LB / 2 - 30), y: j * (wb / 2 - 25), d: M + 2 }))),
+    ...(slot ? { extra: (m, body) => m.add("slot", "extrude", "Halat açıklığı", { sketch: m.sketch("slotsk", "Halat açıklığı", { std: "XY", d: 0 }, outline(corners(box4(-slot[0], -slot[1], slot[0], slot[1])))), op: "cut", h: 20, flip: 1, target: body }), dims: [{ v: "front", k: "h", a: [-slot[0], slot[1]], b: [slot[0], slot[1]], side: 1 }, { v: "front", k: "v", a: [slot[0], -slot[1]], b: [slot[0], slot[1]], side: 1 }] } : {}) }), place([0, y, z - low - 20]));
   return { W, Df, hw, xs, LB, wb, plate, low, len: seg.reduce((s, x) => s + x.L, 0), rope: Dt / 2, x0, start: x0 + hub + tf, b, ds };
 }
+const sum = (S) => S.reduce((a, s) => a + s.L, 0), gearmotorOf = (D) => gearmotor(D.P, D.n);
+// How far the axis of a drum must stay from what carries it, so that its geared motor has room
+const roomFor = (D, foot) => (D.n ? Math.max(foot, roundUp(motorSize(gearmotorOf(D), boreUnder(boreUnder(Math.min(60, D.shaft - 5)) - 4)).low + 5, 5)) : foot);
 function addKey(spec, letter, c, d, k, L, ref, from) {
   const id = `k${letter}`;
   if (!spec.views.some((w) => w.id === "top")) spec.views.push({ ...TOP, hidden: false });
@@ -57,33 +64,36 @@ function addKey(spec, letter, c, d, k, L, ref, from) {
   spec.tols.push({ v: id, p: [k.b / 2, d / 2 - k.t1 / 2], rows: [row("⌯", geoTol(k.b, 8), ref)] });
 }
 // Sheaves on one pin between two plates; axis along X through o. hook: the lower block of a hoist
-function block(q, B, o, { prefix = "", name = "Kanca bloğu", hook = true } = {}) {
-  const { d, Dm, n, w } = B, need = Math.max(10, B.pin), b = bearingRow(upTo(need, [...Array(51)].map((_, i) => i + 10).filter((x) => bearingRow(x)))), pin = b.d, wide = Math.max(w, b.B + 8), gap = 6, inner = n * (wide + gap) + gap, t = B.t, Ro = Dm / 2 + d, hub = b.D + 24, tw = Math.max(10, roundUp(0.3 * w, 2)), K = (s) => `${prefix}${s}`, deepRim = (wide - tw) / 2;
+function block(q, B, o, { prefix = "", name = "Kanca bloğu", hook = true, arm, cheek = "cheek" } = {}) {
+  const { d, Dm, n, w } = B, need = Math.max(10, B.pin), b = bearingRow(upTo(need, [...Array(51)].map((_, i) => i + 10).filter((x) => bearingRow(x)))), pin = b.d, wide = Math.max(w, b.B + 8), gap = 6, inner = Math.max(n * (wide + gap) + gap, hook && B.hook ? B.hook.D + 8 : 0), edge = (inner - n * wide - (n - 1) * gap) / 2, t = B.t, Ro = Dm / 2 + d, hub = b.D + 24, tw = Math.max(10, roundUp(0.3 * w, 2)), K = (s) => `${prefix}${s}`, deepRim = (wide - tw) / 2;
   const [x, y, z] = o, rimIn = Dm / 2 - 1.6 * d;
   q.add(discPart({ key: K("sheave"), name: "Makara", mat: "Dökme demir", text: "EN-GJS-500-7", bore: [{ L: (wide - b.B) / 2, d: b.D - 6 }, { L: b.B + (wide - b.B) / 2, d: b.D, fit: "N7" }], S: [{ L: wide, d: 2 * Ro, prof: ropeRim(d, Dm, wide) }], turn: 1, faces: false,
     dims: [{ v: "front", k: "v", a: [wide / 2, -(Dm - d) / 2 - 0.03 * d], b: [wide / 2, (Dm - d) / 2 + 0.03 * d], side: 0, pre: "Ø", tol: "h11" }],
-    table: [["Halat çapı", `Ø${d}`], ["Halat ekseni çapı", `Ø${Dm}`], ["Kanal yarıçapı", `R${String(+(0.53 * d).toFixed(1)).replace(".", ",")}`], ["Kanal açısı", "45°"]] }), ...Array.from({ length: n }, (_, i) => place([x - inner / 2 + gap + i * (wide + gap), y, z])));
+    table: [["Halat çapı", `Ø${d}`], ["Halat ekseni çapı", `Ø${Dm}`], ["Kanal yarıçapı", `R${String(+(0.53 * d).toFixed(1)).replace(".", ",")}`], ["Kanal açısı", "45°"]] }), ...Array.from({ length: n }, (_, i) => place([x - inner / 2 + edge + i * (wide + gap), y, z])));
   // light sheaves: the web between hub and rim is turned out on both sides
   const sheave = q.parts.find((p) => p.key === K("sheave"));
   if (!sheave.light && rimIn > hub / 2 + 15 && deepRim > 4) { sheave.light = 1; const build = sheave.build; sheave.build = (m, ref) => { build(m, ref); [[0, deepRim], [wide - deepRim, wide]].forEach(([a, e], i) => m.add(`web${i}`, "revolve", "Hafifletme", { sketch: m.sketch(`websk${i}`, "Hafifletme taslağı", { std: "XY", d: 0 }, [...outline(corners([[a, hub / 2], [e, hub / 2], [e, rimIn], [a, rimIn]])), { id: "ax", type: "line", layer: "Konstrüksiyon", color: "BYLAYER", p1: [-5, 0], p2: [wide + 5, 0] }]), angle: 360, op: "cut", target: ref("body") })); }; sheave.spec.dims.push({ v: "front", k: "h", a: [deepRim, -(hub / 2 + rimIn) / 2], b: [wide - deepRim, -(hub / 2 + rimIn) / 2], side: 1 }, { v: "front", k: "v", a: [deepRim / 2, -hub / 2], b: [deepRim / 2, hub / 2], side: -1, pre: "Ø" }, { v: "front", k: "v", a: [wide - deepRim / 2, -rimIn], b: [wide - deepRim / 2, rimIn], side: 1, pre: "Ø" }); }
-  q.add(bearingPart(K("bearing"), b), ...Array.from({ length: n }, (_, i) => place([x - inner / 2 + gap + i * (wide + gap) + (wide - b.B) / 2, y, z])));
+  q.add(bearingPart(K("sbearing"), b), ...Array.from({ length: n }, (_, i) => place([x - inner / 2 + edge + i * (wide + gap) + (wide - b.B) / 2, y, z])));
   const L = inner + 2 * t, head = 1.25 * pin;
   q.add(shaftPart({ key: K("pin"), name: "Makara pimi", seg: [seat(roundUp(head, 2), 8), seat(pin, L + 14, { fit: "h6" })], bearings: [1, 1], spec: {} }), place([x - L / 2 - 8, y, z]));
-  const hk = hook ? roundUp(Math.max(30, Math.sqrt((4 * B.F) / (Math.PI * 80))), 5) : 0, drop = hook ? Math.max(hub / 2, pin) + 2.2 * hk + 20 : 0, tr = roundUp(1.9 * hk, 5), sidew = Math.max(roundUp(2.6 * pin, 10), hook ? tr + 20 : 0), up = hook ? Math.max(pin * 1.4, 40) : roundUp(Ro + 40, 10), end = hook ? roundUp(1.2 * hk, 2) : 0;
-  q.add(platePart({ key: K("cheek"), name: "Yan sac", t, P: box4(-sidew / 2, hook ? -drop - tr * 0.7 : -pin * 1.4, sidew / 2, up, 15), holes: [{ x: 0, y: 0, d: pin, fit: "H7", main: 1 }, ...(hook ? [{ x: 0, y: -drop, d: end, fit: "H8" }] : [])], notes: hook ? [] : ["Üst kenar taşıyıcıya çepeçevre kaynak a6"] }), onto([x - inner / 2 - t, y, z]), onto([x + inner / 2, y, z]));
+  const h = hook && B.hook, bm = h && hookBeam(h, B.F, inner, roundUp(B.F / (180 * t), 2)), hk = h ? h.d1 : 0, tr = h ? bm.D : 0, flat = h ? bm.top : 0, drop = h ? roundUp(Ro + 10 + h.nut + h.H + flat, 5) : 0, sidew = Math.max(roundUp(2.6 * pin, 10), hook ? tr + 20 : 0, arm ? roundUp(Math.sqrt((3 * B.F * arm) / (100 * t)), 10) : 0), up = arm || (hook ? Math.max(pin * 1.4, 40) : roundUp(Ro + 40, 10)), end = hook ? Math.max(roundUp(B.F / (180 * t), 2), Math.min(roundUp(0.6 * tr, 2), 2 * flat - 2)) : 0;
+  q.add(platePart({ key: K(cheek), name: "Yan sac", t, P: box4(-sidew / 2, hook ? -drop - tr * 0.7 : -pin * 1.4, sidew / 2, up, 15), holes: [{ x: 0, y: 0, d: pin, fit: "H7", main: 1 }, ...(hook ? [{ x: 0, y: -drop, d: end, fit: "H8" }] : [])], notes: hook ? [] : ["Üst kenar taşıyıcıya çepeçevre kaynak a6"] }), onto([x - inner / 2 - t, y, z]), onto([x + inner / 2, y, z]));
+  let tipAt = 0;
   if (hook) {
-    q.add(discPart({ key: K("beam"), name: "Kanca traversi", mat: "C45 çelik", text: "C45", bore: [], S: [{ L: t + 6, d: end, fit: "f8" }, { L: inner - 2, d: tr }, { L: t + 6, d: end, fit: "f8" }] }), place([x - inner / 2 - t - 5, y, z - drop]));
+    q.add(discPart({ key: K("beam"), name: "Kanca traversi", mat: "C45 çelik", text: "C45", bore: [], notes: ["Rulmanın oturduğu üst yüz düz işlenir, Ra 1,6"], S: [{ L: t + 6, d: end, fit: "f8" }, { L: inner - 2, d: tr }, { L: t + 6, d: end, fit: "f8" }] }), place([x - inner / 2 - t - 5, y, z - drop]));
     const beam = q.parts.find((p) => p.key === K("beam")), build = beam.build, mid = t + 6 + (inner - 2) / 2;
-    if (!beam.bored) { beam.bored = 1; beam.build = (m, ref) => { build(m, ref); m.add("eye", "extrude", "Kanca deliği", { sketch: m.sketch("eyesk", "Kanca deliği taslağı", { std: "XY", d: tr }, [circle("c", [mid, 0], hk / 2 + 0.5)]), op: "cut", h: 2 * tr, target: ref("body") }); }; beam.spec.views.push({ ...TOP, hidden: false }); beam.spec.dims.push({ v: "top", k: "dia", c: [mid, 0], r: hk / 2 + 0.5, ang: 50, tol: "H11" }, { v: "top", k: "h", a: [0, 0], b: [mid, 0], side: -1, tol: "±0,2" }); }
-    q.add(hookPart(K("hook"), hk), place([x, y, z - drop + tr * 0.5 - 1.5 * hk]));
+    if (!beam.bored) { beam.bored = 1; beam.build = (m, ref) => { build(m, ref); m.add("flat", "extrude", "Rulman yüzü", { sketch: m.sketch("flatsk", "Rulman yüzü taslağı", { std: "XY", d: flat }, outline(corners(box4(t + 5.5, -tr, t + 6 + inner - 1.5, tr)))), op: "cut", h: tr, flip: 1, target: ref("body") }); m.add("eye", "extrude", "Kanca deliği", { sketch: m.sketch("eyesk", "Kanca deliği taslağı", { std: "XY", d: tr }, [circle("c", [mid, 0], hk / 2 + 0.5)]), op: "cut", h: 2 * tr, target: ref("body") }); }; beam.spec.views.push({ ...TOP, hidden: false }); beam.spec.dims = beam.spec.dims.filter((e) => !(e.k === "v" && Math.abs(e.b[1] - tr / 2) < 1e-6)); beam.spec.dims.push({ v: "top", k: "v", a: [t + 6 + inner - 3, -tr / 2], b: [t + 6 + inner - 3, tr / 2], side: 1, pre: "Ø" }, { v: "top", k: "dia", c: [mid, 0], r: hk / 2 + 0.5, ang: 50, tol: "H11" }, { v: "top", k: "h", a: [0, 0], b: [mid, 0], side: -1, tol: "±0,2" }, { v: "front", k: "v", a: [t + 6 + (inner - 2) * 0.8, -tr / 2], b: [t + 6 + (inner - 2) * 0.8, flat], side: 0 }); }
+    const seatZ = z - drop + flat, neck = Math.max(hookNeed(h), tr / 2 + flat + hookNeed(h) - 5); // the mouth hangs clear of the block
+    q.add(hookPart(K("hook"), h, neck), place([x, y, seatZ - neck])); q.add(thrustPart(K("thrust"), h), place([x, y, seatZ])); q.add(nutPart(K("hnut"), h), place([x, y, seatZ + h.H]));
+    tipAt = drop - flat + neck + hookReach(h);
   }
-  return { inner, wide, gap, Ro, drop, t, up, tip: drop + 6 * hk, xs: Array.from({ length: n }, (_, i) => x - inner / 2 + gap + i * (wide + gap) + wide / 2), pin, sidew, b };
+  return { inner, wide, gap, Ro, drop, t, up, tip: tipAt, xs: Array.from({ length: n }, (_, i) => x - inner / 2 + edge + i * (wide + gap) + wide / 2), pin, sidew, b };
 }
 const RTEXT = (v) => `${v.K === "0.33" ? "6×36 lif özlü" : "çelik özlü"} ${v.R} N/mm²`;
 
 // Drum above, block below, the parts of the rope between them
 function hoistOf(name, v, o, { H = 900, carry } = {}) {
-  const q = set(name), g = drumSet(q, o.drum, [0, 0], { base: !carry, foot: carry?.foot });
+  const q = set(name), g = drumSet(q, o.drum, [0, 0], { base: !carry, foot: carry?.foot, slot: o.block && [Math.ceil(o.block.span / 2), Math.ceil(Math.max(o.block.Dm, o.drum.Dt) / 2 + o.block.d + 10)] });
   if (o.block) {
     const z = -(g.low + 20 + H * 0.35 + o.block.Dm), k = block(q, o.block, [0, 0, z]), R = [];
     k.xs.forEach((x, i) => { const a = o.drum.a === 2 ? (i % 2 ? 1 : -1) : 1; R.push([[x, a * (o.block.Dm / 2), z], [x, a * (g.rope), 0]], [[x, -a * (o.block.Dm / 2), z], [x, -a * (o.block.Dm / 2), -g.low - 20]]); });
@@ -91,44 +101,46 @@ function hoistOf(name, v, o, { H = 900, carry } = {}) {
     q.z = z; q.k = k;
   }
   q.g = g;
-  q.asm = asmSpec(q, { whole: ["shaft", "pin", "bearing", "hook", "rope", "key"], dims: [...(o.block ? [{ v: "front", k: "v", a: [-g.LB / 2, q.z], b: [-g.LB / 2, 0], side: -1, tol: "()" }] : []), { v: "front", k: "h", a: [g.x0, g.rope], b: [g.x0 + g.W, g.rope], side: 1 }, { v: "front", k: "h", a: [-g.LB / 2, -g.low - 20], b: [g.LB / 2, -g.low - 20], side: -1 }, { v: "front", k: "v", a: [g.LB / 2, -g.low - 20], b: [g.xs + g.len, 0], side: 1 }, { v: "left", k: "h", a: [-g.wb / 2, -g.low - 20], b: [g.wb / 2, -g.low - 20], side: -1 }, { v: "left", k: "v", a: [-g.Df / 2, -g.Df / 2], b: [-g.Df / 2, g.Df / 2], side: 1, pre: "Ø" }], fits: [{ v: "front", a: [g.x0 + g.W * 0.8, -g.ds / 2], b: [g.x0 + g.W * 0.8, g.ds / 2], text: `Ø${g.ds} H7/h6` }, { v: "front", a: [g.xs + g.len - 1, -g.b.d / 2], b: [g.x0 + g.W + 20, g.b.d / 2], text: `Ø${g.b.d} k6` }], table: o.m ? [["Kaldırma yükü", `${o.m} kg`], ["Halat kuvveti", `${Math.round(o.S)} N`]] : undefined });
+  q.asm = asmSpec(q, { whole: ["shaft", "pin", "bearing", "sbearing", "hook", "hnut", "thrust", "rope", "key"], dims: [...(o.block ? [{ v: "front", k: "v", a: [-g.LB / 2, q.z], b: [-g.LB / 2, 0], side: -1, tol: "()" }] : []), { v: "front", k: "h", a: [g.x0, g.rope], b: [g.x0 + g.W, g.rope], side: 1 }, { v: "front", k: "h", a: [-g.LB / 2, -g.low - 20], b: [g.LB / 2, -g.low - 20], side: -1 }, { v: "front", k: "v", a: [g.LB / 2, -g.low - 20], b: [g.xs + g.len, 0], side: 1 }, { v: "left", k: "h", a: [-g.wb / 2, -g.low - 20], b: [g.wb / 2, -g.low - 20], side: -1 }, { v: "left", k: "v", a: [-g.Df / 2, -g.Df / 2], b: [-g.Df / 2, g.Df / 2], side: 1, pre: "Ø" }], fits: [{ v: "front", a: [g.x0 + g.W * 0.8, -g.ds / 2], b: [g.x0 + g.W * 0.8, g.ds / 2], text: `Ø${g.ds} H7/h6` }, { v: "front", a: [g.xs + g.len - 1, -g.b.d / 2], b: [g.x0 + g.W + 20, g.b.d / 2], text: `Ø${g.b.d} k6` }], table: o.m ? [["Kaldırma yükü", `${o.m} kg`], ["Halat kuvveti", `${Math.round(o.S)} N`]] : undefined });
   return q;
 }
 // What every assembly drawing has: section from the front, the view from the side, and the free picture
 export const asmSpec = (q, { whole = [], dims = [], notes = [], table, views, fits = [] } = {}) => ({ views: views || [{ ...SECTION, whole }, { ...LEFT, hidden: false }, ISO], dims, fits, datums: [], tols: [], rough: [], cuts: [], thin: [], notes, table, balloons: 1 });
 
 function bridge(v, o, mono) {
-  const q = set(mono ? "Monoray vinç" : "Köprülü vinç"), s = o.girder.s, gauge = mono ? 0 : roundUp(Math.max(o.drum.L + 320, 900), 50);
-  const Lg = o.girder.L, beam = beamPart({ key: "girder", name: mono ? `Monoray ${s.k} ${s.s}` : `Ana kiriş ${s.k} ${s.s}`, s, L: Lg }), W = o.wheel, wr = W.D / 2;
+  const q = set(mono ? "Monoray vinç" : "Köprülü vinç"), s = o.girder.s, gauge = mono ? 0 : o.gauge, W = o.wheel, wr = W.D / 2, c = o.carriage, Lg = o.girder.L, Lk = mono ? Lg : Lg + c.gap + 2 * c.s.b;
+  const beam = beamPart({ key: "girder", name: mono ? `Monoray ${s.k} ${s.s}` : `Ana kiriş ${s.k} ${s.s}`, s, L: Lk, notes: mono ? [] : ["Uçları baş kirişlerin üst başlığına çepeçevre köşe kaynak a6"] });
   if (!mono) {
-    // girders along Y, the drum across them; the trolley rolls on the upper flanges
-    [-1, 1].forEach((i) => q.add(beam, place([(i * gauge) / 2, -Lg / 2, -s.h / 2], [0, 1, 0], [-1, 0, 0])));
-    const top = W.D, chassis = 20, span = roundUp(Math.max(o.drum.Dt * 1.8, 700), 50), zc = top + 10;
-    const g = drumSet(q, o.drum, [0, zc + chassis + o.drum.Dt / 2 + 3 * o.drum.d + 40], { base: false, foot: o.drum.Dt / 2 + 3 * o.drum.d + 40 }), hw = gauge / 2 + 130;
+    // girders along Y, the drum across them; the trolley rolls on rails upon the girders
+    const hr = 40; [-1, 1].forEach((i) => q.add(beam, place([(i * gauge) / 2, -Lk / 2, -s.h / 2], [0, 1, 0], [-1, 0, 0])));
+    q.add({ ...beamPart({ key: "rail", name: `Araba rayı ${W.k}×${hr}`, s: { k: "FLAT", s: `${hr}x${W.k}`, h: hr, b: W.k, tw: W.k, tf: hr }, L: Lk }), spec: null, std: `EN 10058 ${W.k}×${hr}`, text: "S355" }, ...[-1, 1].map((i) => place([(i * gauge) / 2, -Lk / 2, hr / 2], [0, 1, 0], [-1, 0, 0])));
+    const chassis = 20, span = roundUp(Math.max(o.drum.Dt * 1.8, 700), 50), zc = hr + W.D + 10, foot = roomFor(o.drum, o.drum.Dt / 2 + 3 * o.drum.d + 40);
+    const g = drumSet(q, o.drum, [0, zc + chassis + foot], { base: false, foot }), hw = gauge / 2 + 130;
     q.add(platePart({ key: "chassis", name: "Araba şasisi", t: chassis, P: box4(-hw, -span / 2 - 120, hw, span / 2 + 120, 20), holes: [], extra: (m, body) => { m.add("slot", "extrude", "Halat açıklığı", { sketch: m.sketch("slotsk", "Halat açıklığı", { std: "XY", d: 0 }, outline(corners(box4(-gauge / 2 + 120, -o.drum.Dt / 2 - 60, gauge / 2 - 120, o.drum.Dt / 2 + 60)))), op: "cut", h: chassis, flip: 1, target: body }); }, dims: [{ v: "front", k: "h", a: [-gauge / 2 + 120, -o.drum.Dt / 2 - 60], b: [gauge / 2 - 120, -o.drum.Dt / 2 - 60], side: 1 }, { v: "front", k: "v", a: [gauge / 2 - 120, -o.drum.Dt / 2 - 60], b: [gauge / 2 - 120, o.drum.Dt / 2 + 60], side: 1 }], notes: ["Yatak plakaları ve tekerlek yatakları kaynakla birleşir, sonra birlikte işlenir"] }), place([0, 0, zc]));
-    wheels(q, W, [-1, 1].flatMap((i) => [-1, 1].map((j) => [(i * gauge) / 2, (j * span) / 2, wr])), zc);
-    const k = block(q, o.block, [0, 0, -s.h - 500]), z = zc + chassis + g.low, R = k.xs.flatMap((x, i) => { const a = i % 2 ? 1 : -1; return [[[x, (a * o.block.Dm) / 2, -s.h - 500], [x, a * g.rope, z]], [[x, (-a * o.block.Dm) / 2, -s.h - 500], [x, (-a * o.block.Dm) / 2, zc]]]; });
+    wheels(q, W, [-1, 1].map((i) => [(i * gauge) / 2, -span / 2, hr + wr]), zc); trolleyDrive(q, o.trolley, gauge, [span / 2, hr + wr], zc - hr - wr, hw);
+    const e = endCarriages(q, c, Lg, -s.h), zb = -s.h - 500, k = block(q, o.block, [0, 0, zb]), z = zc + chassis + g.low, R = k.xs.flatMap((x, i) => { const a = i % 2 ? 1 : -1; return [[[x, (a * o.block.Dm) / 2, zb], [x, a * g.rope, z]], [[x, (-a * o.block.Dm) / 2, zb], [x, (-a * o.block.Dm) / 2, zc]]]; });
     q.add(ropePart("rope", o.drum.d, R, RTEXT(v)), place([0, 0, 0]));
-    q.asm = asmSpec(q, { views: [{ ...FRONT, hidden: false }, { ...LEFT, hidden: false }, ISO], dims: [{ v: "front", k: "h", a: [-gauge / 2, 0], b: [gauge / 2, 0], side: 1 }, { v: "left", k: "h", a: [-Lg / 2, -s.h], b: [Lg / 2, -s.h], side: -1 }, { v: "left", k: "h", a: [-span / 2, wr], b: [span / 2, wr], side: 1 }], table: [["Kaldırma yükü", `${o.m} kg`], ["Açıklık", `${Lg} mm`], ["Ray açıklığı", `${gauge} mm`]], notes: ["Baş kirişler ve yürütme tahriki ayrıca tasarlanacak"] });
+    q.asm = asmSpec(q, { views: [{ ...FRONT, hidden: false }, { ...LEFT, hidden: false }, ISO], dims: [{ v: "front", k: "h", a: [-gauge / 2, 0], b: [gauge / 2, 0], side: 1 }, { v: "front", k: "h", a: [-c.wb / 2, e.bottom], b: [c.wb / 2, e.bottom], side: -1 }, { v: "front", k: "v", a: [-c.wb / 2, e.bottom], b: [-c.wb / 2, z], side: -1 }, { v: "left", k: "h", a: [-Lg / 2, e.bottom], b: [Lg / 2, e.bottom], side: -1 }, { v: "left", k: "h", a: [-span / 2, hr + wr], b: [span / 2, hr + wr], side: 1 }], table: [["Kaldırma yükü", `${o.m} kg`], ["Açıklık (ray ekseni)", `${Lg} mm`], ["Araba ray açıklığı", `${gauge} mm`], ["Tekerlek aralığı", `${c.wb} mm`], ["Yürütme", `2 × ${String(c.t.gm.P).replace(".", ",")} kW`]], notes: ["Vinç yolu rayı ve elektrik donanımı gösterilmedi"] });
     return q;
   }
   // monorail: the beam along Y, wheels on its lower flange, the drum below
   q.add(beam, place([0, -Lg / 2, 0], [0, 1, 0], [-1, 0, 0]));
-  const side = s.b / 2 + 25, t = 14, zf = -s.h / 2 + s.tf, reach = zf + wr, low = -s.h / 2 - 60, base = Math.max(320, roundUp(3 * W.D, 10)), foot = o.drum.Dt / 2 + 3 * o.drum.d + 40, zd = low - 20 - foot;
-  const wheel = discPart({ key: "wheel", name: "Araba tekerleği", mat: "C45 çelik", text: "C45", bore: [{ L: 26, d: bearingRow(boreUnder(Math.max(12, W.axle))).D, fit: "N7" }], S: [{ L: 26, d: W.D, fit: "h9" }], faces: false }), b = bearingRow(boreUnder(Math.max(12, W.axle))), tilt = [-1, 1].flatMap((i) => [-1, 1].map((j) => [i, (j * base) / 2]));
-  const wx = (i) => (i < 0 ? -s.b / 2 + 4 : s.b / 2 - 30);
+  const T = o.trolley, side = s.b / 2 + 25, t = 14, zf = -s.h / 2 + s.tf, reach = zf + wr, house = T.br.D + 20, low = Math.min(-s.h / 2 - 60, reach - house / 2 - 15), base = Math.max(320, roundUp(3 * W.D, 10)), foot = roomFor(o.drum, o.drum.Dt / 2 + 3 * o.drum.d + 40), zd = low - 20 - foot;
+  const wheel = discPart({ key: "wheel", name: "Araba tekerleği", mat: "C45 çelik", text: "C45", bore: [{ L: 26, d: bearingRow(boreUnder(Math.max(12, W.axle))).D, fit: "N7" }], S: [{ L: 26, d: W.D, fit: "h9" }], faces: false }), b = bearingRow(boreUnder(Math.max(12, W.axle))), sides = [-1, 1], yi = -base / 2;
+  const wx = (i) => (i < 0 ? -s.b / 2 + 4 : s.b / 2 - 30), inner = wx(1) + 49;
   if (side - 0 < s.tw / 2 + 40) return null;
-  q.add(wheel, ...tilt.map(([i, y]) => place([wx(i), y, reach])));
-  q.add(bearingPart("wbearing", b), ...tilt.map(([i, y]) => place([wx(i) + (26 - b.B) / 2, y, reach])));
-  q.add(shaftPart({ key: "axle", name: "Tekerlek mili", seg: [seat(b.d, 32, { fit: "k6" }), seat(b.d + 6, 25 - 4), seat(b.d, t + 10, { fit: "h6" })], bearings: [0, 0] }), ...tilt.map(([i, y]) => (i > 0 ? place([wx(1) - 2, y, reach]) : place([wx(-1) + 28, y, reach], [-1, 0, 0], [0, -1, 0]))));
-  const pw = base + 160, xp = side + 26;
-  q.add(platePart({ key: "cheekm", name: "Araba yan sacı", t, P: box4(-pw / 2, low - reach, pw / 2, 60, 15), holes: [{ x: -base / 2, y: 0, d: b.d, fit: "H7", main: 1 }, { x: base / 2, y: 0, d: b.d, fit: "H7" }] }), onto([wx(1) + 51 - 2, 0, reach]), onto([-(wx(1) + 51 - 2) - t, 0, reach]));
-  const g = drumSet(q, o.drum, [0, zd], { base: false, foot }), LP = Math.max(g.LB, 2 * (xp + 60));
+  q.add(wheel, ...sides.map((i) => place([wx(i), yi, reach])));
+  q.add(bearingPart("wbearing", b), ...sides.map((i) => place([wx(i) + (26 - b.B) / 2, yi, reach])));
+  q.add(shaftPart({ key: "axle", name: "Tekerlek mili", seg: [seat(b.d, 32, { fit: "k6" }), seat(b.d + 6, 19), seat(b.d, t + 12, { fit: "h6" })], bearings: [0, 0] }), ...sides.map((i) => (i > 0 ? place([wx(1) - 2, yi, reach]) : place([wx(-1) + 28, yi, reach], [-1, 0, 0], [0, -1, 0]))));
+  const dr = hungDrive(q, T, { x: wx(1), w: 26, y: base / 2, z: reach, inner, t }), pw = base + 2 * roundUp(Math.max(80, house / 2 + 25), 5), top = Math.max(60, house / 2 + 15);
+  const cheekm = (key, m) => platePart({ key, name: "Araba yan sacı", t, P: box4(-pw / 2, low - reach, pw / 2, top, 15), holes: [{ x: (m * base) / 2, y: 0, d: house, main: 1, fit: "H7" }, { x: (-m * base) / 2, y: 0, d: b.d, fit: "H7" }], notes: ["Alt kenar taşıyıcı saca çepeçevre köşe kaynak a6"] });
+  q.add(cheekm("cheekm", 1), onto([inner, 0, reach]), onto([-inner - t, 0, reach]));
+  const g = drumSet(q, o.drum, [0, zd], { base: false, foot, down: true }), LP = Math.max(g.LB, 2 * (inner + t + 60));
   q.add(platePart({ key: "deck", name: "Taşıyıcı sac", t: 20, P: box4(-LP / 2, -pw / 2, LP / 2, pw / 2, 15), holes: [] }), place([0, 0, low - 20]));
   flip(q, "stand", 0, zd);
-  const zb = zd - o.drum.Dt / 2 - 500, k = block(q, o.block, [0, 0, zb]), R = k.xs.flatMap((x, i) => [[[x, o.block.Dm / 2, zb], [x, g.rope, zd]], [[x, -o.block.Dm / 2, zb], [x, -o.block.Dm / 2 - (i ? 0 : 0), low - 20]]]);
+  const zb = zd - o.drum.Dt / 2 - 500, k = block(q, o.block, [0, 0, zb]), R = k.xs.flatMap((x) => [[[x, o.block.Dm / 2, zb], [x, g.rope, zd]], [[x, -o.block.Dm / 2, zb], [x, -o.block.Dm / 2, low - 20]]]);
   q.add(ropePart("rope", o.drum.d, R, RTEXT(v)), place([0, 0, 0]));
-  q.asm = asmSpec(q, { views: [{ ...FRONT, hidden: false }, { ...LEFT, hidden: false }, ISO], dims: [{ v: "left", k: "h", a: [-Lg / 2, s.h / 2], b: [Lg / 2, s.h / 2], side: 1 }, { v: "left", k: "h", a: [-base / 2, reach], b: [base / 2, reach], side: 1 }], table: [["Kaldırma yükü", `${o.m} kg`], ["Açıklık", `${Lg} mm`]] });
+  q.asm = asmSpec(q, { views: [{ ...FRONT, hidden: false }, { ...LEFT, hidden: false }, ISO], dims: [{ v: "left", k: "h", a: [-Lg / 2, s.h / 2], b: [Lg / 2, s.h / 2], side: 1 }, { v: "left", k: "h", a: [-base / 2, reach], b: [base / 2, reach], side: 1 }, { v: "front", k: "h", a: [-dr.end, reach], b: [dr.end, reach], side: 1 }], table: [["Kaldırma yükü", `${o.m} kg`], ["Açıklık", `${Lg} mm`], ["Yürütme", `2 × ${String(T.t.gm.P).replace(".", ",")} kW`]] });
   return q;
 }
 // The bearing plates hang from above instead of standing: turned half round about the axis of the drum
@@ -138,32 +150,52 @@ function wheels(q, W, at, under) {
   q.add(discPart({ key: "wheel", name: "Tekerlek", mat: "C45 çelik", text: "C45", bore: [{ L: w, d: b.D, fit: "N7" }], S: [{ L: 14, d: W.D + 2 * rim }, { L: W.k + 12, d: W.D, fit: "h9" }, { L: 14, d: W.D + 2 * rim }] }), ...at.map(([x, y, z]) => place([x - w / 2, y, z])));
   q.add(bearingPart("wbearing", b), ...at.map(([x, y, z]) => place([x - b.B - 2, y, z])), ...at.map(([x, y, z]) => place([x + 2, y, z])));
   q.add(shaftPart({ key: "axle", name: "Tekerlek mili", seg: [seat(b.d, L, { fit: "h6" })], bearings: [0, 0] }), ...at.map(([x, y, z]) => place([x - L / 2, y, z])));
-  const up = under - wr;
+  const up = under - at[0][2];
   q.add(platePart({ key: "wplate", name: "Tekerlek yatak sacı", t: cheek, P: [[-wr * 0.8, up], [-b.d, -b.d * 1.2, 10], [b.d, -b.d * 1.2, 10], [wr * 0.8, up]], holes: [{ x: 0, y: 0, d: b.d, fit: "H7", main: 1 }], notes: ["Üst kenar şasiye çepeçevre köşe kaynak a6"] }), ...at.flatMap(([x, y, z]) => [onto([x - w / 2 - 12 - cheek, y, z]), onto([x + w / 2 + 12, y, z])]));
 }
 
 function jib(v, o) {
-  const q = set("Kollu döner vinç"), { boom, mast, hm, dx, Lb, al, hd } = o, a = rad(al), u = [Math.cos(a), Math.sin(a)], zp = hd + hm, tb = 30, off = boom.h / 2 + o.top.Dm / 2 + 40, nrm = [-u[1], u[0]];
-  // X along the boom, the mast at x = 0, the drum behind it at x = -dx; the ropes run in the plane y = 0
-  const Hm = roundUp(zp - off * nrm[1] - tb, 10), mastP = beamPart({ key: "mast", name: `Direk HEB ${mast.s}`, s: mast, L: Hm, notes: ["Alt ucu taban sacına çepeçevre kaynak"] }), boomP = beamPart({ key: "boom", name: `Kol HEB ${boom.s}`, s: boom, L: Lb, notes: ["Dip ucu direğe tam nüfuziyetli kaynak"] });
-  q.add(mastP, place([0, 0, tb], [0, 0, 1], [0, 1, 0], [-1, 0, 0]));
-  const root = [0 - nrm[0] * off, zp - nrm[1] * off]; // the pulleys stand above the upper flange of the boom
-  q.add(boomP, place([root[0], 0, root[1]], [u[0], 0, u[1]], [0, 1, 0], [nrm[0], 0, nrm[1]]));
-  const e = o.plate / 2 - 60;
-  q.add(platePart({ key: "foot", name: "Direk taban sacı", t: tb, P: box4(-o.plate / 2, -o.plate / 2, o.plate / 2, o.plate / 2), holes: [-1, 1].flatMap((i) => [-1, 1].map((j) => ({ x: i * e, y: j * e, d: o.bolt + 4 }))) }), place([0, 0, 0]));
-  q.add(boltPart("anchor", o.bolt, 12 * o.bolt, { nut: 10.5 * o.bolt, head: false, cls: "8.8" }), ...[-1, 1].flatMap((i) => [-1, 1].map((j) => place([i * e, j * e, tb - 10.5 * o.bolt], [0, 0, 1], [0, 1, 0], [-1, 0, 0]))));
+  const q = set("Kollu döner vinç"), { boom, mast, hm, dx, Lb, al, slew } = o, plate = slew ? Math.max(o.plate, roundUp(2 * (o.platform.b + 75 + o.bolt), 20)) : o.plate, a = rad(al), u = [Math.cos(a), Math.sin(a)], tan = u[1] / u[0], tb = 30, Ro = o.top.Dm / 2 + o.top.d, hx = mast.h / 2, reach = (f) => f / u[0] - hx * tan - boom.h / 2 / u[0], need = (f) => reach(f) < Math.max(Ro + 30, (f - boom.h / 2) * u[0] + 0.5 * Math.max(roundUp(2.6 * o.top.pin, 10), roundUp(Math.sqrt((3 * o.top.F * (f - boom.h / 2)) / (100 * o.top.t)), 10)) * u[1]) - 1e-6, first = roundUp(boom.h / 2 + Ro + 40, 5), off = Array.from({ length: 80 }, (_, i) => first + 5 * i).find((f) => !need(f)) || first, nrm = [-u[1], u[0]];
+  // X along the boom, the mast at x = 0, the drum behind it at x = -dx; the ropes run in the plane y = 0; the deck or the floor at z = 0
+  const low = roomFor(o.drum, o.drum.Dt / 2 + 3 * o.drum.d + 30), hd = Math.max(o.hd, low + 20), zp = hd + hm, root = [-nrm[0] * off, zp - nrm[1] * off]; // the pulleys stand above the upper flange of the boom
+  const cutX = (z) => (hx - root[0] + z * u[1]) / u[0], X0 = cutX(-boom.h / 2), Hm = Math.floor((zp - off / u[0] + hx * tan + boom.h / 2 / u[0] - tb) / 5) * 5; // the boom is mitred to the face of the mast
+  q.add(beamPart({ key: "mast", name: `Direk HEB ${mast.s}`, s: mast, L: Hm, notes: ["Alt ucu direk taban sacına çepeçevre kaynak"] }), place([0, 0, tb], [0, 0, 1], [0, 1, 0], [-1, 0, 0]));
+  // boom head: the end sheave hangs beyond the boom, so that the ropes fall clear of it
+  const R1 = o.top.Dm / 2, lift = Math.max(0, boom.h / 2 + 15 - R1), hang = Math.max(Ro + 25, R1 / u[0]), arm = roundUp(Math.max(Ro + 30, o.block ? Math.max(hang + 30, (R1 + o.top.d + 15 + u[1] * (lift + boom.h / 2 + 10)) / u[0]) : 0), 5), Lend = Lb - arm - 20, tip = [root[0] + u[0] * Lb + nrm[0] * lift, root[1] + u[1] * Lb + nrm[1] * lift], along = [u[0], 0, u[1]], normal = [nrm[0], 0, nrm[1]], on = (x, z = 0) => [root[0] + u[0] * x + nrm[0] * z, 0, root[1] + u[1] * x + nrm[1] * z];
+  const boomP = beamPart({ key: "boom", name: `Kol HEB ${boom.s}`, s: boom, L: Math.floor((Lend - X0) * 10) / 10, notes: [`Dip ucu direk başlığına göre ${String(+(90 - al).toFixed(1)).replace(".", ",")}° kesilir, tam nüfuziyetli kaynak`] }), plain = boomP.build;
+  boomP.build = (m) => { const body = plain(m), z = boom.h / 2 + 1; if (u[1] > 1e-6) m.add("mitre", "extrude", "Dip kesimi", { sketch: m.sketch("mitresk", "Dip kesimi", { std: "XZ", d: 0 }, outline(corners([[-5, -z], [cutX(-z) - X0, -z], [cutX(z) - X0, z], [-5, z]]))), op: "cut", end: "sym", h: 2 * boom.b, target: body }); };
+  if (u[1] > 1e-6) boomP.spec.dims.push({ v: "front", k: "h", a: [0, -boom.h / 2], b: [cutX(boom.h / 2) - X0, boom.h / 2], side: 1 });
+  q.add(boomP, place(on(X0), along, [0, 1, 0], normal));
+  q.add(platePart({ key: "head", name: "Kol ucu sacı", t: 20, P: box4(-boom.b / 2 - 10, -boom.h / 2 - 10, boom.b / 2 + 10, boom.h / 2 + 10, 10), notes: ["Kol ucuna ve makara yan saclarına çepeçevre köşe kaynak a6"] }), place(on(Lend), [0, 1, 0], normal, along));
+  const e = plate / 2 - 60, corner = (r, z) => [-1, 1].flatMap((i) => [-1, 1].map((j) => place([i * r, j * r, z], [0, 0, 1], [0, 1, 0], [-1, 0, 0])));
+  q.add(platePart({ key: "foot", name: "Direk taban sacı", t: tb, P: box4(-plate / 2, -plate / 2, plate / 2, plate / 2), holes: [-1, 1].flatMap((i) => [-1, 1].map((j) => ({ x: i * e, y: j * e, d: o.bolt + 4 }))) }), place([0, 0, 0]));
+  if (!slew) q.add(boltPart("anchor", o.bolt, 12 * o.bolt, { nut: 10.5 * o.bolt, head: false, cls: "8.8" }), ...corner(e, tb - 10.5 * o.bolt));
   // sheaves turn about Y: built along X, then turned round
-  const turnY = (fn, at) => { const n = q.places.length; fn(); q.places.slice(n).forEach((p) => { p.m = turned(p.m, at); }); };
-  const tip = [root[0] + u[0] * Lb + nrm[0] * off, root[1] + u[1] * Lb + nrm[1] * off];
-  let k1; turnY(() => { k1 = block(q, { ...o.top }, [0, 0, 0], { prefix: "t", hook: false }); }, [0, zp]);
-  turnY(() => { block(q, { ...o.top }, [0, 0, 0], { prefix: "t", hook: false }); }, tip);
-  const tilt = (p, c) => { const deg = al + 180, s = Math.sin(rad(deg)), co = Math.cos(rad(deg)); const r = (x, z) => [co * x - s * z, s * x + co * z]; const m = p.m, X = [m[0], m[4], m[8]], Y = [m[1], m[5], m[9]], Z = [m[2], m[6], m[10]], O = [m[3] - c[0], m[7], m[11] - c[1]], t3 = (w) => { const [x, z] = r(w[0], w[2]); return [x, w[1], z]; }; const o2 = t3(O); p.m = place([o2[0] + c[0], o2[1], o2[2] + c[1]], t3(X), t3(Y), t3(Z)); };
-  q.places.filter((p) => p.key === "tcheek").forEach((p, i) => tilt(p, i < 2 ? [0, zp] : tip)); // their long side towards the boom
-  let g; turnY(() => { g = drumSet(q, o.drum, [0, 0], { foot: Math.max(hd - 20, o.drum.Dt / 2 + 3 * o.drum.d + 30) }); }, [-dx, hd]);
-  const zh = Math.max(700, tip[1] - 3000), R1 = o.top.Dm / 2, D2 = g.rope, L1 = [[-dx - D2 * 0.97, 0, hd + D2 * 0.24], [-R1 * 0.97, 0, zp + R1 * 0.24]], R = [L1, [[nrm[0] * R1, 0, zp + nrm[1] * R1], [tip[0] + nrm[0] * R1, 0, tip[1] + nrm[1] * R1]]];
-  if (o.block) { let k; turnY(() => { k = block(q, o.block, [0, 0, 0], { prefix: "" }); }, [tip[0] + R1 - o.block.Dm / 2, zh]); R.push([[tip[0] + R1, 0, tip[1]], [tip[0] + R1, 0, zh]], [[tip[0] + R1 - o.block.Dm, 0, zh], [tip[0] + R1 - o.block.Dm, 0, tip[1] - R1 - 40]]); q.k = k; } else R.push([[tip[0] + R1, 0, tip[1]], [tip[0] + R1, 0, zh]]);
+  const turnY = (fn, c) => { const n = q.places.length; fn(); q.places.slice(n).forEach((p) => { p.m = turned(p.m, c); }); };
+  let k1; turnY(() => { k1 = block(q, { ...o.top }, [0, 0, 0], { prefix: "t", hook: false, arm: off - boom.h / 2 }); }, [0, zp]);
+  const many = o.end.n > 1, tp = many ? "u" : "t"; let k2; turnY(() => { k2 = block(q, many ? { ...o.end } : { ...o.top }, [0, 0, 0], { prefix: tp, hook: false, arm, cheek: "arm", name: "Kol ucu makarası" }); }, tip);
+  // cheeks point from their sheave to the boom: down on its upper flange, at the end along it
+  const swing = (key, c, to) => q.places.filter((p) => p.key === key).forEach((p) => { p.m = place([c[0], p.m[7], c[1]], [-to[1], 0, to[0]], [to[0], 0, to[1]], [0, 1, 0]); });
+  swing("tcheek", [0, zp], [-nrm[0], -nrm[1]]); swing(`${tp}arm`, tip, [-u[0], -u[1]]);
+  let g; turnY(() => { g = drumSet(q, o.drum, [0, 0], { foot: hd - 20 }); }, [-dx, hd]);
+  const zh = Math.max(700, tip[1] - 3000), D2 = g.rope, L1 = [[-dx - D2 * 0.97, 0, hd + D2 * 0.24], [-R1 * 0.97, 0, zp + R1 * 0.24]], R = [L1, [[nrm[0] * R1, 0, zp + nrm[1] * R1], [tip[0] + nrm[0] * R1, 0, tip[1] + nrm[1] * R1]]];
+  // the rope runs over the sheaves of the boom head in turn; each hook sheave takes it down at the front and up at the back
+  const lead = k2.xs[0], xh = tip[0] + R1 - (o.block?.Dm || 0) / 2; R[1][1][1] = lead;
+  if (o.block) {
+    let k; turnY(() => { k = block(q, o.block, [0, 0, 0], { prefix: "" }); }, [xh, zh]); q.k = k;
+    const s = hang, P = [tip[0] - u[0] * s, tip[1] - u[1] * s], nf = k.xs.length, yp = nf > 1 ? Math.min(k.xs[nf - 1] + 1.8 * o.drum.d, k2.inner / 2 - 0.7 * o.drum.d) : 0; // the fixed end hangs beside the last fall
+    k.xs.forEach((y, i) => { const up = k2.xs[i + 1]; R.push([[tip[0] + R1, k2.xs[i], tip[1]], [tip[0] + R1, y, zh]], [[xh - o.block.Dm / 2, y, zh], up == null ? [P[0], nf > 1 ? yp : y, P[1] - 20] : [tip[0] - R1, up, tip[1]]]); });
+    if (v.dead === "tip") q.add(cylPart("ropepin", "Halat bağlama pimi", 30, Math.round(nf > 1 ? k2.inner / 2 - yp + o.drum.d * 0.7 : k2.inner), { mat: "C45 çelik", text: "C45" }), place([P[0], nf > 1 ? yp - o.drum.d * 0.7 : -k2.inner / 2, P[1]], [0, 1, 0], [-1, 0, 0])); else R.push([[tip[0] + R1, k2.xs[nf], tip[1]], [xh, k2.xs[nf], zh + k.up]]);
+  } else R.push([[tip[0] + R1, 0, tip[1]], [tip[0] + R1, 0, zh]]);
   q.add(ropePart("rope", o.drum.d, R, RTEXT(v)), place([0, 0, 0])); q.k1 = k1; q.g = g;
-  q.asm = asmSpec(q, { views: [{ ...FRONT, hidden: false }, { ...LEFT, hidden: false }, ISO], dims: [{ v: "front", k: "h", a: [-dx, hd], b: [0, 0], side: -1 }, { v: "front", k: "h", a: [0, 0], b: [tip[0], tip[1]], side: -1 }, { v: "front", k: "v", a: [-dx, 0], b: [0, zp], side: -1 }], table: [["Kaldırma yükü", `${o.m} kg`], ["Kol boyu / açısı", `${Lb} mm / ${al}°`]], notes: ["Döndürme yatağı ve tahriki ayrıca seçilecek"] });
+  let floor = 0;
+  if (slew) {
+    const pf = o.platform, td = 25, x0 = -dx - g.wb / 2 - 40, x1 = plate / 2 + 20, y = Math.max(plate, g.LB) / 2 + 20, yb = Math.min(Math.max(mast.b / 2, pf.b / 2 + 10), Math.max(pf.b / 2 + 10, e - o.bolt - pf.b / 2));
+    q.add(platePart({ key: "deck", name: "Platform sacı", t: td, P: box4(x0, -y, x1, y, 20), holes: [-1, 1].flatMap((i) => [-1, 1].map((j) => ({ x: i * e, y: j * e, d: o.bolt + 4 }))), notes: ["Platform kirişlerine kesikli köşe kaynak a6, 100 (200)"] }), place([0, 0, -td]));
+    q.add(boltPart("mbolt", o.bolt, roundUp(tb + td + 1.1 * o.bolt, 10), { nut: tb + td, cls: "8.8" }), ...[-1, 1].flatMap((i) => [-1, 1].map((j) => place([i * e, j * e, tb], [0, 0, -1], [0, 1, 0], [1, 0, 0]))));
+    floor = slewingGear(q, slew, { zt: -td, beam: pf, yb, x0, bolt: o.anchor }).floor;
+  }
+  q.asm = asmSpec(q, { views: [{ ...FRONT, hidden: false }, { ...LEFT, hidden: false }, ISO], dims: [{ v: "front", k: "h", a: [-dx, hd], b: [0, floor], side: -1 }, { v: "front", k: "h", a: [0, floor], b: [tip[0], tip[1]], side: -1 }, { v: "front", k: "v", a: [-dx, floor], b: [0, zp], side: -1 }, ...(slew ? [{ v: "front", k: "v", a: [-dx, floor], b: [-dx, hd], side: -1 }] : [])], table: [["Kaldırma yükü", `${o.m} kg`], ["Kol boyu / açısı", `${Lb} mm / ${al}°`], ...(slew ? [["Döndürme", `${String(slew.n).replace(".", ",")} dev/dk, ${String(slew.gm.P).replace(".", ",")} kW`]] : [])], notes: slew ? ["Halatlar ve kablolar dönmeyi sınırlar; dönüş açısı durdurucularla sınırlandırılır"] : ["Direk dönmez; döndürme hesapta kapatıldı"] });
   return q;
 }
 // Turned a quarter about Z, X → Y, then moved in the plane XZ
@@ -176,7 +208,7 @@ function tackle(v, o) {
   q.add(ropePart("rope", o.block.d, R, RTEXT(v)), place([0, 0, 0]));
   const w = top.sidew + 60, l = top.inner + 2 * top.t + 100;
   q.add(platePart({ key: "hang", name: "Askı sacı", t: 20, P: box4(-l / 2, -w / 2, l / 2, w / 2, 10), holes: [-1, 1].flatMap((i) => [-1, 1].map((j) => ({ x: i * (l / 2 - 25), y: j * (w / 2 - 22), d: 18 }))) }), place([0, 0, top.up]));
-  q.asm = asmSpec(q, { whole: ["pin", "tpin", "bearing", "tbearing", "hook", "rope"], dims: [{ v: "front", k: "h", a: [-l / 2, top.up], b: [l / 2, top.up], side: 1 }], table: [["Kaldırma yükü", `${o.m} kg`], ["Halat kuvveti", `${Math.round(o.S)} N`]] });
+  q.asm = asmSpec(q, { whole: ["pin", "tpin", "sbearing", "tsbearing", "hook", "hnut", "thrust", "rope"], dims: [{ v: "front", k: "h", a: [-l / 2, top.up], b: [l / 2, top.up], side: 1 }], table: [["Kaldırma yükü", `${o.m} kg`], ["Halat kuvveti", `${Math.round(o.S)} N`]] });
   return q;
 }
 function elevator(v, o) {

@@ -143,3 +143,12 @@ def test_what_stands_behind_a_wall_is_left_out_without_a_change():
         assert keys(look()) == keys(lean)
     finally:
         drawing._covered = was
+
+
+def test_bodies_behind_others_are_left_out():
+    """A small box behind a large one adds nothing to the view and has no spot; beside it, it does."""
+    big = {"id": "a", "type": "box", "params": {"l": 100, "w": 20, "h": 100}}
+    small = {"id": "b", "type": "box", "params": {"l": 10, "w": 10, "h": 10, "x": 20, "y": 60, "z": 20}}
+    v, t = views([big, small], {**FRONT, "hidden": False, "spots": True}, {**TOP, "hidden": False, "spots": True})
+    assert len(v["visible"]) == 4 and len(v["spots"]) == 1
+    assert len(t["visible"]) == 8 and len(t["spots"]) == 2
