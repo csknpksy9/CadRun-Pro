@@ -11,6 +11,7 @@ import { reportHtml } from "@/cad/machreport";
 import { material, materialNames } from "@/cad/materials";
 import { canJoin, forget, isBlank, keep, placeOf, sendFit } from "@/cad/commandsMach";
 import { DLG, Head, MAIN, inputCls } from "./DraftDialogs";
+import { PartField, StripPicture } from "./DiePictures";
 import { Icon } from "./Icon";
 
 const SMALL = "h-7 rounded border border-[#2F3746] px-2.5 text-[11.5px] text-[#C9D1D9] hover:border-[#00E5FF]";
@@ -74,7 +75,7 @@ const Against = ({ facts }) => {
 
 export const MachineDialog = () => {
   const open = useStore((s) => s.mach) || { kind: "shaft" }, doc = useStore((s) => s.doc), entry = (doc.mech || []).find((e) => e.id === open.id);
-  const start = (kind, id) => { const e = (doc.mech || []).find((q) => q.id === id); return { kind, id: e?.id || null, name: e?.name || "", v: { ...fresh(kind), ...(e?.v || kept[kind]) }, at: e?.at || [0, 0, 0] }; };
+  const start = (kind, id) => { const e = (doc.mech || []).find((q) => q.id === id); return { kind, id: e?.id || null, name: e?.name || "", v: { ...fresh(kind), ...(e?.v || kept[kind]), ...(open.kind === kind && open.v) }, at: e?.at || [0, 0, 0] }; };
   const [s, set] = useState(() => start(entry?.kind || open.kind, open.id)), [tab, setTab] = useState("res"), D = MACH[s.kind], saved = (doc.mech || []).find((e) => e.id === s.id);
   const put = (k, x) => set((q) => { const v = { ...q.v, [k]: x }; if (!q.id) kept[q.kind] = v; return { ...q, v }; });
   const go = (kind, id = null, more) => { const n = start(kind, id); if (more) Object.assign(n, more(n)); set(n); setTab("res"); };
@@ -91,7 +92,7 @@ export const MachineDialog = () => {
   const all = r?.rows.filter((q) => q[3] != null) || [], bad = all.filter((q) => !q[3]).length;
   return (
     <DialogContent className={`${DLG} max-w-[1080px]`} data-testid="machine-modal" onKeyDown={(e) => e.stopPropagation()}>
-      <Head title="Makine Elemanları">Değerleri yazdıkça sonuç yenilenir. Tasarım hesabıdır; standardın tam denetiminin yerine geçmez.</Head>
+      <Head title={D.group === "kalip" ? "Sac Metal Kalıpları" : "Makine Elemanları"}>Değerleri yazdıkça sonuç yenilenir. Tasarım hesabıdır; standardın tam denetiminin yerine geçmez.</Head>
       <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
         <Wide w="w-52" data-testid="mach-kind" aria-label="Hesap" value={s.kind} onChange={(e) => go(e.target.value)}>{Object.entries(GROUPS).map(([g, l]) => <optgroup key={g} label={l}>{Object.entries(MACH).filter(([, m]) => m.group === g).map(([k, m]) => <option key={k} value={k}>{m.label}</option>)}</optgroup>)}</Wide>
         {!!doc.mech?.length && <Wide w="w-52" data-testid="mach-saved" aria-label="Kayıtlı hesaplar" value={s.id || ""} onChange={(e) => { const m = doc.mech.find((q) => q.id === e.target.value); go(m?.kind || s.kind, m?.id); }}><option value="">Yeni hesap</option>{doc.mech.map((m) => <option key={m.id} value={m.id}>{m.name}{m.name === MACH[m.kind].label ? "" : ` (${MACH[m.kind].label})`}</option>)}</Wide>}
@@ -101,7 +102,7 @@ export const MachineDialog = () => {
       </div>
       <div className="grid gap-5 md:grid-cols-[320px_1fr]">
         <div className="text-[11.5px]" data-testid="mach-inputs">
-          {D.inputs.filter((f) => shown(f, s.v)).map((f) => (f.t === "rows" ? <Rows key={f.k} f={f} rows={s.v[f.k]} onSet={(x) => put(f.k, x)} /> : (
+          {D.inputs.filter((f) => shown(f, s.v)).map((f) => (f.t === "part" ? <PartField key={f.k} part={s.v[f.k]} id={s.id} /> : f.t === "rows" ? <Rows key={f.k} f={f} rows={s.v[f.k]} onSet={(x) => put(f.k, x)} /> : (
             <label key={f.k} className="mb-1 flex items-center gap-2"><span className="flex-1 leading-tight text-[#8C97A7]">{f.l}</span>
               {f.t === "bool" ? <span className="w-[156px] shrink-0"><input type="checkbox" data-testid={`mach-${f.k}`} checked={!!+s.v[f.k]} onChange={(e) => put(f.k, +e.target.checked)} /></span>
                 : f.t === "num" ? <><span className="w-24 shrink-0"><Num id={`mach-${f.k}`} value={s.v[f.k]} onSet={(x) => put(f.k, x)} /></span><span className="w-[52px] shrink-0 text-[#5E6877]">{f.u}</span></>
@@ -115,6 +116,7 @@ export const MachineDialog = () => {
             {!!all.length && <div data-testid="mach-verdict" className={`mb-2 flex items-center gap-1.5 text-[12.5px] ${bad ? "text-[#FF6B6B]" : "text-[#4cd07d]"}`}><Icon name={bad ? "TriangleAlert" : "Check"} size={14} />{bad ? `${all.length} denetimin ${bad} tanesi sağlanmıyor` : all.length > 1 ? `${all.length} denetimin hepsi sağlanıyor` : "Denetim sağlanıyor"}</div>}
             <div className="mb-2 flex gap-1">{[["res", "Sonuç"], ["steps", "Hesap adımları"], ...(r.table ? [["table", "Seçenekler"]] : [])].map(([k, l]) => <button key={k} data-testid={`mach-tab-${k}`} onClick={() => setTab(k)} className={`h-7 rounded border px-2.5 ${tab === k ? "border-[#00E5FF] text-white" : "border-[#2F3746] text-[#8C97A7]"}`}>{l}</button>)}</div>
             {tab === "res" && <>
+              {r.strip && <StripPicture s={r.strip} />}
               <table className="w-full" data-testid="mach-results"><tbody>{r.rows.map(([l, x, u, ok]) => <tr key={l} className="border-t border-[#232936]"><td className="w-[42%] py-1 pr-2 text-[#8C97A7]">{l}</td><td className="whitespace-nowrap py-1 pr-2 text-right font-mono text-[12.5px] text-white">{say(x)}</td><td className="py-1 text-[#8C97A7]">{u}</td><td className={`w-[84px] py-1 text-right ${ok ? "text-[#4cd07d]" : "text-[#FF6B6B]"}`}>{ok === true ? "uygun" : ok === false ? "uygun değil" : ""}</td></tr>)}</tbody></table>
               {r.warn.map((w) => <div key={w} className="mt-1.5 text-[#FFB300]" data-testid="mach-warn">{w}</div>)}
               {s.kind === "shaft" && <ShaftPicture v={s.v} />}

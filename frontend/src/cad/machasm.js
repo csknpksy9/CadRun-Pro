@@ -3,6 +3,7 @@
 import { at2, circle, corners, line, MODELS, outline } from "./machmodel";
 import { keyFor, KEY_LENGTHS } from "./machtables";
 import { roundUp, upTo } from "./machfields";
+import { dieCut } from "./diemodel";
 import { FRONT, GENERAL, ISO, LEFT, SECTION, TOP, beamPart, bearingPart, bearingRow, boltPart, boreUnder, box4, cylPart, discPart, drumRim, geoTol, hookPart, platePart, ropePart, ropeRim, shaftPart, veeRim } from "./machparts";
 
 const rad = (a) => (a * Math.PI) / 180, row = (c, v, ...d) => ({ c, v, d });
@@ -10,7 +11,7 @@ const rad = (a) => (a * Math.PI) / 180, row = (c, v, ...d) => ({ c, v, d });
 export const place = (o, X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1]) => [0, 1, 2].flatMap((i) => [X[i], Y[i], Z[i], o[i]]);
 const onto = (o) => place(o, [0, 1, 0], [0, 0, 1], [1, 0, 0]); // a plate stood up: its thickness along X
 const upright = (o, X = [0, 0, 1]) => (X[2] ? place(o, X, [0, 1, 0], [-1, 0, 0]) : place(o)), across = (o) => place(o, [0, 1, 0], [-1, 0, 0]); // a turned part along Z, along Y
-const set = (name) => { const parts = [], places = [], q = { name, parts, places, add: (p, ...m) => { if (!parts.some((x) => x.key === p.key)) parts.push(p); m.forEach((x) => places.push({ key: p.key, m: x })); return p; } }; return q; };
+export const set = (name) => { const parts = [], places = [], q = { name, parts, places, add: (p, ...m) => { if (!parts.some((x) => x.key === p.key)) parts.push(p); m.forEach((x) => places.push({ key: p.key, m: x })); return p; } }; return q; };
 const seat = (d, L, o) => ({ L, d, r: 0, fit: "", key: 0, ...o });
 
 // ---------- hoisting ----------
@@ -84,7 +85,7 @@ function hoistOf(name, v, o, { H = 900, carry } = {}) {
   return q;
 }
 // What every assembly drawing has: section from the front, the view from the side, and the free picture
-const asmSpec = (q, { whole = [], dims = [], notes = [], table, views, fits = [] } = {}) => ({ views: views || [{ ...SECTION, whole }, { ...LEFT, hidden: false }, ISO], dims, fits, datums: [], tols: [], rough: [], cuts: [], thin: [], notes, table, balloons: 1 });
+export const asmSpec = (q, { whole = [], dims = [], notes = [], table, views, fits = [] } = {}) => ({ views: views || [{ ...SECTION, whole }, { ...LEFT, hidden: false }, ISO], dims, fits, datums: [], tols: [], rough: [], cuts: [], thin: [], notes, table, balloons: 1 });
 
 function bridge(v, o, mono) {
   const q = set(mono ? "Monoray vinç" : "Köprülü vinç"), s = o.girder.s, gauge = mono ? 0 : roundUp(Math.max(o.drum.L + 320, 900), 50);
@@ -284,6 +285,6 @@ function vise(v, o) {
   return q;
 }
 
-const MAKE = { ...DRIVE, vise, jib, bridge: (v, o) => bridge(v, o, false), mono: (v, o) => bridge(v, o, true), tackle, elevator, tower: (v, o) => hoistOf("Kule vinç kaldırma takımı", v, o), winch: (v, o) => hoistOf("Çekme vinci", v, o) };
+const MAKE = { ...DRIVE, diecut: (v, o) => dieCut(o), vise, jib, bridge: (v, o) => bridge(v, o, false), mono: (v, o) => bridge(v, o, true), tackle, elevator, tower: (v, o) => hoistOf("Kule vinç kaldırma takımı", v, o), winch: (v, o) => hoistOf("Çekme vinci", v, o) };
 export const isProject = (kind) => kind in MAKE;
 export function projectOf(kind, v, r) { const q = MAKE[kind]?.(v, r.out); return q || null; }
