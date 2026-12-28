@@ -107,7 +107,8 @@ Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir;
 
 - Karşılıklı iki 90° büküm için yaylı ya da pres yastığından karşı baskılı U kalıbı, tek büküm için (15° ile 120° arası) V kalıbı
 - Geri yaylanmaya göre zımba yarıçapı ve açısı, kalıp ağzı, sac boşluğu, bükme ve karşı baskı kuvveti, en küçük yarıçap ve en kısa kol denetimi, yay ve pres seçimi, pres stroku
-- Bir kalıp bir V ya da bir U bükümünü yapar; daha çok bükümü olan parçada kalıpta yapılacak büküm seçilir
+- Tek yanlı L kalıbı (`LBUKMEKALIBI`): 90° büküm tek çenede, düz kol karşı baskıda; yan itmeyi karşı dayama, kaymayı parçadaki deliğe giren merkezleme pimi karşılar
+- Bir kalıp bir V, bir L ya da bir U bükümünü yapar; daha çok bükümü olan parçada kalıpta yapılacak büküm seçilir
 
 Sınırlar: kesme ve bükme ayrı kalıplardır; kesme ile bükmeyi birleştiren adımlı kalıplar ve çekme kalıpları henüz yoktur. Bağıntılar yayımlanmış kalıpçılık kaynaklarındandır, sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 

@@ -6,6 +6,7 @@ import { register } from "./engine";
 import { getState, log } from "./store";
 import { API } from "./io";
 import { loopsOf, sheetOf } from "./dieshape";
+import { waysOf } from "./diebend";
 import { listOf, openCalc } from "./commandsMach";
 import { pick } from "./commandsSketch";
 import { madeOf } from "./machproj";
@@ -17,7 +18,7 @@ const doc = () => getState().doc, CUT = "diecut", BEND = "diebend", COMP = "diec
 const opened = (kind, id, v, extra) => {
   if (kind === BEND && !v.part.folds?.length) return log(`${v.part.name}: parçada büküm yok, bükme kalıbı yapılamaz. Düz parça için KESMEKALIBI komutunu kullanın`, "err");
   if (kind === COMP && v.part.loops.length < 2) return log(`${v.part.name}: parçada delik yok, kombine kalıp gerekmez. KESMEKALIBI komutunu kullanın`, "err");
-  openCalc(kind, id, { v: kind === BEND ? { ...v, way: "auto" } : { ...v, ...extra } }); log(`${v.part.name}: ${v.part.loops.length - 1} delik${v.part.bends ? `, ${v.part.bends} büküm (açınımı alındı)` : ""} okundu`, "result");
+  openCalc(kind, id, { v: kind === BEND ? { ...v, way: (extra?.one && waysOf(v.part).find((w) => w.kind === "L")?.id) || "auto" } : { ...v, ...extra } }); log(`${v.part.name}: ${v.part.loops.length - 1} delik${v.part.bends ? `, ${v.part.bends} büküm (açınımı alındı)` : ""} okundu`, "result");
   return undefined;
 };
 // The values that a part of the model brings along
@@ -33,7 +34,7 @@ function* read(kind, id, extra) {
   const s = getState();
   if (kind !== BEND && s.mode === "2d" && s.selection.length) { try { return opened(kind, id, readLines(s.doc, s.selection), extra); } catch (e) { return log(e.message, "err"); } }
   const B = s.bodies.filter((b) => b.solid);
-  if (!B.length) { openCalc(kind, id, extra && { v: extra }); return log(`Açık çizimde katı parça yok; örnek parçayla açıldı. Kendi parçanız için parçayı açıp komutu yeniden verin${kind !== BEND ? " ya da 2B çizimde kapalı çizgileri seçin" : ""}`, "warn"); }
+  if (!B.length) { openCalc(kind, id, extra && !extra.one && { v: extra }); return log(`Açık çizimde katı parça yok; örnek parçayla açıldı. Kendi parçanız için parçayı açıp komutu yeniden verin${kind !== BEND ? " ya da 2B çizimde kapalı çizgileri seçin" : ""}`, "warn"); }
   let body = B.find((b) => b.id === s.selectedBody) || (B.length === 1 && B[0]), where = body && { body: body.id };
   if (!body) {
     const q = yield* pick("Kalıbı yapılacak sac parçanın geniş düz yüzünü seçin", ["face"]);
@@ -52,6 +53,7 @@ register("DIECUT", start(CUT), { alias: ["KESMEKALIBI", "SACKALIBI"] });
 register("DIESIDE", start(CUT, { stopby: "side" }), { alias: ["YANCAKILIKALIP"] });
 register("DIEBEND", start(BEND), { alias: ["BUKMEKALIBI"] });
 register("DIECOMP", start(COMP), { alias: ["KOMBINEKALIP"] });
+register("DIEBENDL", start(BEND, { one: true }), { alias: ["LBUKMEKALIBI"] });
 let into = null;
 export const readInto = (kind, id) => { into = [kind, id || null]; };
 register("DIEREAD", function* () { const [kind, id] = into || [CUT, null]; into = null; yield* read(kind, id); }, { alias: ["KALIPPARCASI"] });
