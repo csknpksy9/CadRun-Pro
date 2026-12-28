@@ -6,6 +6,7 @@ import { GENERAL, ISO, LEFT, SECTION, TOP, box4, cylPart, platePart } from "./ma
 import { located } from "./diecompmodel";
 import { capScrew, downwards, headed, pin, sinkRound, turned, upwards } from "./diemodel";
 import { HEADS } from "./mould";
+import { stripModel } from "./mouldstripmodel";
 import { slideModel } from "./mouldslidemodel";
 
 const STEEL = "Çelik";
@@ -173,7 +174,9 @@ export function mould(o) {
   const [capD, capH] = HEADS[M];
   const [inD, inH] = HEADS[inM];
   const [pipe, tap, thread, hex] = PIPE[d];
-  const z = { riser: Tc, core: Tc + H, zp: Tc + H + T2 };
+  const { Ts } = o; // thickness of the stripper plate between the halves, or 0
+  const foot = hl - Ts; // height of the core insert inside its plate
+  const z = { riser: Tc, core: Tc + H, zp: Tc + H + T2 + Ts };
   z.top = z.zp + T1;
   z.end = z.top + Tc;
   z.base = Tc + o.rest;
@@ -182,6 +185,7 @@ export function mould(o) {
   const X = W / 2;
   const Y = L / 2;
   const slides = o.slide && slideModel(o, z, drawn);
+  const strip = Ts ? stripModel(o, z, { drawn, across, along, pocket, corners }) : null;
   const plate = box4(-X, -Y, X, Y);
   const wide = box4(-X - over, -Y, X + over, Y);
   const into = 2.2 * M;
@@ -285,7 +289,8 @@ export function mould(o) {
   const gate = [o.gx - o.landG - 0.3, -o.wg / 2, o.gx + 0.3, o.wg / 2];
   const insert = (up) => {
     const zc = up ? zu : zl;
-    const foot = up ? 0 : -hl;
+    const start = up ? 0 : -hl;
+    const level = up ? 0 : -Ts; // where its face is
     const tall = up ? hu : hl;
     const face = up ? { id: "front", n: [0, 0, -1], x: [1, 0, 0] } : { ...TOP, id: "front", at: undefined };
     const s = up ? -1 : 1;
@@ -305,10 +310,11 @@ export function mould(o) {
           size,
           level: 0,
           keep: up ? "up" : "low",
+          ...(Ts && !up ? { strip: Ts } : {}),
           ...(up && o.slide ? { slides: o.slide.wins.map((c) => c.cut) } : {}),
           hide: 1,
         });
-        corners(m, body, rim, foot - 1, tall + Math.max(2, o.box[5] + 2));
+        corners(m, body, rim, start - 1, tall + Math.max(2, o.box[5] + 2));
         sinkRound(
           m,
           body,
@@ -345,7 +351,7 @@ export function mould(o) {
           size[2],
           size[2] + SQUEEZE,
         );
-        if (n > 1) {
+        if (n > 1 && (up || !Ts)) {
           across(m, body, "runner", "Dağıtıcı kanal", [{ y: 0, z: 0, d: Dr }], size[0], o.gx - o.landG);
           if (o.gateSide > 0 === up) pocket(m, body, "gate", "Yolluk ağzı", [gate], up ? 0 : -o.hg, o.hg);
         }
@@ -382,19 +388,26 @@ export function mould(o) {
             n: [-1, 0, 0],
             x: [0, 0, 1],
             at: "right",
-            cut: [neat(up ? sx : eject[0].x), 0, 0],
+            cut: [neat(up || !eject.length ? sx : eject[0].x), 0, 0],
             hidden: false,
           },
         ],
         datums: [{ v: "side", p: [up ? hu : -hl, s * sy + b * 0.3], dir: [up ? 1 : -1, 0], letter: "A" }],
-        tols: [{ v: "side", p: [0, s * sy - b * 0.42], dir: [up ? -1 : 1, 0], rows: [row("∥", "0,01", "A")] }],
-        rough: [{ v: "side", p: [0, s * sy + b * 0.42], dir: [up ? -1 : 1, 0], a: "Ra 0,4" }],
+        tols: [{ v: "side", p: [level, s * sy - b * 0.42], dir: [up ? -1 : 1, 0], rows: [row("∥", "0,01", "A")] }],
+        rough: [{ v: "side", p: [level, s * sy + b * 0.42], dir: [up ? -1 : 1, 0], a: "Ra 0,4" }],
         cuts: [],
         thin: [],
         dims: [
           { v: "front", k: "h", a: c0, b: [c1[0], c0[1]], side: -1, tol: "g6" },
           { v: "front", k: "v", a: [c1[0], c0[1]], b: c1, side: 1, tol: "g6" },
-          { v: "side", k: "h", a: [foot, s * sy - b / 2], b: [foot + tall, s * sy - b / 2], side: -1, tol: "+0,02/0" },
+          {
+            v: "side",
+            k: "h",
+            a: [start, s * sy - b / 2],
+            b: [up ? tall : level, s * sy - b / 2],
+            side: -1,
+            tol: "+0,02/0",
+          },
           ...(up
             ? located(hold.map(seen), c0, () => inM * 0.85, "", { text: `M${inM}, arkadan derinlik ${f3(inDeep - 2)}` })
             : located(eject.map(seen), c0, () => dpin, "H7", { text: `Ø${f3(dpin)}` })),
@@ -406,7 +419,12 @@ export function mould(o) {
           `Ayırma yüzeyinde hava kanalları: derinlik ${f3(o.vent)} mm, boy 1,5 mm, sonra 0,3 mm`,
           `Soğutma kanalları Ø${d}: ortadan x = ${o.cool.map(f3).join(" ; ")} mm, ayırma yüzeyinden ${f3(Math.abs(zc))} mm; ağızlarda O-ring yuvası Ø${f3(od)}, derinlik ${f3(SQUEEZE)}`,
           ...(up ? [] : [`Arkada ${hold.length}×M${inM}, derinlik ${f3(inDeep - 2)}, köşelerden ${f3(1.5 * inM)} mm`]),
-          ...(n > 1 && o.gateSide > 0 === up
+          ...(Ts && !up
+            ? [
+                `Sıyırıcının içinde kalan boyun ${f3(Ts)} mm; ayırma yüzeyinde 0,2 mm dışarıdan başlar, 5° genişler, sıyırıcı lokmaya alıştırılacak`,
+              ]
+            : []),
+          ...(n > 1 && (up || !Ts) && o.gateSide > 0 === up
             ? [`Yolluk ağzı ${f3(o.wg)} × ${f3(o.hg)} mm, boy ${f3(o.landG)} mm`]
             : []),
           `Köşeler R${RC}`,
@@ -456,7 +474,9 @@ export function mould(o) {
       cutX: area[0][0] + a / 2,
       dims: [...boxes, ...tapped(bolts, bore, `M${M} üstten`, into - 2)],
       holes: [
-        ...posts.map((c) => ({ ...c, d: dp, fit: "H7", text: `Ø${dp}, üstten havşa Ø${dp + 5} derinlik 6` })),
+        ...(strip
+          ? []
+          : posts.map((c) => ({ ...c, d: dp, fit: "H7", text: `Ø${dp}, üstten havşa Ø${dp + 5} derinlik 6` }))),
         ...inCap(fixes),
         { x: 0, y: 0, d: o.shankD, fit: "H7" },
       ],
@@ -464,19 +484,22 @@ export function mould(o) {
         `Lokma yuvaları derinlik ${f3(hu)} mm, köşeler R${RC}`,
         ...water(zu),
         ...(slides?.notesUp || []),
+        ...(strip?.notesUp || []),
         `Üstte 2 merkezleme pimi deliği Ø${dw} H7, derinlik 13`,
       ],
       extra: (m, body) => {
         pocket(m, body, "nest", "Lokma yuvaları", area, 0, hu);
-        sinkRound(
-          m,
-          body,
-          "heads",
-          "Sütun başı yuvaları",
-          posts.map((c) => ({ ...c, d: dp + 5 })),
-          T1 - 6,
-          6,
-        );
+        if (strip) strip.upper(m, body);
+        else
+          sinkRound(
+            m,
+            body,
+            "heads",
+            "Sütun başı yuvaları",
+            posts.map((c) => ({ ...c, d: dp + 5 })),
+            T1 - 6,
+            6,
+          );
         sinkRound(
           m,
           body,
@@ -518,15 +541,19 @@ export function mould(o) {
       cutX: area[0][0] + a / 2,
       dims: [...boxes, ...tapped(bolts, bore, `M${M} alttan`, into - 2)],
       holes: [
-        ...posts.map((c) => ({ ...c, d: db, fit: "H7", text: Lb < T2 ? `Ø${db}, üstten derinlik ${Lb}` : undefined })),
+        ...posts.map((c) =>
+          strip
+            ? { ...c, d: dp, fit: "H7", text: `Ø${dp}, alttan havşa Ø${dp + 5} derinlik 6` }
+            : { ...c, d: db, fit: "H7", text: Lb < T2 ? `Ø${db}, üstten derinlik ${Lb}` : undefined },
+        ),
         ...inCap(fixes),
         ...pinsAll.map((c) => ({ ...c, d: dpin + 1 })),
         ...back.map((c) => ({ ...c, d: rp, fit: "H7" })),
         ...(slug ? [{ x: 0, y: 0, d: slug.d, fit: "H7" }] : []),
       ].filter((c) => c.d !== db || Lb === T2),
       notes: [
-        `Lokma yuvaları derinlik ${f3(hl)} mm, köşeler R${RC}`,
-        ...(Lb < T2
+        `Lokma yuvaları derinlik ${f3(foot)} mm, köşeler R${RC}`,
+        ...(Lb < T2 && !strip
           ? [
               `Burç yuvaları Ø${db} H7, üstten derinlik ${Lb}, köşelerden dişi plaka ile birlikte işlenecek; altı Ø${dp + 2}`,
             ]
@@ -536,7 +563,8 @@ export function mould(o) {
         `Altta 2 merkezleme pimi deliği Ø${dw} H7, derinlik 13`,
       ],
       extra: (m, body) => {
-        if (Lb < T2) {
+        if (strip) strip.lower(m, body);
+        else if (Lb < T2) {
           sinkRound(
             m,
             body,
@@ -556,7 +584,7 @@ export function mould(o) {
             T2 - Lb,
           );
         }
-        pocket(m, body, "nest", "Lokma yuvaları", area, T2 - hl, hl);
+        pocket(m, body, "nest", "Lokma yuvaları", area, T2 - foot, foot);
         sinkRound(
           m,
           body,
@@ -576,8 +604,8 @@ export function mould(o) {
           into,
         );
         sinkRound(m, body, "dowels", "Pim delikleri", dowel(dowels), 0, 13);
-        channels(m, body, neat(T2 + zl));
-        runner(m, body, T2);
+        channels(m, body, neat(T2 + Ts + zl));
+        if (!strip) runner(m, body, T2);
         slides?.lower(m, body, pocket);
       },
     }),
@@ -610,7 +638,7 @@ export function mould(o) {
   const pushers = [
     ...pinsAll.map((c) => ({ ...c, d: dpin, hd: o.pinHead, hk: dpin <= 5 ? 3 : 5 })),
     ...back.map((c) => ({ ...c, d: rp, hd: rp + 4, hk: 5 })),
-    ...(slug ? [{ x: 0, y: 0, d: slug.d, hd: slug.d + 4, hk: 5 }] : []),
+    ...(slug && !strip ? [{ x: 0, y: 0, d: slug.d, hd: slug.d + 4, hk: 5 }] : []),
   ];
   const ejBox = box4(-E / 2, -Y, E / 2, Y);
   const stand = sup.map((c) => ({ ...c, d: o.dsup + 2 }));
@@ -833,20 +861,22 @@ export function mould(o) {
   const Lp = neat(T1 + T2 - 5);
   const head = (key, name, dia, hd, hk, len, { at: places, ...more }) =>
     q.add(headed(key, name, dia, [hd, hk], len, more), ...places);
-  head("post", `Kılavuz sütun Ø${dp}×${f3(Lp)}`, dp, dp + 4.5, 6, Lp - 6, {
-    std: "ISO 8017",
-    text: "1.7131, 60 HRC",
-    at: posts.map((c) => downwards([c.x, c.y, z.top - 6])),
-  });
-  q.add(
-    cylPart("bush", `Kılavuz burç Ø${dp}/${db}×${Lb}`, db, Lb, {
-      di: dp,
-      mat: STEEL,
+  if (!strip)
+    head("post", `Kılavuz sütun Ø${dp}×${f3(Lp)}`, dp, dp + 4.5, 6, Lp - 6, {
+      std: "ISO 8017",
       text: "1.7131, 60 HRC",
-      std: "ISO 8018",
-    }),
-    ...posts.map((c) => downwards([c.x, c.y, z.zp])),
-  );
+      at: posts.map((c) => downwards([c.x, c.y, z.top - 6])),
+    });
+  if (!strip)
+    q.add(
+      cylPart("bush", `Kılavuz burç Ø${dp}/${db}×${Lb}`, db, Lb, {
+        di: dp,
+        mat: STEEL,
+        text: "1.7131, 60 HRC",
+        std: "ISO 8018",
+      }),
+      ...posts.map((c) => downwards([c.x, c.y, z.zp])),
+    );
   const hk = dpin <= 5 ? 3 : 5;
   [...new Set(o.pins.map((c) => c[2]))].forEach((zt, i) => {
     const len = neat(z.zp + zt - z.keep - hk);
@@ -857,12 +887,14 @@ export function mould(o) {
       at: C.map((c) => upwards([c.x, c.y, z.keep + hk])),
     });
   });
-  head("return", `Geri itme pimi Ø${rp}×${f3(z.zp - z.keep)}`, rp, rp + 4, 5, z.zp - z.keep - 5, {
-    std: "ISO 6751",
-    text: "Nitrürlenmiş çelik",
-    at: back.map((c) => upwards([c.x, c.y, z.keep + 5])),
-  });
-  if (slug) {
+  if (!strip)
+    head("return", `Geri itme pimi Ø${rp}×${f3(z.zp - z.keep)}`, rp, rp + 4, 5, z.zp - z.keep - 5, {
+      std: "ISO 6751",
+      text: "Nitrürlenmiş çelik",
+      at: back.map((c) => upwards([c.x, c.y, z.keep + 5])),
+    });
+  strip?.add(q, { head, spots, size, rim, slug });
+  if (slug && !strip) {
     const len = neat(z.zp - slug.h - Dr / 2 - z.keep - 5);
     q.add(
       turned({
@@ -950,6 +982,14 @@ export function mould(o) {
     const same = q.parts.find((x) => x.name === `Cıvata M${dia}×${len}`);
     q.add(same || capScrew(key, dia, len, H2), ...L2);
   };
+  if (strip)
+    screw(
+      "bolts",
+      6,
+      16,
+      HEADS[6],
+      strip.screws.map((c) => downwards([c.x, c.y, z.zp - 7])),
+    );
   slides?.add(q, {
     size,
     spots,
@@ -986,7 +1026,7 @@ export function mould(o) {
   screw(
     "boltil",
     inM,
-    longest(T2 - hl - inH - 1 + inDeep - 2),
+    longest(T2 - foot - inH - 1 + inDeep - 2),
     HEADS[inM],
     fixes.map((c) => upwards([c.x, c.y, z.core + inH + 1])),
   );
@@ -1025,6 +1065,7 @@ export function mould(o) {
     "rest",
     "nipple",
     ...(slides?.whole || []),
+    ...(strip?.whole || []),
     ...q.parts.map((x) => x.key).filter((x) => /^pin\d/.test(x)),
   ];
   q.asm = asmSpec(q, {
@@ -1039,6 +1080,7 @@ export function mould(o) {
       "Kalıp kapalı konumda gösterildi; açılma yönü düşey çizildi, makinede yataydır",
       `Plastik ${o.plastic}, çekme payı % ${f3(o.sh)}`,
       `İtme yolu ${o.travel} mm`,
+      ...(strip ? ["Sıyırıcı plaka itme çubuklarına bağlıdır; itici plaka makinenin çubuğuyla geri çekilir"] : []),
       ...(slides
         ? [
             `Yan maça: kızak yolu ${f3(o.slide.S)} mm, eğik pim ${f3(o.slide.al)}°, takoz ${f3(o.slide.be)}°; kalıp makineye kızaklar yatay çalışacak biçimde bağlanacak`,
