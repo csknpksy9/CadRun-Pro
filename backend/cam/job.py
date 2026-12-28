@@ -279,6 +279,10 @@ def compute(feats, setup, ops, tools, mach=None):
                 cleared = cleared + r["cleared"]
                 after.append([{k: v for k, v in op.items() if k not in ("id", "name", "s", "note")}, tool, top, before])
             r = {k: v for k, v in r.items() if k != "cleared"}
+            if r.get("probe") and not num(op, "allow") and not any(q in out and "error" not in out[q] and k != "probe" for q, k in ((o["id"], o["k"]) for o in ops if o is not op)):
+                lay = [q["at"] + 0.05 < job.top if q["k"] == "z" else q["k"] in "xy" and job.stock.buffer(-0.05).contains(shapely.Point(*(q["at"] - q["way"] * 0.02 if a == q["k"] else q[a] for a in "xy"))) for q in r["probe"]["L"]]
+                if any(lay):
+                    r = {**r, "notes": [*r["notes"], "Ölçülen yüz henüz işlenmedi, önünde ham parçanın payı duruyor. Bu payı \"Yüzeyde duran pay\" kutusuna yazın veya ölçmeyi yüz işlendikten sonraya alın"]}
             if op.get("axis"):
                 r = {**r, "axis": op["axis"]}  # the simulation turns the tool towards it
             out[op["id"]] = r

@@ -864,6 +864,8 @@ def test_a_probe_sets_the_zero_and_checks_sizes():
         assert "R5=R1+3-2" in t and "MEAS=1 G1 X4 " in t
         t, _ = text(PART, [{**S, "ops": [w]}], "heidenhain", {"kind": "m3"})
         assert t.count("TCH PROBE 419") == 2 and "Q272=1 " in t and "Q267=+1" in t and "Q261=-2 " in t
+        note = lambda *L: " ".join(J.compute(PART, S, L, TOOLS)["ops"]["p"]["notes"])  # noqa: E731
+        assert "henüz işlenmedi" in note(o) and "henüz işlenmedi" not in note({**o, "allow": 1}) and "henüz işlenmedi" not in note(op("f", "face", "f50", ap=2), o)
         c = {**o, "refs": bore, "act": "check", "tol": 0.05}
         t, _ = text(PART, [{**S, "ops": [c]}], "fanuc", {"kind": "m3"})
         assert "G65 P9814 D8. H0.05" in t
