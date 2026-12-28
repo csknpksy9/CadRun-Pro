@@ -5,6 +5,7 @@ import { respond, fits, run } from "@/cad/engine";
 import { FEATURES, labelOf, paramsOf } from "@/cad/commands3d";
 import { NOBODY, REFGEO, SOLID, isSolid, screwed, treeRef } from "@/cad/featuredefs";
 import { densityOf, materialNames } from "@/cad/materials";
+import { massText, weightText } from "@/cad/matfile";
 import { PLANES, dependents, evalFormula, isFormula, moveFeature, namesOf, needs, readValue, refName, removeFeature, sameRef } from "@/cad/solid";
 import { openSketch } from "@/cad/commandsSketch";
 import { editFeature } from "@/cad/editmodel";
@@ -64,9 +65,6 @@ const Value = ({ f, def }) => {
   return <><NumIn testid={id} value={v} onChange={put} />{isFormula(v) && <span className="text-[10.5px] text-[#8C97A7]">{val == null ? "hesaplanamıyor" : `= ${fmt(val, 4)}`}</span>}</>;
 };
 
-// v: mm³ times g/cm³, that is milligrams
-const massText = (v) => (v >= 1e6 ? `${fmt(v / 1e6, 3)} kg` : `${fmt(v / 1000, 2)} g`);
-
 // Several bodies of one component taken together
 const wholeOf = (L) => {
   const sum = (k) => L.reduce((s, b) => s + b[k], 0), volume = sum("volume");
@@ -104,6 +102,7 @@ export const FeatureProps = ({ f }) => {
           {body.cog && <Row k="Ağırlık merkezi">{body.cog.map((v) => fmt(v, 2)).join(", ")}</Row>}
           {!body.many && <Row k="Malzeme"><select data-testid="body-material" value={mats?.[src] || ""} onChange={(e) => commit((d) => ({ ...d, mats: { ...d.mats, [src]: e.target.value } }))} className={inCls}><option value="">Seçilmedi</option>{materialNames(getState().doc).map((k) => <option key={k} value={k}>{k} ({fmt(densityOf(getState().doc, k) || 0, 2)} g/cm³)</option>)}</select></Row>}
           {density > 0 && <Row k="Kütle"><span data-testid="body-mass">{massText(body.volume * density)}</span></Row>}
+          {density > 0 && <Row k="Ağırlık"><span data-testid="body-weight">{weightText(body.volume * density)}</span></Row>}
           <Row k="Geometri">{body.solid ? "Katı (B-rep)" : "Yüzey/kabuk"}</Row>
         </div>
       )}

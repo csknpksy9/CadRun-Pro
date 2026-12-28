@@ -1,8 +1,8 @@
 // What a file of another program says beside its shape (backend embedded.py). doc.info, and the same for every part:
-// { props: [{ n, v }], notes: [{ g, n, v }], tols: [{ k, t }], draw: [{ n, l, f, at, s }] }
+// { props: [{ n, v }], notes: [{ g, n, v }], tols: [{ k, t }], draw: [{ n, l, f, at, s }], mat: { name, rho, E, … }, mass }
 // draw stands on the model as the file drew it: lines l, filled triangles f, or a text s at a point.
 export const GROUPS = { std: "Standart notlar", part: "Parça notları", flag: "Bayrak notları", rev: "Revizyon bilgisi", note: "Notlar" };
-export const has = (i) => !!i && ["props", "notes", "tols", "draw"].some((k) => i[k]?.length);
+export const has = (i) => !!i && (!!i.mat || i.mass > 0 || ["props", "notes", "tols", "draw"].some((k) => i[k]?.length));
 // The one to show: that of the chosen component, or else of what is open
 export function infoFor(doc, id) {
   const f = id && doc.features.find((x) => x.id === id), p = f?.type === "component" ? doc.parts?.[f.params.part] : null;
@@ -12,11 +12,12 @@ export function merged(a, b) {
   if (!a || !b) return a || b;
   const out = {};
   for (const k of ["props", "notes", "tols", "draw"]) if (a[k] || b[k]) out[k] = [...(a[k] || []), ...(b[k] || [])];
+  for (const k of ["mat", "mass"]) if (a[k] || b[k]) out[k] = b[k] || a[k];
   return out;
 }
 export const groups = (info) => Object.entries(GROUPS).map(([g, title]) => [title, (info?.notes || []).filter((q) => q.g === g)]).filter(([, L]) => L.length);
 export function countOf(info) {
-  const say = [[info?.props, "özellik"], [info?.notes, "not"], [info?.tols, "yeri bilinmeyen tolerans"], [info?.draw, "model üzerinde yazı ve sembol"]];
+  const say = [[info?.mat && [1], "malzeme"], [info?.props, "özellik"], [info?.notes, "not"], [info?.tols, "yeri bilinmeyen tolerans"], [info?.draw, "model üzerinde yazı ve sembol"]];
   return say.filter(([L]) => L?.length).map(([L, w]) => `${L.length} ${w}`).join(", ");
 }
 export function drawInfo(ctx, s, { at, behind, h }) {

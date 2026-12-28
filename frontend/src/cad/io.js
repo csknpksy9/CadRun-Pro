@@ -11,6 +11,7 @@ import { uid } from "./geom";
 import { IMPORT_ACCEPT, extOf, isNative, isPicture, kindOf, mayHoldParts, refusal } from "./formats";
 import { loadMesh } from "./meshfiles";
 import { countOf, merged } from "./partinfo";
+import { withFileMaterials } from "./matfile";
 import { getState, setState, log, setFeatures, resetDoc, newDoc, commit, runtime, newTab, saved, untouched } from "./store";
 
 export const API = `${process.env.REACT_APP_BACKEND_URL || ""}/api`;
@@ -321,6 +322,7 @@ export async function readSolid(file, beside = []) {
 // Sizes, tolerances and face colours of a file that came in as one body go with it
 function bringOwn(p) {
   if (p.info) { setState((s) => ({ doc: { ...s.doc, info: merged(s.doc.info, p.info) }, selInfo: null })); log(`Dosyadan okundu: ${countOf(p.info)}`, "result"); }
+  if (p.info?.mat) { const r = withFileMaterials(getState().doc, [{ mat: p.info.mat, ids: [getState().selectedFeature] }]); setState({ doc: r.d }); r.said.forEach((t) => log(t, "result")); }
   if (!p.pmi && !p.paint && !p.color) return;
   const old = p.features[0].id, f = getState().selectedFeature, name = (n) => (n.startsWith(`${old}/`) ? f + n.slice(old.length) : n);
   const turn = (q) => ({ ...q, ...(q.f ? { f: name(q.f) } : { e: q.e.map(name).sort() }) });

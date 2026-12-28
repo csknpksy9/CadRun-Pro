@@ -29,7 +29,7 @@ def test_step_properties_and_notes():
         "#9013=REPRESENTATION('',(#9012),#9000);", "#9014=PROPERTY_DEFINITION_REPRESENTATION(#9011,#9013);",
         "#9021=PROPERTY_DEFINITION('geometric validation property','volume',#PD);", "#9022=DESCRIPTIVE_REPRESENTATION_ITEM('volume','12');",
         "#9023=REPRESENTATION('',(#9022),#9000);", "#9024=PROPERTY_DEFINITION_REPRESENTATION(#9021,#9023);"))
-    assert info == {"props": [{"n": "Malzeme", "v": "AL 7075"}], "notes": [{"g": "std", "n": "SN1", "v": "BREAK EDGES 0,5; IT'S Ø5"}]}
+    assert info == {"mat": {"name": "AL 7075"}, "props": [{"n": "Malzeme", "v": "AL 7075"}], "notes": [{"g": "std", "n": "SN1", "v": "BREAK EDGES 0,5; IT'S Ø5"}]}
 
 
 def test_a_plain_file_says_nothing():
@@ -46,7 +46,7 @@ def test_what_a_step_file_only_draws_stands_on_the_part():
 def test_nx_attributes():
     data = (b"junk\0<UgAttributes version=\"3\"><Attribute owner=\"part\" title=\"NX_Material\" value=\"x\"/><Attribute owner=\"part\" title=\"DB_PART_REV\" value=\"B\"/>"
             b"<Attribute owner=\"part\" title=\"SN2\" utf8title=\"SN2\" utf8value=\"\xc3\x87apak yok\"/></UgAttributes>\0junk")
-    assert embedded.native("prt", data, None) == {"props": [{"n": "DB_PART_REV", "v": "B"}], "notes": [{"g": "std", "n": "SN2", "v": "Çapak yok"}]}
+    assert embedded.native("prt", data, None) == {"mat": {"name": "x"}, "props": [{"n": "Malzeme", "v": "x"}, {"n": "DB_PART_REV", "v": "B"}], "notes": [{"g": "std", "n": "SN2", "v": "Çapak yok"}]}
     assert embedded.native("prt", b"<UgAttributes <<</UgAttributes>", None) == {}
 
 
@@ -63,7 +63,7 @@ def test_catia_part_number_and_parameters():
 def test_solidworks_properties():
     doc = lambda n, v: {"target": {"entity": {"kind": "document"}}, "name": n, "values": [{"kind": "string", "value": v}]}
     whole = {"model": {"attributes": [doc("SW-Author", "A"), doc("SW-Author(Yazar)", "A"), doc("SW-Folder Name", "C:\\x"), doc("SW-Comments", "Dikkat"), doc("Malzeme", "S235"), doc("Kütle", '"SW-Kütle@Part1.SLDPRT"')]}}
-    assert embedded.native("sldprt", b"", whole) == {"props": [{"n": "Malzeme", "v": "S235"}, {"n": "Yazar", "v": "A"}], "notes": [{"g": "note", "n": "", "v": "Dikkat"}]}
+    assert embedded.native("sldprt", b"", whole) == {"mat": {"name": "S235"}, "props": [{"n": "Malzeme", "v": "S235"}, {"n": "Yazar", "v": "A"}], "notes": [{"g": "note", "n": "", "v": "Dikkat"}]}
 
 
 def test_tolerances_without_a_face_are_listed_and_known_ones_are_not():
