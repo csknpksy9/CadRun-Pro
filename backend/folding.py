@@ -168,8 +168,8 @@ def in_order(L, stay, n):
 def make_sketch_bend(st, fid, p):
     bid, stay, n, t = spot(st, p)
     a, r, k = features.num(p, "angle", 90), features.positive(p, "r", 2, "Büküm yarıçapı"), features.num(p, "k", 0.44)
-    if not 0 < abs(a) <= 180:
-        raise ValueError("Büküm açısı 0 ile 180 derece arasında olmalı")
+    if not 0 < abs(a) <= 340:  # past 180 the edge is rolled up
+        raise ValueError("Büküm açısı 0 ile 340 derece arasında olmalı")
     a = -a if p.get("flip") else a
     body = st.bodies[bid]
     for i, (line, w) in enumerate(in_order(lines_on(st, p, stay, n), stay, n)):

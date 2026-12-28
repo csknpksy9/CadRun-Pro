@@ -7,6 +7,7 @@ import { capScrew, downwards, pin, sinkRound, turned, upwards } from "./diemodel
 import { FRONT, GENERAL, ISO, LEFT, SECTION, TOP, box4, cylPart, geoTol, platePart, rounded } from "./machparts";
 import { roundUp } from "./machfields";
 import { entities } from "./dieshape";
+import { padEnds, padWide } from "./diebend";
 
 const PI = Math.PI, STEEL = "Çelik", row = (c, v, ...d) => ({ c, v, d }), f3 = (v) => String(+v.toFixed(3)).replace(".", ","), neat = (v) => +v.toFixed(4), half = (o) => place(o, [-1, 0, 0], [0, -1, 0]);
 const PEG = 8, stem = (p) => +Math.min(12, p.d - 0.1).toFixed(2); // a peg that holds the sheet by a hole: how deep it sits in the pad, its shank
@@ -57,7 +58,7 @@ export function dieBend(o) {
   } else {
     const { H, Tj, te, tp, hs, T2 } = o, { xo, rm } = g, Yj = Yp + 0.5, sx = Tj / 2, sy = spread(Yj, 13), dy = Yj - 13 - 2.4 * ds, jaw = sy.map((y) => ({ x: sx, y })), jd = [{ x: sx, y: -dy }, { x: sx, y: dy }], right = locate.filter((p) => p.x > 0), left = locate.filter((p) => p.x < 0);
     // the two jaws differ only by the pins that stand on them
-    const jawPart = (key, name, L, T = 0) => blockPart({ key, name, text: steel, hard, y: [-Yj, Yj], prof: [[0, 0], [Tj, 0], [Tj, H + T], [0, H + T, T ? 3 : rm]], holes: [...tapped(jaw), ...dowel(jd), ...gauge(L)], tols: [{ v: "front", p: [0, H * 0.45], dir: [-1, 0], rows: [row("⊥", geoTol(H, 6), "A")] }], rough: [{ v: "front", p: [0, H * 0.7], dir: [-1, 0], a: "Ra 0,4" }], notes: [T ? "Zımba bu yüze yaslanarak iner; yüz yağ kanallı ve parlak" : `Büküm kenarı yarıçapı R${f3(rm)}, ${o.one ? "" : "iki çenede eşit ve "}parlak`] });
+    const jawPart = (key, name, L, T = 0) => blockPart({ key, name, text: steel, hard, y: [-Yj, Yj], prof: [[Tj, 0], [Tj, H + T], [0, H + T, T ? 3 : rm], ...(!T && g.foot ? [[0, tp + g.foot + 0.05], [S - g.Z, tp + g.foot + 0.05], [S - g.Z, tp, g.foot], [S - g.Z - g.foot - 0.05, tp], [S - g.Z - g.foot - 0.05, 0]] : [[0, 0]])], holes: [...tapped(jaw), ...dowel(jd), ...gauge(L)], tols: [{ v: "front", p: [0, H * 0.45], dir: [-1, 0], rows: [row("⊥", geoTol(H, 6), "A")] }], rough: [{ v: "front", p: [0, H * 0.7], dir: [-1, 0], a: "Ra 0,4" }], notes: [...(!T && g.foot ? [`Dipteki oyuk R${f3(g.foot)}, sacın ucunu 90° biçimlendirir; parlak`] : []), T ? "Zımba bu yüze yaslanarak iner; yüz yağ kanallı ve parlak" : `Büküm kenarı yarıçapı R${f3(rm)}, ${o.one ? "" : "iki çenede eşit ve "}parlak`] });
     q.add(jawPart("jawr", o.one ? "Bükme çenesi" : "Bükme çenesi, sağ", right.map((p) => ({ x: +(p.x - xo).toFixed(3), y: p.y }))), place([xo, 0, z.die])); q.add(jawPart("jawl", o.one ? "Karşı dayama" : "Bükme çenesi, sol", left.map((p) => ({ x: +(-p.x - xo).toFixed(3), y: -p.y })), o.heel), half([-xo, 0, z.die]));
     lower.push(...[1, -1].flatMap((i) => jaw.map((p) => ({ x: i * (xo + p.x), y: i * p.y })))); pinsAt.push(...[1, -1].flatMap((i) => jd.map((p) => ({ x: i * (xo + p.x), y: i * p.y }))));
     // end plates: they close the well and hold the pad down by its shoulders
@@ -66,10 +67,10 @@ export function dieBend(o) {
       dims: [{ v: "front", k: "h", a: [-xo - 0.5, room], b: [xo + 0.5, room], side: 1 }, { v: "front", k: "v", a: [xo + 0.5, 0], b: [xo + 0.5, room], side: 1, tol: "+0,1/0" }, { v: "left", k: "h", a: [-lip, 0], b: [0, 0], side: -1 }], notes: ["Omuz yuvası karşı baskı parçasının kalkışını sınırlar; parça açık kalıpta çene yüzeyinden 0,2 mm yukarıda durmalı"] }), place([0, Yj, z.die]), half([0, -Yj, z.die]));
     lower.push(...es.map((p) => ({ x: p.x, y: Yj + p.y })), ...es.map((p) => ({ x: -p.x, y: -Yj - p.y }))); pinsAt.push(...ed.map((p) => ({ x: p.x, y: Yj + p.y })), ...ed.map((p) => ({ x: -p.x, y: -Yj - p.y })));
     // the pad, down on the shoe
-    const wide = xo - 0.02, long = Yp + 8, spots = padSpots(o), sd = o.pad ? o.pad.D : 0;
-    q.add(blockPart({ key: "pad", name: "Karşı baskı parçası", text: `${toolName}, 56 HRC`, hard: "56 HRC", y: [-long, long], prof: [[-wide, 0], [wide, 0], [wide, tp], [-wide, tp]], holes: [...(spots.length && o.pad ? spots.map((p) => ({ ...p, d: sd + 0.5, z: 0, h: neat(o.pad.len - o.ps), text: `Ø${f3(sd + 0.5)}, derinlik ${f3(o.pad.len - o.ps)}`, label: "Yay yuvası" })) : []), ...o.pegs.map((p) => ({ x: p.x, y: p.y, d: stem(p), fit: "H7", z: tp - PEG, h: PEG, label: "Merkezleme pimi deliği" }))],
+    const [pl, pr] = padEnds(g), wide = xo - 0.02, long = Yp + 8, spots = padSpots(o), sd = o.pad ? o.pad.D : 0;
+    q.add(blockPart({ key: "pad", name: "Karşı baskı parçası", text: `${toolName}, 56 HRC`, hard: "56 HRC", y: [-long, long], prof: [[pl, 0], [pr, 0], [pr, tp], [pl, tp]], holes: [...(spots.length && o.pad ? spots.map((p) => ({ ...p, d: sd + 0.5, z: 0, h: neat(o.pad.len - o.ps), text: `Ø${f3(sd + 0.5)}, derinlik ${f3(o.pad.len - o.ps)}`, label: "Yay yuvası" })) : []), ...o.pegs.map((p) => ({ x: p.x, y: p.y, d: stem(p), fit: "H7", z: tp - PEG, h: PEG, label: "Merkezleme pimi deliği" }))],
       extra: (m, b) => m.add("step", "extrude", "Omuzlar", { sketch: m.sketch("stepsk", "Omuz taslağı", { std: "XY", d: hs }, [-1, 1].flatMap((i) => outline(rounded(i < 0 ? box4(-wide - 1, -long - 1, wide + 1, -Yp) : box4(-wide - 1, Yp, wide + 1, long + 1)), `s${i + 1}_`))), op: "cut", h: tp - hs + 1, flip: 1, target: b }),
-      dims: [{ v: "left", k: "h", a: [-Yp, tp], b: [Yp, tp], side: 1, tol: "-0,1/-0,2" }, { v: "left", k: "v", a: [long, 0], b: [long, hs], side: 1, tol: "0/-0,1" }], tols: [{ v: "front", p: [0, tp], dir: [0, 1], rows: [row("∥", geoTol(2 * Yp, 6), "A")] }], rough: [{ v: "front", p: [wide * 0.6, tp], dir: [0, 1], a: "Ra 0,8" }], notes: ["Çeneler arasında kaygın alıştırılacak"] }), place([0, 0, z.die]));
+      dims: [{ v: "left", k: "h", a: [-Yp, tp], b: [Yp, tp], side: 1, tol: "-0,1/-0,2" }, { v: "left", k: "v", a: [long, 0], b: [long, hs], side: 1, tol: "0/-0,1" }], tols: [{ v: "front", p: [0, tp], dir: [0, 1], rows: [row("∥", geoTol(2 * Yp, 6), "A")] }], rough: [{ v: "front", p: [pr * 0.6, tp], dir: [0, 1], a: "Ra 0,8" }], notes: ["Çeneler arasında kaygın alıştırılacak"] }), place([0, 0, z.die]));
     new Map(o.pegs.map((p) => [p.d, p])).forEach((p, d) => { const n = q.parts.filter((w) => w.key.startsWith("peg")).length + 1; q.add(turned({ key: `peg${n}`, name: `Merkezleme pimi Ø${f3(d - 0.1)}`, text: "1.2842, 58 HRC", grip: 0, tip: 1, notes: ["Karşı baskı parçasına çakılır, sacı bükme boyunca tutar", "Üst kenar yuvarlatılıp parlatılacak"], S: [{ L: PEG, d: stem(p), fit: "m6" }, { L: neat(S + 3), d: neat(d - 0.1), dia: `Ø${f3(d - 0.1)}`, fit: "h8" }] }), ...o.pegs.filter((w) => w.d === d).map((w) => upwards([w.x, w.y, z.die + tp - PEG]))); });
     if (o.pad) q.add(cylPart("spring", `Kalıp yayı Ø${f3(sd)}×${o.pad.L0}`, sd, neat(o.pad.len), { di: o.pad.rod, mat: STEEL, text: "Yay çeliği, hafif yük", std: "ISO 10243" }), ...spots.map((p) => upwards([p.x, p.y, t1 - o.ps])));
     else { const L = roundUp(t1 + T2 + 5, 1), d = cushion(o); q.add(cylPart("cushion", `İtici pim Ø${d}×${L}`, d, L, { mat: STEEL, text: "1.2842, 56 HRC", std: "Pres yastığına göre" }), ...spots.map((p) => upwards([p.x, p.y, t1 - L]))); }
@@ -102,7 +103,7 @@ export function dieBend(o) {
   q.add({ key: "shank", name: `Bağlama sapı Ø${sd}`, mat: STEEL, text: "C45", std: `ISO 10242 ${sd}`, build: (m) => { const b = m.add("body", "extrude", "Bağlama sapı", { sketch: m.sketch("sk", "Sap taslağı", { std: "YZ", d: 0 }, [circle("c", [0, 0], sd / 2)]), op: "new", h: sl1 }); m.add("thread", "extrude", "Sap dişi", { sketch: m.sketch("tsk", "Sap dişi taslağı", { std: "YZ", d: 0 }, [circle("c", [0, 0], (sM * 0.94) / 2)]), op: "add", h: Math.min(sl4 - sl1, t2), flip: 1, target: b }); } }, upwards([0, 0, z.end]));
 
   // ---------- the part, bent as far as the die bends it ----------
-  const k = 0.44, turnBy = U ? 90 : g.al / g.K, a = (turnBy * PI) / 180, r1 = g.r1, bow = a * (r1 + k * S), at = U ? (o.one ? [1] : [-1, 1]).map((i) => (i * (g.w - 2 * r1 + bow)) / 2) : [0], bx = o.loops[0], far = Math.max(...F.map((f) => f.y1)) + 5, near = Math.min(...F.map((f) => f.y0)) - 5, stay = U ? [0, 0, S] : [-bow / 2 - 0.5, (F[0].y0 + F[0].y1) / 2, S];
+  const k = 0.44, turnBy = U ? 90 : g.al / g.K, a = (turnBy * PI) / 180, r1 = g.r1, bow = a * (r1 + k * S), at = U ? (o.one ? [1] : [-1, 1]).map((i) => (i * (g.w - 2 * r1 + bow)) / 2 - (g.foot ? 0.02 : 0)) : [0], bx = o.loops[0], far = Math.max(...F.map((f) => f.y1)) + 5, near = Math.min(...F.map((f) => f.y0)) - 5, stay = U ? [0, 0, S] : [-bow / 2 - 0.5, (F[0].y0 + F[0].y1) / 2, S];
   q.add({ key: "part", name: "Bükülen parça", mat: STEEL, text: `Sac ${f3(S)} mm`, std: "Ürün", build: (m, ref) => { m.add("body", "extrude", "Açınım", { sketch: m.sketch("sk", "Açınım taslağı", { std: "XY", d: 0 }, [bx, ...o.loops.slice(1)].flatMap((L, i) => entities(L, `l${i}_`))), op: "new", h: S }); m.add("bend", "smbend", "Büküm", { sketch: m.sketch("bsk", "Büküm çizgileri", { std: "XY", d: S }, at.map((x, i) => line(`b${i}`, [neat(x), near], [neat(x), far]))), face: { f: `${ref("body")}/end` }, fix: stay.map(neat), angle: neat(turnBy), r: neat(r1), k, pos: "mid" }); } },
     U ? place([0, 0, z.punch - S]) : (() => { const t = a / 2, C = [0, z.punch + r1], c = Math.cos(t), s = Math.sin(t), p = [-bow / 2, S + r1]; return place([C[0] - (c * p[0] + s * p[1]), 0, C[1] - (-s * p[0] + c * p[1])], [c, 0, -s], [0, 1, 0], [s, 0, c]); })());
 
@@ -119,11 +120,11 @@ export function dieBend(o) {
   return q;
 }
 // Where the springs or the pins under the pad stand
-const cushion = (o) => (2 * o.g.xo >= 26 ? 12 : 8);
+const cushion = (o) => (padWide(o.g) >= 26 ? 12 : 8);
 function padSpots(o) {
-  const { xo } = o.g, even = (n, room) => Array.from({ length: n }, (_, i) => (n > 1 ? +(-room / 2 + (room * i) / (n - 1)).toFixed(2) : 0));
+  const [a, b] = padEnds(o.g), xo = (b - a) / 2, mid = (a + b) / 2, even = (n, room) => Array.from({ length: n }, (_, i) => (n > 1 ? +(-room / 2 + (room * i) / (n - 1)).toFixed(2) : 0));
   const [nx, ny, d] = o.pad ? [o.pad.nx, o.pad.ny, o.pad.D] : [2 * xo >= 60 ? 2 : 1, 2, cushion(o)];
-  return even(nx, 2 * xo - 6 - d).flatMap((x) => even(ny, o.Lp - 12 - d).map((y) => ({ x, y })));
+  return even(nx, 2 * xo - 6 - d).flatMap((x) => even(ny, o.Lp - 12 - d).map((y) => ({ x: +(x + mid).toFixed(2), y })));
 }
 // The spring loaded pins that push the part off the punch: seat of the head when out, and how far the end stays back from the tip of a V
 function eject(o) {

@@ -114,7 +114,14 @@ Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir;
 
 - İlk 90° büküm tek yanlı L kalıbında yapılır; bu kalıbın iki istasyonu kenarı 45° yüzle 135°'ye yatırır, sonra kapalı ya da aralıklı olarak ezer
 - Yatırma ve ezme kuvveti, karşı dayama ve cıvataları, iki istasyonun ortak basınç merkezi, kapanma takozlarıyla sınırlanan yükseklik
-- 0,3 ile 4 mm arası sac, düz parça; damla ve yuvarlak kıvrım için değildir
+- 0,3 ile 4 mm arası sac, düz parça; damla kıvrım için değildir
+
+**Yuvarlama Kalıbı** (`YUVARLAMAKALIBI`) menteşe gözü gibi yuvarlatılan kenarı sarar:
+
+- Kenarın ucu önce tek yanlı L kalıbında 90° bükülür; o kalıp aynı parçayı okuyunca çenesinin dibine biçim oyuğu açar
+- Sac bu kalıpta iki gövde arasındaki yarığa dik konur, zımba inerken kenar yuvarlak kanalda sarılır
+- Tarafsız eksene göre yuvarlama boyu, yuvarlama kuvveti, dik duran sacda burkulma, gövdede eğilme; açınımla fark varsa uyarı
+- 180° ile 340° arası, iç çap en az 2·S
 
 Sınırlar: kesme ve bükme ayrı kalıplardır; kesme ile bükmeyi birleştiren adımlı kalıplar ve çekme kalıpları henüz yoktur. Bağıntılar yayımlanmış kalıpçılık kaynaklarındandır, sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
