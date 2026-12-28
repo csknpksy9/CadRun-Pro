@@ -19,11 +19,11 @@ export function webs(S, l, B) {
 const SHARE = [[20, 1], [40, 0.67], [60, 0.55], [80, 0.47], [100, 0.41], [150, 0.31], [200, 0.25], [250, 0.2], [300, 0.16]];
 export const rimOf = (l) => Math.max(10, l * between(SHARE, l));
 const CHANNEL = [[2, 3, 5], [3, 4, 7], [4, 5, 7], [6, 5.5, 9], [10, 9, 13]]; // thickness up to, height of the stop, height of the channel
-const LAND = [[0.5, 4], [3, 6], [5, 8], [10, 14]]; // straight part of the die opening
-const PULL = [[2, 0.15, 0.18], [3.5, 0.2, 0.25], [99, 0.2, 0.33]]; // stripping force as a share of the cutting force: blanking, piercing
+export const LAND = [[0.5, 4], [3, 6], [5, 8], [10, 14]]; // straight part of the die opening
+export const PULL = [[2, 0.15, 0.18], [3.5, 0.2, 0.25], [99, 0.2, 0.33]]; // stripping force as a share of the cutting force: blanking, piercing
 // Side cutter: strip that it takes off by thickness; width of the cutter by the length of the step
 const TRIM = [[1, 1.5], [1.25, 1.8], [1.5, 2.2], [1.75, 2.5], [2, 3], [2.5, 3.5], [3, 4.5], [4, 5]], CUTTER = [[10, 6], [16, 8], [26, 10], [40, 12], [Infinity, 16]];
-const WORK = [[343, [0.67, 0.62, 0.55, 0.4]], [490, [0.575, 0.525, 0.46, 0.365]], [9999, [0.435, 0.4, 0.36, 0.27]]]; // share of the thickness over which the full force acts, by shear strength
+export const WORK = [[343, [0.67, 0.62, 0.55, 0.4]], [490, [0.575, 0.525, 0.46, 0.365]], [9999, [0.435, 0.4, 0.36, 0.27]]]; // share of the thickness over which the full force acts, by shear strength
 export const PLATES = [16, 18, 22, 28, 33, 38, 42, 48, 56, 66, 76, 86], HOLDERS = [14, 18, 22, 28, 38, 42, 48], LENGTHS = [50, 56, 63, 71, 80, 90, 100, 112, 125];
 export const PRESSES = [63, 100, 160, 250, 400, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300];
 // Shank: d1, neck d2, thread, l1, l3, l4
@@ -38,7 +38,7 @@ const PLAY = { pillar: 0.1, plate: 0.01, free: 0.3 }; // around a punch in the s
 // Clearance of one side. c: 0.005 for clean edges, 0.01 for a long life of the die; tau MPa
 export function clearance(S, tau, c = 0.005) { const q = Math.sqrt(tau / G); return S <= 3 ? c * S * q : ((c / 0.005) * (0.015 * S - 0.015) * q) / 2; }
 export const EDGE = 15; // of screws and pins from the edge of the die, at least
-const factor = (d, S) => (d > 2 * S ? 1 : d >= 1.6 * S ? 1.25 : d >= S ? 1.875 : 2.5); // small holes take more force: 0.8, 1, 1.5, 2 times the tensile strength
+export const factor = (d, S) => (d > 2 * S ? 1 : d >= 1.6 * S ? 1.25 : d >= S ? 1.875 : 2.5); // small holes take more force: 0.8, 1, 1.5, 2 times the tensile strength
 const f2 = (v) => String(+v.toFixed(2)).replace(".", ","), f3 = (v) => String(+v.toFixed(3)).replace(".", ",");
 
 // Side cutters: where they stand along the strip. The front edge of a new strip meets the shoulder between two parts, so that no
@@ -54,7 +54,7 @@ function cuttersAt({ n, S, step, long, B, web, N, box, free }) {
 }
 
 // Where the stop stands: a round head that lies in the opening of the part cut before, as far to the left as it goes
-function stopAt(P, r) {
+export function stopAt(P, r) {
   const b = boxOfPts(P); let best = null;
   for (let i = 1; i < 24; i++) {
     const y = b[1] + ((b[3] - b[1]) * i) / 24;

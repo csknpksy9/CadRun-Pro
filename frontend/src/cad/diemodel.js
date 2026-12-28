@@ -13,10 +13,10 @@ export { downwards, upwards };
 // Cuts closed outlines into a body, from height z upwards; off: how far beyond the outline on every side
 export const sink = (m, body, key, name, loops, z, h, off) => loops.length && m.add(key, "extrude", name, { sketch: m.sketch(`${key}sk`, `${name} taslağı`, XY(z), loops.flatMap((l, i) => entities(l, `l${i}_`))), op: "cut", h, flip: 1, target: body, ...(off ? { off: +off.toFixed(4) } : {}) });
 export const sinkRound = (m, body, key, name, C, z, h) => C.length && m.add(key, "extrude", name, { sketch: m.sketch(`${key}sk`, `${name} taslağı`, XY(z), C.map((c, i) => circle(`c${i}`, [c.x, c.y], c.d / 2))), op: "cut", h, flip: 1, target: body });
-const sized = (P) => { const b = boxOfPts(P); return (off, tol) => [{ v: "front", k: "h", a: [b[0], b[3]], b: [b[2], b[3]], side: 1, text: f3(b[2] - b[0] + 2 * off), tol }, { v: "front", k: "v", a: [b[2], b[1]], b: [b[2], b[3]], side: 1, text: f3(b[3] - b[1] + 2 * off), tol }]; };
+export const sized = (P) => { const b = boxOfPts(P); return (off, tol) => [{ v: "front", k: "h", a: [b[0], b[3]], b: [b[2], b[3]], side: 1, text: f3(b[2] - b[0] + 2 * off), tol }, { v: "front", k: "v", a: [b[2], b[1]], b: [b[2], b[3]], side: 1, text: f3(b[3] - b[1] + 2 * off), tol }]; };
 
 // Where an opening lies in its plate, from the corner that all other places are measured from, and how large it is
-const placed = (P, corner, off, tol, loc) => { const b = boxOfPts(P); return [...sized(P)(off, tol), { v: "front", k: "h", a: corner, b: [b[0] - off, b[1] - off], side: -1, tol: loc }, { v: "front", k: "v", a: corner, b: [b[0] - off, b[1] - off], side: -1, tol: loc }]; };
+export const placed = (P, corner, off, tol, loc) => { const b = boxOfPts(P); return [...sized(P)(off, tol), { v: "front", k: "h", a: corner, b: [b[0] - off, b[1] - off], side: -1, tol: loc }, { v: "front", k: "v", a: corner, b: [b[0] - off, b[1] - off], side: -1, tol: loc }]; };
 export const SHARP = (p) => { p.spec.notes = p.spec.notes.map((n) => (n === GENERAL[2] ? "Kesme ağzı dışındaki keskin kenarlar 0,5×45° kırılacak" : n)); return p; };
 
 // Hexagon socket head screw along X, its head at x < 0
@@ -30,7 +30,7 @@ export function turned({ key, name, S, text, notes, grip = 1, tip, a = "Ra 0,4" 
   return p;
 }
 // Places for the screws that hold a cutting punch from above: inside its outline, clear of the pilots and of the shank
-function gripsOf(P, d, avoid, clear) {
+export function gripsOf(P, d, avoid, clear) {
   const b = boxOfPts(P), C = [], k = Math.max(1, Math.max(b[2] - b[0], b[3] - b[1]) / 30);
   for (let x = b[0] + k; x < b[2]; x += k) for (let y = b[1] + k; y < b[3]; y += k) if (within([x, y], P) && toEdge([x, y], P) >= 1.2 * d && avoid.every((q) => Math.hypot(q.c[0] - x, q.c[1] - y) >= q.r) && Math.hypot(clear.c[0] - x, clear.c[1] - y) >= clear.r) C.push([+x.toFixed(2), +y.toFixed(2)]);
   let best = null, far = 0; for (const p of C) for (const q of C) { const l = Math.hypot(p[0] - q[0], p[1] - q[1]); if (l > far) { far = l; best = [p, q]; } }

@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.23 | 28 Aralık | Sac Metal altında kombine kesme kalıbı: delikleri ve çevreyi tek vuruşta kesen, alt çakılı, yaylı sıyırıcılı ve iticili kalıp, 3B montajı ve teknik resimleriyle |
 | 0.22 | 28 Aralık | Sac Metal altında bükme kalıbı: bükümleri modelden okuyan, geri yaylanmayı hesaba katan V ve karşı baskılı U kalıpları, 3B montajı ve teknik resimleriyle |
 | 0.21 | 28 Aralık | Kalıp Araçları altında Sac Metal: modeldeki parçayı okuyup banda yerleştiren, hesabını yapan ve bütün elemanlarıyla 3B kesme ve delme kalıbını, teknik resimlerini kuran bölüm |
 | 0.20 | 26 Aralık | Parça Bilgileri: açılan CATIA, NX, SolidWorks ve STEP dosyalarına gömülü parça özellikleri, standart ve parça notları, ölçü ve toleranslar; STEP dosyasında model üzerine çizilmiş not ve semboller |

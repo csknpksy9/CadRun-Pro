@@ -18,7 +18,7 @@ export const PartField = ({ part, id, kind }) => {
 };
 export const StripPicture = ({ s }) => {
   const { lay, N, at, stop, side, pilots, xm, LP, WP, cop } = s, set = (loop, i) => pathOf(moved(loop, lay.th, [lay.o[0] + i * lay.step, lay.o[1]])), X0 = Math.min(xm - LP / 2, -lay.step), X1 = Math.max(xm + LP / 2, (N + 1) * lay.step + lay.w / 2), cuts = side ? side.K : [], half = lay.B / 2, edge = (q) => { const k = cuts.find((c) => c.s === q); return k ? [[X0, q * (half + side.trim)], [k.x0, q * (half + side.trim)], [k.x0, q * half], [X1, q * half]] : [[X0, q * half], [X1, q * half]]; }, m = (X1 - X0) * 0.03, u = (X1 - X0) / 440, fine = { vectorEffect: "non-scaling-stroke" };
-  const gone = []; for (let i = 0; i <= N + 1; i++) { if (i >= N) gone.push([set(at.outer, i), i === N]); at.holes.forEach((h) => { if (i >= h.st && i < N) gone.push([set(h.loop, i), i === h.st]); }); }
+  const gone = []; for (let i = 0; i <= N + 1; i++) { if (i >= N) gone.push([set(at.outer, i), i === N]); if (s.both && i === N) at.holes.forEach((h) => gone.push([set(h.loop, i), true])); at.holes.forEach((h) => { if (i >= h.st && i < N) gone.push([set(h.loop, i), i === h.st]); }); }
   return (
     <div className="mb-3" data-testid="die-strip"><div className="text-[11px] text-[#8C97A7]">Bant yerleşimi ve istasyonlar (besleme soldan sağa)</div>
       <svg viewBox={`${X0 - m} ${-WP / 2 - m} ${X1 - X0 + 2 * m} ${WP + 2 * m}`} className="max-h-[230px] w-full" role="img" aria-label={`Bant ${size(lay.B + (side ? side.trim * cuts.length : 0))} mm, adım ${size(lay.step)} mm, ${N + 1} istasyon`}>
@@ -27,10 +27,11 @@ export const StripPicture = ({ s }) => {
         {gone.map(([d, now], i) => <path key={i} d={d} fill={now ? "#1F5F7A" : "#0F1217"} stroke={now ? "#00E5FF" : "#5E6877"} {...fine} />)}
         {stop && <circle cx={stop.x} cy={-stop.y} r={stop.rh} fill="#ffb300" />}
         {cuts.map((k) => <g key={k.s}><path d={pathOf(k.loop)} fill="#1F5F7A" stroke="#00E5FF" {...fine} /><rect x={k.x} y={k.s > 0 ? -half - side.wide : half} width={14} height={side.wide} fill="#ffb300" /></g>)}
+        {(s.guides || []).map((p, i) => <circle key={`g${i}`} cx={p.x} cy={-p.y} r={p.r} fill="#ffb300" />)}
         {pilots.map((p, i) => <circle key={i} cx={p.c[0]} cy={-p.c[1]} r={p.d / 2} fill="#7fb0a0" />)}
         <path d={`M${cop[0] - 6 * u} ${-cop[1]}h${12 * u}M${cop[0]} ${-cop[1] - 6 * u}v${12 * u}`} stroke="#FF6B6B" strokeWidth="1.6" {...fine} />
       </svg>
-      <div className="flex flex-wrap gap-x-4 text-[11px] text-[#8C97A7]">{[["#00E5FF", "Bu vuruşta kesilen"], ["#ffb300", side ? "Yan çakı dayaması" : "Dayama pimi"], ...(pilots.length ? [["#7fb0a0", "Arama pimi"]] : []), ["#FF6B6B", "Basınç merkezi (sap)"], ["#5E6877", "Dişi plaka"]].map(([c, l]) => <span key={l} className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full" style={{ background: c }} />{l}</span>)}</div>
+      <div className="flex flex-wrap gap-x-4 text-[11px] text-[#8C97A7]">{[["#00E5FF", "Bu vuruşta kesilen"], ["#ffb300", side ? "Yan çakı dayaması" : s.guides ? "Dayama ve kılavuz pimleri" : "Dayama pimi"], ...(pilots.length ? [["#7fb0a0", "Arama pimi"]] : []), ["#FF6B6B", "Basınç merkezi (sap)"], ["#5E6877", s.guides ? "Kesme plakası" : "Dişi plaka"]].map(([c, l]) => <span key={l} className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full" style={{ background: c }} />{l}</span>)}</div>
     </div>
   );
 };
