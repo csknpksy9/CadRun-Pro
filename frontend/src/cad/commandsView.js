@@ -9,6 +9,7 @@ import { enter, layoutSheet, layoutsOf, outOfSpace } from "./spaces";
 import { fieldsOf } from "./titleblock";
 import { closeParts, openPart } from "./parts";
 import { payload } from "./solid";
+import { asDrawn } from "./machteeth";
 import { facts, followed } from "./modeldata";
 import { VIEW_NAMES, detailEntities, hasViews, renewViews, sectionFrame, viewDirs, viewEntities, viewNear, viewSym } from "./views";
 
@@ -21,7 +22,10 @@ const nextLetter = () => { const used = new Set(doc().entities.filter((e) => e.t
 
 // What a view shows: everything, or only a part (part) or some features (feats) of the model
 export const sourceOf = (v) => ({ ...(v.part ? { part: v.part } : {}), ...(v.feats ? { feats: v.feats } : {}) });
-export function shownBy(d, { part, feats }) {
+const simple = (d) => { const parts = Object.fromEntries(Object.entries(d.parts || {}).map(([id, p]) => [id, p.features && asDrawn(p.features) !== p.features ? { ...p, features: asDrawn(p.features) } : p])); return { ...d, features: asDrawn(d.features), ...(d.parts ? { parts } : {}) }; };
+// true: with the teeth and helical grooves that drawings leave out
+export function shownBy(whole, { part, feats }, exact) {
+  const d = exact ? whole : simple(whole);
   if (part) return d.parts?.[part] ? payload(openPart(closeParts(outOfSpace(d)), part)) : [];
   const L = payload(closeParts(outOfSpace(d))); if (!feats) return L;
   const ids = new Set(feats), own = L.filter((f) => ids.has(f.id)), used = new Set(own.map((f) => f.params.part).filter(Boolean));
@@ -34,6 +38,8 @@ export async function projectOne(features, views) {
     return data.views.map((v) => ({ ...v, bodies: data.bodies }));
   } catch (e) { throw new Error(e.response?.data?.detail || e.message); }
 }
+// The bodies as they are, for the mass
+export async function bodiesOf(features) { const { data } = await axios.post(`${API}/cad/drawing`, { features, views: [] }); return data.bodies; }
 async function project(views) {
   const by = new Map(); views.forEach(({ part, feats, ...v }) => { const s = { part, feats }, k = JSON.stringify(s); if (!by.has(k)) by.set(k, { s, L: [] }); by.get(k).L.push(v); });
   const jobs = [...by.values()].map(({ s, L }) => ({ features: shownBy(doc(), s), L })).filter((j) => j.features.length);

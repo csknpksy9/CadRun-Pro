@@ -180,7 +180,5 @@ export const hookPart = (key, d) => ({
 // ---------- rims ----------
 // Corners of a rope groove rim: rope d on the pitch diameter D, rim w wide from x
 export const ropeRim = (d, D, w) => (x) => { const r = 0.53 * d, rc = D / 2, Ro = rc + d, c = x + w / 2, a = rad(22.5), px = r * Math.cos(a), py = rc - r * Math.sin(a), top = px + (Ro - py) * Math.tan(a); return [[x, Ro], [c - top, Ro], { p: [c - px, py], arc: [[c, rc], r, PI + a, 2 * PI - a] }, [c + px, py], [c + top, Ro], [x + w, Ro]]; };
-// Grooves of a drum: n turns with pitch p from x + lead
-export const drumRim = (d, Dt, p, groups, L) => (x) => { const r = 0.53 * d, rc = Dt / 2, Rc = rc - 0.125 * d, a = Math.asin((0.125 * d) / r), h = r * Math.cos(a), P = [[x, Rc]]; for (const [from, n] of groups) for (let i = 0; i < n; i++) { const c = x + from + (i + 0.5) * p; P.push({ p: [c - h, Rc], arc: [[c, rc], r, PI + a, 2 * PI - a] }, [c + h, Rc]); } P.push([x + L, Rc]); return P; };
 // V grooves (ISO 4183): z grooves, e apart, f from the edge; w wide at the datum diameter dd, ha above and hd below it
 export const veeRim = ({ dd, z, e, f, w, ha, hd, al }) => (x) => { const t = Math.tan(rad(al / 2)), Ro = dd / 2 + ha, Rb = dd / 2 - hd, P = [[x, Ro]]; for (let i = 0; i < z; i++) { const c = x + f + i * e, a = w / 2 + ha * t, b = w / 2 - hd * t; P.push([c - a, Ro], [c - b, Rb], [c + b, Rb], [c + a, Ro]); } P.push([x + (z - 1) * e + 2 * f, Ro]); return P; };
