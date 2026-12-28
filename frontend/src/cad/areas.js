@@ -9,7 +9,7 @@ export const AREAS = [
   { id: "cam", label: "Üretim (CAM)", icon: "Factory", color: "#FF9F0A", tip: "Tezgah, takım yolları ve G-kodu", tabs: ["cam"], menus: ["cam", "hesapla"], tools: LOOK },
 ];
 // Tabs that are not shown until they are switched on or one of their commands is used
-export const TABS_OFF = new Set(["kalip", "mesh", "dogrudan", "mbd", "isaret", "murekkep", "goruntu", "yonet", "express"]);
+export const TABS_OFF = new Set(["mesh", "dogrudan", "mbd", "isaret", "murekkep", "goruntu", "yonet", "express"]);
 
 const ALWAYS = ["dosya", "duzen", "gorunum", "yardim"], DRAWING = ["ciz", "degistir", "olcu", "parametrik"];
 export const areaBy = (id) => AREAS.find((a) => a.id === id) || AREAS[0];

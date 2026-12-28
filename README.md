@@ -90,6 +90,15 @@ Sınırlar: hesap doğrusaldır; plastik şekil değiştirme, büyük yer deği�
 
 Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir; standartların tam denetiminin yerine geçmez. Rulman yük sayıları ve dişli malzemesi dayanımları tipik katalog değerleridir, seçtiğiniz üreticinin değerleriyle denetleyin. Kaldırma makineleri ön tasarımdır; yapılmadan önce yetkili bir mühendisin onayı gerekir.
 
+## Sac metal kalıpları
+
+"Kalıp Araçları" sekmesindeki "Sac Metal" bölümünde **Kesme ve Delme Kalıbı** (`KESMEKALIBI`) açık modeldeki sac parçayı okur (bükümlü parçanın açınımını alır) ve kalıbı kurar:
+
+- Band yerleşimi ve malzeme verimi, istasyonlar, kesme boşluğu, kesme, sıyırma ve pres kuvveti, basınç merkezi, plaka kalınlıkları, zımbada basma ve burkulma, pres önerisi
+- Kolonlu, kılavuz plakalı veya serbest kalıp: plakalar, zımbalar, pilotlar, dayama, sap, kolon ve burçlar, cıvata ve pimler ayrı parçalar olarak; montaj ve parça resimleri "Teknik resim" düğmesiyle
+
+Sınırlar: kalıp yalnız keser ve deler; bükme, çekme ve yan çakılı kalıplar henüz yoktur. Bağıntılar yayımlanmış kalıpçılık kaynaklarındandır, sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+
 ## İsteğe bağlı bulut kaydı
 
 Program bu ayarlar olmadan da çalışır; çizimler tarayıcıda saklanır ve `.cadrun` olarak indirilir. Google ile giriş ve bulut projeleri için `backend/.env` dosyasına şunlar yazılır:

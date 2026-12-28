@@ -26,7 +26,7 @@ test("every command of the menus is still in a menu or a tab of some area", () =
   expect([...new Set(MENUS.flatMap((m) => m.items).filter((i) => i.c && !have.has(i.c)).map((i) => i.c))]).toEqual([]);
 });
 test("an area shows its own tabs only, and few of them", () => {
-  for (const a of AREAS) { goArea(a.id); expect(getState().area).toBe(a.id); expect(getState().ribbon).toBe(a.tabs[0]); expect(shown().every((k) => a.tabs.includes(k))).toBe(true); expect(shown().length).toBeLessThanOrEqual(7); }
+  for (const a of AREAS) { goArea(a.id); expect(getState().area).toBe(a.id); expect(getState().ribbon).toBe(a.tabs[0]); expect(shown().every((k) => a.tabs.includes(k))).toBe(true); expect(shown().length).toBeLessThanOrEqual(8); }
   goArea("2d"); expect(getState().mode).toBe("2d"); expect(shown()).toEqual(["giris", "ekle", "olculendirme", "parametrik", "gorunum", "cikti"]);
   goArea("cae"); expect(getState().mode).toBe("3d"); expect(shown()).toEqual(["makine", "hazirlik", "sim", "hesapla"]);
 });
@@ -41,9 +41,9 @@ test("the area follows the work, a shared tab does not lead away, and the last t
   run("2D"); expect(getState().area).toBe("2d");
 });
 test("a hidden tab shows while it is used, and all tabs can be shown at once", () => {
-  openTab("kalip"); expect(shown()).toContain("kalip");
-  openTab("3b"); expect(shown()).not.toContain("kalip");
-  setTab("kalip", true); expect(shown()).toContain("kalip");
+  openTab("mesh"); expect(shown()).toContain("mesh");
+  openTab("3b"); expect(shown()).not.toContain("mesh");
+  setTab("mesh", true); expect(shown()).toContain("mesh");
   setAllTabs(true); expect(shown()).toContain("giris"); expect(shown()).toContain("cam");
   expect(menusOf(MENUS, getState()).length).toBe(MENUS.length);
 });

@@ -492,10 +492,20 @@ def mended(st, bid):
     return body
 
 
+def largest(st, bid):
+    """The largest flat face of a body, for a sheet that nobody points at."""
+    if bid not in st.bodies:
+        raise ValueError("Gövde bulunamadı")
+    F = [f for f in mended(st, bid).cq().Faces() if is_flat(f.wrapped)]
+    if not F:
+        raise ValueError("Bu gövdede düz yüz yok; sac parça değil")
+    return bid, max(F, key=lambda f: f.Area()).wrapped
+
+
 def pattern(st, p):
-    bid, face = find_face(st.bodies, p.get("face") or {"f": None})
+    bid, face = largest(st, p["body"]) if p.get("body") else find_face(st.bodies, p.get("face") or {"f": None})
     body = mended(st, bid)
-    if body is not st.bodies[bid]:
+    if body is not st.bodies[bid] and p.get("face"):
         face = find_face({bid: body}, p["face"])[1]
     faces, t, bends, marks = unfold(body, face, features.num(p, "k", 0.44), st.creases.get(bid, ()))
     f = whole(faces)
@@ -506,7 +516,9 @@ def pattern(st, p):
 
 def drawing(st, p):
     """The flat pattern as 2D curves: {curves, bends, t, w, h}"""
-    _, f, t, bends, marks = pattern(st, p)
+    bid, f, t, bends, marks = pattern(st, p)
+    if p.get("sheet") and abs(st.bodies[bid].cq().Volume() / (f.Area() * t) - 1) > 0.1:
+        raise ValueError("Bu parça her yerde aynı kalınlıkta bir sac değil")
     bb = f.BoundingBox()
     return {"curves": [c for c in (drawing2d.flat(e.wrapped) for e in f.Edges()) if c], "bends": bends, "forms": [c for m in marks for c in (drawing2d.flat(e.wrapped) for e in m.Edges()) if c], "t": round(t, 6), "w": round(bb.xlen, 4), "h": round(bb.ylen, 4)}
 

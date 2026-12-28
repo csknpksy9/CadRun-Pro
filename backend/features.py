@@ -25,6 +25,7 @@ import forming
 import lettering
 import members
 import molds
+import offsets
 import parted
 import planes
 import prepare
@@ -492,6 +493,27 @@ def swept(builder, face, edges, shape, fid):
     return carry(builder, [], solid(shape), fid, extra)
 
 
+def widened(faces, off):
+    """The areas of a sketch grown by off on every side, or made smaller when it is negative; each edge keeps the name of its curve."""
+    out = []
+    for face, edges in faces:
+        w, old = cq.Shape.cast(face), [(cq.Shape.cast(e), cid) for e, cid in edges]
+        plane = cq.Plane(w.Center(), normal=w.normalAt())
+
+        def name(e):
+            return next((cid for q, cid in old if q.wrapped.IsSame(e.wrapped)), None)
+        W = [offsets.grown(q, off if i == 0 else -off, plane, name) for i, q in enumerate([w.outerWire(), *w.innerWires()])]
+        f, made = cq.Face.makeFromWires(W[0][0], [q for q, _ in W[1:]]), [x for _, L in W for x in L]
+        if not f.isValid():
+            raise ValueError("Kenardan pay ile çizgiler birbirini kesiyor; değeri küçültün")
+        if f.normalAt().dot(plane.zDir) < 0:
+            f = cq.Face(f.wrapped.Reversed())
+        # the face can hold copies of the edges, so they are known by their middles
+        near = [(q.positionAt(0.5), cid) for q, cid in made]
+        out.append((f.wrapped, [(e.wrapped, min(near, key=lambda x: (x[0] - e.positionAt(0.5)).Length)[1]) for e in f.Edges()]))
+    return out
+
+
 def prism(faces, v, fid, taper=0.0, touch=False):
     if v.Length < 1e-6:
         raise ValueError("Yükseklik sıfır olamaz")
@@ -599,11 +621,15 @@ def make_extrude(st, fid, p):
     if num(p, "thin") > 0:
         return st.apply(fid, thin_walls(sk, start, v, num(p, "thin"), p.get("side", "mid"), fid), op, p.get("target"))
     only = p.get("areas")
+
+    def areas():
+        R = regions(sk, start, only)
+        return widened(R, num(p, "off")) if num(p, "off") else R
     if num(p, "twist"):
         if taper:
             raise ValueError("Burma ile eğim birlikte verilemez")
-        return st.apply(fid, twisted(regions(sk, start, only), fr, v, num(p, "twist"), [num(p, "tu"), num(p, "tv")], fid), op, p.get("target"))
-    st.apply(fid, prism(regions(sk, start, only), v, fid, taper, bool(only)), op, p.get("target"))
+        return st.apply(fid, twisted(areas(), fr, v, num(p, "twist"), [num(p, "tu"), num(p, "tv")], fid), op, p.get("target"))
+    st.apply(fid, prism(areas(), v, fid, taper, bool(only)), op, p.get("target"))
 
 
 def thin_walls(sk, start, v, t, side, fid):
