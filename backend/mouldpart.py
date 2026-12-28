@@ -36,6 +36,8 @@ def wall(body):
     tri, pick = evaluate.triangles(body), np.random.default_rng(1)
     n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     size = np.linalg.norm(n, axis=1)
+    if not size.sum() > 0:
+        return None
     near = pick.choice(len(tri), 800, p=size / size.sum())  # places spread evenly over the skin
     u, v = pick.random((2, 800, 1))
     u, v = np.where(u + v > 1, 1 - u, u), np.where(u + v > 1, 1 - v, v)
@@ -58,7 +60,7 @@ def looks(body, n=GRID):
     """The lowest and the highest skin of the part over a grid in its plan: (xs, ys, low, high, flat below, flat above, step)."""
     b, tri = body.cq().BoundingBox(), evaluate.triangles(body)
     step = max(b.xlen, b.ylen) / n
-    xs, ys = (np.arange(a + step / 2 + 1e-4 * step, e, step) for a, e in ((b.xmin, b.xmax), (b.ymin, b.ymax)))
+    xs, ys = (np.arange(a + step / 2 + 1e-4 * step, e, step) if e - a > 1.5 * step else np.array([(a + e) / 2 + 1e-4 * (e - a)]) for a, e in ((b.xmin, b.xmax), (b.ymin, b.ymax)))  # a part thinner than a step is looked at along its middle
     X, Y = np.meshgrid(xs, ys, indexing="ij")
     n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     size = np.linalg.norm(n, axis=1)
@@ -92,18 +94,24 @@ def places(xs, ys, Z, flat, step, least):
     return sorted(out, key=lambda q: -q[3])
 
 
+def chained(P):
+    """Pieces of a closed outline as one row of points; they may come in any order and run either way."""
+    loop, rest = list(P[0]), list(P[1:])
+    while rest:
+        k, back = min(((k, back) for k in range(len(rest)) for back in (0, 1)), key=lambda c: math.dist(rest[c[0]][-c[1]], loop[-1]))
+        q = rest.pop(k)
+        loop += (q[::-1] if back else q)[1:]
+    return loop
+
+
 def wires(shape, z):
     """The outlines of the part at a height."""
     out = []
     for f in shape.intersect(cq.Face.makePlane(1e5, 1e5, (0, 0, z), (0, 0, 1))).Faces():
         for w in [f.outerWire(), *f.innerWires()]:
-            P = []
-            for e in w.Edges():
-                P.append([q.toTuple()[:2] for q in e.positions(np.linspace(0, 1, 2 if e.geomType() == "LINE" else 13))])
-            loop = P[0] if len(P) == 1 or min(math.dist(P[0][-1], q) for q in (P[1][0], P[1][-1])) < 1e-4 else P[0][::-1]
-            for q in P[1:]:
-                loop = loop + (q if math.dist(q[0], loop[-1]) < 1e-4 else q[::-1])[1:]
-            out.append([[round(c, 3) for c in q] for q in loop])
+            P = [[q.toTuple()[:2] for q in e.positions(np.linspace(0, 1, 2 if e.geomType() == "LINE" else 13))] for e in w.Edges()]
+            if P:
+                out.append([[round(c, 3) for c in q] for q in chained(P)])
     return out
 
 
@@ -206,15 +214,19 @@ def read(st, p):
     else:
         s = 1 if gate[1] is None or (gate[0] is not None and gate[0] <= gate[1] + 1e-3) else -1
         gate = {"x": round(gate[0 if s > 0 else 1], 3), "s": s}
-    mid = np.nanmean(np.where(np.isfinite(zh), 1, np.nan)[:, :, None] * np.stack(np.meshgrid(xs, ys, indexing="ij"), 2), axis=(0, 1))
+    seen = np.isfinite(zh)
+    if not seen.any():
+        raise ValueError("Parça açılma yönünde okunamayacak kadar ince; açılma yönünü elle seçin")
+    mid = np.stack(np.meshgrid(xs, ys, indexing="ij"), 2)[seen].mean(axis=0)
+    cell = (step if len(xs) > 1 else b.xlen) * (step if len(ys) > 1 else b.ylen)
     tops = sorted(places(xs, ys, zh, fh, step, 2), key=lambda k: math.dist(k[:2], mid))
     if tops and math.dist(tops[0][:2], mid) < step:  # the middle itself, not the grid place beside it
         tops[0] = [*(0.0 if abs(c) < step / 2 else round(float(c), 3) for c in mid), tops[0][2], round(tops[0][3] - step, 2)]
     pins = places(xs, ys, zl, fl, step, 1.2)
     vol, area = shape.Volume(), shape.Area()
-    seen = wires(shape, (gate or {"s": 1})["s"] * 1e-3)
+    outline = wires(shape, (gate or {"s": 1})["s"] * 1e-3)
     return {
-        "box": [round(v, 4) for v in (b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax)], "V": round(vol, 3), "A": round(area, 3), "proj": round(float(np.isfinite(zh).sum()) * step * step, 2),
+        "box": [round(v, 4) for v in (b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax)], "V": round(vol, 3), "A": round(area, 3), "proj": round(float(seen.sum()) * cell, 2),
         "s": round(wall(part) or 2 * vol / area, 3), "sm": round(2 * vol / area, 3), "side": stuck_left, "slides": slides, "cores": heights, "gate": gate, "top": tops[0] if tops else None,
-        "pins": pins[:: max(1, len(pins) // 400)], "outline": seen, "way": ("-" if str(p.get("dir") or "").startswith("-") else "") + way,
+        "pins": pins[:: max(1, len(pins) // 400)], "outline": outline, "way": ("-" if str(p.get("dir") or "").startswith("-") else "") + way,
     }, shape

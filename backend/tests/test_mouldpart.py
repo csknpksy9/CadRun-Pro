@@ -1,5 +1,7 @@
 """The part of an injection mould: how it opens, where its halves meet, and the inserts that are cut from it."""
 import cad_engine
+import mouldpart
+import numpy as np
 import pytest
 from test_parametric import F, circle, rect, sketch
 
@@ -65,3 +67,19 @@ def test_the_nose_of_a_slide_fills_what_the_cavity_gives_up():
         assert not r["errors"] and len(r["bodies"]) == 1
         V[keep] = r["bodies"][0]["volume"]
     assert sum(V.values()) == pytest.approx(100 * 100 * 93, rel=1e-5) and V["slide0"] > 20 * 20 * 24
+
+
+def test_a_part_thinner_than_the_grid_still_has_an_area():
+    for t in (0.8, 0.3):  # a strip on its edge: 120 long
+        q = cad_engine.mould_part([sketch("s", {"std": "XY"}, *rect(-60, -t / 2, 60, t / 2)), F("b", "extrude", sketch="s", op="new", h=20)], {"dir": "z"})
+        assert q["proj"] == pytest.approx(120 * t, rel=0.02)
+
+
+def test_an_outline_is_put_together_whatever_the_order_of_its_pieces():
+    P = [[(0, 0), (4, 0)], [(0, 3), (0, 0)], [(4, 3), (4, 0)], [(4, 3), (2, 4), (0, 3)]]
+    assert mouldpart.chained(P) == [(0, 0), (4, 0), (4, 3), (2, 4), (0, 3), (0, 0)]
+
+
+def test_a_skin_without_area_has_no_wall(monkeypatch):
+    monkeypatch.setattr(mouldpart.evaluate, "triangles", lambda body: np.zeros((3, 3, 3)))
+    assert mouldpart.wall(None) is None
