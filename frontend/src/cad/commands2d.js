@@ -39,7 +39,7 @@ function* selectIds(msg = "Nesneleri seçin", o = {}) {
 }
 function* pickEnt(msg, o = {}) {
   const r = yield { kind: "entity", msg, ...o };
-  return r.type === "entity" ? r : r;
+  return r;
 }
 function* getDist(msg, base, def) {
   const r = yield { kind: "dist", msg: def != null ? `${msg} <${fmt(def)}>` : msg, base, def };

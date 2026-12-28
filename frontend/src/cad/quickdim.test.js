@@ -2,6 +2,7 @@ import { chamferAt, chamferNear, chamferDim, chamferTo, places, quickDims } from
 import { dimGeom } from "./dims";
 import { drive } from "./drive";
 import { gctx } from "./geom";
+import keyed from "./testdata/keyed-shaft.json";
 
 const line = (id, p1, p2, more) => ({ id, type: "line", layer: "0", p1, p2, ...more });
 // Half outline of a turned part with its mirror image, faces drawn across: short steps, a groove and end chamfers, as in a view
@@ -20,11 +21,11 @@ const apart = (D, k) => {
 };
 beforeEach(() => { gctx.anno = 1; gctx.prec = 2; gctx.dec = ","; });
 
-test("steps are measured without chamfers, and no dimension lies on another", () => {
+test("steps are measured to the corners, chamfers once for all equal ones, and no dimension lies on another", () => {
   expect(places(shaft().slice(0, -1), 0).map((s) => s.at)).toEqual([0, 40, 140, 142, 143.1, 200, 240]);
   for (const c of [[100, -40], [100, 40]]) {
     const D = quickDims(shaft(), false, c, o);
-    expect(D.map(val).sort((a, b) => a - b)).toEqual([1.1, 2, 40, 40, 56.9, 100]);
+    expect(D.map(val).sort((a, b) => a - b)).toEqual([1, 1.1, 2, 40, 40, 56.9, 100]);
     apart(D, 0);
     D.forEach((d) => expect(Math.sign(d.off[1])).toBe(Math.sign(c[1])));
   }
@@ -50,7 +51,7 @@ test("a rounding is left out, a large slope is not", () => {
 const corner = () => [line("a", [0, 0], [48, 0]), line("c", [48, 0], [50, 2]), line("b", [50, 2], [50, 30])];
 test("the pieces of an intersection curve in a view are not measured", () => {
   const k = [line("k1", [150, 18], [190, 18], { view: "V" }), { id: "k2", type: "polyline", view: "V", layer: "0", pts: [[190, 18], [192, 18.2], [195, 19]] }, { id: "k3", type: "polyline", view: "V", layer: "0", pts: [[193.7, 18.6], [193.5, 18.5]] }, { id: "k4", type: "arc", view: "V", layer: "0", c: [190, 35], r: 17, a0: -1.57, a1: -1.5 }, line("k5", [194.3, 18.8], [194.304, 18.801], { view: "V" })];
-  expect(quickDims([...shaft(), ...k], false, [100, 40], o).map(val).sort((a, b) => a - b)).toEqual([1.1, 2, 40, 40, 56.9, 100]);
+  expect(quickDims([...shaft(), ...k], false, [100, 40], o).map(val).sort((a, b) => a - b)).toEqual([1, 1.1, 2, 40, 40, 56.9, 100]);
 });
 
 test("a chamfer is written as size and angle", () => {
@@ -72,3 +73,41 @@ test("another value resizes the chamfer and keeps its angle", () => {
   expect(drive(d, 4, [...p, d]).map.get("p").pts.slice(0, 4)).toEqual([[0, 0], [46, 0], [50, 4], [50, 30]]);
   expect(drive({ ...d, vs: 1 }, 5, [...E.map((e) => ({ ...e, view: "V" })), d]).error).toMatch(/modelde/);
 });
+
+// ---------- chamfers, roundings and keyways ----------
+const texts = (D) => D.map((d) => dimGeom(d).text.s).sort(), rows = (D) => D.filter((d) => d.kind === "linear"), turned = { ...o, round: (v) => [28, 30, 35, 40, 10, 2].some((d) => Math.abs(d - v) < 1e-2) };
+const view = (k) => keyed[k].map((e) => ({ ...e, id: `V:${e.id}`, view: "V" }));
+// No text on another text, on a line of another dimension or on the part
+const clear = (D, ents) => {
+  const box = (g) => { const t = g.text, up = Math.abs(Math.sin(t.rot)) > 0.5; return up ? [t.p[0] - t.h, t.p[1] - t.w / 2, t.p[0], t.p[1] + t.w / 2] : [t.p[0] - t.w / 2, t.p[1], t.p[0] + t.w / 2, t.p[1] + t.h]; }, G = D.map((d) => dimGeom(d)), B = G.map(box);
+  const on = (b, [p, q]) => Array.from({ length: 200 }, (_, i) => [0, 1].map((k) => p[k] + ((q[k] - p[k]) * i) / 199)).some((x) => x[0] > b[0] && x[0] < b[2] && x[1] > b[1] && x[1] < b[3]);
+  B.forEach((b, i) => { G.forEach((g, j) => i !== j && g.lines.forEach((l) => D[i].kind === "radius" && expect(on(b, l)).toBe(false))); B.forEach((c, j) => i < j && expect(b[0] < c[2] && c[0] < b[2] && b[1] < c[3] && c[1] < b[3]).toBe(false)); ents.filter((e) => e.type === "line" && e.layer === "0").forEach((e) => expect(on(b, [e.p1, e.p2])).toBe(false)); });
+};
+test("a shaft with a keyway: its length and place, one chamfer and one radius for the equal ones", () => {
+  for (const k of ["front", "top"]) for (const y of [245, 180]) {
+    const E = view(k), D = quickDims(E, false, [155, y], turned);
+    expect(texts(D)).toEqual(["100", "2× 1×45°", "3× R1", "4,5", "40", "40", "50", "60"]);
+    apart(rows(D), 0); clear(D, E);
+    // the radius stands on the other side of the part than the rows
+    expect(Math.sign(D.find((d) => d.kind === "radius").off[1] - 212.14)).toBe(-Math.sign(y - 212.14));
+    // once more: only the steps, which were always repeated
+    expect(texts(quickDims(E, false, [155, y + Math.sign(y - 212) * 30], { ...turned, there: D }))).toEqual(["100", "40", "40", "60"]);
+  }
+});
+test("across the shaft the keyway shows its width, or the size over its floor", () => {
+  const A = quickDims(view("top"), true, [290, 212], turned), B = quickDims(view("front"), true, [290, 212], turned);
+  expect(texts(A)).toEqual(["10", "Ø30", "Ø35", "Ø40"]); expect(texts(B)).toEqual(["30", "Ø30", "Ø35", "Ø40"]); apart(A, 1); apart(B, 1);
+});
+const Q = Math.PI / 2, arc = (id, c, r, q) => ({ id, type: "arc", layer: "0", c, r, a0: q * Q, a1: ((q + 1) % 4) * Q });
+const plate = () => [line("a", [3, 0], [92, 0]), arc("r1", [92, 8], 8, 3), line("b", [100, 8], [100, 25]), line("c", [100, 25], [68, 25]), arc("r2", [68, 30], 5, 2), line("d", [63, 30], [63, 57]), line("e", [63, 57], [60, 60]), line("f", [60, 60], [8, 60]), arc("r3", [8, 52], 8, 1), line("g", [0, 52], [0, 3]), line("h", [0, 3], [3, 0])];
+test("a plate: every corner counts, and a new value reaches all equal ones", () => {
+  const E = plate(), D = quickDims(E, false, [50, -14], o);
+  expect(texts(D)).toEqual(["2× 3×45°", "2× R8", "37", "63", "R5"]); clear(D, E);
+  const R = D.find((d) => d.kind === "radius" && d.r === 8), a = drive(R, 10, [...E, ...D]);
+  expect([a.map.get("r1").r, a.map.get("r3").r, a.map.get("r2")?.r ?? 5]).toEqual([10, 10, 5]); expect(dimGeom(a.dim || a.map.get(R.id)).text.s).toBe("2× R10");
+  const C = D.find((d) => d.ch), b = drive(C, 5, [...E, ...D]);
+  expect(dist(b.map.get("e"))).toBeCloseTo(5 * Math.SQRT2, 6); expect(dist(b.map.get("h"))).toBeCloseTo(5 * Math.SQRT2, 6); expect(dimGeom(b.dim).text.s).toBe("2× 5×45°");
+  // across: what is there already does not come again
+  expect(texts(quickDims(E, true, [114, 30], { ...o, there: D }))).toEqual(["25", "35"]);
+});
+const dist = (l) => Math.hypot(l.p1[0] - l.p2[0], l.p1[1] - l.p2[1]);
