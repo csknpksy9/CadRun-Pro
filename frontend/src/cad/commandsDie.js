@@ -14,9 +14,9 @@ import { payload, sketchData } from "./solid";
 import { pack } from "./spaces";
 
 const doc = () => getState().doc, CUT = "diecut", BEND = "diebend";
-const opened = (kind, id, v) => {
+const opened = (kind, id, v, extra) => {
   if (kind === BEND && !v.part.folds?.length) return log(`${v.part.name}: parçada büküm yok, bükme kalıbı yapılamaz. Düz parça için KESMEKALIBI komutunu kullanın`, "err");
-  openCalc(kind, id, { v: kind === BEND ? { ...v, way: "auto" } : v }); log(`${v.part.name}: ${v.part.loops.length - 1} delik${v.part.bends ? `, ${v.part.bends} büküm (açınımı alındı)` : ""} okundu`, "result");
+  openCalc(kind, id, { v: kind === BEND ? { ...v, way: "auto" } : { ...v, ...extra } }); log(`${v.part.name}: ${v.part.loops.length - 1} delik${v.part.bends ? `, ${v.part.bends} büküm (açınımı alındı)` : ""} okundu`, "result");
   return undefined;
 };
 // The values that a part of the model brings along
@@ -28,26 +28,27 @@ export function readLines(d, ids) {
   const own = new Set(ids), { curves } = sketchData(d.entities.filter((e) => own.has(e.id)));
   return { part: { name: d.name || "Parça", bends: 0, loops: loopsOf(curves) } };
 }
-function* read(kind, id) {
+function* read(kind, id, extra) {
   const s = getState();
-  if (kind === CUT && s.mode === "2d" && s.selection.length) { try { return opened(kind, id, readLines(s.doc, s.selection)); } catch (e) { return log(e.message, "err"); } }
+  if (kind === CUT && s.mode === "2d" && s.selection.length) { try { return opened(kind, id, readLines(s.doc, s.selection), extra); } catch (e) { return log(e.message, "err"); } }
   const B = s.bodies.filter((b) => b.solid);
-  if (!B.length) { openCalc(kind, id); return log(`Açık çizimde katı parça yok; örnek parçayla açıldı. Kendi parçanız için parçayı açıp komutu yeniden verin${kind === CUT ? " ya da 2B çizimde kapalı çizgileri seçin" : ""}`, "warn"); }
+  if (!B.length) { openCalc(kind, id, extra && { v: extra }); return log(`Açık çizimde katı parça yok; örnek parçayla açıldı. Kendi parçanız için parçayı açıp komutu yeniden verin${kind === CUT ? " ya da 2B çizimde kapalı çizgileri seçin" : ""}`, "warn"); }
   let body = B.find((b) => b.id === s.selectedBody) || (B.length === 1 && B[0]), where = body && { body: body.id };
   if (!body) {
     const q = yield* pick("Kalıbı yapılacak sac parçanın geniş düz yüzünü seçin", ["face"]);
     if (!q) return undefined;
     where = { face: q.ref }; body = B.find((b) => b.id === q.body) || B.find((b) => b.faces.some((f) => f.f === q.ref.f));
   }
-  readPart(where, body).then((v) => opened(kind, id, v)).catch((e) => log(`Parça okunamadı: ${e.response?.data?.detail || e.message}`, "err"));
+  readPart(where, body).then((v) => opened(kind, id, v, extra)).catch((e) => log(`Parça okunamadı: ${e.response?.data?.detail || e.message}`, "err"));
   return undefined;
 }
-const start = (kind) => function* () {
+const start = (kind, extra) => function* () {
   const own = listOf().filter((e) => e.kind === kind && madeOf(pack(doc()), e)).at(-1);
   if (own) return openCalc(kind, own.id); // the drawing holds a die already
-  return yield* read(kind, null);
+  return yield* read(kind, null, extra);
 };
 register("DIECUT", start(CUT), { alias: ["KESMEKALIBI", "SACKALIBI"] });
+register("DIESIDE", start(CUT, { stopby: "side" }), { alias: ["YANCAKILIKALIP"] });
 register("DIEBEND", start(BEND), { alias: ["BUKMEKALIBI"] });
 let into = null;
 export const readInto = (kind, id) => { into = [kind, id || null]; };
