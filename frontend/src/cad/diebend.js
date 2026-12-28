@@ -37,11 +37,17 @@ function pairs(a, b) {
   const d = [B.m[0] - A.m[0], B.m[1] - A.m[1]], off = Math.abs(d[0] * A.u[1] - d[1] * A.u[0]), along = Math.abs(d[0] * A.u[0] + d[1] * A.u[1]);
   return off > 2 * a.r && along < (A.L + B.L) / 2 - 1;
 }
-export function waysOf(part) {
+// An edge rolled up: a bend past 180° with nothing behind it. Its outermost quarter is made first, as a square bend at the very edge
+export const zone = (a, r, S) => a * (r + NEUTRAL * S);
+export function isCurl(part, i, S) {
+  const f = part.folds[i]; if (!(S > 0 && f.angle > 181 && f.angle <= 340)) return false;
+  const q = laid(part, [i]), P = points(q.loops[0], 4); return Math.min(...[-1, 1].map((s) => reach(P, q.F[0], s)[1])) - zone(rad(f.angle), f.r, S) / 2 < 0.1 * S + 0.05;
+}
+export function waysOf(part, S) {
   const F = part?.folds || [], out = [];
   F.forEach((a, i) => F.slice(i + 1).forEach((b, j) => { if (pairs(a, b)) out.push({ id: `U${i + 1}-${i + j + 2}`, kind: "U", on: [i, i + j + 1], l: `U: ${i + 1}. ve ${i + j + 2}. büküm` }); }));
   F.forEach((q, i) => { if (q.angle >= 15 && q.angle <= 120) out.push({ id: `V${i + 1}`, kind: "V", on: [i], l: `V: ${i + 1}. büküm (${f2(q.angle)}°)` }); });
-  F.forEach((q, i) => { if (Math.abs(q.angle - 90) <= 0.5) out.push({ id: `L${i + 1}`, kind: "L", on: [i], l: `L: ${i + 1}. büküm, tek yanlı` }); else if (isHem(q)) out.push({ id: `L${i + 1}`, kind: "L", on: [i], l: `L: ${i + 1}. kıvırma, 1. operasyon (90°)` }); });
+  F.forEach((q, i) => { if (Math.abs(q.angle - 90) <= 0.5) out.push({ id: `L${i + 1}`, kind: "L", on: [i], l: `L: ${i + 1}. büküm, tek yanlı` }); else if (isHem(q)) out.push({ id: `L${i + 1}`, kind: "L", on: [i], l: `L: ${i + 1}. kıvırma, 1. operasyon (90°)` }); else if (isCurl(part, i, S)) out.push({ id: `L${i + 1}`, kind: "L", on: [i], l: `L: ${i + 1}. yuvarlama, 1. operasyon (uç bükme)` }); });
   return out;
 }
 const longest = (part, W) => W.reduce((m, w) => { const L = (q) => q.on.reduce((s, i) => s + lineOf(part.folds[i]).L, 0); return !m || L(w) > L(m) + 1e-6 ? w : m; }, null);
@@ -55,8 +61,8 @@ export function laid(part, on, about = 0) {
 // One square bend made on one side: the leg that is bent lies at +x (the shorter one, or the other when asked), and the flat one
 // reaches under the punch as far as the heel block, so that x = 0 is the middle between the walls
 function single(part, on, S, other) {
-  const arm = (q) => [-1, 1].map((i) => reach(points(q.loops[0], 4), q.F[0], i)[1]), first = laid(part, on), A = arm(first), q = (A[0] < A[1]) !== !!other ? laid(part, on, 180) : first, flat = arm(q)[0], f = isHem(q.F[0]) ? { ...q.F[0], angle: 90, r: firstRadius(q.F[0], S), hem: true } : q.F[0], c = (PI / 4) * (f.r + NEUTRAL * S);
-  const wide = Math.max(24, flat - c + f.r + 0.1), x = wide / 2 - f.r + c; // from the bend line to the middle
+  const arm = (q) => [-1, 1].map((i) => reach(points(q.loops[0], 4), q.F[0], i)[1]), first = laid(part, on), A = arm(first), q = (A[0] < A[1]) !== (!!other && !isCurl(part, on[0], S)) ? laid(part, on, 180) : first, flat = arm(q)[0], curl = isCurl(part, on[0], S), f = curl ? { ...q.F[0], angle: 90, x: q.F[0].x + arm(q)[1] - zone(PI / 2, q.F[0].r, S) / 2, curl } : isHem(q.F[0]) ? { ...q.F[0], angle: 90, r: firstRadius(q.F[0], S), hem: true } : q.F[0], c = (PI / 4) * (f.r + NEUTRAL * S);
+  const wide = Math.max(24, flat + f.x - q.F[0].x - c + f.r + 0.1), x = wide / 2 - f.r + c; // from the bend line to the middle
   return { loops: q.loops.map((L) => moved(L, 0, [x, 0])), F: [{ ...f, x: f.x + x }] };
 }
 // Round holes of the flat leg that a peg in the pad can hold, clear of the push-off pins in the punch
@@ -78,18 +84,21 @@ export function touch(P, [x, y], [dx, dy], r) {
 }
 export const BENTSAMPLE = { name: "Örnek köprü", bends: 2, loops: [plateLoop(110, 40, 3), circleLoop([-46, 0], 7), circleLoop([46, 0], 7), circleLoop([0, 0], 10)], folds: [-28, 28].map((x) => ({ p1: [x, -20], p2: [x, 20], angle: 90, r: 3, up: true })) };
 
+// The pad of a U or L die along x: from the heel to the other jaw, or to the foot of the jaw that forms the edge of a curl
+export const padEnds = (g) => [-(g.xo - 0.02), g.foot ? g.w / 2 - g.r1 - 0.07 : g.xo - 0.02], padWide = (g) => { const [a, b] = padEnds(g); return b - a; };
+
 export const BENDDIES = {
   diebend: {
     label: "Bükme Kalıbı", group: "kalip", icon: "CornerRightUp", src: "S. Ataşimşek, Sac Kalıpları (1977), 5. bölüm; Sac Metal Kalıpları 10 (MEB, 2025), 8. bölüm; yaylar ISO 10243 hafif yük, üretici kataloğu (HPC)",
     note: "Bükümler parçanın modelinden okunur. Karşılıklı iki 90° büküm karşı baskılı U kalıbıyla tek vuruşta, tek büküm V kalıbıyla ya da 90° ise tek yanlı L kalıbıyla yapılır. Kalıp kapalı konumda kurulur; parça kalıba açınımı kesilmiş olarak girer.",
     inputs: [
-      { k: "part", l: "Bükülecek parça", t: "part", d: BENTSAMPLE }, sel("way", "Bu kalıpta yapılacak büküm", "auto", (v) => [["auto", "Kendiliğinden"], ...waysOf(v.part).map((w) => [w.id, w.l])]), num("S", "Sac kalınlığı", "mm", 2), { k: "mat", l: "Sac malzemesi", t: "mat", d: "Çelik" }, num("Rm", "Çekme dayanımı", "MPa", 360, { when: (v) => !v.mat }),
+      { k: "part", l: "Bükülecek parça", t: "part", d: BENTSAMPLE }, sel("way", "Bu kalıpta yapılacak büküm", "auto", (v) => [["auto", "Kendiliğinden"], ...waysOf(v.part, v.S).map((w) => [w.id, w.l])]), num("S", "Sac kalınlığı", "mm", 2), { k: "mat", l: "Sac malzemesi", t: "mat", d: "Çelik" }, num("Rm", "Çekme dayanımı", "MPa", 360, { when: (v) => !v.mat }),
       sel("guide", "Kalıp tipi", "pillar", [["pillar", "Sütun kayıtlı"], ["free", "Kayıtsız (serbest)"]]), sel("wby", "V kalıbının ağzı", "auto", [["auto", "Kendiliğinden"], ["own", "Ben vereceğim"]]), num("W", "Ağız genişliği", "mm", 20, { when: (v) => v.wby === "own" }),
       { k: "other", l: "Öbür kolu bük (L)", t: "bool", d: 0, when: (v) => String(v.way).startsWith("L") }, num("tol", "Sac kalınlık toleransı (artı)", "mm", 0.1), sel("pad", "Karşı baskı (U ve L)", "spring", [["spring", "Kalıp içinde yaylarla"], ["pin", "Pres yastığından pimlerle"]]), sel("tool", "Zımba ve çene çeliği", "2842", Object.entries(TOOLS).map(([k, [n]]) => [k, n])), num("eks", "Pres emniyet katsayısı", "", 1.5),
     ],
     run(v) {
       const { S, part } = v; need(part?.loops?.length, "Önce bükülecek parçayı modelden okuyun"); need(part.folds?.length, "Bu parçada büküm yok. Bükümlü sac parçanın 3B modelini açıp okutun"); need(S >= 0.3 && S <= 10, "Sac kalınlığı 0,3 ile 10 mm arasında olmalı"); need(v.Rm > 0, "Malzemenin çekme dayanımı bilinmiyor; Elle yazacağım seçeneğiyle girin"); need(v.eks >= 1, "Pres emniyet katsayısı 1 ya da daha büyük olmalı"); need(v.tol <= S / 2, "Kalınlık toleransı sac kalınlığının yarısından küçük olmalı");
-      const ways = waysOf(part); need(ways.length, "Bu bükümler V ya da U kalıbıyla yapılamaz (V için açı 15° ile 120° arasında olmalı)");
+      const ways = waysOf(part, S); need(ways.length, "Bu bükümler V ya da U kalıbıyla yapılamaz (V için açı 15° ile 120° arasında olmalı)");
       const pairsOnly = ways.filter((w) => w.kind === "U"), way = ways.find((w) => w.id === v.way) || longest(part, pairsOnly.length ? pairsOnly : ways.some((w) => w.kind === "V") ? ways.filter((w) => w.kind === "V") : ways), one = way.kind === "L", U = one || way.kind === "U", { loops, F } = one ? single(part, way.on, S, +v.other) : laid(part, way.on), P = points(loops[0], 4), b = boxOfPts(P), warn = [], rows = [], steps = [], pass = (x) => x === true;
       const Rm = v.Rm, E = v.E > 0 ? v.E : STEEL_E, Re = v.Re > 0 && v.mat ? v.Re : 0.6 * Rm, r = F[0].r, sumL = F.reduce((s, f) => s + f.L, 0), c = col(S), [, rm, vh, vT] = MOUTH[c], k = between(LINE, r / S), stiff = STEEL_E / E;
       need(r > 0 && sumL > 1, "Büküm okunamadı");
@@ -116,9 +125,9 @@ export const BENDDIES = {
         const n = row(GAP, L)[1][c], Z = S + v.tol + n * S, long = row(DEPTH, L)[1], K = L <= 25.001 ? roundUp(+L.toFixed(2) + BEYOND[c], 1) : long[Math.min(c, long.length - 1)];
         Pb = 0.22 * S * sumL * Rm; const Pz = 0.3 * Pb; Pe = Pb + Pz; stroke = K + rm + 0.2;
         const l = rm + r + 1.25 * S, da = Math.atan((0.75 * l * Rm) / ((1 - k) * S * E)), xo = w / 2 + Z, tip = [-b[0], b[2]], near = one || tip[0] > tip[1] ? 1 : 0; need(L <= 250, "Kol boyu 250 mm'yi aşıyor; bu kalıp tipi uygun değil");
-        g = { w, Z, K, L, rm, da, xo, tip, near, Pz, r1: r, legs, one, back: one ? xo - 0.02 : w / 2 };
+        g = { w, Z, K, L, rm, da, xo, tip, near, Pz, r1: r, legs, one, foot: F[0].curl ? r + S : 0, back: one ? xo - 0.02 : w / 2 };
         steps.push(["Sac boşluğu", "Z = Smax + n·S", `n = ${f2(n)} ; ${f3(Z)} mm`], ["Bükme kuvveti", "Pb = 0,22·S·L·σb", `L = ${say(sumL)} mm ; ${say(Pb / 1000)} kN`], ["Karşı baskı", "Pz = 0,3·Pb", `${say(Pz / 1000)} kN`], ["Son bükme kuvveti", "Pe = Pb + Pz", `${say(Pe / 1000)} kN`], ["Çene derinliği", L <= 25.001 ? "K = kol + t (kısa kol)" : "K: kol boyu ve kalınlığa göre tablo", `${say(K)} mm`], ["Bükme yolu", "h = K + rm + 0,2", `${say(stroke)} mm`], ["Geri yaylanma", "tan Δα = 0,75·l·σb/(m·S·E), l = rm + rs + 1,25·S, m = 1 − k", `l = ${say(l)} ; k = ${f3(k)} ; Δα = ${f2(deg(da))}°`]);
-        rows.push(["Zımba genişliği", w, "mm"], ["Sac boşluğu, bir yan", Z, `mm (sac ${f2(S)})`], ["Zımba yanlarına verilecek açı", deg(da), "° (bir yan, geri yaylanma için)"], ["Karşı baskı kuvveti", Pz / 1000, "kN"], ["En kısa kol, dıştan", shortest, `mm (en az ${f2(r + 2 * S)})`, pass(shortest >= r + 2 * S - 1e-6)]);
+        rows.push(["Zımba genişliği", w, "mm"], ["Sac boşluğu, bir yan", Z, `mm (sac ${f2(S)})`], ["Zımba yanlarına verilecek açı", deg(da), "° (bir yan, geri yaylanma için)"], ["Karşı baskı kuvveti", Pz / 1000, "kN"], F[0].curl ? ["Uç bükme", "90°", `çenenin dibindeki R${f2(r + S)} oyuğa oturtulur; kalanını yuvarlama kalıbı yapar`] : ["En kısa kol, dıştan", shortest, `mm (en az ${f2(r + 2 * S)})`, pass(shortest >= r + 2 * S - 1e-6)]);
       }
       const need1 = v.eks * Pe, press = PRESSES.find((p) => p * 1000 >= need1); need(press, "Gereken kuvvet listedeki en büyük presi aşıyor");
       const shank = SHANKS[press <= 100 ? 1 : press <= 250 ? 2 : press <= 800 ? 3 : 4], wp = U ? g.w / 2 + g.back : roundUp(Math.max(24, W + 2), 2), dp = wp >= 24 ? ds : wp >= 18 ? 6 : 5, capP = SMALLCAPS[dp], a = roundUp(shank[0] / 2 + capP[0] / 2 + 2, 1), Lp = roundUp(Math.max(2 * Ymax + 2 * (pinD + 5) + 4, 2 * (a + 25)), 5), eject = wp >= 16;
@@ -126,7 +135,7 @@ export const BENDDIES = {
       let rise, extra = {};
       if (U) {
         // the pad: springs that give the counter pressure at the end of the stroke, or pins from the cushion of the press
-        const { xo, K } = g, T2 = stroke, room = [2 * xo - 6, Lp - 8]; let pad = null;
+        const { xo, K } = g, T2 = stroke, room = [padWide(g) - 6, Lp - 8]; let pad = null;
         if (v.pad === "spring") for (const [D, rod, L] of SPRINGS) for (const [L0, R] of L) {
           const pre = Math.max(2, 0.05 * L0), sum = T2 + pre; if (sum > 0.4 * L0) continue; const n = Math.max(2, Math.ceil(g.Pz / (R * sum))), nx = Math.floor((room[0] + 4) / (D + 4)), ny = Math.floor((room[1] + 4) / (D + 4)); if (nx < 1 || n > 10) continue;
           for (let i = 1; i <= Math.min(nx, 3); i++) { const j = Math.max(2, Math.ceil(n / i)); if (j <= ny) { const cost = L0 - sum + 4 * i * j + D * 0.3; if (!pad || cost < pad.cost) pad = { cost, D, rod, L0, R, nx: i, ny: j, len: L0 - sum, F: i * j * R * sum, F0: i * j * R * pre }; break; } }
