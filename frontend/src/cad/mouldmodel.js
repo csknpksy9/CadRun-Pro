@@ -1,4 +1,4 @@
-// The parts of a two-plate injection mould and where they stand, from the answer of mould.js. Shown closed; z = 0 is the underside of the
+// The parts of an injection mould and where they stand, from the answer of mould.js. Shown closed; z = 0 is the underside of the
 // clamping plate of the moving side. The inserts keep the drawing of the part: their shape comes from the part itself (feature "mold").
 import { asmSpec, place, set } from "./machasm";
 import { arc, axis, circle, line, outline } from "./machmodel";
@@ -7,6 +7,7 @@ import { located } from "./diecompmodel";
 import { capScrew, downwards, headed, pin, sinkRound, turned, upwards } from "./diemodel";
 import { HEADS } from "./mould";
 import { stripModel } from "./mouldstripmodel";
+import { threeModel } from "./mould3model";
 import { slideModel } from "./mouldslidemodel";
 
 const STEEL = "Çelik";
@@ -186,6 +187,10 @@ export function mould(o) {
   const Y = L / 2;
   const slides = o.slide && slideModel(o, z, drawn);
   const strip = Ts ? stripModel(o, z, { drawn, across, along, pocket, corners }) : null;
+  const three = o.three ? threeModel(o, z) : null;
+  const turnedPosts = strip || three; // the columns stand on the moving side
+  if (three) z.end = three.end;
+  const side = n > 1 && !three; // the runner lies in the parting plane
   const plate = box4(-X, -Y, X, Y);
   const wide = box4(-X - over, -Y, X + over, Y);
   const into = 2.2 * M;
@@ -235,7 +240,7 @@ export function mould(o) {
     `Kanal ağızlarında ${pipe}, derinlik ${dn}`,
   ];
   const runner = (m, body, z0) => {
-    if (n > 1) {
+    if (side) {
       across(
         m,
         body,
@@ -351,7 +356,8 @@ export function mould(o) {
           size[2],
           size[2] + SQUEEZE,
         );
-        if (n > 1 && (up || !Ts)) {
+        if (up) three?.cavity(m, body, shift);
+        if (side && (up || !Ts)) {
           across(m, body, "runner", "Dağıtıcı kanal", [{ y: 0, z: 0, d: Dr }], size[0], o.gx - o.landG);
           if (o.gateSide > 0 === up) pocket(m, body, "gate", "Yolluk ağzı", [gate], up ? 0 : -o.hg, o.hg);
         }
@@ -424,7 +430,8 @@ export function mould(o) {
                 `Sıyırıcının içinde kalan boyun ${f3(Ts)} mm; ayırma yüzeyinde 0,2 mm dışarıdan başlar, 5° genişler, sıyırıcı lokmaya alıştırılacak`,
               ]
             : []),
-          ...(n > 1 && (up || !Ts) && o.gateSide > 0 === up
+          ...(up && three ? [three.notesIn(shift)] : []),
+          ...(side && (up || !Ts) && o.gateSide > 0 === up
             ? [`Yolluk ağzı ${f3(o.wg)} × ${f3(o.hg)} mm, boy ${f3(o.landG)} mm`]
             : []),
           `Köşeler R${RC}`,
@@ -472,24 +479,25 @@ export function mould(o) {
       P: plate,
       ...fine,
       cutX: area[0][0] + a / 2,
-      dims: [...boxes, ...tapped(bolts, bore, `M${M} üstten`, into - 2)],
+      dims: [...boxes, ...(three ? [] : tapped(bolts, bore, `M${M} üstten`, into - 2))],
       holes: [
-        ...(strip
+        ...(turnedPosts
           ? []
           : posts.map((c) => ({ ...c, d: dp, fit: "H7", text: `Ø${dp}, üstten havşa Ø${dp + 5} derinlik 6` }))),
         ...inCap(fixes),
-        { x: 0, y: 0, d: o.shankD, fit: "H7" },
+        ...(three ? [] : [{ x: 0, y: 0, d: o.shankD, fit: "H7" }]),
       ],
       notes: [
         `Lokma yuvaları derinlik ${f3(hu)} mm, köşeler R${RC}`,
         ...water(zu),
         ...(slides?.notesUp || []),
         ...(strip?.notesUp || []),
-        `Üstte 2 merkezleme pimi deliği Ø${dw} H7, derinlik 13`,
+        ...(three?.notesUp || []),
+        ...(three ? [] : [`Üstte 2 merkezleme pimi deliği Ø${dw} H7, derinlik 13`]),
       ],
       extra: (m, body) => {
         pocket(m, body, "nest", "Lokma yuvaları", area, 0, hu);
-        if (strip) strip.upper(m, body);
+        if (turnedPosts) turnedPosts.upper(m, body);
         else
           sinkRound(
             m,
@@ -509,16 +517,18 @@ export function mould(o) {
           T1 - inH - 1,
           inH + 1,
         );
-        sinkRound(
-          m,
-          body,
-          "taps",
-          "Bağlama dişleri",
-          bolts.map((c) => ({ ...c, d: bore })),
-          neat(T1 - into),
-          into,
-        );
-        sinkRound(m, body, "dowels", "Pim delikleri", dowel(dowels), T1 - 13, 13);
+        if (!three) {
+          sinkRound(
+            m,
+            body,
+            "taps",
+            "Bağlama dişleri",
+            bolts.map((c) => ({ ...c, d: bore })),
+            neat(T1 - into),
+            into,
+          );
+          sinkRound(m, body, "dowels", "Pim delikleri", dowel(dowels), T1 - 13, 13);
+        }
         channels(m, body, zu);
         runner(m, body, 0);
         slides?.upper(m, body, pocket);
@@ -527,7 +537,7 @@ export function mould(o) {
     place([0, 0, z.zp]),
   );
   const Lb = Math.min(T2, 5 * Math.floor((2.2 * dp) / 5));
-  const slug = n > 1 ? { d: [5, 6, 8, 10, 12].find((x) => x >= o.dE) || 12, h: Math.ceil(1.2 * o.dE) } : null;
+  const slug = side ? { d: [5, 6, 8, 10, 12].find((x) => x >= o.dE) || 12, h: Math.ceil(1.2 * o.dE) } : null;
   q.add(
     platePart({
       key: "bplate",
@@ -542,7 +552,7 @@ export function mould(o) {
       dims: [...boxes, ...tapped(bolts, bore, `M${M} alttan`, into - 2)],
       holes: [
         ...posts.map((c) =>
-          strip
+          turnedPosts
             ? { ...c, d: dp, fit: "H7", text: `Ø${dp}, alttan havşa Ø${dp + 5} derinlik 6` }
             : { ...c, d: db, fit: "H7", text: Lb < T2 ? `Ø${db}, üstten derinlik ${Lb}` : undefined },
         ),
@@ -553,17 +563,18 @@ export function mould(o) {
       ].filter((c) => c.d !== db || Lb === T2),
       notes: [
         `Lokma yuvaları derinlik ${f3(foot)} mm, köşeler R${RC}`,
-        ...(Lb < T2 && !strip
+        ...(Lb < T2 && !turnedPosts
           ? [
               `Burç yuvaları Ø${db} H7, üstten derinlik ${Lb}, köşelerden dişi plaka ile birlikte işlenecek; altı Ø${dp + 2}`,
             ]
           : []),
         ...water(zl),
         ...(slides?.notesLow || []),
+        ...(three?.notesLow || []),
         `Altta 2 merkezleme pimi deliği Ø${dw} H7, derinlik 13`,
       ],
       extra: (m, body) => {
-        if (strip) strip.lower(m, body);
+        if (turnedPosts) turnedPosts.lower(m, body);
         else if (Lb < T2) {
           sinkRound(
             m,
@@ -630,6 +641,7 @@ export function mould(o) {
           [0, "dowl"],
           [H - 13, "dowu"],
         ].forEach(([at0, key]) => sinkRound(m, body, key, "Pim delikleri", [{ x: 0, y: dowels[0].y, d: dw }], at0, 13));
+        three?.riser(m, body);
       },
     }),
     place([-(X - R / 2), 0, z.riser]),
@@ -766,51 +778,52 @@ export function mould(o) {
       },
     });
   q.add(clamp("clampb", "Arka bağlama plakası", false), place([0, 0, 0]));
-  q.add(clamp("clampt", "Ön bağlama plakası", true), place([0, 0, z.top]));
+  if (!three) q.add(clamp("clampt", "Ön bağlama plakası", true), place([0, 0, z.top]));
 
   // ---------- sprue bush, locating ring ----------
   const bushEnd = n === 1 ? z.zp + o.spotZ + 4 : z.zp;
   const bushL = neat(z.end - 5 - bushEnd);
   const wideAt = (x) => o.d0 + 2 * x * Math.tan((1.25 * PI) / 180);
-  q.add(
-    {
-      key: "sprue",
-      name: `Yolluk burcu Ø${o.shankD}×${f3(bushL)}`,
-      mat: STEEL,
-      text: "1.2826, 54 HRC",
-      std: "ISO 10072",
-      build: (m) => {
-        const body = m.add("body", "revolve", "Yolluk burcu", {
-          sketch: m.sketch("sk", "Burç kesiti", { std: "XY", d: 0 }, [
-            ...outline(
-              [
-                [0, o.d0 / 2],
-                [0, 14],
-                [10, 14],
-                [10, o.shankD / 2],
-                [bushL, o.shankD / 2],
-                [bushL, wideAt(bushL) / 2],
-              ].map((pt, i) => ({ id: i, p: pt })),
-            ),
-            axis(0, -5, bushL + 5),
-          ]),
-          angle: 360,
-          op: "new",
-        });
-        if (n > 1)
-          m.add("run", "extrude", "Dağıtıcı ağzı", {
-            sketch: m.sketch("runsk", "Dağıtıcı taslağı", { std: n === 4 ? "XZ" : "XY", d: -o.shankD }, [
-              circle("c", [bushL, 0], (n === 4 ? Dm : Dr) / 2),
+  if (!three)
+    q.add(
+      {
+        key: "sprue",
+        name: `Yolluk burcu Ø${o.shankD}×${f3(bushL)}`,
+        mat: STEEL,
+        text: "1.2826, 54 HRC",
+        std: "ISO 10072",
+        build: (m) => {
+          const body = m.add("body", "revolve", "Yolluk burcu", {
+            sketch: m.sketch("sk", "Burç kesiti", { std: "XY", d: 0 }, [
+              ...outline(
+                [
+                  [0, o.d0 / 2],
+                  [0, 14],
+                  [10, 14],
+                  [10, o.shankD / 2],
+                  [bushL, o.shankD / 2],
+                  [bushL, wideAt(bushL) / 2],
+                ].map((pt, i) => ({ id: i, p: pt })),
+              ),
+              axis(0, -5, bushL + 5),
             ]),
-            op: "cut",
-            h: 2 * o.shankD,
-            flip: 1,
-            target: body,
+            angle: 360,
+            op: "new",
           });
+          if (n > 1)
+            m.add("run", "extrude", "Dağıtıcı ağzı", {
+              sketch: m.sketch("runsk", "Dağıtıcı taslağı", { std: n === 4 ? "XZ" : "XY", d: -o.shankD }, [
+                circle("c", [bushL, 0], (n === 4 ? Dm : Dr) / 2),
+              ]),
+              op: "cut",
+              h: 2 * o.shankD,
+              flip: 1,
+              target: body,
+            });
+        },
       },
-    },
-    place([0, 0, z.end - 5], [0, 0, -1], [0, 1, 0], [1, 0, 0]),
-  );
+      place([0, 0, z.end - 5], [0, 0, -1], [0, 1, 0], [1, 0, 0]),
+    );
   q.add(
     {
       key: "ring",
@@ -823,7 +836,7 @@ export function mould(o) {
           sketch: m.sketch("sk", "Bilezik kesiti", { std: "XY", d: 0 }, [
             ...outline(
               [
-                [0, 11],
+                [0, three ? 15 : 11],
                 [0, ring / 2],
                 [15, ring / 2],
                 [15, 18],
@@ -861,13 +874,13 @@ export function mould(o) {
   const Lp = neat(T1 + T2 - 5);
   const head = (key, name, dia, hd, hk, len, { at: places, ...more }) =>
     q.add(headed(key, name, dia, [hd, hk], len, more), ...places);
-  if (!strip)
+  if (!turnedPosts)
     head("post", `Kılavuz sütun Ø${dp}×${f3(Lp)}`, dp, dp + 4.5, 6, Lp - 6, {
       std: "ISO 8017",
       text: "1.7131, 60 HRC",
       at: posts.map((c) => downwards([c.x, c.y, z.top - 6])),
     });
-  if (!strip)
+  if (!turnedPosts)
     q.add(
       cylPart("bush", `Kılavuz burç Ø${dp}/${db}×${Lb}`, db, Lb, {
         di: dp,
@@ -1002,13 +1015,15 @@ export function mould(o) {
         C.map((c) => downwards([c.x, c.y, neat(h)])),
       ),
   });
-  screw(
-    "boltu",
-    M,
-    longest(Tc - sunk + into - 2),
-    HEADS[M],
-    bolts.map((c) => downwards([c.x, c.y, z.end - sunk])),
-  );
+  three?.add(q, { screw: (key, dia, len, L2) => screw(key, dia, len, HEADS[dia], L2) });
+  if (!three)
+    screw(
+      "boltu",
+      M,
+      longest(Tc - sunk + into - 2),
+      HEADS[M],
+      bolts.map((c) => downwards([c.x, c.y, z.end - sunk])),
+    );
   screw(
     "boltl",
     M,
@@ -1046,7 +1061,7 @@ export function mould(o) {
   );
   q.add(
     pin("dowel", dw, 24),
-    ...dowels.flatMap((c) => [z.riser, z.core, z.top].map((h) => upwards([c.x, c.y, h - 12]))),
+    ...dowels.flatMap((c) => [z.riser, z.core, ...(three ? [] : [z.top])].map((h) => upwards([c.x, c.y, h - 12]))),
   );
 
   const whole = [
@@ -1066,6 +1081,7 @@ export function mould(o) {
     "nipple",
     ...(slides?.whole || []),
     ...(strip?.whole || []),
+    ...(three?.whole || []),
     ...q.parts.map((x) => x.key).filter((x) => /^pin\d/.test(x)),
   ];
   q.asm = asmSpec(q, {
@@ -1084,6 +1100,11 @@ export function mould(o) {
       ...(slides
         ? [
             `Yan maça: kızak yolu ${f3(o.slide.S)} mm, eğik pim ${f3(o.slide.al)}°, takoz ${f3(o.slide.be)}°; kalıp makineye kızaklar yatay çalışacak biçimde bağlanacak`,
+          ]
+        : []),
+      ...(three
+        ? [
+            `Açılma sırası: dişi plaka ile sıyırma plakası ${o.three.S1} mm, sıyırma plakası ${o.three.S2} mm, sonra ayırma yüzeyi; kilit burçları bu sırayı tutar`,
           ]
         : []),
       "Bir sütun 2 mm kaçıktır; yarımlar ters takılamaz",

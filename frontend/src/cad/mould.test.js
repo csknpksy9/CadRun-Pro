@@ -1,4 +1,5 @@
 // Injection moulds: the numbers behind the mould, where its parts stand and what it refuses
+import { PLATE3, pointGate } from "./mould3";
 import { fresh, passes, solve } from "./machcalc";
 import { MOULDSAMPLE, PLASTICS, coolingTime, farthest, pushOff } from "./mould";
 import { angleD } from "./mouldslide";
@@ -64,6 +65,12 @@ const STRIPPED = {
   strip1: { eject: "plate", n: "1" },
   strip2: { eject: "plate" },
   strip4: { eject: "plate", n: "4", plastic: "PP" },
+};
+const THREE = {
+  three2: { runner: "top" },
+  three4: { runner: "top", n: "4", plastic: "PP" },
+  threeBig: { runner: "top", part: tray(120, 80, 30, 2.5) },
+  threeAside: { runner: "top", part: { ...MOULDSAMPLE, top: [10, 4, 20, 6] } }, // over a channel, unless that steps aside
 };
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
@@ -193,6 +200,39 @@ test("a stripper plate replaces the ejector pins", () => {
   expect(() => run(part({ len: 300, n: 2, apart: 2 }))).toThrow(/Erkekler arasında/);
   expect(() => run({ eject: "plate", part: SIDED })).toThrow(/Yan maçalı/);
 });
+test("three plates open far enough for the runner and stay on their columns", () => {
+  expect(pointGate(0.7, 2, 10000)).toBeCloseTo(0.7 * 0.206 * Math.SQRT2 * 10, 1);
+  expect(pointGate(0.7, 0.5, 100)).toBe(0.7);
+  for (const [k, v] of Object.entries(THREE)) {
+    const o = run(v).out;
+    const g = o.three;
+    const ok = (what, x) => expect([k, what, x]).toEqual([k, what, true]);
+    ok("one drop for each part", g.drops.length === o.n);
+    ok("the whole runner falls out", g.S1 >= o.T1 - g.spot[2] + PLATE3.sprue + PLATE3.clear);
+    ok("the cavity plate stays on the columns", g.under + o.T1 - g.S1 - g.S2 >= 1.5 * o.dp);
+    ok("the columns end over the clamping plate", g.under + 2 <= o.T2 + o.H);
+    ok("heads of the bolts in the lower plate", 2 - g.low <= o.T2);
+    o.cool.forEach((x) => ok("channel", Math.abs(g.spot[0] - x) >= o.d / 2 + g.R + 2));
+    o.hold.forEach((h) => ok("screw of the insert", far(g.spot, h) > o.inM + g.R));
+    const all = [
+      ...o.posts.map((c) => [...c, o.db / 2]),
+      ...g.cols.map((c) => [...c, o.db / 2]),
+      ...g.stops.map((c) => [...c, PLATE3.head / 2 + 0.5]),
+    ];
+    all.forEach(([x, y, r], i) => {
+      ok("inside", Math.abs(x) + r < o.W / 2 && Math.abs(y) + r < o.L / 2);
+      ok("beside the inserts", Math.abs(x) - r > o.Xi || Math.abs(y) - r > o.Yi);
+      all.slice(i + 1).forEach(([u, w, q]) => ok("apart", Math.hypot(x - u, y - w) > r + q + 1));
+    });
+    g.dowels.forEach((c) => g.stops.forEach((q) => ok("pin and bolt", far(c, q) > 5 + PLATE3.head / 2 + 1)));
+    ok("the runner lies on the cavity plate", g.top - o.hu > 0 && g.top < o.T1);
+  }
+  expect(run({ runner: "top", n: "1" }).out.three).toBe(null);
+  expect(run({ runner: "top", part: { ...MOULDSAMPLE, gate: null } }).out.three.S2).toBe(8);
+  expect(() => run({ runner: "top", part: { ...MOULDSAMPLE, top: null } })).toThrow(/yandan yolluk/);
+  expect(() => run({ runner: "top", eject: "plate" })).toThrow(/sıyırıcı plaka kurulmaz/);
+  expect(() => run({ runner: "top", part: SIDED })).toThrow(/Yan maçalı/);
+});
 test("a long way for the melt fails the check", () => {
   expect(passes(run({}))).toBe(true);
   expect(passes(run({ part: tray(260, 200, 30, 0.8), n: "1" }))).toBe(false);
@@ -226,7 +266,7 @@ test("points are spread as far from one another as can be", () => {
   ).toHaveLength(1);
 });
 test("the mould is complete and has no broken number", () => {
-  for (const [k, v] of Object.entries({ ...CASES, ...SLIDES, ...STRIPPED })) {
+  for (const [k, v] of Object.entries({ ...CASES, ...SLIDES, ...STRIPPED, ...THREE })) {
     let n = 0;
     const e = { id: "h", kind: "mould", name: "K", v: { ...fresh("mould"), ...v }, at: [0, 0, 0] };
     const d = { ...newDoc(), mech: [e] };
@@ -256,6 +296,9 @@ test("the mould is complete and has no broken number", () => {
       "Hortum rakoru",
       "Cıvata",
       ...(k in SLIDES ? ["Yan maça", "Eğik pim", "Kilit takozu", "Kılavuz çıta", "Yaylı bilyalı pim"] : []),
+      ...(k in THREE
+        ? ["Yolluk sıyırma plakası", "Taşıyıcı sütun", "Mesafe cıvatası", "Yolluk çekici pim", "Kilit burcu"]
+        : []),
     ])
       expect([k, what, names.includes(what)]).toEqual([k, what, true]);
   }
