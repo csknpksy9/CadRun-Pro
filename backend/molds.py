@@ -7,6 +7,10 @@ can leave neither way is held by the part and becomes a slide of its own.
 import math
 
 import cadquery as cq
+from OCP.Bnd import Bnd_Box
+from OCP.BRep import BRep_Tool
+from OCP.BRepAlgoAPI import BRepAlgoAPI_Defeaturing
+from OCP.BRepBndLib import BRepBndLib
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism
 from OCP.GeomAbs import GeomAbs_Cylinder, GeomAbs_Plane, GeomAbs_Sphere, GeomAbs_Torus
@@ -146,12 +150,93 @@ def shrunk(body, percent, about, fid):
     return Body(t.wrapped, dict(enumerate([n for _, n in body.faces()], 1)), fid)
 
 
+def rims(face, d):
+    """The closed openings inside a face: each a list of edges. On a tube the seam can run through one, which then has no wire of its own."""
+    wire = face.outerWire()
+    seams = {e.hashCode() for e in wire.Edges() if BRep_Tool.IsClosed_s(e.wrapped, face.wrapped)}
+    out = [w.Edges() for w in face.innerWires()]
+    if not seams or face.geomType() != "CYLINDER":
+        return out
+    axis = cq.Vector(BRepAdaptor_Surface(face.wrapped).Cylinder().Axis().Location())
+    x = cq.Vector(1, 0, 0) if abs(d.x) < 0.9 else cq.Vector(0, 1, 0)
+    x = (x - d * x.dot(d)).normalized()
+    y = d.cross(x)
+    loops = []
+    for e in (e for e in wire.Edges() if e.hashCode() not in seams):  # edges that touch one another make a loop
+        ends = {v.hashCode() for v in e.Vertices()}
+        near = [q for q in loops if q[1] & ends]
+        loops = [q for q in loops if not q[1] & ends] + [([e, *(k for q in near for k in q[0])], ends.union(*(q[1] for q in near)))]
+    for L, _ in loops:
+        A = [math.atan2((q - axis).dot(y), (q - axis).dot(x)) % (2 * math.pi) for e in L for q in e.positions([k / 12 for k in range(13)])]
+        A.sort()
+        if max((b - a for a, b in zip(A, [*A[1:], A[0] + 2 * math.pi])), default=0) > math.radians(40):  # it does not run round the tube
+            out.append(L)
+    return out
+
+
+def openings(body, d):
+    """Groups of faces behind the closed openings in walls that stand along the pull: side holes, windows and recesses."""
+    edges, wires = {}, []
+    faces = [cq.Face(f) for f, _ in body.faces()]
+    for i, f in enumerate(faces):
+        for e in f.Edges():
+            edges.setdefault(e.hashCode(), set()).add(i)
+    upright = {i for i, f in enumerate(faces) if max(abs(c) for c in leaning(f.wrapped, d)) < 0.1}
+    for i in upright:
+        wires += [(i, w) for w in rims(faces[i], d)]
+    out, seen = [], set()
+    for i, w in wires:
+        group, rim = set(), {i}
+        todo = [j for e in w for j in edges[e.hashCode()] if j != i]
+        while todo:  # as far as the faces reach, but not over the rim of another opening
+            j = todo.pop()
+            if j in group:
+                continue
+            group.add(j)
+            for e in faces[j].Edges():
+                for n in edges[e.hashCode()] - group:
+                    if any(e.hashCode() == q.hashCode() for k, v in wires if k == n for q in v):
+                        rim.add(n)
+                    elif n not in rim:
+                        todo.append(n)
+        if group and not group & (seen | upright & rim) and len(group) < len(faces) / 2:
+            out.append([faces[j].wrapped for j in sorted(group)])
+        seen |= group
+    return out
+
+
+def plugged(part, d, fid):
+    """The part with the openings in its walls closed, and the plugs that close them."""
+    plugs, plain = [], part
+    for group in openings(part, d):
+        tool = BRepAlgoAPI_Defeaturing()
+        tool.SetShape(part.shape)
+        for f in group:
+            tool.AddFaceToRemove(f)
+        tool.Build()
+        if not tool.IsDone():
+            continue
+        whole = cq.Shape.cast(tool.Shape()).Solids()
+        if len(whole) != 1 or not whole[0].isValid() or whole[0].Volume() <= part.volume() + 1e-3:
+            continue
+        whole = Body(whole[0].wrapped, fid=fid)
+        plug = boolean("cut", whole, [part], fid)
+        lost = boolean("cut", part, [whole], fid)
+        if plug is None or (lost and lost.volume() > 1e-3) or abs(whole.volume() - part.volume() - plug.volume()) > 1e-3:
+            continue
+        new = solids(plug, fid, f"g{len(plugs)}")
+        plugs += new
+        plain = boolean("add", plain, new, fid)
+    return plain, plugs
+
+
 def halves(part, d, fid, block, level=None):
     """The block round a part cut into what leaves along d and what stays: (upper half, lower half, [pieces held by the part]).
 
     block: the function that gives (u0, u1, v0, v1, lo, hi) for the box (u0, v0, z0, u1, v1, z1) of the part."""
     x = cq.Vector(1, 0, 0) if abs(d.x) < 0.9 else cq.Vector(0, 1, 0)
     fr = Frame((0, 0, 0), d.toTuple(), (x - d * x.dot(d)).normalized().toTuple())
+    part, plugs = plugged(part, d, fid)
     body, up, down = parted(part, d, fid)
     V = [fr.local(q) for q in body.cq().tessellate(0.05)[0]]
     (u0, v0, z0), (u1, v1, z1) = (tuple(f(q[k] for q in V) for k in range(3)) for f in (min, max))
@@ -187,11 +272,55 @@ def halves(part, d, fid, block, level=None):
     core = boolean("cut", block, [body, cavity, *held], fid)
     out = [max(solids(q, fid, t), key=lambda s: s.volume()) for q, t in ((cavity, "u"), (core, "l"))]
     loose = [s for q, k, t in ((cavity, 0, "v"), (core, 1, "k")) for s in solids(q, fid, t) if abs(s.volume() - out[k].volume()) > 1e-6 and s.volume() > 1e-3]
-    return out[0], out[1], [*held, *loose]
+    return out[0], out[1], [*plugs, *held, *loose]
+
+
+def box_of(shape):
+    """The box of a shape measured on its surfaces; the box of its triangles is too small, the quick one of the kernel too large."""
+    b = Bnd_Box()
+    BRepBndLib.AddOptimal_s(shape.wrapped, b, False, False)
+    b.SetGap(0)
+    return cq.BoundBox(b)
+
+
+def bounds(b):
+    q = box_of(b.cq())
+    return q.xmin, q.ymin, q.zmin, q.xmax, q.ymax, q.zmax
+
+
+def leaves(piece, others, move, far):
+    """Whether a piece can be drawn out along a direction without touching the part or the core inside it."""
+    least = 1e-4 * piece.volume() + 1e-3
+    for t in (0.05, 0.2, 0.5, 1):  # shares of the way out
+        hit = boolean("common", Body(piece.cq().moved(cq.Location(move * (far * t))).wrapped, fid="q"), list(others), "q")
+        if hit and hit.volume() > least:
+            return False
+    return True
+
+
+def with_slides(part, up, side, slides, fid):
+    """The upper half without what moves sideways, and the noses of the slides.
+
+    slides: [way, v0, v1, top] each; way 1 or -1: it is drawn out along +X or -X. The nose is what the upper half has beside the part
+    from the parting plane z = 0 up to `top` and between v0 and v1, together with the pieces that the part holds there."""
+    a, noses, left = bounds(up), [], list(side)
+    for i, (way, v0, v1, top) in enumerate(slides):
+        fr, name = Frame((0, 0, 0), (0, 0, 1), (1, 0, 0)), f"{fid}/s{i}"
+        window = box(fr, *((0, a[3] + 1) if way > 0 else (a[0] - 1, 0)), v0, v1, 0, top, name)
+        own = [q for q in left if (lambda b: b[1] > v0 - 1e-3 and b[4] < v1 + 1e-3 and b[5] < top + 1e-3 and (b[0] + b[3]) * way > 0)(bounds(q))]
+        body = boolean("common", up, [window], name)
+        if body is None or not own:
+            raise ValueError("Yan maçanın yeri parçada bulunamadı; parçayı modelden yeniden okuyun")
+        left = [q for q in left if q not in own]
+        nose = max(solids(join([body, *own], name), fid, f"n{i}"), key=lambda q: q.volume())
+        up = max(solids(boolean("cut", up, [window], fid), fid, "u"), key=lambda q: q.volume())
+        noses.append(nose)
+    return up, noses, left
 
 
 def make_mold(st, fid, p):
-    """Parameters of the insert of an injection mould: size [u0, u1, v0, v1, lo, hi], level: where the halves meet, keep: "up", "low" or "part"."""
+    """Parameters of the insert of an injection mould: size [u0, u1, v0, v1, lo, hi], level: where the halves meet, keep: "up", "low",
+    "part" or "slide0", "slide1"; slides: what is drawn out sideways, see with_slides."""
     bid = st.real(p.get("target"))
     if bid not in st.bodies or not st.bodies[bid].cq().Solids():
         raise ValueError("Kalıbı yapılacak katı parça seçilmemiş")
@@ -214,7 +343,13 @@ def make_mold(st, fid, p):
         def block(b):
             return b[0] - m, b[3] + m, b[1] - m, b[4] + m, b[2] - under, b[5] + over
     up, low, side = halves(part, d, fid, block, level)
-    made = [part] if p.get("keep") == "part" else [up] if p.get("keep") == "up" else [low] if p.get("keep") == "low" else [up, low, *side]
+    noses = []
+    if p.get("slides"):
+        up, noses, side = with_slides(part, up, side, p["slides"], fid)
+    keep = str(p.get("keep") or "")
+    if keep.startswith("slide") and int(keep[5:]) >= len(noses):
+        raise ValueError("Yan maça bulunamadı")
+    made = [noses[int(keep[5:])]] if keep.startswith("slide") else [part] if keep == "part" else [up] if p.get("keep") == "up" else [low] if p.get("keep") == "low" else [up, low, *noses, *side]
     for i, b in enumerate(made):
         st.bodies[fid if i == 0 else f"{fid}.{i}"] = b
     st.tools[fid] = (made, "new", None)

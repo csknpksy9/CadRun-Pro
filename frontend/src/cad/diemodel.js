@@ -93,6 +93,24 @@ export const capScrew = (key, d, l, [dk, k]) => ({
 });
 export const pin = (key, d, l) =>
   cylPart(key, `Pim Ø${d}×${l}`, d, l, { mat: STEEL, text: "Sert çelik", std: "ISO 8734" });
+// A round pin along X with a cylindrical head at x < 0
+export const headed = (key, name, d, [hd, hk], len, more) => ({
+  ...cylPart(key, name, d, len, { mat: STEEL, ...more }),
+  build: (m) => {
+    const body = m.add("body", "extrude", name, {
+      sketch: m.sketch("sk", "Gövde taslağı", { std: "YZ", d: 0 }, [circle("c", [0, 0], d / 2)]),
+      op: "new",
+      h: +len.toFixed(4),
+    });
+    m.add("head", "extrude", "Baş", {
+      sketch: m.sketch("hsk", "Baş taslağı", { std: "YZ", d: 0 }, [circle("c", [0, 0], hd / 2)]),
+      op: "add",
+      h: hk,
+      flip: 1,
+      target: body,
+    });
+  },
+});
 // A turned part that is held by its shank, its head at x = 0
 export function turned({ key, name, S, text, notes, grip = 1, tip, a = "Ra 0,4" }) {
   const p = discPart({ key, name, mat: STEEL, text, S, faces: false, notes });
