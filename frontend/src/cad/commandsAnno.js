@@ -86,7 +86,7 @@ register("QDIM", function* () {
   const D = make(off);
   addEnts(...D);
   const across = D.some((d) => d.pre === "Ø"), ch = D.filter((d) => d.ch).length, r = D.filter((d) => d.kind === "radius").length;
-  log(`${D.length} ölçü oluşturuldu${ch || r ? ` (${[ch && `${ch} pah`, r && `${r} kavis`].filter(Boolean).join(", ")} dahil)` : ""}.${across ? " Pah ve kavisler eksen boyunca (Yatay/Dikey) ölçülürken gelir" : ""}`, "result");
+  log(`${D.length} ölçü oluşturuldu${ch || r ? ` (${[ch && `${ch} pah`, r && `${r} kavis`].filter(Boolean).join(", ")} dahil)` : ""}.${across ? " Pah, kavis ve kama yuvası boyu, parça ekseni boyunca ölçülünce gelir" : ""}`, "result");
 }, { alias: ["HIZLIOLCU"] });
 
 register("DIMCHAMFER", function* () {
