@@ -1,7 +1,7 @@
 // Controls of the CAM simulation over the 3D view.
 import { runtime, setState, useStore } from "@/cad/store";
 import { minutes } from "@/cad/cam";
-import { OP_COLORS } from "./camScene";
+import { HITS, OP_COLORS } from "./camScene";
 import { Icon } from "./Icon";
 
 const mm = (v) => v.toFixed(2).replace(".", ",");
@@ -30,7 +30,7 @@ export const CamBar = () => {
         <B id="cam-close" icon="X" title="Simülasyonu kapat" onClick={() => setState({ camSim: null, camInfo: null })} />
       </div>
       {q && <div className="mt-0.5 flex justify-between gap-3 text-[10.5px] text-[#8C97A7]"><span className="truncate" data-testid="cam-now">{q.where ? `${q.where}: ` : ""}{q.name}{q.of ? `, hareket ${q.move + 1}/${q.of}` : ""}</span>{q.pos && <span className="shrink-0 font-mono">{q.turn ? `X${mm(q.pos[0] * 2)} Z${mm(q.pos[2])}` : `X${mm(q.pos[0])} Y${mm(q.pos[1])} Z${mm(q.pos[2])}`}</span>}</div>}
-      {q?.bad?.length > 0 && <p className="mt-1 rounded bg-[#3A1518] px-2 py-0.5 text-[#FFB4B4]" data-testid="cam-hits">Hızlı hareket malzemeye giriyor: {q.bad.map((b) => `${b.name} (${mm(b.deep)} mm)`).join(", ")}</p>}
+      {q?.bad?.length > 0 && <p className="mt-1 rounded bg-[#3A1518] px-2 py-0.5 text-[#FFB4B4]" data-testid="cam-hits">{q.bad.map((b) => `${b.name}: ${HITS[b.how]} (${mm(b.deep)} mm)`).join(", ")}</p>}
       {q?.compared && <p className="mt-1 rounded bg-[#10261A] px-2 py-0.5" data-testid="cam-compared"><span className="text-[#6FD79A]">yeşil: ölçüsünde</span> · <span className="text-[#7FB2FF]">mavi: malzeme kaldı (en çok {mm(q.compared.left)} mm)</span> · {q.compared.gouge > 0.05 ? <span className="text-[#FF8A8A]">kırmızı: parçaya girildi (en çok {mm(q.compared.gouge)} mm)</span> : "parçaya girilmedi"}</p>}
     </div>
   );

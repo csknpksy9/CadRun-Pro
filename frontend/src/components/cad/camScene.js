@@ -1,7 +1,7 @@
 // What CAM shows in the 3D view: the axes of the setup, the raw stock, the tool paths, and the simulation of the cutting.
 import * as THREE from "three";
 import { getState, log, runtime, setState } from "@/cad/store";
-import { MillStock, TurnStock, arcPoints, between, dents, sharp, pieces, profileOf } from "@/cad/camsim";
+import { LIVE, MillStock, TurnStock, arcPoints, between, dents, sharp, pieces, profileOf } from "@/cad/camsim";
 import { OPS, camOf, machining, opName, ready } from "@/cad/cam";
 import { cutting, holding } from "@/cad/camtools";
 import { turnTool } from "@/cad/turntool";
@@ -16,6 +16,12 @@ const line = (P, color, o = {}) => new THREE.LineSegments(new THREE.BufferGeomet
 // A leaning ball tool cuts as the upright one with the same middle of the ball
 const upright = (moves, r) => moves.map((m) => (m[0] === 5 ? [1, m[1] + r * m[4], m[2] + r * m[5], m[3] + r * m[6] - r, m[7]] : m));
 
+// What the simulation finds, and what it says when it finds nothing: only what it has looked at
+export const HITS = { rapid: "hızlı hareket malzemeye giriyor", body: "kalemin gövdesi parçaya çarpıyor", chuck: "kalem aynaya çarpıyor" };
+const clean = (list) => {
+  const turned = list.filter((q) => q.leg.turn), blind = turned.filter((q) => q.op.k === "fgroove" || LIVE.includes(q.op.k));
+  return `Simülasyon bitti: hızlı hareketlerde çarpma yok${turned.length > blind.length ? ", torna kalemlerinin gövdesi parçaya ve aynaya değmiyor (ayna, ham parçanın arka ucunda sayılır)" : ""}${blind.length ? `. Bakılmayan işlemler: ${[...new Set(blind.map((q) => opName(q.o)))].join(", ")}` : ""}`;
+};
 export function camScene(scene) {
   const g = new THREE.Group(), pathG = new THREE.Group(), baseG = new THREE.Group(), simG = new THREE.Group();
   g.add(baseG, pathG, simG); g.matrixAutoUpdate = false; scene.add(g);
@@ -209,7 +215,7 @@ export function camScene(scene) {
     }
     A.position.needsUpdate = A.normal.needsUpdate = A.color.needsUpdate = true;
   };
-  const hit = (me, q, p, deep) => { const prev = me.bad.find((b) => b.op === q.o.id); if (prev) { prev.n++; prev.deep = Math.max(prev.deep, deep); } else me.bad.push({ op: q.o.id, name: opName(q.o), deep, n: 1, at: p.b }); };
+  const hit = (me, q, p, deep, how) => { const prev = me.bad.find((b) => b.op === q.o.id && b.how === how); if (prev) { prev.n++; prev.deep = Math.max(prev.deep, deep); } else me.bad.push({ op: q.o.id, how, name: opName(q.o), deep, n: 1, at: p.b }); };
   // Goes on by some minutes of machining, for at most ms of computing. Returns false when it did not get there.
   const go = (me, min, ms) => {
     const t0 = performance.now(), end = Math.min(me.total, me.now + min);
@@ -220,7 +226,8 @@ export function camScene(scene) {
       if (!p) { me.k++; me.i = 0; me.part_ = 0; me.now = Math.max(me.now, q.start + q.time); continue; }
       const left = p.t * (1 - me.part_), room = end - me.now, f = left <= room + 1e-12 ? 1 : me.part_ + room / p.t, at = (v) => p.a.map((x, i) => x + (p.b[i] - x) * v), piece = me.part_ || f < 1 ? { ...p, a: at(me.part_), b: at(f) } : p;
       const deep = me.turn ? me.stock.cut(piece, q.t, q.op) : me.stock.cut(piece, q.prof, (q.n % 254) + 1);
-      if (deep > 0.02) hit(me, q, p, deep);
+      if (deep > 0.02) hit(me, q, p, deep, "rapid");
+      if (me.turn) { const T = me.stock.body(piece, q.t, q.op); if (T.part) hit(me, q, p, T.part, "body"); if (T.chuck) hit(me, q, p, T.chuck, "chuck"); }
       me.pos = piece.b; me.cur = q; me.move = p.i;
       if (f < 1) { me.part_ = f; me.now = end; return true; }
       me.now += left; me.i++; me.part_ = 0;
@@ -253,7 +260,7 @@ export function camScene(scene) {
   const jump = (me, to) => { if (to < me.now - 1e-9) { me.reset(); me.seen = null; } else if (me.compared) { me.compared = null; me.seen = null; } me.want = to; };
   runtime.camSim = {
     seek: (f) => sim && jump(sim, sim.total * f),
-    end: () => sim && jump(sim, sim.total),
+    end: () => sim && jump(sim, Infinity),
     // one move further, or back
     move: (d) => { if (!sim) return; let q = sim.list[Math.min(sim.k, sim.list.length - 1)], i = Math.min(sim.i, q.L.length); const T = q.L.slice(0, i).reduce((a, p) => a + p.t, 0); if (d > 0) { const p = q.L[i] || null; jump(sim, p ? q.start + T + p.t : Math.min(sim.total, sim.now + 1e-6)); } else jump(sim, Math.max(0, i > 1 ? q.start + T - q.L[i - 1].t : q.start - 1e-9)); },
     op: (d) => { if (!sim) return; const k = sim.list.findIndex((q) => sim.now < q.start + q.time - 1e-9), i = k < 0 ? sim.list.length : k; jump(sim, d > 0 ? (sim.list[i] ? sim.list[i].start + sim.list[i].time : sim.total) : i < sim.list.length && sim.now > sim.list[i].start + 1e-6 ? sim.list[i].start : sim.list[Math.max(0, i - 1)].start); },
@@ -283,7 +290,7 @@ export function camScene(scene) {
     paint(sim); showTool(sim);
     const over = sim.done && sim.want == null;
     if (over && q.playing) setState({ camSim: { ...q, playing: false } });
-    if (over && !sim.told) { sim.told = true; sim.bad.forEach((b) => log(`${b.name}: hızlı hareket malzemeye giriyor (${b.deep.toFixed(2)} mm)`, "err")); if (!sim.bad.length) log("Simülasyon bitti: hızlı hareketlerde çarpma yok", "result"); }
+    if (over && !sim.told) { sim.told = true; sim.bad.forEach((b) => log(`${b.name}: ${HITS[b.how]} (${b.deep.toFixed(2)} mm)`, "err")); if (!sim.bad.length) log(clean(sim.list), "result"); }
     tell(sim, over || (sim.want == null && !q.playing));
   };
   // Follows the state of the program. Returns whether the simulation takes the place of the model.

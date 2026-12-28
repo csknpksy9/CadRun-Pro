@@ -2,6 +2,7 @@
 // the axis for turning. Everything in the coordinates of the setup. Pure, no drawing.
 
 import { cutting, kindOf, widest } from "./camtools";
+import { turnTool } from "./turntool";
 
 // The points of an arc move that starts at a, without the first; turning: x is a radius and the arc lies in z and x.
 export function arcPoints(m, a, turning, chord = 0.05) {
@@ -13,7 +14,7 @@ export function arcPoints(m, a, turning, chord = 0.05) {
   for (let i = 1; i < n; i++) out.push([cx + r * Math.cos(t0 + (turn * s * i) / n), cy + r * Math.sin(t0 + (turn * s * i) / n), a[2] + ((z - a[2]) * i) / n]);
   return [...out, [x, y, z]];
 }
-const LIVE = ["drill", "rotary", "rline"]; // done with a driven tool on a lathe
+export const LIVE = ["drill", "rotary", "rline"]; // done with a driven tool on a lathe
 // The moves of an operation as straight pieces: [{ a, b, rapid, l, t (min), i (move) }]
 export function pieces(moves, op, turning) {
   const out = [], per = turning && op.k !== "tdrill" && !LIVE.includes(op.k);
@@ -204,6 +205,7 @@ export class TurnStock {
     const [x0, , z0, , , z1] = res.box;
     n ||= Math.round(Math.max(700, Math.min(1400, (z1 - z0) / 0.1)));
     Object.assign(this, { z0, z1, R: -x0, n, dz: (z1 - z0) / n, out: new Float32Array(n + 1).fill(-x0), in: new Float32Array(n + 1).fill(hole / 2), dirty: true });
+    Object.assign(this, { bodyOut: this.out.slice(), bodyIn: this.in.slice() }); // what the real inserts leave, for the holders behind them
   }
   solid(q) { const k = Math.round((q[2] - this.z0) / this.dz), r = Math.hypot(q[0], q[1]); return k >= 0 && k <= this.n && r <= this.out[k] && r >= this.in[k]; }
   cut(q, tool, op) {
@@ -215,7 +217,7 @@ export class TurnStock {
     const shape = insertOf(tool, op);
     if (!shape) { // a drill on the axis
       const R = (tool.d || 10) / 2, tip = R / Math.tan(((tool.ang || 118) * Math.PI) / 360), zt = Math.min(a[2], b[2]);
-      for (let k = Math.max(0, Math.ceil((zt - z0) / dz)); k <= n; k++) raise(k, Math.min(R, ((z0 + k * dz - zt) / tip) * R));
+      for (let k = Math.max(0, Math.ceil((zt - z0) / dz)); k <= n; k++) { const r = Math.min(R, ((z0 + k * dz - zt) / tip) * R); raise(k, r); this.bodyIn[k] = Math.max(this.bodyIn[k], r); }
       return bad;
     }
     const inside = op.inside || op.k === "bore" || op.k === "borefin", steps = Math.max(1, Math.ceil(Math.max(Math.abs(b[2] - a[2]) / dz, Math.abs(b[0] - a[0]) / 0.1) / (rapid ? 4 : 1)));
@@ -228,4 +230,33 @@ export class TurnStock {
     }
     return bad;
   }
+  // How deep the insert's holder goes into the material on this piece of the way, and how far the tool goes behind the stock, where the
+  // chuck is: { part, chuck } in mm. Keeps its own outline, cut by the insert in its real size: the endless edges of cut() would take
+  // away what the holder runs into. To be called for every piece, in their order.
+  body(q, tool, op) {
+    const { z0, dz, n, bodyOut: O, bodyIn: I } = this, { a, b } = q, no = { part: 0, chuck: 0 };
+    if (LIVE.includes(op.k) || op.k === "fgroove") return no;
+    if (this.of?.tool !== tool || this.of.op !== op) { const T = turnTool(tool, op); this.of = { tool, op, T, tip: T && reach([T.insert.P], dz), hold: T && reach([...T.solids.map((p) => p.P), ...T.bars.map((p) => [[p.z0, p.r - p.R], [p.z1, p.r - p.R], [p.z1, p.r + p.R], [p.z0, p.r + p.R]])], dz) }; }
+    const { T, tip, hold } = this.of;
+    if (!T) return no;
+    const over = Math.min(a[0], b[0]) > this.R || Math.min(a[2], b[2]) > this.z1 + 0.5; // on its way outside the stock only the chuck counts
+    let part = 0;
+    const steps = over ? 0 : Math.max(1, Math.ceil(Math.max(Math.abs(b[2] - a[2]) / dz, Math.abs(b[0] - a[0]) / 0.2) / (q.rapid ? 2 : 1)));
+    for (let s = 0; s <= steps && !over; s++) {
+      const r = a[0] + ((b[0] - a[0]) * s) / steps, z = a[2] + ((b[2] - a[2]) * s) / steps, at = Math.round((z - z0) / dz), on = (L, f) => { for (let i = Math.max(0, -(at + L.k)), e = Math.min(L.lo.length - 1, n - at - L.k); i <= e; i++) if (L.lo[i] < 1e9) f(at + L.k + i, r + L.lo[i], r + L.hi[i]); };
+      on(tip, T.inside ? (k, lo, hi) => { if (hi > I[k]) I[k] = hi; } : (k, lo) => { if (lo < O[k]) O[k] = Math.max(0, lo); });
+      if (s % 4 === 0 || s === steps) on(hold, T.inside ? (k, lo, hi) => { if (O[k] > I[k]) part = Math.max(part, Math.min(Math.max(hi, -lo), O[k]) - I[k]); } : (k, lo) => { if (O[k] > I[k]) part = Math.max(part, O[k] - Math.max(lo, I[k])); });
+    }
+    const back = T.inside ? 0 : z0 - Math.min(a[2], b[2]) - Math.min(tip.k, hold.k) * dz; // an inside tool may go into the bore of the chuck
+    return { part: part > 0.05 ? part : 0, chuck: back > dz + 0.05 ? back : 0 };
+  }
+}
+// The least and the greatest radius of outlines at every step of length: { k: first step, lo, hi }
+function reach(L, dz) {
+  const Z = L.flat().map((p) => p[0]), k = Math.floor(Math.min(...Z) / dz + 1e-6), m = Math.ceil(Math.max(...Z) / dz - 1e-6) - k, lo = new Float32Array(m + 1).fill(1e9), hi = new Float32Array(m + 1).fill(-1e9);
+  for (const P of L) P.forEach((p, i) => {
+    const q = P[(i + 1) % P.length], [u, v] = p[0] <= q[0] ? [p, q] : [q, p], put = (j, r) => { if (j >= 0 && j <= m) { lo[j] = Math.min(lo[j], r); hi[j] = Math.max(hi[j], r); } };
+    for (let j = Math.ceil(u[0] / dz - 1e-6); j <= v[0] / dz + 1e-6; j++) put(j - k, v[0] - u[0] < 1e-9 ? u[1] : u[1] + ((Math.min(v[0], Math.max(u[0], j * dz)) - u[0]) / (v[0] - u[0])) * (v[1] - u[1]));
+  });
+  return { k, lo, hi };
 }

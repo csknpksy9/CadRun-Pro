@@ -3,6 +3,7 @@
 import { uid } from "./geom";
 import { COARSE, LIBRARY, TOOL_FIELDS, TOOL_KINDS, kindOf, mm, newTool, toolName, widest } from "./camtools";
 import { sizesOn } from "./tbm";
+import { overhang } from "./turntool";
 
 const R2 = (v, n = 2) => +v.toFixed(n);
 
@@ -325,6 +326,7 @@ export function plan(rows, setup, cam, o = {}) {
   if (of("outline")[0]) { const t = crib.most("flat", (q) => q.d <= 12); add("contour", t, { below: 0.5, name: "Dış kontur", ap: R2(t.d * Math.min(1, C.ap * 1.5)), ...held(o.outside || {}, t) }); }
   return { ops, tools: crib.tools, notes: [...new Set(notes)] };
 }
+const bore = (t) => (t.d || 0) + overhang(t) + 0.6; // the least hole that a boring bar can go into and come off the wall
 function turning(rows, crib, add, notes, o, setup) {
   const of = (k) => rows.filter((r) => r.k === k), rough = crib.first("tod", (t) => t.ang >= 60) || crib.first("tod"), fine = crib.first("tod", (t) => t.ang < 60) || rough;
   if (of("front")[0]) add("tface", rough);
@@ -337,7 +339,7 @@ function turning(rows, crib, add, notes, o, setup) {
     if (d < 1) notes.push("Ortadaki delik kater için çok dar");
     else {
       add("tdrill", crib.drill(d), { bot: z, ...(hole.through ? { through: 1 } : {}), name: `Delme Ø${mm(d)}` });
-      const bar = !whole && (crib.first("tid", (t) => (t.d || 0) <= d) || null);
+      const bar = !whole && (crib.most("tid", (t) => t.ang < 60 && bore(t) <= d) || crib.most("tid", (t) => bore(t) <= d) || (d >= 5 ? crib.put({ k: "tid", ins: "D", ang: 55, lead: 3, rc: 0.2, d: Math.floor((d - 0.6) / 1.2), out: 4 * Math.floor((d - 0.6) / 1.2), mat: "carb" }) : null));
       if (!whole && !bar) notes.push(`İç kater Ø${mm(d)} ön deliğe girmiyor; daha ince bir bara tanımlayın`);
       if (bar) { add("bore", bar, { pilot: d, bot: z, allow: 0.3 }); add("borefin", bar, { pilot: d, bot: z, ...(o.bore || {}) }); }
     }
