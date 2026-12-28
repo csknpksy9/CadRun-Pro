@@ -2,7 +2,7 @@
 
 ## Kaynak koddan çalıştırma
 
-Gerekenler: Python 3.13, Node.js 22, Yarn 1.
+Gerekenler: Python 3.13, Node.js 22 (22.22.2 veya sonrası), Yarn 1.
 
 ```bash
 python3 -m venv .venv
@@ -17,7 +17,7 @@ Linux'ta analiz ağı için ek olarak `libglu1-mesa libxft2 libxcursor1 libxiner
 
 Ardından http://localhost:8001 adresini açın.
 
-Arayüzü geliştirirken sunucuyu açık bırakıp `frontend` klasöründe `yarn start` çalıştırın (http://localhost:3000).
+Arayüzü geliştirirken sunucuyu açık bırakıp `frontend` klasöründe `yarn start` çalıştırın (http://localhost:3000). Arayüz Vite ile derlenir, testleri Vitest ile çalışır; ikisinin ayarı `frontend/vite.config.mjs` içindedir.
 
 ## Masaüstü programını derleme
 
@@ -44,6 +44,8 @@ DB_NAME=cadrun
 CLERK_PUBLISHABLE_KEY=...
 CLERK_SECRET_KEY=...
 ```
+
+`DB_NAME` yazılmazsa projeler `cadrun` adlı veritabanında tutulur; projeleri eski `opencad` adında duran bir sunucu onları orada kullanmayı sürdürür.
 
 Arayüz sunucudan ayrı bir adreste duruyorsa o adres `CORS_ORIGINS` ile bildirilir; bildirilmeyen sitelerin istekleri reddedilir.
 
