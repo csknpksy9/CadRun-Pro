@@ -5,9 +5,9 @@ import { getState, setState, commit, log, subscribe } from "./store";
 import { API, download, pickFile } from "./io";
 import { payload } from "./solid";
 import { number, pick } from "./commandsSketch";
-import { Crib, OPS, autoValues, camOf, dropSetup, featureText, mapSetup, newCam, newOp, newSetup, newTilt, opName, plan, postName, putTilt, leftOut, machining, otherMaterial, ready, suits, fitsMachine, spindleOf, toolName, machineOf } from "./cam";
+import { Crib, OPS, autoValues, camOf, dropSetup, featureText, mapSetup, newCam, newOp, newSetup, newTilt, newSub, handedOver, leftFor, blank, R2, opName, plan, postName, putTilt, leftOut, machining, otherMaterial, ready, suits, fitsMachine, spindleOf, toolName, machineOf } from "./cam";
 import { sentTool } from "./camtools";
-import { asks, demands, feedForRa, sizesOn, turnedTo } from "./tbm";
+import { asks, demands, feedForRa, lensOn, sizesOn, turnedTo } from "./tbm";
 
 // every command of CAM opens its tab: paths and simulation are only shown there
 const register = (name, fn, o) => add(name, (api) => { if (getState().ribbon !== "cam" || getState().mode !== "3d") setState({ mode: "3d", ribbon: "cam" }); return fn(api); }, o);
@@ -25,7 +25,7 @@ export function ownTools() { try { return JSON.parse(localStorage.getItem(KEY)) 
 export function keepTools(L) { try { localStorage.setItem(KEY, JSON.stringify(L.map(({ id, n, ...t }) => t))); return true; } catch (e) { return false; } }
 
 // ---------- paths follow the model and the operations while the CAM tab is open ----------
-const sent = (s, c) => { const { ops, name, wcs, ...q } = s; const { ops: o, name: n, ...base } = c.setups.find((x) => x.id === s.on) || {}, turned = base.kind === "turn" && o.some((x) => !x.off && ["trough", "tfinish"].includes(x.k)); return { ...q, ...(s.on ? { base: turned ? { ...base, turned: 1 } : base } : {}), ops: (ops || []).map((x) => ready(x, c)) }; };
+const sent = (s, c) => { const { ops, name, wcs, ...q } = s; const { ops: o, name: n, ...base } = c.setups.find((x) => x.id === s.on) || {}, turned = base.kind === "turn" && o.some((x) => !x.off && ["trough", "tfinish"].includes(x.k)); return { ...q, ...(s.sub ? { after: handedOver(c, s) } : {}), ...(s.on ? { base: { ...base, ...(turned ? { turned: 1 } : {}), ...(base.sub ? { after: handedOver(c, base) } : {}) } } : {}), ops: (ops || []).map((x) => ready(x, c)) }; };
 let last = [], timer = null, seq = 0;
 const inputs = (d) => [d.features, d.params, d.parts, d.rollback, d.cam.setups, d.cam.tools, d.cam.mat, d.cam.mach];
 subscribe(() => {
@@ -87,6 +87,24 @@ register("CAMTILT", function* () {
   selCam(t.id);
   log(`${t.name}, ${base.name} ile aynı bağlamada ve aynı programda işlenir. "İşlem Planı" bu yüze dik delik ve cepleri bulur.`, "result");
 }, { alias: ["EGIKDUZLEM", "3+2"], mode: "3d" });
+register("CAMSUB", async () => {
+  const now = setupNow(), s = now && cam().setups.find((q) => q.id === (now.sub || now.on || now.id)), M = machineOf(cam());
+  if (!s || s.kind !== "turn") return log("Önce bir torna bağlaması ekleyin; ikinci iş mili parçayı ondan alır", "err");
+  if (!M.turn) return log(`Seçili tezgah (${M.l}) torna değil. Tezgah penceresinden torna veya çok görevli tezgah seçin`, "err");
+  if (cam().setups.some((q) => q.sub === s.id)) return log(`${s.name} için ikinci iş mili zaten var`, "warn");
+  try {
+    if (!s.ops.length) await makePlan(s.id);
+    const main = () => cam().setups.find((q) => q.id === s.id);
+    if (!main().ops.some((o) => o.k === "partoff" && !o.off)) return log(`${s.name}: parça ikinci iş miline geçerken çubuktan ayrılmalı. "Arkada (ayna)" değerini büyütüp İşlem Planını yenileyin veya Kesme işlemi ekleyin`, "err");
+    await settled();
+    const low = getState().camRes[s.id]?.part?.[2], t = newSub(cam(), main());
+    setCam((c) => { const L = [...mapSetup(c, s.id, (x) => ({ ...x, ops: x.ops.map((o) => (o.k === "partoff" && blank(o.bot) && low !== undefined ? { ...o, bot: R2(low - t.stock.top, 3) } : o)) })).setups], k = L.reduce((m, q, i) => (q.id === s.id || q.on === s.id ? i : m), 0); L.splice(k + 1, 0, t); return { ...c, setups: L }; });
+    selCam(t.id);
+    log(`${t.name}: parça kesilmeden önce karşı ayna onu tutar, kesmeden sonra arka yüzü burada işlenir. Kesme yeri arkada ${t.stock.top} mm pay bırakır.`, "result");
+    await makePlan(t.id);
+    if (blank(cam().mach?.sub?.touch)) log("Program yazmadan önce Tezgah penceresinde ikinci iş milinin konumunu ve kodlarını girin", "warn");
+  } catch (e) { log(`İkinci iş mili eklenemedi: ${why(e)}`, "err"); }
+}, { alias: ["IKINCIISMILI", "PARCAAKTAR", "SUBSPINDLE"], mode: "3d" });
 // The setup that is chosen. Where there is none that the machine can take, one that suits the machine and the part is made;
 // what was made for another kind of machine goes, as no program could be written with it.
 function setupHere(kind) {
@@ -145,6 +163,7 @@ export const leftText = (c) => `${leftOut(c).join(", ")}: frezeleme Mazatrol dos
 const facesNow = () => getState().bodies.flatMap((b) => b.faces || []);
 export async function makePlan(sid, tbm) {
   const s = cam().setups.find((q) => q.id === sid), rows = await find(s), c = cam(), d = doc();
+  if (s.sub) rows.splice(0, rows.length, ...leftFor(c, s, rows));
   if (!rows.length) return log(`${s.name}: bu yönden işlenecek bir şey bulunmadı`, "warn");
   const o = { features: d.features, own: ownTools(), square: [], live: machineOf(c).live !== undefined };
   if (!s.on) await otherSides(s, rows);
@@ -157,7 +176,7 @@ export async function makePlan(sid, tbm) {
   if (tbm) {
     const D = demands(rows, d.pmi, c, facesNow(), s.kind === "turn" ? null : rows.frame);
     Object.assign(o, { ways: D.ways, walls: D.walls, surface: D.surface, floor: D.floor, top: D.top, outside: s.kind === "turn" ? undefined : D.outside() });
-    if (s.kind === "turn") { const t = turnedTo(d.pmi, c, facesNow(), rows); D.table = withTurned(D.table, t.table); o.turned = { ...sizesOn(t.out.sizes), ...(t.out.ra ? { f: feedForRa(t.out.ra, 0.4) } : {}) }; o.tight = [...D.ways.keys()].some((h) => !h.off); o.bore = sizesOn(t.out.bore); o.grooves = t.out.sizes; }
+    if (s.kind === "turn") { const t = turnedTo(d.pmi, c, facesNow(), rows, rows.frame); D.table = withTurned(D.table, t.table); o.turned = { ...lensOn(t.out, sizesOn(t.out.sizes)), ...(t.out.ra ? { f: feedForRa(t.out.ra, 0.4) } : {}) }; o.tight = [...D.ways.keys()].some((h) => !h.off); o.bore = lensOn(t.out, sizesOn(t.out.bore)); o.lens = t.out; o.grooves = t.out.sizes; }
     table = D.table;
   }
   const { ops, tools, notes } = plan(rows, s, { ...c, tools: cam().tools }, o);
@@ -183,6 +202,7 @@ async function otherSides(s, rows) {
   for (const q of rows.sides) {
     if (!turn && !q.holes && (Math.abs(q.n[2]) < 1e-6 || Math.abs(q.n[2]) > 1 - 1e-6)) continue; // upright walls are cut from above
     if (turn && q.n[2] < -1e-6 && !M.b) continue;
+    if (s.sub && (q.n[2] < 1e-6 || c.setups.some((x) => x.on === s.sub && x.dir?.f && x.dir.f === q.ref.f))) continue; // the first spindle has these
     if (n >= 12) { log("On ikiden çok yön var; kalanları Eğik Düzlem ile kendiniz ekleyin", "warn"); break; }
     const t = { ...newTilt(cam(), s, q.ref), flip: q.flip, auto: 1 };
     try {
@@ -215,9 +235,9 @@ register("CAMPATHS", async () => {
 }, { alias: ["TAKIMYOLU", "GTP"] });
 
 // ---------- operations added by hand ----------
-const STARTS = { CAMFACE: ["face"], CAMROUGH: ["rough"], CAMPOCKET: ["pocket"], CAMSLOT: ["slot"], CAMCONTOUR: ["contour"], CAMDRILL: ["drill", { cycle: "drill" }], CAMTAP: ["drill", { cycle: "tap" }], CAMREAM: ["drill", { cycle: "ream" }], CAMBORE: ["drill", { cycle: "bore" }], CAMSPOT: ["drill", { cycle: "spot" }], CAMHELIX: ["helix"], CAMTHREADMILL: ["threadmill"], CAMENGRAVE: ["engrave"], CAMUNDER: ["under"], CAMCHAMFER: ["chamfer"], CAMPARALLEL: ["parallel"], CAMWATERLINE: ["waterline"], CAMFIVE: ["five"], CAMROTARY: ["rotary"], CAMRLINE: ["rline"],
+const STARTS = { CAMFACE: ["face"], CAMROUGH: ["rough"], CAMPOCKET: ["pocket"], CAMSLOT: ["slot"], CAMCONTOUR: ["contour"], CAMDRILL: ["drill", { cycle: "drill" }], CAMTAP: ["drill", { cycle: "tap" }], CAMREAM: ["drill", { cycle: "ream" }], CAMBORE: ["drill", { cycle: "bore" }], CAMSPOT: ["drill", { cycle: "spot" }], CAMHELIX: ["helix"], CAMTHREADMILL: ["threadmill"], CAMENGRAVE: ["engrave"], CAMUNDER: ["under"], CAMPROBE: ["probe", { cool: "off" }], CAMPROBECHECK: ["probe", { cool: "off", act: "check" }], CAMCHAMFER: ["chamfer"], CAMPARALLEL: ["parallel"], CAMWATERLINE: ["waterline"], CAMFIVE: ["five"], CAMROTARY: ["rotary"], CAMRLINE: ["rline"],
   CAMTFACE: ["tface"], CAMTROUGH: ["trough", { allow: 0.4 }], CAMTFINISH: ["tfinish"], CAMTBACK: ["tback", { allow: 0.3 }], CAMTDRILL: ["tdrill"], CAMTBORE: ["bore", { allow: 0.3 }], CAMTBOREFIN: ["borefin"], CAMGROOVE: ["groove"], CAMFGROOVE: ["fgroove"], CAMTHREAD: ["thread"], CAMPARTOFF: ["partoff"] };
-const ASK = { slot: ["Kama kanallarının düz tabanlarını seçin, sonra Enter", ["face"]], pocket: ["Cep tabanlarını seçin, sonra Enter", ["face"]], drill: ["Deliklerin silindirik yüzlerini veya noktalı bir taslağı seçin, sonra Enter", ["face", "sketch"]], helix: ["Deliklerin silindirik yüzlerini seçin, sonra Enter", ["face"]], threadmill: ["Deliklerin silindirik yüzlerini seçin, sonra Enter", ["face"]], under: ["T-kanalın veya kırlangıcın tabanını ya da yan duvarlarını seçin, sonra Enter", ["face"]], engrave: ["Takımın izleyeceği kenarları veya taslağı seçin, sonra Enter", ["edge", "sketch"]], chamfer: ["Pah kırılacak kenarları seçin, sonra Enter", ["edge"]],
+const ASK = { probe: ["Ölçülecek yüzleri seçin (düz yüz Z, yan yüz X veya Y, delik ya da göbek X ve Y verir), sonra Enter", ["face"]], slot: ["Kama kanallarının düz tabanlarını seçin, sonra Enter", ["face"]], pocket: ["Cep tabanlarını seçin, sonra Enter", ["face"]], drill: ["Deliklerin silindirik yüzlerini veya noktalı bir taslağı seçin, sonra Enter", ["face", "sketch"]], helix: ["Deliklerin silindirik yüzlerini seçin, sonra Enter", ["face"]], threadmill: ["Deliklerin silindirik yüzlerini seçin, sonra Enter", ["face"]], under: ["T-kanalın veya kırlangıcın tabanını ya da yan duvarlarını seçin, sonra Enter", ["face"]], engrave: ["Takımın izleyeceği kenarları veya taslağı seçin, sonra Enter", ["edge", "sketch"]], chamfer: ["Pah kırılacak kenarları seçin, sonra Enter", ["edge"]],
   contour: ["İşlenecek duvarları veya tabanları seçin, sonra Enter (seçmeden Enter: parçanın dışı)", ["face"]], parallel: ["İşlenecek yüzeyleri seçin, sonra Enter (seçmeden Enter: bütün parça)", ["face"]], five: ["İşlenecek yüzeyleri seçin, sonra Enter (seçmeden Enter: bütün parça)", ["face"]], rotary: ["Eksen boyunca sınırı veren yüzleri seçin, sonra Enter (seçmeden Enter: bütün boy)", ["face"]], rline: ["Yuvarlak yüzdeki kenarları veya taslağı seçin, sonra Enter", ["edge", "sketch"]], waterline: ["İşlenecek yüzeyleri seçin, sonra Enter (seçmeden Enter: bütün parça)", ["face"]] };
 const ALL = { pocket: (r) => r.k === "pocket", slot: (r) => r.k === "pocket" && r.corner > 0 && Math.abs(r.room - 2 * r.corner) < 0.02 * r.room + 0.01, drill: (r) => r.k === "hole", helix: (r) => r.k === "hole" };
 for (const [name, [k, p = {}]] of Object.entries(STARTS)) register(name, function* () {
@@ -263,7 +283,7 @@ for (const [name, [k, p = {}]] of Object.entries(STARTS)) register(name, functio
     Object.assign(o, { d, pitch: q });
   }
   const { dia, ...rest } = o, crib = new Crib(cam().tools, ownTools()), t = dia && k === "drill" ? (o.cycle === "drill" ? crib.drill(+dia.toFixed(3)) : crib.sized(o.cycle, +dia.toFixed(3))) : suits(k, crib, { ...o, dia: Number.isFinite(dia) ? dia : 0 }), q = newOp(k, t, rest);
-  setCam((c) => ({ ...mapSetup(c, s.id, (x) => ({ ...x, ops: [...x.ops, q] })), tools: crib.tools }));
+  setCam((c) => ({ ...mapSetup(c, s.id, (x) => ({ ...x, ops: k === "probe" && q.act !== "check" ? [q, ...x.ops] : [...x.ops, q] })), tools: crib.tools }));
   selCam(s.id, q.id);
 }, { mode: "3d" });
 
@@ -331,7 +351,7 @@ register("CAMTBMLIST", async () => {
   if (!s) return;
   try {
     const rows = await find(s), c = cam(), d = doc(), D = demands(rows, d.pmi, c, facesNow(), s.kind === "turn" ? null : rows.frame);
-    if (s.kind === "turn") D.table = withTurned(D.table, turnedTo(d.pmi, c, facesNow(), rows).table); else { const W = rows.filter((r) => r.k === "pocket" || r.k === "step"); D.walls(W); W.forEach(D.floor); D.outside(); const f = rows.find((r) => r.k === "surface"); if (f) D.surface(f, new Crib(c.tools, ownTools()).most("ball", (t) => t.d <= 10)); }
+    if (s.kind === "turn") D.table = withTurned(D.table, turnedTo(d.pmi, c, facesNow(), rows, rows.frame).table); else { const W = rows.filter((r) => r.k === "pocket" || r.k === "step"); D.walls(W); W.forEach(D.floor); D.outside(); const f = rows.find((r) => r.k === "surface"); if (f) D.surface(f, new Crib(c.tools, ownTools()).most("ball", (t) => t.d <= 10)); }
     const left = (d.pmi || []).filter((q) => asks(q) && !D.table.some((t) => t.id === q.id)).length;
     setState({ camTbm: { setup: s.id, table: D.table, left }, dialog: "camtbm" });
   } catch (e) { log(`Toleranslar okunamadı: ${why(e)}`, "err"); }

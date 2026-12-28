@@ -87,6 +87,7 @@ const SetupProps = ({ cam, s, res }) => {
       <Row k="Ters çevir"><Tick id="cam-setup-flip" value={s.flip} onChange={(v) => set({ flip: v || 0 })} /></Row>
       {!turn && <Row k="X yönü döndür°"><Num id="cam-setup-rot" value={s.rot} def={0} onChange={(v) => set({ rot: v })} /></Row>}
       {s.on && <Row k="Bağlama"><span className="text-[11px] text-[#9CCBFF]" data-testid="cam-setup-on">{cam.setups.find((q) => q.id === s.on)?.name} ile aynı</span></Row>}
+      {s.sub && <Row k="Parçayı veren"><span className="text-[11px] text-[#9CCBFF]" data-testid="cam-setup-sub">{cam.setups.find((q) => q.id === s.sub)?.name}, aynı program</span></Row>}
       {solids.length > 1 && <Row k="Parça"><Sel id="cam-setup-body" value={s.bodies?.[0] || ""} options={[["", "Bütün gövdeler"], ...solids.map((q) => [q.id, name(q.id)])]} onChange={(v) => set({ bodies: v ? [v] : undefined })} /></Row>}
       {own && <Row k="Ham parça"><Sel id="cam-stock-k" value={st.k} options={[...(turn ? [] : [["box", "Dikdörtgen blok"]]), ["cyl", "Silindir (çubuk)"], ...(turn ? [] : [["body", "Modeldeki gövde"]])]} onChange={(k) => stock({ k, ...(k === "body" ? { body: solids.find((q) => !(s.bodies || []).includes(q.id))?.id } : {}) })} /></Row>}
       {st.k === "body" && <Row k="Ham gövde"><Sel id="cam-stock-body" value={st.body || ""} options={solids.map((q) => [q.id, name(q.id)])} onChange={(v) => stock({ body: v })} /></Row>}
