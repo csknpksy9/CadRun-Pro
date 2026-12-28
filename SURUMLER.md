@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.34 | 29 Aralık | Üç plakalı plastik enjeksiyon kalıbı: yolluk 2 ya da 4 gözde parçalara üstten nokta olarak girer ve kendiliğinden kopar; sıyırma plakası, taşıyıcı sütunlar, mesafe cıvataları ve plakaların açılma yolları hesaplanıp kurulur |
 | 0.33 | 29 Aralık | Makine elemanları: konik ve sonsuz vidalı dişlilerde gerçek diş, tamburda helis halat kanalı, DIN 15401 ölçülerinde kanca; vinçlerde baş kirişi, yürütme, döndürme ve kaldırma tahrikleri hesabıyla birlikte |
 | 0.32 | 29 Aralık | Plastik enjeksiyon kalıbında sıyırıcı plaka: itici pim izi istenmeyen ya da pime yer olmayan ince parçalar erkekten bütün kenarından itilir; sıyırıcı lokma, itme çubukları ve hareketli tarafta duran sütunlar hesaplanıp kurulur |
 | 0.31 | 29 Aralık | Simülasyonda kiriş elemanı (profil çerçeveleri), ön yüklü cıvata bağlantısı ve kauçuk gibi çok uzayan malzemeler; hazır malzemelerde değerin kaynağı; NAFEMS örnekleriyle karşılaştırma |
