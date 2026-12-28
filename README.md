@@ -97,7 +97,13 @@ Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir;
 - Band yerleşimi ve malzeme verimi, istasyonlar, kesme boşluğu, kesme, sıyırma ve pres kuvveti, basınç merkezi, plaka kalınlıkları, zımbada basma ve burkulma, pres önerisi
 - Kolonlu, kılavuz plakalı veya serbest kalıp: plakalar, zımbalar, pilotlar, dayama, sap, kolon ve burçlar, cıvata ve pimler ayrı parçalar olarak; montaj ve parça resimleri "Teknik resim" düğmesiyle
 
-Sınırlar: kalıp yalnız keser ve deler; bükme, çekme ve yan çakılı kalıplar henüz yoktur. Bağıntılar yayımlanmış kalıpçılık kaynaklarındandır, sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+**Bükme Kalıbı** (`BUKMEKALIBI`) bükümlü sac parçanın bükümlerini modelden okur:
+
+- Karşılıklı iki 90° büküm için yaylı ya da pres yastığından karşı baskılı U kalıbı, tek büküm için (15° ile 120° arası) V kalıbı
+- Geri yaylanmaya göre zımba yarıçapı ve açısı, kalıp ağzı, sac boşluğu, bükme ve karşı baskı kuvveti, en küçük yarıçap ve en kısa kol denetimi, yay ve pres seçimi, pres stroku
+- Bir kalıp bir V ya da bir U bükümünü yapar; daha çok bükümü olan parçada kalıpta yapılacak büküm seçilir
+
+Sınırlar: kesme ve bükme ayrı kalıplardır; birleşik, çekme ve yan çakılı kalıplar henüz yoktur. Bağıntılar yayımlanmış kalıpçılık kaynaklarındandır, sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ## İsteğe bağlı bulut kaydı
 
