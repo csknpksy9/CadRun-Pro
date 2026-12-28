@@ -10,7 +10,8 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
-| 0.30 | 29 Aralık | Simülasyonda kiriş elemanı (profil çerçeveleri), ön yüklü cıvata bağlantısı ve kauçuk gibi çok uzayan malzemeler; hazır malzemelerde değerin kaynağı; NAFEMS örnekleriyle karşılaştırma |
+| 0.31 | 29 Aralık | Simülasyonda kiriş elemanı (profil çerçeveleri), ön yüklü cıvata bağlantısı ve kauçuk gibi çok uzayan malzemeler; hazır malzemelerde değerin kaynağı; NAFEMS örnekleriyle karşılaştırma |
+| 0.30 | 29 Aralık | Plastik enjeksiyon kalıbında yan maçalar: yan delikler modelden okunur, burun, kızak, eğik pim, kilit takozu ve kılavuz çıtalar hesaplanıp kalıba yerleştirilir. Yuvarlak duvardaki yan delikler de tanınır |
 | 0.29 | 29 Aralık | CAM: trokoidal boşaltma, ikinci iş miline parça aktarma, prob ile sıfır alma ve ölçü denetleme; simülasyon bütün işlemlerde talaşı gösterir ve kalem gövdesinin çarpmasını denetler; tornada boylar tolerans ortasına işlenir |
 | 0.28 | 29 Aralık | Kalıp Araçları > Plastik: Enjeksiyon Kalıbı. Parçanın açılma yönü, et kalınlığı ve itici yerleri modelden okunur; kapama kuvveti, soğuma, yolluk ve itme hesaplanır, 1, 2 ya da 4 gözlü iki plakalı kalıp teknik resimleriyle kurulur. Büyük montajların yan görünüşü çok daha hızlı çizilir |
 | 0.27 | 28 Aralık | Kalıp Araçları > Sac Metal: Bükmeli Adımlı Kalıp. Delme, çentik, bükme ve ayırma tek kalıpta; istasyon düzeni, kuvvetler, 3B kalıp ve teknik resimler |

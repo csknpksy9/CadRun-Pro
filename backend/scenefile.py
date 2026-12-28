@@ -248,11 +248,11 @@ def write(st, feats, fmt, looks=None, paint=(), title=None):
 
 
 def _split(node):
-    """[(look, triangles)] of a node"""
+    """[(look, faces, triangles)] of a node; looks that no triangle has are left out."""
     for look, faces in node.skins:
         T = node.geo.T if faces is None else node.geo.T[np.isin(node.geo.F, faces)]
         if len(T):
-            yield look, T
+            yield look, faces, T
 
 
 # ---------- glTF ----------
@@ -289,7 +289,7 @@ def glb(kids, title):
                 points[id(g)] = {"POSITION": add(P, 34962, componentType=5126, type="VEC3", min=P.min(0).tolist(), max=P.max(0).tolist()), "NORMAL": add(N, 34962, componentType=5126, type="VEC3")}, {}
             at, cut = points[id(g)]
             small, prims = len(g.P) < 65535, []
-            for (look, T), (_, faces) in zip(_split(node), node.skins):
+            for look, faces, T in _split(node):
                 if faces not in cut:
                     cut[faces] = add(T.astype("<u2" if small else "<u4").reshape(-1), 34963, componentType=5123 if small else 5125, type="SCALAR")
                 prims.append({"attributes": at, "indices": cut[faces], "material": material(look)})
@@ -351,9 +351,10 @@ def usda(kids, title):
 
     def shape(node):
         """The name of the triangles with the way they are split by looks, and the names of the pieces."""
-        g, key = node.geo, (id(node.geo), tuple(f for _, f in node.skins))
+        g, split = node.geo, list(_split(node))
+        key = id(g), tuple(f for _, f, _ in split)
         if key not in shapes:
-            name, order = shape_name(node.of), [T for _, T in _split(node)]
+            name, order = shape_name(node.of), [T for _, _, T in split]
             T, text = np.vstack(order), [f'        def Mesh "{name}"', "        {"]
             text += ["            uniform token subdivisionScheme = \"none\"", "            uniform bool doubleSided = 1",
                      "            float3[] extent = " + _tuples(np.array([g.P.min(0), g.P.max(0)]), "(%.7g, %.7g, %.7g)"),
@@ -380,14 +381,14 @@ def usda(kids, title):
         if node.name != name:
             head.append(f"displayName = {_quoted(node.name)}")
         if node.geo:
-            ref, pieces = shape(node)
+            (ref, pieces), used = shape(node), [look for look, *_ in _split(node)]
             head += ['prepend apiSchemas = ["MaterialBindingAPI"]', f"prepend references = </{root}/Shapes/{ref}>"]
             if pieces:
-                for piece, (look, _) in zip(pieces, _split(node)):
+                for piece, look in zip(pieces, used):
                     body += [f'over "{piece}" (', '    prepend apiSchemas = ["MaterialBindingAPI"]', ")", "{", f"    rel material:binding = {material(look)}", "}"]
             else:
-                body.append(f"rel material:binding = {material(node.skins[0][0])}")
-        if node.m:
+                body.append(f"rel material:binding = {material(used[0])}")
+        if node.m:  # a mirrored place turns the winding by itself: "leftHanded" on top of it would show the part inside out
             rows = ", ".join("(" + ", ".join("%.12g" % v for v in r) + ")" for r in _full(node.m).T.round(12) + 0.0)
             body = [f"matrix4d xformOp:transform = ( {rows} )", 'uniform token[] xformOpOrder = ["xformOp:transform"]', *body]
         tree.append(f'{pad}def {"Mesh" if node.geo else "Xform"} "{name}"' + (" (" if head else ""))

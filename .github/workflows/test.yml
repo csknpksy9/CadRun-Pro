@@ -32,6 +32,7 @@ jobs:
         if: steps.cadmpeg.outputs.cache-hit != 'true'
         with: { path: backend/bin, key: "${{ steps.cadmpeg.outputs.cache-primary-key }}" }
       - run: pip install -r backend/requirements.txt
+      - run: pip install usd-core==26.11 # only the tests open the written USD files with it
       - name: Libraries the mesher needs
         run: sudo apt-get update -q && sudo apt-get install -yq libglu1-mesa libxft2 libxcursor1 libxinerama1
       - name: Backend tests
