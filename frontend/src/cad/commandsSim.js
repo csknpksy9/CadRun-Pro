@@ -8,7 +8,7 @@ import { freeName, number, pick } from "./commandsSketch";
 import { API, download } from "./io";
 import { fromFrame, payload } from "./solid";
 import { modelName, outOfSpace } from "./spaces";
-import { FIXES, LOADS, bodiesIn, canEnter, heldBy, freshStudy, itemName, patchItem, patchStudy, sameStamp, stampOf, studiesOf, toSolver } from "./studies";
+import { BOLT, FIXES, LOADS, bodiesIn, canEnter, heldBy, freshStudy, itemName, patchItem, patchStudy, sameStamp, stampOf, studiesOf, toSolver } from "./studies";
 import { fieldsOf, firstFrame, follows, frameName, read, show, shown, valuesOfField } from "./results";
 import { reportHtml } from "./simreport";
 
@@ -26,11 +26,14 @@ export const isStale = (s, study, key = study?.id) => { const r = study && s.sim
 export const meshOf = (id) => `${id}:mesh`;
 const ribbonSim = () => setState((s) => ({ mode: "3d", ribbon: s.ribbon === "hazirlik" ? "hazirlik" : "sim" }));
 export function addStudy(type, name) {
-  const s = freshStudy(doc(), type, uid("sim"), name);
+  const s = freshStudy(doc(), type, uid("sim"), name), solids = getState().bodies.filter((b) => b.solid);
+  const frame = ["static", "modal", "buckling"].includes(type) && solids.length > 0 && solids.every((b) => b.cut); // nothing but members
+  if (frame) s.opts = { beam: 1 };
   commit((d) => ({ ...outOfSpace(d), studies: [...(d.studies || []), s] }));
   setSim({ active: s.id, item: null, view: null });
   ribbonSim();
   log(`${s.name} analizi açıldı. ${{ modal: "Malzeme ve mesnet verip", drop: "Malzeme ile düşme yüksekliğini verip" }[type] || "Malzeme, mesnet ve yük verip"} ÇÖZ düğmesine basın`, "result");
+  if (frame) log("Model yalnızca profillerden oluştuğu için kiriş olarak çözülecek. Katı elemanlarla çözmek isterseniz panelde Seçenekler bölümünden kapatın");
   return s;
 }
 export function dropStudy(id) {
@@ -60,16 +63,16 @@ function studyFor(kind, thermal) {
   }
   return addStudy(thermal ? "thermal" : "static");
 }
-function addItem(s, list, kind, label, params) {
+function addItem(s, list, kind, label, params, more = {}) {
   const now = doc().studies.find((q) => q.id === s.id), it = { id: uid("si"), name: itemName(now, list, label), ...(kind ? { kind } : {}), ...params };
-  commit((d) => patchStudy(d, s.id, (q) => ({ ...q, [list]: [...q[list], it] })));
+  commit((d) => patchStudy(d, s.id, (q) => ({ ...q, [list]: [...(q[list] || []), it], ...more })));
   setSim({ active: s.id, item: { list, id: it.id }, view: null });
   setState({ pick3d: [], selectedFeature: null, selectedBody: null });
   ribbonSim();
   log(`${it.name} eklendi`, "result");
 }
 export const setItem = (s, list, id, p) => commit((d) => patchItem(d, s.id, list, id, p));
-export function dropItem(s, list, id) { commit((d) => patchStudy(d, s.id, (q) => ({ ...q, [list]: q[list].filter((x) => x.id !== id) }))); setSim({ item: null }); }
+export function dropItem(s, list, id) { commit((d) => patchStudy(d, s.id, (q) => ({ ...q, [list]: (q[list] || []).filter((x) => x.id !== id) }))); setSim({ item: null }); }
 
 const AXES = ["X", "Y", "Z"].flatMap((a) => [{ key: a, label: `${a} yönü` }, { key: `-${a}`, label: `Ters ${a}` }]);
 // A direction: typed as an axis, or picked in the model → { dir, flip }
@@ -112,6 +115,7 @@ add("fixtures", "disp", ["VERILENYER"], function* (D) {
   for (const k of ["x", "y", "z"]) { const r = yield { kind: "text", msg: `${k.toUpperCase()} yönünde yer değiştirme, mm (boş: serbest)` }; if (r.type === "cancel") return null; const t = (r.s || "").trim().replace(",", "."); if (t && Number.isFinite(+t)) out[k] = +t; }
   return out;
 });
+add("fixtures", "pin", ["DONEBILENUC"], simple());
 add("fixtures", "spring", ["YAYLIMESNET"], valued());
 add("loads", "force", ["KUVVET"], function* (D) {
   const refs = yield* faces(D.label, BOTH, WHERE);
@@ -165,6 +169,28 @@ register("SIMCONTACT", function* () {
   if (mu == null) return;
   addItem(s, "pairs", kind, "Temas", { refs, ...(mu > 0 ? { mu } : {}) });
 }, { alias: ["TEMAS"], mode: "3d" });
+register("SIMBOLT", function* () {
+  if (!hasBody()) return log("Önce katı bir model oluşturun veya açın", "err");
+  const refs = yield* faces("Cıvata", ["face"], "cıvataların geçeceği delik yüzlerini");
+  if (!refs) return;
+  let s = studyFor("bolt", false);
+  if (s.type !== "static") { const L = studiesOf(doc()).filter((q) => q.type === "static"); s = L[L.length - 1] || addStudy("static"); }
+  if (s.opts.beam || s.opts.shell) return log("Cıvata bağlantısı katı elemanlarla çözülen analizde kullanılır. Seçeneklerden kiriş veya kabuk çözümünü kapatın", "err");
+  // bolted parts may open and slide: glued faces would leave nothing for the bolts to do
+  const loosen = !s.bolts?.length && s.contact === "bonded" && getState().bodies.filter((b) => b.solid && !s.off?.includes(b.id)).length > 1;
+  addItem(s, "bolts", null, BOLT.label, { refs }, loosen ? { contact: "contact", mu: s.mu || 0.15 } : {});
+  if (loosen) log("Değen yüzler Temas yapıldı ve sürtünme katsayısı 0,15 verildi; Parçalar arası bölümünden değiştirebilirsiniz");
+}, { alias: ["CIVATABAGLANTISI"], mode: "3d" });
+register("SIMBEAM", () => {
+  let s = activeStudy();
+  if (!getState().bodies.some((b) => b.cut)) return log("Kiriş analizine Profil sekmesiyle çizilen elemanlar girer; modelde profil yok", "err");
+  const made = !s || !["static", "modal", "buckling"].includes(s.type);
+  if (made) s = addStudy("static");
+  const on = made || !s.opts.beam;
+  commit((d) => patchStudy(d, s.id, (q) => ({ ...q, opts: on ? { ...Object.fromEntries(Object.entries(q.opts).filter(([k]) => !["plastic", "unload", "large", "steps", "shell", "adapt", "heat"].includes(k))), beam: 1 } : { ...q.opts, beam: 0 } })));
+  ribbonSim();
+  return log(on ? `${s.name}: profiller kiriş olarak çözülecek` : `${s.name}: katı elemanlarla çözülecek`, "result");
+}, { alias: ["KIRISANALIZI"], mode: "3d" });
 register("SIMREFINE", function* () {
   const refs = yield* faces("Yerel ağ", BOTH, WHERE), h = refs && (yield* number("Buradaki eleman boyu (mm)", 2));
   if (!(h > 0)) return;
@@ -178,7 +204,7 @@ register("SIMREFINE", function* () {
 register("SIMREPICK", function* () {
   const { pickFor } = sim(), s = activeStudy();
   if (!pickFor || !s) return;
-  const { list, id, def } = pickFor, it = list === "refine" ? s.mesh.refine.find((q) => q.id === id) : s[list].find((q) => q.id === id);
+  const { list, id, def } = pickFor, it = list === "refine" ? s.mesh.refine.find((q) => q.id === id) : (s[list] || []).find((q) => q.id === id);
   if (!it) return;
   const many = def.t === "refs", L = yield* pick(`${it.name || "Yerel ağ"}: ${def.l.toLowerCase()} seçin${many ? ", sonra Enter" : ""}`, many ? def.acc : ["axis"], { fresh: true, multi: many, ...(many ? { start: (it.refs || []).map((ref) => ({ ref })) } : {}) });
   setSim({ pickFor: null });
@@ -235,6 +261,7 @@ function tell(s, r) {
   if (q.vm != null) L.push(`en yüksek gerilme ${show(q.vm)} MPa`, `yer değiştirme ${show(q.disp)} mm`);
   if (q.peeq > 0) L.push(`kalıcı uzama %${show(q.peeq * 100, 3)}`);
   if (q.force != null) L.push(`en büyük çarpma kuvveti ${show(q.force)} N`);
+  if (q.bolts) L.push(`cıvata emniyeti ${shown("fos", Math.min(...q.bolts.map((b) => b.fos)))}`);
   if (q.fos != null) L.push(`en düşük emniyet ${shown("fos", q.fos)}`);
   if (q.life != null) L.push(`ömür ${shown("life", q.life)}${q.life < 1e12 ? " çevrim" : ""}`);
   if (r.type === "modal") L.push(`frekanslar ${q.hz.map((v) => show(v)).join("; ")} Hz`);
@@ -294,7 +321,7 @@ export function followCut(s = getState()) {
 export async function makeReport(id) {
   const s = doc().studies.find((q) => q.id === id), got = sim().results[id];
   if (!got) return log("Rapor için önce analizi çözün", "warn");
-  const before = sim().view, shots = [], want = { static: ["vm", "disp", "fos", "peeq"], drop: ["vmax", "disp", "fos", "peeq"], fatigue: ["vm", "life", "fsafe"], harmonic: ["disp", "vm"], thermal: ["temp", "flux"] }[got.r.type];
+  const before = sim().view, shots = [], want = { static: ["vm", "disp", "fos", "peeq", "stretch", "bn", "bm"], drop: ["vmax", "disp", "fos", "peeq"], fatigue: ["vm", "life", "fsafe"], harmonic: ["disp", "vm"], thermal: ["temp", "flux"] }[got.r.type];
   const views = want ? want.filter((k) => fieldsOf(got.r).includes(k)).map((key) => ({ key, frame: firstFrame(got.r) })) : got.r.frames.slice(0, 6).map((_, frame) => ({ key: "disp", frame }));
   for (const v of views) {
     openResult(id, { ...(before?.id === id ? { bands: before.bands, ramp: before.ramp } : {}), ...v });
