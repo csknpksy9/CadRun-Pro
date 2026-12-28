@@ -4,8 +4,8 @@ import { need, num, roundUp, say, sel, upTo } from "./machfields";
 import { SAMPLE, along, boxOfPts, gap, inside, layouts, moved, points, roundOf, toEdge, turnedOver, within } from "./dieshape";
 
 const G = 9.80665, PI = Math.PI, E = 210000;
-const between = (T, x) => { if (x <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (x <= T[i][0]) { const [a, u] = T[i - 1], [b, v] = T[i]; return u + ((v - u) * (x - a)) / (b - a); } return T.at(-1)[1]; };
-const row = (T, x) => T.find((q) => x <= q[0]) || T.at(-1);
+export const between = (T, x) => { if (x <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (x <= T[i][0]) { const [a, u] = T[i - 1], [b, v] = T[i]; return u + ((v - u) * (x - a)) / (b - a); } return T.at(-1)[1]; };
+export const row = (T, x) => T.find((q) => x <= q[0]) || T.at(-1);
 
 // ---------- tables ----------
 // Web between two parts by thickness, for a length of < 10, 10-50, 50-100, > 100 mm along it: strips up to 100 mm, wider ones; second set: edge of the strip where it differs
@@ -22,13 +22,13 @@ const CHANNEL = [[2, 3, 5], [3, 4, 7], [4, 5, 7], [6, 5.5, 9], [10, 9, 13]]; // 
 const LAND = [[0.5, 4], [3, 6], [5, 8], [10, 14]]; // straight part of the die opening
 const PULL = [[2, 0.15, 0.18], [3.5, 0.2, 0.25], [99, 0.2, 0.33]]; // stripping force as a share of the cutting force: blanking, piercing
 const WORK = [[343, [0.67, 0.62, 0.55, 0.4]], [490, [0.575, 0.525, 0.46, 0.365]], [9999, [0.435, 0.4, 0.36, 0.27]]]; // share of the thickness over which the full force acts, by shear strength
-const PLATES = [16, 18, 22, 28, 33, 38, 42, 48, 56, 66, 76, 86], HOLDERS = [14, 18, 22, 28, 38, 42, 48], LENGTHS = [50, 56, 63, 71, 80, 90, 100, 112, 125];
+export const PLATES = [16, 18, 22, 28, 33, 38, 42, 48, 56, 66, 76, 86], HOLDERS = [14, 18, 22, 28, 38, 42, 48], LENGTHS = [50, 56, 63, 71, 80, 90, 100, 112, 125];
 export const PRESSES = [63, 100, 160, 250, 400, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300];
 // Shank: d1, neck d2, thread, l1, l3, l4
 export const SHANKS = [[20, 15, "M16×1,5", 40, 12, 59], [25, 20, "M20×1,5", 45, 16, 68], [32, 25, "M24×1,5", 57, 16, 79], [40, 32, "M30×2", 70, 26, 93], [50, 42, "M36×2", 80, 26, 108], [64, 53, "M42×3", 100, 26, 128]];
 export const CAPS = { 6: [10, 6], 8: [13, 8], 10: [16, 10], 12: [18, 12], 16: [24, 16] }; // ISO 4762: head diameter and height
-const PINS = [16, 20, 24, 28, 32, 36, 40, 45, 50, 55, 60, 70, 80, 90, 100, 120, 140, 160], BOLTS = [16, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90, 100, 110, 120, 130, 140, 150];
-const POSTS = [[6300, 18, 19], [12800, 24, 25], [40000, 30, 32], [100000, 38, 40], [Infinity, 48, 50]]; // working area up to, the two pillar diameters
+export const PINS = [16, 20, 24, 28, 32, 36, 40, 45, 50, 55, 60, 70, 80, 90, 100, 120, 140, 160], BOLTS = [16, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90, 100, 110, 120, 130, 140, 150];
+export const POSTS = [[6300, 18, 19], [12800, 24, 25], [40000, 30, 32], [100000, 38, 40], [Infinity, 48, 50]]; // working area up to, the two pillar diameters
 export const TOOLS = { 2379: ["1.2379 (X153CrMoV12)", "60 ± 2 HRC"], 2080: ["1.2080 (X210Cr12)", "60 ± 2 HRC"], 2842: ["1.2842 (90MnCrV8)", "60 ± 2 HRC"], 3343: ["1.3343 (HSS)", "62 ± 2 HRC"] };
 const GUIDES = [["pillar", "Sütun kayıtlı"], ["plate", "Plaka kayıtlı"], ["free", "Kayıtsız (serbest)"]];
 const PLAY = { pillar: 0.1, plate: 0.01, free: 0.3 }; // around a punch in the stripper, each side
@@ -92,7 +92,7 @@ export const DIES = {
       const lf = v.guide === "plate" ? l - a : l - a, guided = v.guide === "plate" ? 2 : 1, punches = H.map((q) => { const d = q.round ? q.round.d + v.es : null, sh = q.round ? (d >= 6 ? d : upTo(d + 2, [5, 6, 8, 10])) : null, A = d ? (PI * d * d) / 4 : q.A, I = d ? (PI * d ** 4) / 64 : q.I; return { loop: q.loop, st: q.st, c: mid(q.loop, q.st), d, sh, F: q.F, tip: q.F / A, head: q.F / (sh ? (PI * sh * sh) / 4 : A), nb: (guided * PI * PI * E * I) / (lf * lf) / q.F, w: q.w }; });
       const worst = punches.reduce((m, p) => (!m || p.nb < m.nb ? p : m), null), tip = Math.max(0, ...punches.map((p) => p.tip)), head = Math.max(Fo / O.A, ...punches.map((p) => p.head)), small = punches.filter((p) => p.w < S);
       const shut = t1 + h + hz + ts + open + a + tb + t2, post = POSTS.find(([A]) => LP * WP <= A).slice(1), sheet = B * step * S * rho * 1e-3; // grams for one part
-      if (part.bends) warn.push(`Parçada ${part.bends} büküm var. Bu kalıp açınımı keser; büküm için ayrı bir bükme kalıbı gerekir`);
+      if (part.bends) warn.push(`Parçada ${part.bends} büküm var. Bu kalıp açınımı keser; büküm için ayrı bir bükme kalıbı gerekir (BUKMEKALIBI)`);
       if (small.length) warn.push(`Sac kalınlığından küçük ${small.length} delik var; zımba kırılabilir. Deliği büyütmek ya da matkapla delmek daha güvenlidir`);
       if (tip > 1200) warn.push(`Zımba ucunda basınç ${say(tip)} MPa. 1200 MPa üstünde yüksek alaşımlı çelik ya da HSS gerekir`);
       if (!pilots.length) warn.push(H.length ? "Arama pimi için uygun yuvarlak delik yok; adım yalnız dayamayla sağlanır" : "Parçada delik yok; adım yalnız dayamayla sağlanır, arama pimi konmadı");

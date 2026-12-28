@@ -59,11 +59,13 @@ export const entities = (loop, k = "e") => {
 // Seen from the other side
 const flips = new WeakMap();
 export function turnedOver(part) {
-  if (!flips.has(part)) { const f = ([x, y]) => [-x, y]; flips.set(part, { ...part, loops: part.loops.map((L) => L.map((c) => ({ ...c, ...(c.p1 ? { p1: f(c.p1), p2: f(c.p2) } : {}), ...(c.c ? { c: f(c.c) } : {}), ...(c.pts ? { pts: c.pts.map(f) } : {}), ...(c.t === "arc" ? { a0: PI - c.a1, a1: PI - c.a0, rev: c.rev ? 0 : 1 } : {}) }))) }); }
+  if (!flips.has(part)) { const f = ([x, y]) => [-x, y]; flips.set(part, { ...part, ...(part.folds ? { folds: part.folds.map((q) => ({ ...q, p1: f(q.p1), p2: f(q.p2), up: !q.up })) } : {}), loops: part.loops.map((L) => L.map((c) => ({ ...c, ...(c.p1 ? { p1: f(c.p1), p2: f(c.p2) } : {}), ...(c.c ? { c: f(c.c) } : {}), ...(c.pts ? { pts: c.pts.map(f) } : {}), ...(c.t === "arc" ? { a0: PI - c.a1, a1: PI - c.a0, rev: c.rev ? 0 : 1 } : {}) }))) }); }
   return flips.get(part);
 }
 // Loose curves put one after the other: the loop around everything first, then the holes in it, all about the middle of the part
-export function loopsOf(curves) {
+export const loopsOf = (curves) => sheetOf(curves).loops;
+// The same with the lines along which the sheet is bent: { loops, folds: [{ p1, p2, angle, r, up }] }
+export function sheetOf(curves, bends = []) {
   const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 5e-3, ends = (c) => (c.t === "line" ? [c.p1, c.p2] : c.t === "poly" ? [c.pts[0], c.pts.at(-1)] : [on(c, c.a0), on(c, c.a1)]);
   const back = (c) => (c.t === "line" ? { ...c, p1: c.p2, p2: c.p1 } : c.t === "poly" ? { ...c, pts: [...c.pts].reverse() } : { ...c, rev: 1 }), out = [], left = [];
   for (const q of curves) { const c = q.t === "ellipse" ? oval(q) : q; if (c.t === "circle") out.push([{ t: "circle", c: c.c, r: c.r }]); else if (["line", "arc", "poly"].includes(c.t)) left.push({ t: c.t, ...(c.t === "line" ? { p1: c.p1, p2: c.p2 } : c.t === "poly" ? { pts: c.pts } : { c: c.c, r: c.r, a0: c.a0, a1: c.a1 }) }); }
@@ -76,7 +78,8 @@ export function loopsOf(curves) {
   out.sort((a, b) => inside(b).A - inside(a).A);
   const P = points(out[0], 6), b = boxOfPts(P), o = [-(b[0] + b[2]) / 2, -(b[1] + b[3]) / 2];
   if (out.slice(1).some((L) => !within(points(L, 30)[0], P))) throw new Error("Birden çok ayrı parça var; tek parça seçin");
-  return out.map((L) => moved(L, 0, o).map((c) => JSON.parse(JSON.stringify(c, (k, v) => (typeof v === "number" ? +v.toFixed(7) : v)))));
+  const neat = (c) => JSON.parse(JSON.stringify(c, (k, v) => (typeof v === "number" ? +v.toFixed(7) : v))), to = (p) => [p[0] + o[0], p[1] + o[1]];
+  return { loops: out.map((L) => moved(L, 0, o).map(neat)), folds: bends.map((q) => neat({ p1: to(q.p1), p2: to(q.p2), angle: q.angle, r: q.r, up: !!q.up })) };
 }
 const oval = (e) => { const n = 72, whole = e.t0 == null, a0 = e.t0 ?? 0, w = whole ? TAU : (((e.t1 - a0) % TAU) + TAU) % TAU || TAU, r = e.rot || 0; return { t: "poly", pts: Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (w * (whole ? i % n : i)) / n, x = e.rx * Math.cos(a), y = e.ry * Math.sin(a); return [e.c[0] + x * Math.cos(r) - y * Math.sin(r), e.c[1] + x * Math.sin(r) + y * Math.cos(r)]; }) }; };
 

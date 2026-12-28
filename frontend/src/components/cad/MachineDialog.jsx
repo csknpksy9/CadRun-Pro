@@ -11,7 +11,7 @@ import { reportHtml } from "@/cad/machreport";
 import { material, materialNames } from "@/cad/materials";
 import { canJoin, forget, isBlank, keep, placeOf, sendFit } from "@/cad/commandsMach";
 import { DLG, Head, MAIN, inputCls } from "./DraftDialogs";
-import { PartField, StripPicture } from "./DiePictures";
+import { BendPicture, PartField, StripPicture } from "./DiePictures";
 import { Icon } from "./Icon";
 
 const SMALL = "h-7 rounded border border-[#2F3746] px-2.5 text-[11.5px] text-[#C9D1D9] hover:border-[#00E5FF]";
@@ -102,7 +102,7 @@ export const MachineDialog = () => {
       </div>
       <div className="grid gap-5 md:grid-cols-[320px_1fr]">
         <div className="text-[11.5px]" data-testid="mach-inputs">
-          {D.inputs.filter((f) => shown(f, s.v)).map((f) => (f.t === "part" ? <PartField key={f.k} part={s.v[f.k]} id={s.id} /> : f.t === "rows" ? <Rows key={f.k} f={f} rows={s.v[f.k]} onSet={(x) => put(f.k, x)} /> : (
+          {D.inputs.filter((f) => shown(f, s.v)).map((f) => (f.t === "part" ? <PartField key={f.k} part={s.v[f.k]} id={s.id} kind={s.kind} /> : f.t === "rows" ? <Rows key={f.k} f={f} rows={s.v[f.k]} onSet={(x) => put(f.k, x)} /> : (
             <label key={f.k} className="mb-1 flex items-center gap-2"><span className="flex-1 leading-tight text-[#8C97A7]">{f.l}</span>
               {f.t === "bool" ? <span className="w-[156px] shrink-0"><input type="checkbox" data-testid={`mach-${f.k}`} checked={!!+s.v[f.k]} onChange={(e) => put(f.k, +e.target.checked)} /></span>
                 : f.t === "num" ? <><span className="w-24 shrink-0"><Num id={`mach-${f.k}`} value={s.v[f.k]} onSet={(x) => put(f.k, x)} /></span><span className="w-[52px] shrink-0 text-[#5E6877]">{f.u}</span></>
@@ -116,7 +116,7 @@ export const MachineDialog = () => {
             {!!all.length && <div data-testid="mach-verdict" className={`mb-2 flex items-center gap-1.5 text-[12.5px] ${bad ? "text-[#FF6B6B]" : "text-[#4cd07d]"}`}><Icon name={bad ? "TriangleAlert" : "Check"} size={14} />{bad ? `${all.length} denetimin ${bad} tanesi sağlanmıyor` : all.length > 1 ? `${all.length} denetimin hepsi sağlanıyor` : "Denetim sağlanıyor"}</div>}
             <div className="mb-2 flex gap-1">{[["res", "Sonuç"], ["steps", "Hesap adımları"], ...(r.table ? [["table", "Seçenekler"]] : [])].map(([k, l]) => <button key={k} data-testid={`mach-tab-${k}`} onClick={() => setTab(k)} className={`h-7 rounded border px-2.5 ${tab === k ? "border-[#00E5FF] text-white" : "border-[#2F3746] text-[#8C97A7]"}`}>{l}</button>)}</div>
             {tab === "res" && <>
-              {r.strip && <StripPicture s={r.strip} />}
+              {r.strip && <StripPicture s={r.strip} />}{r.section && <BendPicture s={r.section} />}
               <table className="w-full" data-testid="mach-results"><tbody>{r.rows.map(([l, x, u, ok]) => <tr key={l} className="border-t border-[#232936]"><td className="w-[42%] py-1 pr-2 text-[#8C97A7]">{l}</td><td className="whitespace-nowrap py-1 pr-2 text-right font-mono text-[12.5px] text-white">{say(x)}</td><td className="py-1 text-[#8C97A7]">{u}</td><td className={`w-[84px] py-1 text-right ${ok ? "text-[#4cd07d]" : "text-[#FF6B6B]"}`}>{ok === true ? "uygun" : ok === false ? "uygun değil" : ""}</td></tr>)}</tbody></table>
               {r.warn.map((w) => <div key={w} className="mt-1.5 text-[#FFB300]" data-testid="mach-warn">{w}</div>)}
               {s.kind === "shaft" && <ShaftPicture v={s.v} />}
