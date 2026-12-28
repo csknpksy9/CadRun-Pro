@@ -9,6 +9,9 @@ import { BEARINGS, keyFor } from "./machtables";
 import { ready } from "./profiles";
 
 const PI = Math.PI, rad = (a) => (a * PI) / 180;
+// The place of a part from its origin and the directions its own axes point in; under: a place given inside another one
+export const place = (o, X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1]) => [0, 1, 2].flatMap((i) => [X[i], Y[i], Z[i], o[i]]);
+export const under = (M, m) => [0, 1, 2].flatMap((i) => [0, 1, 2, 3].map((j) => M[4 * i] * m[j] + M[4 * i + 1] * m[4 + j] + M[4 * i + 2] * m[8 + j] + (j === 3 ? M[4 * i + 3] : 0)));
 // Views by the direction they are seen from. front shows (x, z), top (x, y), left (-y, z), right (y, z)
 export const FRONT = { id: "front", n: [0, -1, 0], x: [1, 0, 0] }, TOP = { id: "top", n: [0, 0, 1], x: [1, 0, 0], at: "below" }, LEFT = { id: "left", n: [-1, 0, 0], x: [0, -1, 0], at: "right" };
 const cutAt = (p) => ({ cut: p, hidden: false });
@@ -165,22 +168,8 @@ export const boltPart = (key, d, l, { nut, cls = "8.8", head = true } = {}) => (
 });
 // Straight pieces of rope between two places, as one part
 export const ropePart = (key, d, L, text) => ({ key, name: `Halat Ø${d}`, mat: "Çelik", text, std: "EN 12385-4", build: (m, ref) => L.forEach((P, i) => { m.add(`p${i}`, "path3d", "Halat ekseni", { pts: P, kind: "poly" }); m.add(`r${i}`, "sweep", `Halat Ø${d}`, { round: 1, d, wall: 0, op: "new", path: ref(`p${i}`), frenet: 0 }); }) });
-// A plain hook hanging below the origin; the sizes follow the diameter of its shank
-export const hookPart = (key, d) => ({
-  key, name: "Kanca", mat: "Çelik", text: "Dövme çelik", std: "Satın alma, yüke göre seçilecek",
-  build: (m, ref) => {
-    const R = 1.5 * d, h = 2.4 * d, P = [[0, 0, 0], [0, 0, -0.8 * d], [0, 0, -1.4 * d]]; // the bowl turns round (0, -h - R)
-    const c = -h - R * 0.6, a0 = 60, a1 = -200; for (let i = 0; i <= 12; i++) { const a = rad(a0 + ((a1 - a0) * i) / 12); P.push([R * Math.cos(a), 0, c + R * Math.sin(a)]); }
-    m.add("path", "path3d", "Kanca ekseni", { pts: P.map((p) => p.map((q) => +q.toFixed(4))), kind: "spline" }); const b = m.add("body", "sweep", "Kanca", { round: 1, d, wall: 0, op: "new", path: ref("path"), frenet: 0 });
-    m.add("shank", "extrude", "Kanca sapı", { sketch: m.sketch("ssk", "Sap taslağı", { std: "XY", d: -1 }, [circle("c", [0, 0], d / 2)]), op: "add", h: 3 * d, target: b });
-    m.add("nut", "extrude", "Kanca somunu", { sketch: m.sketch("nsk", "Somun taslağı", { std: "XY", d: 1.5 * d }, [circle("o", [0, 0], 0.9 * d), circle("i", [0, 0], d / 2 + 0.02)]), op: "new", h: d });
-  },
-});
-
 // ---------- rims ----------
 // Corners of a rope groove rim: rope d on the pitch diameter D, rim w wide from x
 export const ropeRim = (d, D, w) => (x) => { const r = 0.53 * d, rc = D / 2, Ro = rc + d, c = x + w / 2, a = rad(22.5), px = r * Math.cos(a), py = rc - r * Math.sin(a), top = px + (Ro - py) * Math.tan(a); return [[x, Ro], [c - top, Ro], { p: [c - px, py], arc: [[c, rc], r, PI + a, 2 * PI - a] }, [c + px, py], [c + top, Ro], [x + w, Ro]]; };
-// Grooves of a drum: n turns with pitch p from x + lead
-export const drumRim = (d, Dt, p, groups, L) => (x) => { const r = 0.53 * d, rc = Dt / 2, Rc = rc - 0.125 * d, a = Math.asin((0.125 * d) / r), h = r * Math.cos(a), P = [[x, Rc]]; for (const [from, n] of groups) for (let i = 0; i < n; i++) { const c = x + from + (i + 0.5) * p; P.push({ p: [c - h, Rc], arc: [[c, rc], r, PI + a, 2 * PI - a] }, [c + h, Rc]); } P.push([x + L, Rc]); return P; };
 // V grooves (ISO 4183): z grooves, e apart, f from the edge; w wide at the datum diameter dd, ha above and hd below it
 export const veeRim = ({ dd, z, e, f, w, ha, hd, al }) => (x) => { const t = Math.tan(rad(al / 2)), Ro = dd / 2 + ha, Rb = dd / 2 - hd, P = [[x, Ro]]; for (let i = 0; i < z; i++) { const c = x + f + i * e, a = w / 2 + ha * t, b = w / 2 - hd * t; P.push([c - a, Ro], [c - b, Rb], [c + b, Rb], [c + a, Ro]); } P.push([x + (z - 1) * e + 2 * f, Ro]); return P; };

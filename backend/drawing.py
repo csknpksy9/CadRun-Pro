@@ -314,6 +314,10 @@ def project(shapes, n, x, hidden=True, cut=None, smooth=False, whole=(), thin=Fa
     if not shapes:
         raise ValueError("Görünüşte gövde yok")
     algo, back = HLRBRep_Algo(), set() if hidden else _covered(shapes, n, x, y)
+    grid = _seen(shapes, n, x, y, 420 if hidden else 900) if names else None
+    if names and not hidden:  # what stands behind others all over takes long and shows nothing
+        at, count = np.unique(grid[0], return_counts=True)
+        back |= set(range(len(shapes))) - set(at[count > 2].tolist())
     for i, s in enumerate(shapes):
         if i not in back:
             algo.Add(s.wrapped)
@@ -331,43 +335,70 @@ def project(shapes, n, x, hidden=True, cut=None, smooth=False, whole=(), thin=Fa
         q = [[s["c"][0] - s["r"], s["c"][1] - s["r"]], [s["c"][0] + s["r"], s["c"][1] + s["r"]]] if s["t"] == "circle" else _points(s).tolist() if s["t"] == "arc" else s.get("pts") or [s["p1"], s["p2"]]
         xs += [a for a, _ in q]
         ys += [b for _, b in q]
-    spots = {"spots": _spots(shapes, names, n, x, y)} if names else {}
+    spots = {"spots": _spots(grid, names)} if names else {}
     axes = [a for i, s in enumerate(shapes) if i not in back for a in _axes(s, n, x, y)]
     return {**spots, "visible": vis, "hidden": hid, "smooth": soft, "axes": axes, "hatches": hatches, "bbox": [min(xs), min(ys), max(xs), max(ys)] if xs else [0, 0, 0, 0],
             "x": [x.x, x.y, x.z], "y": [y.x, y.y, y.z], "n": [n.x, n.y, n.z]}
 
 
-def _spots(shapes, names, n, x, y, N=420):
-    """{id: a place in the view where that body is seen}, well inside of what is seen of it. From points on the surfaces."""
-    box = cq.Compound.makeCompound(shapes).BoundingBox()
-    axes, P, I = np.array([v.toTuple() for v in (x, y, n)]), [], []
-    for i, s in enumerate(shapes):
-        v, t = s.tessellate(max(0.05, box.DiagonalLength / 800), 0.5)
-        if not t:
+def _seen(shapes, n, x, y, N):
+    """What each place of the view shows: indexes of shapes in a grid, with the place and the width of its squares.
+    From points on the surfaces; the nearest one is seen."""
+    axes, T3, lo, hi = np.array([v.toTuple() for v in (x, y, n)]), [], [], []
+    size = cq.Compound.makeCompound(shapes).BoundingBox().DiagonalLength
+    for s in shapes:
+        v, t = s.tessellate(max(0.05, size / 800), 0.5)
+        T = np.array([p.toTuple() for p in v])[np.array(t)] @ axes.T if t else np.zeros((0, 3, 3))
+        T3.append(T)
+        if t:
+            lo.append(T.min((0, 1)))
+            hi.append(T.max((0, 1)))
+    lo = np.min(lo, 0)[:2]
+    w = max((np.max(hi, 0)[:2] - lo).max(), EPS) / N
+    seen, high = np.full((N + 14, N + 14), -1), np.full((N + 14, N + 14), -np.inf)
+    for i, T in enumerate(T3):
+        if not len(T):
             continue
-        T = np.array([p.toTuple() for p in v])[np.array(t)] @ axes.T
-        step = box.DiagonalLength / N / 1.5
-        a, b = T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]
-        size = np.sqrt(np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]))
-        for tri, m in zip(T, np.clip((size / step).astype(int) + 1, 1, 160)):
-            a, b = np.meshgrid((np.arange(m) + 0.5) / m, (np.arange(m) + 0.5) / m)
-            a, b = np.where(a + b > 1, 1 - a, a).ravel(), np.where(a + b > 1, 1 - b, b).ravel()
-            P.append(tri[0] + a[:, None] * (tri[1] - tri[0]) + b[:, None] * (tri[2] - tri[0]))
-            I.append(np.full(len(a), i))
-    P, I = np.concatenate(P), np.concatenate(I)
-    lo, w = P[:, :2].min(0), max(np.ptp(P[:, :2], axis=0).max(), EPS) / N
-    c = ((P[:, :2] - lo) / w).astype(int) + 6
-    order = np.argsort(P[:, 2])  # the nearest one is written last
-    seen = np.full((N + 14, N + 14), -1)
-    seen[c[order, 0], c[order, 1]] = I[order]
+        a, b, P = T[:, 1] - T[:, 0], T[:, 2] - T[:, 0], []
+        long = np.maximum(np.maximum(np.hypot(a[:, 0], a[:, 1]), np.hypot(b[:, 0], b[:, 1])), np.hypot(*(a - b)[:, :2].T))
+        flat = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) / np.maximum(long, EPS)  # height of the triangle as it is seen
+        A, B = np.clip((1.5 * long / w).astype(int) + 1, 1, 4 * N), np.clip((1.5 * flat / w).astype(int) + 1, 1, 4 * N)
+        # the longest side is walked in A steps, the way across it in B steps; triangles of like size go together
+        side = np.stack([np.hypot(*(T[:, (j + 1) % 3] - T[:, j])[:, :2].T) for j in range(3)], 1).argmax(1)
+        A, B = [np.where(q > 4, np.ceil(2 ** (np.ceil(np.log2(q) * 2) / 2)), q).astype(int) for q in (A, B)]
+        every = np.arange(len(T))
+        T = np.stack([T[every, (side + j) % 3] for j in range(3)], 1)
+        for m, k in np.unique(np.stack([A, B], 1), axis=0):
+            p, q, r = (T[(A == m) & (B == k)][:, j][:, None, None] for j in range(3))
+            f, g = ((np.arange(k) + 0.5) / k)[None, :, None, None], ((np.arange(m) + 0.5) / m)[None, None, :, None]
+            P.append(((p + g * (q - p)) * (1 - f) + r * f).reshape(-1, 3))
+        P = np.concatenate(P)
+        c = ((P[:, :2] - lo) / w).astype(int) + 6
+        order = np.argsort(P[:, 2])
+        c, h = c[order], P[order, 2]
+        own = np.full(seen.shape, -np.inf)
+        own[c[:, 0], c[:, 1]] = h  # the nearest one is written last
+        front = own > high
+        seen[front], high[front] = i, own[front]
+    return seen, lo, w
+
+
+def _spots(grid, names):
+    """{id: a place in the view where that body is seen}, well inside of what is seen of it."""
+    seen, lo, w = grid
     out = {}
     for i, name in enumerate(names):
-        near, own = (seen == i).astype(int), seen == i
-        if not own.any():
+        at = np.argwhere(seen == i)
+        if not len(at):
             continue
-        room = sum(np.roll(near, (a, b), (0, 1)) for a in range(-5, 6) for b in range(-5, 6))
+        (a0, b0), (a1, b1) = at.min(0), at.max(0)
+        own = seen[a0 : a1 + 1, b0 : b1 + 1] == i
+        r = max(5, round(5 * len(seen) / 434))
+        sums = np.pad(np.pad(own, r).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+        d = 2 * r + 1
+        room = sums[d:, d:] - sums[:-d, d:] - sums[d:, :-d] + sums[:-d, :-d]
         a, b = np.unravel_index(np.argmax(np.where(own, room, -1)), own.shape)
-        out[name] = [_r((a - 5.5) * w + lo[0]), _r((b - 5.5) * w + lo[1])]
+        out[name] = [_r((a + a0 - 5.5) * w + lo[0]), _r((b + b0 - 5.5) * w + lo[1])]
     return out
 
 

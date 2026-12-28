@@ -315,12 +315,14 @@ def edges_of_face(face):
 
 # ---------- operations ----------
 
-def boolean(op, target, tools, fid):
-    """target: Body, tools: [Body] → Body, or None when nothing is left."""
+def boolean(op, target, tools, fid, fuzzy=0.0):
+    """target: Body, tools: [Body] → Body, or None when nothing is left. fuzzy: how far apart faces and edges may lie to count as touching."""
     b = {"add": BRepAlgoAPI_Fuse, "cut": BRepAlgoAPI_Cut, "common": BRepAlgoAPI_Common}[op]()
     b.SetArguments(listed([target.shape]))
     b.SetTools(listed([t.shape for t in tools]))
     b.SetRunParallel(True)
+    if fuzzy:
+        b.SetFuzzyValue(fuzzy)
     b.Build()
     if not b.IsDone():
         raise ValueError("Gövdeler birleştirilemedi; yüzeyler tam üst üste geliyor olabilir")
