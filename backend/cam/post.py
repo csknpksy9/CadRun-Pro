@@ -7,6 +7,7 @@ import math
 
 from . import machine, mazatrol, pbq
 from .millturn import MillTurn
+from .transfer import Transfer
 from .path import arc_length, lathe
 
 FLAT = str.maketrans("çğıöşüÇĞİÖŞÜâîûÂÎÛØ×,", "cgiosuCGIOSUaiuAIUDX.")
@@ -24,7 +25,7 @@ def word(s, n=24):
     return "".join(c if c.isascii() and c.isalnum() else "_" for c in plain(s)).strip("_")[:n] or "PROGRAM"
 
 
-class ISO(MillTurn):
+class ISO(MillTurn, Transfer):
     """Fanuc-like code; the others change parts of it."""
     name, ext, dec, canned = "ISO", "nc", 3, True
     G28 = True  # goes home over G28
@@ -70,7 +71,7 @@ class ISO(MillTurn):
         for i, k in enumerate("XYZ"):
             if self.turn and k == "Y":
                 continue
-            v = round(p[i] * (2 if self.turn and k == "X" else 1), self.dec)
+            v = round(p[i] * (2 if self.turn and k == "X" else self.zs if k == "Z" else 1), self.dec) + 0.0
             if force or self.at[i] is None or v != self.at[i]:
                 w.append(k + self.num(v))
                 self.at[i] = v
@@ -90,13 +91,19 @@ class ISO(MillTurn):
         return k
 
     # ---------- the program ----------
+    second, follows, zs = None, False, 1  # the part taken over by a second spindle; whether this is that part; -1 where z is written the other way round
+
     def write(self):
         ops = [(op, r["ops"][op["id"]], q) for s, r, q in [(self.setup, self.res, None), *self.tilted] for op in s["ops"] if not op.get("off")]
         ops.sort(key=lambda q: q[0]["k"] == "partoff")  # whatever is milled in the same clamping comes before the part is cut off
-        self.ops = [q[0] for q in ops]
+        take = next((i for i, q in enumerate(ops) if q[0]["k"] == "partoff"), len(ops)) if self.second else None
+        if self.second and take == len(ops):
+            raise ValueError(f"{self.setup.get('name')}: parça ikinci iş miline geçerken çubuktan ayrılmalı; bu bağlamaya Parçayı kesme işlemi ekleyin")
+        self.ops = [q[0] for q in ops] + ([op for q in (self.second, *self.second[2]) for op in q[0]["ops"] if not op.get("off")] if self.second else [])
         if not ops:
             raise ValueError(f"{self.setup.get('name')}: açık işlem yok")
-        self.head()
+        if not self.follows:
+            self.head()
         last = None
         base_turn = self.turn
         if self.tilted and self.table:
@@ -107,6 +114,9 @@ class ISO(MillTurn):
             t = self.tools[op["tool"]]
             nxt = next((self.tools[q["tool"]] for q, _, _ in ops[i + 1:] if q["tool"] != op["tool"]), None)
             self.fnow, self.mode = None, None
+            if i == take:
+                self.take_over()
+                last = None
             self.say(op.get("name") or op["k"])
             if base_turn and plane is not None:
                 if last is not None and (t is last) and ops[i - 1][2] is not plane:
@@ -147,7 +157,12 @@ class ISO(MillTurn):
             self.home()
             self.angle4 = 0.0
             self.index()
-        self.foot()
+        if self.second:
+            self.go_on()
+        if not self.follows:
+            self.foot()
+        elif ops:
+            self.home()
         return "\n".join(self.out) + "\n"
 
     # ---------- tilted planes ----------
@@ -345,14 +360,14 @@ class ISO(MillTurn):
     def body(self, op, t, r):
         if r.get("cycle") and self.canned and r["cycle"]["k"] in CYCLES:
             return self.cycle(op, r["cycle"])
-        if self.o.get("cycles") and (r.get("cycle") or {}).get("k") in ("g71", "g76") and type(self) in (ISO, Fanuc, Mazak):
+        if self.zs > 0 and self.o.get("cycles") and (r.get("cycle") or {}).get("k") in ("g71", "g76") and type(self) in (ISO, Fanuc, Mazak):
             return self.turning_cycle(op, r["cycle"])
         at, comp = tuple(self.first(r)), None
         if r.get("cycle") and r["cycle"]["k"] == "tap":
             self.note(f"{op.get('name')}: bu kumanda için kılavuz çevrimi yok, kılavuz dengeleme aparatı gerekir")
         for i, m in enumerate(r["moves"][1:] if not isinstance(r["moves"][0][0], str) else r["moves"]):
             if m[0] == "comp":
-                comp = m[1]
+                comp = m[1] if self.zs > 0 or m[1] == 40 else 83 - m[1]
                 continue
             p = m[1:4]
             if m[0] == "thread":
@@ -419,7 +434,7 @@ class ISO(MillTurn):
     def centre(self, m, at):
         """From the start of an arc to its middle, as written: I J, or I K when turning (I as a radius)."""
         a = [self.at[0] / (2 if self.turn else 1), self.at[1] or 0.0, self.at[2]]
-        return (f"I{self.num(m[4] - a[0])}", f"K{self.num(m[5] - a[2])}") if self.turn else (f"I{self.num(m[4] - a[0])}", f"J{self.num(m[5] - a[1])}")
+        return (f"I{self.num(m[4] - a[0])}", f"K{self.num(m[5] * self.zs - a[2])}") if self.turn else (f"I{self.num(m[4] - a[0])}", f"J{self.num(m[5] - a[1])}")
 
     def arc(self, m, at):
         c = self.centre(m, at)
@@ -427,7 +442,7 @@ class ISO(MillTurn):
         w = self.xyz(m[1:4], True)
         if not self.turn and round(m[3], self.dec) == z:
             w = w[:2]
-        self.line(self.g(f"G{m[0]}"), *w, *c, self.feed(m[6]))
+        self.line(self.g(f"G{m[0] if self.zs > 0 else 5 - m[0]}"), *w, *c, self.feed(m[6]))
 
     def thread(self, p, pitch):
         self.line("G32", *self.xyz(p), f"F{self.num(pitch, 4)}")
@@ -615,7 +630,7 @@ class Siemens(ISO):
     def home(self):
         if self.turn:  # to where the turret can turn freely, seen from the zero of the part
             b = self.res["box"]
-            self.line("G0", f"X{self.num(2 * b[3] + 100)}", f"Z{self.num(b[5] + 100)}")
+            self.line("G0", f"X{self.num(2 * b[3] + 100)}", f"Z{self.num(self.zs * (b[5] + 100))}")
         else:
             self.line("G0 SUPA Z0 D0" if self.tilted and not self.table else "G0 G53 Z0 D0")
             self.flat()
@@ -872,6 +887,9 @@ def write(cam, parts):
     k, files, notes = cam.get("post") or "fanuc", [], []
     if k in ("pbq", "mazatrol") and (left := [t[0].get("name") or "" for q in parts for t in q[2] if any(not o.get("off") for o in t[0]["ops"])]):
         notes.append(f"{', '.join(left)}: frezeleme Mazatrol çıktısına yazılmadı; kumandada elle ekleyin veya kumanda olarak Mazak (EIA/ISO) seçin")
+    if k in ("pbq", "mazatrol") and any(len(q) > 3 for q in parts):
+        parts = [t for q in parts for t in (q[:3], *q[3:])]
+        notes.append("Parça aktarma Mazatrol çıktısına yazılmadı; ikinci iş milinin işlemleri ayrı dosyada")
     if k == "pbq":
         for s, r, _ in parts:
             data, more = pbq.write(cam, s, r, r["job"])
@@ -886,8 +904,9 @@ def write(cam, parts):
         return {"files": files, "notes": notes}
     if k not in POSTS:
         raise ValueError(f"Bilinmeyen kumanda: {k}")
-    for i, (s, r, tilted) in enumerate(parts):
+    for i, (s, r, tilted, *second) in enumerate(parts):
         c = POSTS[k]({**cam, "prog": {**(cam.get("prog") or {}), "no": int((cam.get("prog") or {}).get("no") or 1000) + i}}, s, r, tilted)
+        c.second = second[0] if second else None
         if c.turn and k == "grbl":
             raise ValueError("GRBL çıktısı yalnızca freze için")
         t = c.write()

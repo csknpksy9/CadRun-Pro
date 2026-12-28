@@ -209,6 +209,14 @@ export class TurnStock {
     const [x0, , z0, , , z1] = res.box;
     n ||= Math.round(Math.max(700, Math.min(1400, (z1 - z0) / 0.1)));
     Object.assign(this, { z0, z1, R: -x0, n, dz: (z1 - z0) / n, out: new Float32Array(n + 1).fill(-x0), in: new Float32Array(n + 1).fill(hole / 2), dirty: true });
+    if (res.handed) { // the part as another spindle has left it, as rings of z, r
+      this.out.fill(0); this.in.fill(1e9);
+      for (const c of res.handed) for (let i = 0; i + 3 < c.length; i += 2) {
+        const [za, ra, zb, rb] = c.slice(i, i + 4), lo = Math.min(za, zb), hi = Math.max(za, zb);
+        for (let k = Math.max(0, Math.ceil((lo - z0) / this.dz - 1e-3)); k <= Math.min(n, Math.floor((hi - z0) / this.dz + 1e-3)); k++) { const r = hi - lo < 1e-9 ? Math.max(ra, rb) : ra + ((rb - ra) * (Math.min(hi, Math.max(lo, z0 + k * this.dz)) - za)) / (zb - za), r0 = hi - lo < 1e-9 ? Math.min(ra, rb) : r; this.out[k] = Math.max(this.out[k], r); this.in[k] = Math.min(this.in[k], r0); }
+      }
+      for (let k = 0; k <= n; k++) if (this.in[k] > this.out[k]) this.in[k] = this.out[k];
+    }
     Object.assign(this, { bodyOut: this.out.slice(), bodyIn: this.in.slice() }); // what the real inserts leave, for the holders behind them
   }
   solid(q) { const k = Math.round((q[2] - this.z0) / this.dz), r = Math.hypot(q[0], q[1]); return k >= 0 && k <= this.n && r <= this.out[k] && r >= this.in[k]; }

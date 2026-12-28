@@ -24,6 +24,8 @@ const NOTES = {
 };
 // as in backend/cam/post.py
 const LIVE = { fanuc: ["M45", "M13 S{s}", "M15", "M46"], mazak: ["M200", "M203 S{s}", "M205", "M202"], siemens: ["SPOS=0", "S2={s} M2=3", "M2=5", ""], iso: ["M45", "M13 S{s}", "M15", "M46"] };
+// as in backend/cam/transfer.py: axis, both turn together, alone, open, close, go over, back
+const SUB = { fanuc: ["B", "G199", "G198", "M111", "M110", "G14", "G15"], siemens: ["Z2=", 'COUPDEF(S3,S1,1,1,"NOC","DV")|COUPON(S3,S1)', "COUPOF(S3,S1)|COUPDEL(S3,S1)", "", "", "MIRROR Z0|SETMS(3)", "MIRROR|SETMS(1)"] }, SUB_KEYS = [["ax", "Taşıyan eksen"], ["sync", "Eş dönüşü aç"], ["unsync", "Eş dönüşü kapat"], ["open2", "Karşı aynayı aç"], ["close2", "Karşı aynayı kapat"], ["swap", "İkinci iş miline geç"], ["back", "Ana iş miline dön"]];
 // A small picture of what moves: the part (brown), the tool (yellow), the turning axes (blue)
 const Spin = ({ x, y, r = 9, l }) => <g><path d={`M${x - r} ${y}a${r} ${r * 0.55} 0 1 1 ${r} ${r * 0.55}`} fill="none" stroke="#4FC3F7" strokeWidth="1.4" /><path d={`M${x} ${y + r * 0.55}l5 -3.4v6z`} fill="#4FC3F7" /><text x={x + r + 3} y={y + 3} fontSize="9" fill="#4FC3F7">{l}</text></g>;
 const Cutter = ({ x, y, a = 0 }) => <g transform={`translate(${x} ${y}) rotate(${a})`}><rect x="-7" y="-26" width="14" height="13" fill="#4A5567" /><rect x="-3" y="-13" width="6" height="13" fill="#D9A93A" /></g>;
@@ -70,6 +72,12 @@ const Machine = () => {
         {(kind.live || (!M.kind && turnish)) && LIVE[cam.post] && <div className="space-y-1 rounded border border-[#2F3746] p-2" data-testid="cammachine-live">
           <p className="text-[11px] text-[#8C97A7]">Canlı takım kodları tezgah üreticisine göre değişir. Tezgahınızın kitabındakileri yazın; {"{s}"} devrin yeridir.</p>
           {[["on", "C eksenini aç"], ["cw", "Takımı döndür"], ["stop", "Takımı durdur"], ["off", "C eksenini kapat"]].map(([k, l], i) => <F key={k} l={l}><Cell id={`cammachine-live-${k}`} text value={M.live?.[k] ?? LIVE[cam.post][i]} w={150} onChange={(v) => set({ live: { ...M.live, [k]: v } })} /></F>)}
+        </div>}
+        {cam.setups.some((s) => s.sub) && !["heidenhain", "grbl", "mazatrol", "pbq"].includes(cam.post) && <div className="space-y-1 rounded border border-[#2F3746] p-2" data-testid="cammachine-sub">
+          <p className="text-[11px] text-[#8C97A7]">İkinci iş mili. {cam.post === "fanuc" ? "Hazır kodlar Haas tipi tezgahlar içindir. " : ""}Kodları tezgahınızın kitabından denetleyin; birden çok satırı | ile ayırın.</p>
+          {SUB_KEYS.map(([k, l], i) => <F key={k} l={l}><Cell id={`cammachine-sub-${k}`} text value={M.sub?.[k] ?? SUB[cam.post]?.[i] ?? (k === "ax" ? "W" : "")} w={150} onChange={(v) => set({ sub: { ...M.sub, [k]: v } })} /></F>)}
+          {[["touch", "Aynanın parçaya değdiği konum"], ["home", "Bekleme konumu", 0], ["grip", "Tutma boyu", 10], ["near", "Yavaş yaklaşma", 5]].map(([k, l, d]) => <F key={k} l={l}><Cell id={`cammachine-sub-${k}`} value={M.sub?.[k] ?? d} w={90} onChange={(v) => set({ sub: { ...M.sub, [k]: v } })} /></F>)}
+          <F l="Z eksenini program çevirir (kumanda çevirmiyorsa)"><input type="checkbox" data-testid="cammachine-sub-flip" checked={M.sub?.flip ?? !SUB[cam.post]} onChange={(e) => set({ sub: { ...M.sub, flip: e.target.checked } })} /></F>
         </div>}
         {cam.post === "pbq" && <F l="Malzemenin kumandadaki adı"><Cell id="cammachine-mazmat" text value={M.mazmat} w={110} onChange={(v) => set({ mazmat: v })} /></F>}
         {cam.post === "siemens" && <F l="Takımı adıyla çağır (T=&quot;…&quot;)"><input type="checkbox" checked={!!cam.prog?.byname} onChange={(e) => prog({ byname: e.target.checked || undefined })} /></F>}

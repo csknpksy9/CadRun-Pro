@@ -800,3 +800,37 @@ def test_trochoidal_clearing_never_stands_in_full_material(part, box, z):
     assert b1.left(m).max() <= b0.left(m).max() + 0.05 and abs(b1.left(m).mean() - b0.left(m).mean()) < 0.05
     full = lambda w: float((w[60:] > 125).mean())  # noqa: E731  # without the way in
     assert full(w0) > 0.15 and full(w1) < 0.03 and r1["time"] < 3 * r0["time"]
+
+
+SUB = {"id": "t2", "name": "Arka", "kind": "turn", "flip": 1, "sub": "t", "after": 1, "wcs": 55, "stock": {"k": "cyl", "side": 2, "top": 0.5, "low": 0}}
+
+
+def handover():
+    off = {"id": "po", "k": "partoff", "tool": "gc", "f": 0.08, "vc": 90, "bot": -70.5, "smax": 2000}
+    return [{**TURNED, "ops": [ROUGH, off]}, {**SUB, "ops": [{"id": "tf", "k": "tface", "tool": "od", "f": 0.2, "vc": 200, "ap": 1}]}]
+
+
+def test_the_second_spindle_takes_the_part_before_it_is_cut_off(monkeypatch):
+    monkeypatch.setitem(BY, "gc", None)
+    PLATES.append({"id": "gc", "n": 23, "k": "cutoff", "w": 3, "dep": 25})
+    try:
+        S, sub = handover(), {"touch": -400, "grip": 12}
+        t, notes = text(SHAFT, S, "fanuc", {"kind": "tc", "sub": sub})
+        L = t.splitlines()
+        at = lambda w: next(i for i, q in enumerate(L) if w in q)  # noqa: E731
+        assert at("M111") < at("G199") < at("B-395") < at("B-412") < at("M110") < at("T2323") < at("G198") < at("G14") < at("G55") < at("G15") < at("M30")
+        assert t.count("M30") == 1 and t.count("%") == 2 and "denenmedi" in notes
+        x, z = [float(q) for q in re.search(r"T2020(?:.|\n)*?G0 X([-\d.]+) Z([-\d.]+)", "\n".join(L[at("G14"):])).groups()]
+        assert z > 0
+        with pytest.raises(ValueError, match="karşı aynayı"):
+            text(SHAFT, S, "siemens", {"kind": "tc", "sub": sub})
+        t, _ = text(SHAFT, S, "siemens", {"kind": "tc", "sub": {**sub, "open2": "M170", "close2": "M171"}})
+        assert t.index("COUPON(S3,S1)") < t.index("Z2=-412") < t.index("M171") < t.index("COUPOF(S3,S1)") < t.index("MIRROR Z0") < t.index("G55")
+        t, notes = text(SHAFT, S, "mazak", {"kind": "tc", "sub": {**sub, "open2": "M1", "close2": "M2", "sync": "M3", "unsync": "M4", "swap": "M900", "back": "M901"}})
+        assert "ters işaret" in notes and re.search(r"M900\n(?:.|\n)*?Z-10\.5", t)
+        with pytest.raises(ValueError, match="çubuktan ayrılmalı"):
+            text(SHAFT, [{**S[0], "ops": [ROUGH]}, S[1]], "fanuc", {"kind": "tc", "sub": sub})
+        r = J.compute(SHAFT, S[1], S[1]["ops"], PLATES, {"kind": "tc"})
+        assert max(r["handed"][0][0::2]) == pytest.approx(0.5) and max(r["handed"][0][1::2]) == pytest.approx(20, abs=0.02)
+    finally:
+        PLATES.pop()

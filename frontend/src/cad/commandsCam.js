@@ -5,7 +5,7 @@ import { getState, setState, commit, log, subscribe } from "./store";
 import { API, download, pickFile } from "./io";
 import { payload } from "./solid";
 import { number, pick } from "./commandsSketch";
-import { Crib, OPS, autoValues, camOf, dropSetup, featureText, mapSetup, newCam, newOp, newSetup, newTilt, opName, plan, postName, putTilt, leftOut, machining, otherMaterial, ready, suits, fitsMachine, spindleOf, toolName, machineOf } from "./cam";
+import { Crib, OPS, autoValues, camOf, dropSetup, featureText, mapSetup, newCam, newOp, newSetup, newTilt, newSub, handedOver, leftFor, blank, R2, opName, plan, postName, putTilt, leftOut, machining, otherMaterial, ready, suits, fitsMachine, spindleOf, toolName, machineOf } from "./cam";
 import { sentTool } from "./camtools";
 import { asks, demands, feedForRa, lensOn, sizesOn, turnedTo } from "./tbm";
 
@@ -25,7 +25,7 @@ export function ownTools() { try { return JSON.parse(localStorage.getItem(KEY)) 
 export function keepTools(L) { try { localStorage.setItem(KEY, JSON.stringify(L.map(({ id, n, ...t }) => t))); return true; } catch (e) { return false; } }
 
 // ---------- paths follow the model and the operations while the CAM tab is open ----------
-const sent = (s, c) => { const { ops, name, wcs, ...q } = s; const { ops: o, name: n, ...base } = c.setups.find((x) => x.id === s.on) || {}, turned = base.kind === "turn" && o.some((x) => !x.off && ["trough", "tfinish"].includes(x.k)); return { ...q, ...(s.on ? { base: turned ? { ...base, turned: 1 } : base } : {}), ops: (ops || []).map((x) => ready(x, c)) }; };
+const sent = (s, c) => { const { ops, name, wcs, ...q } = s; const { ops: o, name: n, ...base } = c.setups.find((x) => x.id === s.on) || {}, turned = base.kind === "turn" && o.some((x) => !x.off && ["trough", "tfinish"].includes(x.k)); return { ...q, ...(s.sub ? { after: handedOver(c, s) } : {}), ...(s.on ? { base: { ...base, ...(turned ? { turned: 1 } : {}), ...(base.sub ? { after: handedOver(c, base) } : {}) } } : {}), ops: (ops || []).map((x) => ready(x, c)) }; };
 let last = [], timer = null, seq = 0;
 const inputs = (d) => [d.features, d.params, d.parts, d.rollback, d.cam.setups, d.cam.tools, d.cam.mat, d.cam.mach];
 subscribe(() => {
@@ -87,6 +87,24 @@ register("CAMTILT", function* () {
   selCam(t.id);
   log(`${t.name}, ${base.name} ile aynı bağlamada ve aynı programda işlenir. "İşlem Planı" bu yüze dik delik ve cepleri bulur.`, "result");
 }, { alias: ["EGIKDUZLEM", "3+2"], mode: "3d" });
+register("CAMSUB", async () => {
+  const now = setupNow(), s = now && cam().setups.find((q) => q.id === (now.sub || now.on || now.id)), M = machineOf(cam());
+  if (!s || s.kind !== "turn") return log("Önce bir torna bağlaması ekleyin; ikinci iş mili parçayı ondan alır", "err");
+  if (!M.turn) return log(`Seçili tezgah (${M.l}) torna değil. Tezgah penceresinden torna veya çok görevli tezgah seçin`, "err");
+  if (cam().setups.some((q) => q.sub === s.id)) return log(`${s.name} için ikinci iş mili zaten var`, "warn");
+  try {
+    if (!s.ops.length) await makePlan(s.id);
+    const main = () => cam().setups.find((q) => q.id === s.id);
+    if (!main().ops.some((o) => o.k === "partoff" && !o.off)) return log(`${s.name}: parça ikinci iş miline geçerken çubuktan ayrılmalı. "Arkada (ayna)" değerini büyütüp İşlem Planını yenileyin veya Kesme işlemi ekleyin`, "err");
+    await settled();
+    const low = getState().camRes[s.id]?.part?.[2], t = newSub(cam(), main());
+    setCam((c) => { const L = [...mapSetup(c, s.id, (x) => ({ ...x, ops: x.ops.map((o) => (o.k === "partoff" && blank(o.bot) && low !== undefined ? { ...o, bot: R2(low - t.stock.top, 3) } : o)) })).setups], k = L.reduce((m, q, i) => (q.id === s.id || q.on === s.id ? i : m), 0); L.splice(k + 1, 0, t); return { ...c, setups: L }; });
+    selCam(t.id);
+    log(`${t.name}: parça kesilmeden önce karşı ayna onu tutar, kesmeden sonra arka yüzü burada işlenir. Kesme yeri arkada ${t.stock.top} mm pay bırakır.`, "result");
+    await makePlan(t.id);
+    if (blank(cam().mach?.sub?.touch)) log("Program yazmadan önce Tezgah penceresinde ikinci iş milinin konumunu ve kodlarını girin", "warn");
+  } catch (e) { log(`İkinci iş mili eklenemedi: ${why(e)}`, "err"); }
+}, { alias: ["IKINCIISMILI", "PARCAAKTAR", "SUBSPINDLE"], mode: "3d" });
 // The setup that is chosen. Where there is none that the machine can take, one that suits the machine and the part is made;
 // what was made for another kind of machine goes, as no program could be written with it.
 function setupHere(kind) {
@@ -145,6 +163,7 @@ export const leftText = (c) => `${leftOut(c).join(", ")}: frezeleme Mazatrol dos
 const facesNow = () => getState().bodies.flatMap((b) => b.faces || []);
 export async function makePlan(sid, tbm) {
   const s = cam().setups.find((q) => q.id === sid), rows = await find(s), c = cam(), d = doc();
+  if (s.sub) rows.splice(0, rows.length, ...leftFor(c, s, rows));
   if (!rows.length) return log(`${s.name}: bu yönden işlenecek bir şey bulunmadı`, "warn");
   const o = { features: d.features, own: ownTools(), square: [], live: machineOf(c).live !== undefined };
   if (!s.on) await otherSides(s, rows);
@@ -183,6 +202,7 @@ async function otherSides(s, rows) {
   for (const q of rows.sides) {
     if (!turn && !q.holes && (Math.abs(q.n[2]) < 1e-6 || Math.abs(q.n[2]) > 1 - 1e-6)) continue; // upright walls are cut from above
     if (turn && q.n[2] < -1e-6 && !M.b) continue;
+    if (s.sub && (q.n[2] < 1e-6 || c.setups.some((x) => x.on === s.sub && x.dir?.f && x.dir.f === q.ref.f))) continue; // the first spindle has these
     if (n >= 12) { log("On ikiden çok yön var; kalanları Eğik Düzlem ile kendiniz ekleyin", "warn"); break; }
     const t = { ...newTilt(cam(), s, q.ref), flip: q.flip, auto: 1 };
     try {
