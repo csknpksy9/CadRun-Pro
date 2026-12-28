@@ -1,4 +1,5 @@
 """Models as scenes: glTF and OpenUSD with shared points, smooth normals, looks and the tree of the assembly."""
+import importlib
 import json
 import math
 import os
@@ -16,6 +17,11 @@ F = lambda id, type, name=None, **params: {"id": id, "type": type, "name": name 
 AT = lambda x, y, z: [1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, z]
 TURN = [0, -1, 0, 100, 1, 0, 0, 0, 0, 0, 1, 0]
 RED, STEEL = {"name": "Boya", "color": "#ff0000", "metal": 0, "rough": 0.25, "coat": 1}, {"name": "Çelik", "color": "#808080", "metal": 1, "rough": 0.2}
+
+
+def openusd():
+    """OpenUSD itself (pip install usd-core). On GitHub it has to be there, elsewhere its tests are left out without it."""
+    return importlib.import_module("pxr.Usd") if os.environ.get("CI") else pytest.importorskip("pxr.Usd")
 
 
 class Glb:
@@ -147,7 +153,7 @@ def test_usd():
     raw = cad_engine.export(feats, "usda", (), {"c1": RED, "c3/v": RED}, (), 'Şase "1"')[0].decode()
     assert raw.startswith("#usda 1.0") and raw.count("{") == raw.count("}") and raw.count("point3f[] points") == 3
     assert 'defaultPrim = "Sase_1"' in raw and 'displayName = "Pim:1"' in raw and "references = </Sase_1/Shapes/Pim>" in raw
-    Usd = pytest.importorskip("pxr.Usd")
+    Usd = openusd()
     from pxr import UsdGeom, UsdShade
     stage = Usd.Stage.CreateInMemory()
     assert stage.GetRootLayer().ImportFromString(raw)
@@ -181,7 +187,7 @@ def test_mirrored_part_in_usd():
     """The transform turns the winding by itself; the mesh stays right-handed (UsdGeomGprim, orientation)."""
     raw = cad_engine.export([PARTS[0], F("c", "component", "Sol", part="p", m=[-1, 0, 0, 40, 0, 1, 0, 0, 0, 0, 1, 0])], "usda")[0].decode()
     assert "leftHanded" not in raw
-    Usd = pytest.importorskip("pxr.Usd")
+    Usd = openusd()
     from pxr import UsdGeom
     stage = Usd.Stage.CreateInMemory()
     stage.GetRootLayer().ImportFromString(raw)
