@@ -3,6 +3,7 @@
 // shrinks onto the core below. In the mould the core is on the moving side, the gate of the part looks towards the sprue at x = 0.
 import { need, num, roundUp, say, sel, upTo } from "./machfields";
 import { points } from "./dieshape";
+import { STRIP, strips } from "./mouldstrip";
 import { HEEL, STOP, placeSlides, slideSizes, windows } from "./mouldslide";
 
 const PI = Math.PI;
@@ -209,6 +210,7 @@ export const MOULDSAMPLE = {
   sm: 1.934,
   side: 0,
   cores: [18],
+  rim: { len: 184, n: 1, apart: null },
   gate: { x: -30, s: 1 },
   top: [0, 0, 20, 12],
   pins: grid(),
@@ -242,7 +244,7 @@ export const MOULDS = {
     title: "Plastik Kalıpları",
     icon: "Boxes",
     src: "Soğuma: plaka bağıntısı; itme: Menges; yolluk ağzı: w = n·√A/30; akış katsayıları ve ölçü kuralları yayımlanmış tasarım kılavuzlarından; kalıp seti ölçüleri yaygın sıralardan",
-    note: "İki plakalı kalıp. Yan delikler için eğik pimli yan maçalar kurulur. Dişi ve erkek lokmalar parçanın çekme payı eklenmiş modelinden kesilir, plakalara gömülür. Tek gözde yolluk doğrudan parçaya, çok gözde ayırma yüzeyinden yandan girer.",
+    note: "İki plakalı kalıp. Yan delikler için eğik pimli yan maçalar kurulur. Dişi ve erkek lokmalar parçanın çekme payı eklenmiş modelinden kesilir, plakalara gömülür. Parçayı itici pimler ya da sıyırıcı plaka iter. Tek gözde yolluk doğrudan parçaya, çok gözde ayırma yüzeyinden yandan girer.",
     inputs: [
       { k: "part", l: "Plastik parça", t: "part", d: MOULDSAMPLE },
       sel(
@@ -255,6 +257,10 @@ export const MOULDS = {
         ["1", "1"],
         ["2", "2"],
         ["4", "4"],
+      ]),
+      sel("eject", "Parçayı iten", "pins", [
+        ["pins", "İtici pimler"],
+        ["plate", "Sıyırıcı plaka"],
       ]),
       num("sh", "Çekme payı (0: plastiğe göre)", "%", 0),
       num("s", "Et kalınlığı (0: modelden)", "mm", 0),
@@ -310,13 +316,18 @@ export const MOULDS = {
       const shift = [spot[0], spot[1]];
       const wins = windows(p.slides || [], k, shift);
       const b = 2 * roundUp(Math.max(half[1] + m, ...wins.map((c) => Math.abs(c.y) + c.win / 2 + 20)), 1);
+      const plated = v.eject === "plate";
+      if (plated) {
+        need(p.rim !== undefined, "Bu parça eski sürümle okunmuş; sıyırıcı plaka için modelden yeniden okuyun");
+        need(p.rim, "Parçanın kenarı ayırma düzleminde bitmiyor; sıyırıcı plaka onu itemez, itici pim seçin");
+        need(!wins.length, "Yan maçalı parçada sıyırıcı plaka kurulmaz; itici pim seçin");
+        need(s >= STRIP.wall, `Sıyırıcı plaka için et en az ${f2(STRIP.wall)} mm olmalı; itici pim seçin`);
+      }
       const zu = +roundUp(Math.max(z1, 0) + near, 0.5).toFixed(2);
-      const zl = -+roundUp(Math.max(-z0, 0) + near, 0.5).toFixed(2);
       const Pc = (v.P1 * q.K) / 10;
       const holds = (h) => pushOff(v.mu, q.E, sh / 100, Math.min(s, p.sm * k * 1.2), Math.max(h, 1));
       const gear = wins.length ? slideSizes(wins, { al: v.al, pull: holds, Pc }) : null;
       const hu = roundUp(Math.max(zu + 1.5 * d, gear ? gear.hb + HEEL.gap : 0), 1);
-      const hl = roundUp(-zl + 1.5 * d, 1);
       // channels three diameters apart, so that pins fit between them; the outer ones keep clear of the screws of the insert
       const inM = Math.min(a, b) >= 70 ? 8 : 6;
       const shankD = n === 1 ? 12 : 16;
@@ -411,9 +422,17 @@ export const MOULDS = {
       );
       const [W, R, dp, M, rp, e1, e2, Tc, over, ring] = unit;
       const { E, db, posts, bolts, dowels, back, tie, T1 } = frame(unit, L);
+      const core = p.cores.reduce((x, h) => x + h * k, 0);
+      const Fe = holds(core);
+      const strip = plated
+        ? strips({ F: n * Fe, one: Fe, rim: p.rim, k, s, span: 2 * Math.abs(back[0][0]), L, rp, plates: PLATES })
+        : null;
+      const Ts = strip ? strip.T : 0; // the stripper plate lies between the halves; the core stands below it
+      const zl = -+roundUp(Math.max(-z0, 0) + near + Ts, 0.5).toFixed(2);
+      const hl = roundUp(-zl + 1.5 * d, 1);
       const slot = slide && slide.tip < 0 ? 4 - slide.tip : 0; // the pin reaches into the lower plate
-      const T20 = upTo(Math.max(hl + 18, slide ? 2.2 * M + 16 : 0, slot + 10), PLATES);
-      need(hu + 14 <= T1 && hl + 18 <= T20 && slot + 10 <= T20, "Parça bu kalıp tipi için çok yüksek");
+      const T20 = upTo(Math.max(hl - Ts + 18, slide ? 2.2 * M + 16 : 0, slot + 10), PLATES);
+      need(hu + 14 <= T1 && hl - Ts + 18 <= T20 && slot + 10 <= T20, "Parça bu kalıp tipi için çok yüksek");
       if (slide) need(slide.hb + HEEL.gap + 18 <= T1, "Yan maça bu kalıp tipi için çok yüksek");
       // ---------- runner, gate, sprue ----------
       const Dr = n === 1 ? 0 : Math.min(10, Math.max(3, roundUp(s + 1.5, 0.5)));
@@ -449,8 +468,6 @@ export const MOULDS = {
       const F = Pc * area;
       const press = PRESSES.find((x) => x * 1000 >= F * v.SF);
       need(press, "Gereken kapama kuvveti listedeki en büyük makineyi aşıyor; göz sayısını azaltın");
-      const core = p.cores.reduce((x, h) => x + h * k, 0);
-      const Fe = holds(core);
       // ---------- ejector pins: clear of the channels, away from the screws of the insert ----------
       const all = p.pins.map((c) => [c[0] * k - shift[0], c[1] * k - shift[1], c[2] * k, c[3] * k]);
       const underNose = (c, r) =>
@@ -475,13 +492,14 @@ export const MOULDS = {
           e = { d: dpin, C: farthest(C, i, 2 * dpin + 2) };
         if (e.C.length >= 3) sets.push(e);
       }
+      if (plated) sets.splice(0, sets.length, { d: 6, C: [] });
       const good = sets.filter((e) => press1(e) <= limit);
       const pins =
         good.filter((e) => e.d <= aim + 1e-9).at(-1) ||
         good[0] ||
         sets.reduce((e, x) => (!e || press1(x) < press1(e) ? x : e), null);
-      need(pins, "İtici pim için yeterince düz ve geniş yer bulunamadı; bu parça sıyırıcı plakalı kalıp ister");
-      const sigma = Fe / (pins.C.length * PI * pins.d ** 2 * 0.25);
+      need(pins, "İtici pim için yeterince düz ve geniş yer bulunamadı; parçayı iten olarak sıyırıcı plakayı seçin");
+      const sigma = strip ? strip.sigma : Fe / (pins.C.length * PI * pins.d ** 2 * 0.25);
       const pinHead = pins.d + (pins.d <= 5 ? 4 : 5);
       // ---------- ejector travel, risers, support ----------
       const travel = roundUp(Math.max(...p.cores.map((h) => h * k), z1 > 0 ? 5 : 0, 5) + 8, 1);
@@ -590,7 +608,7 @@ export const MOULDS = {
             ["a", "Lokma"],
             ["p", "Soğutma kanalı"],
             ["w", "Yolluk"],
-            ["e", "İtici pim"],
+            ...(strip ? [] : [["e", "İtici pim"]]),
             ["g", "Plaka ve sütun"],
             ...(slide ? [["m", "Kızak ve kılavuzları"]] : []),
           ],
@@ -667,6 +685,8 @@ export const MOULDS = {
           vent: q.v,
           cycle,
           nu,
+          strip,
+          Ts,
           slide: slide && { ...slide, slot, wins },
         },
         rows: [
@@ -695,8 +715,15 @@ export const MOULDS = {
               ]),
           ["Yolluk", `Ø${f2(d0)} → Ø${f2(dE)}`, `mm, boy ${f2(Ls)}`],
           ["İtme kuvveti, bir göz", Fe, "N"],
-          ["İtici pimler", `${pins.C.length} × Ø${f2(pins.d)}`, "bir gözde"],
-          ["Pimin parçaya basıncı", sigma, `MPa (en çok ${limit})`, pass(sigma <= limit)],
+          strip
+            ? ["Sıyırıcı plaka", Ts, `mm kalın, esneme ${f2(strip.sag * 1000)} µm`]
+            : ["İtici pimler", `${pins.C.length} × Ø${f2(pins.d)}`, "bir gözde"],
+          [
+            strip ? "Plakanın parça kenarına basıncı" : "Pimin parçaya basıncı",
+            sigma,
+            `MPa (en çok ${limit})`,
+            pass(sigma <= limit),
+          ],
           ["İtme yolu", travel, "mm"],
           [
             "Erkek plakada esneme",
@@ -716,7 +743,7 @@ export const MOULDS = {
                 ["Kızağın çekildiği açılma", slide.open, "mm"],
               ]
             : []),
-          ["Kapalı kalıp yüksekliği", T1 + T2 + H + 2 * Tc, "mm"],
+          ["Kapalı kalıp yüksekliği", T1 + Ts + T2 + H + 2 * Tc, "mm"],
         ],
         steps: [
           ["Kapama kuvveti", "F = p·K·A", `${f2(v.P1)}·${f2(q.K)} bar · ${say(area / 100)} cm² = ${say(F / 1000)} kN`],

@@ -60,6 +60,11 @@ const SLIDES = {
   slides: { part: { ...MOULDSAMPLE, slides: [HOLE, { ...HOLE, way: -1, y0: -3, y1: 13 }] }, n: "1" },
   deep: { part: { ...tray(120, 120, 40, 3), slides: [{ way: 1, y0: -51, y1: 51, top: 36, in: 36, out: 60 }] } },
 };
+const STRIPPED = {
+  strip1: { eject: "plate", n: "1" },
+  strip2: { eject: "plate" },
+  strip4: { eject: "plate", n: "4", plastic: "PP" },
+};
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 test("cooling time and ejection force follow their formulas", () => {
@@ -168,6 +173,26 @@ test("slides fit into the mould and move away from the sprue", () => {
   }
   expect(() => run({ ...SLIDES.slides, n: "2" })).toThrow(/tek gözlü/);
 });
+test("a stripper plate replaces the ejector pins", () => {
+  for (const [k, v] of Object.entries(STRIPPED)) {
+    const o = run(v).out;
+    const ok = (what, x) => expect([k, what, x]).toEqual([k, what, true]);
+    ok("no pins", o.pins.length === 0);
+    ok("stiff", o.strip.sag <= 0.05);
+    ok("the lower channels run below the plate", o.zl + o.d / 2 < -o.Ts);
+    ok("the foot of the core is held", o.T2 >= o.hl - o.Ts + 18);
+    ok("the plate stays on its columns", o.T1 - 5 >= o.travel);
+  }
+  const { F, strip } = run({ eject: "plate", sh: 1 }).out;
+  const force = pushOff(0.4, PLASTICS.ABS.E, 0.01, 2 * 1.01, 18 * 1.01);
+  expect(F).toBeGreaterThan(0);
+  expect(strip.sigma).toBeCloseTo(force / (184 * 1.01 * (2 - 0.2)), 0);
+  const part = (rim) => ({ eject: "plate", part: { ...MOULDSAMPLE, rim } });
+  expect(() => run(part(null))).toThrow(/ayırma düzleminde/);
+  expect(() => run(part(undefined))).toThrow(/yeniden okuyun/);
+  expect(() => run(part({ len: 300, n: 2, apart: 2 }))).toThrow(/Erkekler arasında/);
+  expect(() => run({ eject: "plate", part: SIDED })).toThrow(/Yan maçalı/);
+});
 test("a long way for the melt fails the check", () => {
   expect(passes(run({}))).toBe(true);
   expect(passes(run({ part: tray(260, 200, 30, 0.8), n: "1" }))).toBe(false);
@@ -201,7 +226,7 @@ test("points are spread as far from one another as can be", () => {
   ).toHaveLength(1);
 });
 test("the mould is complete and has no broken number", () => {
-  for (const [k, v] of Object.entries({ ...CASES, ...SLIDES })) {
+  for (const [k, v] of Object.entries({ ...CASES, ...SLIDES, ...STRIPPED })) {
     let n = 0;
     const e = { id: "h", kind: "mould", name: "K", v: { ...fresh("mould"), ...v }, at: [0, 0, 0] };
     const d = { ...newDoc(), mech: [e] };
@@ -226,8 +251,7 @@ test("the mould is complete and has no broken number", () => {
       "Merkezleme bileziği",
       "Kılavuz sütun",
       "Kılavuz burç",
-      "İtici pim",
-      "Geri itme pimi",
+      ...(k in STRIPPED ? ["Sıyırıcı plaka", "Sıyırıcı lokma", "İtme çubuğu"] : ["İtici pim", "Geri itme pimi"]),
       "O-ring",
       "Hortum rakoru",
       "Cıvata",
