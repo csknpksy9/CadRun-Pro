@@ -158,6 +158,45 @@ def test_usd():
     assert list(box.GetMin()) == pytest.approx([80, 0, 50]) and list(box.GetMax()) == pytest.approx([100, 10, 80])
 
 
+def test_looks_without_triangles_do_not_shift_the_others():
+    geo = scenefile.of_mesh([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 5, 1, 0, 5, 0, 1, 5])
+    geo.F = np.array([1, 2])
+    a, b, c = (scenefile._look({"name": n, "color": q}) for n, q in (("A", "#111111"), ("B", "#222222"), ("C", "#333333")))
+    all_painted = scenefile.Node("n", None, geo, [(a, (9,)), (b, (1,)), (c, (2,))])
+    one_left = scenefile.Node("m", None, geo, [(a, (9,)), (c, (1, 2))])
+    got = Glb(scenefile.glb([all_painted, one_left], "Deneme")).placed()
+    assert [(path, m["name"], set(P[T.ravel()][:, 2])) for path, P, T, m in got] == [("n", "B", {0}), ("n", "C", {5}), ("m", "C", {0, 5})]
+    raw = scenefile.usda([all_painted, one_left], "Deneme").decode()
+    assert "/Looks/A>" not in raw and raw.count("def GeomSubset") == 2 and raw.split('def Mesh "m"')[-1].count("/Looks/C>") == 1
+
+
+def test_every_face_painted():
+    st = cad_engine.build_state([F("b", "box", l=10, w=20, h=30)])
+    paint = [{"ref": {"f": n[0], "i": 0, "n": 1}, "look": RED} for _, n in st.bodies["b"].faces()]
+    (_, P, T, m), = glb([F("b", "box", l=10, w=20, h=30)], {"b": STEEL}, paint).placed()
+    assert m["name"] == "Boya" and len(T) == 12 and volume(P, T) == pytest.approx(6000)
+
+
+def test_mirrored_part_in_usd():
+    """The transform turns the winding by itself; the mesh stays right-handed (UsdGeomGprim, orientation)."""
+    raw = cad_engine.export([PARTS[0], F("c", "component", "Sol", part="p", m=[-1, 0, 0, 40, 0, 1, 0, 0, 0, 0, 1, 0])], "usda")[0].decode()
+    assert "leftHanded" not in raw
+    Usd = pytest.importorskip("pxr.Usd")
+    from pxr import UsdGeom
+    stage = Usd.Stage.CreateInMemory()
+    stage.GetRootLayer().ImportFromString(raw)
+    mesh, = (UsdGeom.Mesh(p) for p in stage.Traverse() if p.IsA(UsdGeom.Mesh))
+    M = np.array(UsdGeom.Xformable(mesh).ComputeLocalToWorldTransform(0)).T
+    P, N = (np.array(q.Get()) for q in (mesh.GetPointsAttr(), mesh.GetNormalsAttr()))
+    T = np.array(mesh.GetFaceVertexIndicesAttr().Get()).reshape(-1, 3)
+    P = P @ M[:3, :3].T + M[:3, 3]
+    flips = (np.linalg.det(M[:3, :3]) < 0) != (mesh.GetOrientationAttr().Get() == "leftHanded")
+    T = T[:, ::-1] if flips else T
+    assert flips and volume(P, T) == pytest.approx(6000)  # outside is outside
+    out = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]])
+    assert (np.einsum("ij,ij->i", out, N[T[:, 0]] @ np.linalg.inv(M[:3, :3])) > 0).all()
+
+
 def test_nothing_to_write():
     with pytest.raises(ValueError):
         cad_engine.export([], "glb")
