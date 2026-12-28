@@ -228,6 +228,20 @@ def test_every_diameter_at_the_middle_of_its_own_tolerance():
         assert all(re.search(rf"(?<!\d){d}(?!\d)", t) for d in (r"30\.00(?:85|9)", r"39\.992", r"40\.006", r"33\.9")), t
 
 
+def test_lengths_at_the_middle_of_their_tolerances():
+    job = J.job_of(stepped(), LATHE)[1]
+    g0 = job.turned()["g"]
+    top = g0.bounds[2]
+    lens = [{"refs": [{"f": "r/s/" + k, "i": 0, "n": 1, "p": [0, 0, 0]}], "a": a} for k, a in (("q3", 0.05), ("q6", -0.1))]
+    g, ok = sized(job, None, lens)
+    assert ok
+    Z0, Z1 = (sorted({round(c[0] - top, 3) for q in shapely.get_parts(x) for c in q.exterior.coords}) for x in (g0, g))
+    moved = {round(b - a, 3) for a, b in zip(Z0, Z1)}
+    assert len(Z0) == len(Z1) and {0.05, -0.1} <= moved and Z0[0] == Z1[0] and Z0[-1] == Z1[-1], (Z0, Z1)
+    assert g.symmetric_difference(g0).area < 1.5  # radii stay
+    assert not sized(job, None, [{"refs": [{"f": "r/yok", "i": 0}], "a": 0.1}])[1]
+
+
 def stepped():
     P = [(0, 0), (14, 0), (15, 1), (15, 40), (19, 40), (20, 41), (20, 140), (17.5, 140), (17.5, 200), (15, 200), (15, 239), (14, 240), (0, 240)]
     return [sketch("s1", {"std": "XZ"}, [{"id": f"q{i}", "t": "line", "p1": P[i], "p2": P[(i + 1) % len(P)]} for i in range(len(P))]), F("r", "revolve", sketch="s1", axis={"axis": "Z"}, op="new")]
@@ -740,3 +754,128 @@ def test_keyways_on_a_lathe_without_a_y_axis():
     assert t.count("G19") == 2 and not re.search(r"^[^(]*Y-?\d", t, re.M)
     listed = J.program(part, {**cam, "post": "mazatrol"}, [{**main, "ops": [ROUGH]}, {**s, "ops": ops}])
     assert any("yan" in n and "Mazatrol" in n for n in listed["notes"])
+
+
+def bite(b, z, moves, r, step=0.4):
+    """The largest angle over which the rim of a cutter stands in material while it feeds on level z, on a grid of its own."""
+    from cam_check import samples
+    c = 0.1
+    x0, y0, x1, y1 = b
+    M = np.ones((int((x1 - x0) / c) + 1, int((y1 - y0) / c) + 1), bool)
+    a, worst, n = np.linspace(0, 2 * math.pi, 180, endpoint=False), [], math.ceil(r / c) + 1
+    I, K = np.meshgrid(np.arange(-n, n + 1), np.arange(-n, n + 1), indexing="ij")
+    S = samples(moves, step)
+    for i, (x, y, h, rapid) in enumerate(S):
+        if h > z + 1e-3:
+            level = False
+        else:
+            level = i and S[i - 1][2] < z + 1e-3
+        u, v = np.round((x + (r + 0.05) * np.cos(a) - x0) / c).astype(int), np.round((y + (r + 0.05) * np.sin(a) - y0) / c).astype(int)
+        ok = (u >= 0) & (v >= 0) & (u < M.shape[0]) & (v < M.shape[1])
+        if level and not rapid:
+            worst.append(M[u[ok], v[ok]].sum() * 2.0)
+        ci, ck = round((x - x0) / c), round((y - y0) / c)
+        q = np.hypot((ci + I) * c + x0 - x, (ck + K) * c + y0 - y) <= r
+        p, w = (ci + I)[q], (ck + K)[q]
+        ok = (p >= 0) & (w >= 0) & (p < M.shape[0]) & (w < M.shape[1])
+        if h <= z + 1e-3:
+            M[p[ok], w[ok]] = False
+    return np.array(worst)
+
+
+SLOT = [sketch("s1", {"std": "XY"}, rect(0, 0, 80, 40)), F("e1", "extrude", sketch="s1", h=20, op="new"), sketch("s2", {"f": "e1/end"}, rect(-5, 12, 60, 28, "p")), F("e2", "extrude", sketch="s2", h=12, op="cut")]
+
+
+@pytest.mark.parametrize("part,box,z", [(PART, (20, 15, 60, 45), -8), (SLOT, (0, 12, 60, 28), -12)])
+def test_trochoidal_clearing_never_stands_in_full_material(part, box, z):
+    ref = feature("pocket", part)[0]["refs"] if part is PART else [{"f": "e2/end"}]
+    o = op("a", "pocket", "e10", refs=ref, ap=30, ae=1.5, allow=0.2)
+    got = {}
+    for k in ("offset", "troch"):
+        b, r = cut(part, [{**o, "pattern": k}])
+        assert b.gouge() < 0.02
+        got[k] = b, bite(box, z, r["ops"]["a"]["moves"], 5.0), r["ops"]["a"]
+    (b0, w0, r0), (b1, w1, r1) = got["offset"], got["troch"]
+    m = inside(b1, *box)
+    assert b1.left(m).max() <= b0.left(m).max() + 0.05 and abs(b1.left(m).mean() - b0.left(m).mean()) < 0.05
+    full = lambda w: float((w[60:] > 125).mean())  # noqa: E731  # without the way in
+    assert full(w0) > 0.15 and full(w1) < 0.03 and r1["time"] < 3 * r0["time"]
+
+
+SUB = {"id": "t2", "name": "Arka", "kind": "turn", "flip": 1, "sub": "t", "after": 1, "wcs": 55, "stock": {"k": "cyl", "side": 2, "top": 0.5, "low": 0}}
+
+
+def handover():
+    off = {"id": "po", "k": "partoff", "tool": "gc", "f": 0.08, "vc": 90, "bot": -70.5, "smax": 2000}
+    return [{**TURNED, "ops": [ROUGH, off]}, {**SUB, "ops": [{"id": "tf", "k": "tface", "tool": "od", "f": 0.2, "vc": 200, "ap": 1}]}]
+
+
+def test_the_second_spindle_takes_the_part_before_it_is_cut_off(monkeypatch):
+    monkeypatch.setitem(BY, "gc", None)
+    PLATES.append({"id": "gc", "n": 23, "k": "cutoff", "w": 3, "dep": 25})
+    try:
+        S, sub = handover(), {"touch": -400, "grip": 12}
+        t, notes = text(SHAFT, S, "fanuc", {"kind": "tc", "sub": sub})
+        L = t.splitlines()
+        at = lambda w: next(i for i, q in enumerate(L) if w in q)  # noqa: E731
+        assert at("M111") < at("G199") < at("B-395") < at("B-412") < at("M110") < at("T2323") < at("G198") < at("G14") < at("G55") < at("G15") < at("M30")
+        assert t.count("M30") == 1 and t.count("%") == 2 and "denenmedi" in notes
+        x, z = [float(q) for q in re.search(r"T2020(?:.|\n)*?G0 X([-\d.]+) Z([-\d.]+)", "\n".join(L[at("G14"):])).groups()]
+        assert z > 0
+        with pytest.raises(ValueError, match="karşı aynayı"):
+            text(SHAFT, S, "siemens", {"kind": "tc", "sub": sub})
+        t, _ = text(SHAFT, S, "siemens", {"kind": "tc", "sub": {**sub, "open2": "M170", "close2": "M171"}})
+        assert t.index("COUPON(S3,S1)") < t.index("Z2=-412") < t.index("M171") < t.index("COUPOF(S3,S1)") < t.index("MIRROR Z0") < t.index("G55")
+        t, notes = text(SHAFT, S, "mazak", {"kind": "tc", "sub": {**sub, "open2": "M1", "close2": "M2", "sync": "M3", "unsync": "M4", "swap": "M900", "back": "M901"}})
+        assert "ters işaret" in notes and re.search(r"M900\n(?:.|\n)*?Z-10\.5", t)
+        with pytest.raises(ValueError, match="çubuktan ayrılmalı"):
+            text(SHAFT, [{**S[0], "ops": [ROUGH]}, S[1]], "fanuc", {"kind": "tc", "sub": sub})
+        r = J.compute(SHAFT, S[1], S[1]["ops"], PLATES, {"kind": "tc"})
+        assert max(r["handed"][0][0::2]) == pytest.approx(0.5) and max(r["handed"][0][1::2]) == pytest.approx(20, abs=0.02)
+    finally:
+        PLATES.pop()
+
+
+def test_a_probe_sets_the_zero_and_checks_sizes():
+    TOOLS.append({"id": "pr", "n": 30, "k": "probe", "d": 6, "l": 50})
+    try:
+        S = {**MILL, "ops": []}
+        top, bore = {"f": "e1/end"}, next(h for h in feature("hole") if h["d"] == 8)["refs"]
+        o = op("p", "probe", "pr", refs=[top], fz=1000, name="sifir")
+        r = J.compute(PART, S, [o], TOOLS)["ops"]["p"]
+        q = r["probe"]["L"][0]
+        assert (q["k"], q["at"]) == ("z", pytest.approx(0)) and not shapely.box(20, 15, 60, 45).contains(shapely.Point(q["x"], q["y"]))
+        low = min(m[3] for m in r["moves"])
+        assert low == pytest.approx(0)
+        t, notes = text(PART, [{**S, "ops": [o]}], "fanuc", {"kind": "m3"})
+        assert "G65 P9811 Z0. S1" in t and t.index("P9832") < t.index("P9811") < t.index("P9833") and "Renishaw" in notes and "M3" not in t.replace("M30", "")
+        t, _ = text(PART, [{**S, "ops": [o]}], "heidenhain", {"kind": "m3"})
+        assert "TCH PROBE 417" in t and "Q333=+0 ;DATUM" in t
+        t, _ = text(PART, [{**S, "ops": [o]}], "siemens", {"kind": "m3"})
+        assert "MEAS=1 G1 Z-5" in t and "$P_UIFR[1,Z,TR]=$P_UIFR[1,Z,TR]+R5" in t and t.index("GOTOF PROB_YOK") < t.index("PROB_YOK:")
+        t, _ = text(PART, [{**S, "ops": [o]}], "linuxcnc", {"kind": "m3"})
+        assert "G38.2 Z-5." in t and "G10 L2 P1 Z[#5223+#105]" in t
+        with pytest.raises(ValueError, match="GRBL"):
+            text(PART, [{**S, "ops": [o]}], "grbl", {"kind": "m3"})
+        w = {**o, "refs": [top, {"f": "e1/s/l3"}, {"f": "e1/s/l0"}]}  # all three axes at once
+        L = J.compute(PART, S, [w], TOOLS)["ops"]["p"]["probe"]["L"]
+        assert [(q["k"], round(q["at"], 3), q["way"]) for q in L] == [("z", 0, -1), ("x", 2, 1), ("y", 2, 1)] and (L[1]["x"], L[1]["z"]) == pytest.approx((-1, -5))
+        t, _ = text(PART, [{**S, "ops": [w]}], "siemens", {"kind": "m3"})
+        assert "R5=R1+3-2" in t and "MEAS=1 G1 X4 " in t
+        t, _ = text(PART, [{**S, "ops": [w]}], "heidenhain", {"kind": "m3"})
+        assert t.count("TCH PROBE 419") == 2 and "Q272=1 " in t and "Q267=+1" in t and "Q261=-2 " in t
+        note = lambda *L: " ".join(J.compute(PART, S, L, TOOLS)["ops"]["p"]["notes"])  # noqa: E731
+        assert "henüz işlenmedi" in note(o) and "henüz işlenmedi" not in note({**o, "allow": 1}) and "henüz işlenmedi" not in note(op("f", "face", "f50", ap=2), o)
+        c = {**o, "refs": bore, "act": "check", "tol": 0.05}
+        t, _ = text(PART, [{**S, "ops": [c]}], "fanuc", {"kind": "m3"})
+        assert "G65 P9814 D8. H0.05" in t
+        t, _ = text(PART, [{**S, "ops": [c]}], "heidenhain", {"kind": "m3"})
+        assert "TCH PROBE 421" in t and "Q275=8.0500" in t and "Q273=+82" in t
+        t, _ = text(PART, [{**S, "ops": [c]}], "linuxcnc", {"kind": "m3"})
+        # the numbers of the four touches, worked out as the control would
+        v = {101: 83.02, 102: 80.98, 103: 33.02, 104: 30.98}
+        for k, e in re.findall(r"#(10[567])=\[(.+)\]\n", t):
+            v[int(k)] = eval(re.sub(r"#(\d+)", lambda m: str(v[int(m[1])]), e).replace("[", "(").replace("]", ")"))
+        assert v[105] == pytest.approx(0) and v[106] == pytest.approx(0) and v[107] == pytest.approx(0.04)
+    finally:
+        TOOLS.pop()

@@ -19,7 +19,7 @@ from .machine import plane
 from .mill import Mill, num
 from . import multi  # noqa: F401  (adds its operations)
 from .path import arc_length, arc_points
-from .turn import Turn, behind, profile
+from .turn import Turn, behind, handed, profile
 
 
 class Job:
@@ -186,7 +186,7 @@ def text(*a):
     return hashlib.sha1(json.dumps(a, sort_keys=True).encode()).hexdigest()
 
 
-SETUP = ("kind", "bodies", "dir", "flip", "rot", "stock", "org", "clear", "avoid", "base")
+SETUP = ("kind", "bodies", "dir", "flip", "rot", "stock", "org", "clear", "avoid", "base", "after")
 
 
 def job_of(feats, setup):
@@ -202,7 +202,7 @@ def one(key, job, op, tool, top, before, cleared=(), after=""):
             if tool is None:
                 raise ValueError("İşlem için bir takım seçin")
             p = (Turn if job.kind == "turn" and op["k"] in Turn.KINDS else Mill)(job, {**op, **({"rest_r": before} if before else {}), "cleared": cleared}, tool).run()
-            return {"moves": p.moves, "notes": p.notes, "cycle": p.cycle, "cleared": p.cleared, **measure(p.moves, op, job.kind)}
+            return {"moves": p.moves, "notes": p.notes, "cycle": p.cycle, "cleared": p.cleared, **({"probe": p.probe} if p.probe else {}), **measure(p.moves, op, job.kind)}
         except ValueError as e:
             return {"error": str(e)}
         except Exception as e:
@@ -279,6 +279,12 @@ def compute(feats, setup, ops, tools, mach=None):
                 cleared = cleared + r["cleared"]
                 after.append([{k: v for k, v in op.items() if k not in ("id", "name", "s", "note")}, tool, top, before])
             r = {k: v for k, v in r.items() if k != "cleared"}
+            if r.get("probe") and not num(op, "allow") and not any(q in out and "error" not in out[q] and k != "probe" for q, k in ((o["id"], o["k"]) for o in ops if o is not op)):
+                lay = [q["at"] + 0.05 < job.top if q["k"] == "z" else q["k"] in "xy" and job.stock.buffer(-0.05).contains(shapely.Point(*(q["at"] - q["way"] * 0.02 if a == q["k"] else q[a] for a in "xy"))) for q in r["probe"]["L"]]
+                if any(lay):
+                    r = {**r, "notes": [*r["notes"], "Ölçülen yüz henüz işlenmedi, önünde ham parçanın payı duruyor. Bu payı \"Yüzeyde duran pay\" kutusuna yazın veya ölçmeyi yüz işlendikten sonraya alın"]}
+            if op.get("axis"):
+                r = {**r, "axis": op["axis"]}  # the simulation turns the tool towards it
             out[op["id"]] = r
             if "error" not in r and op["k"] in ("tface", "trough", "tfinish", "groove", "tback") and not op.get("inside"):
                 done.append([{k: v for k, v in op.items() if k not in ("done", "fine")}, tool, r["moves"]])
@@ -294,6 +300,8 @@ def compute(feats, setup, ops, tools, mach=None):
         res = {**job.json(), "ops": out}
         if job.kind == "turn":
             res["profile"] = job.turned()["json"]
+            if setup.get("after"):
+                res["handed"] = [[round(v, 4) for c in q.exterior.coords for v in c] for q in polys(handed(job, 0))]
         return res
 
 
@@ -341,8 +349,16 @@ def program(feats, cam, setups):
                 raise ValueError(f"{s.get('name')}: bağlı olduğu bağlama programda yok")
             b = main[s["on"]]
             b[2].append((s, r, plane(b[1]["frame"], r["frame"])))
+        elif s.get("sub") and any(not o.get("off") for o in s["ops"]):  # taken over by the second spindle: the same program goes on
+            if s["sub"] not in main:
+                raise ValueError(f"{s.get('name')}: parçayı veren bağlama programda yok")
+            b = main[s["sub"]]
+            if len(b) > 3:
+                raise ValueError(f"{b[0].get('name')}: parçayı yalnızca bir bağlama devralabilir")
+            main[s.get("id")] = q = [s, r, []]
+            b.append(q)
         else:
-            main[s.get("id")] = q = (s, r, [])
+            main[s.get("id")] = q = [s, r, []]
             parts.append(q)
     return post.write(cam, parts)
 

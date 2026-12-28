@@ -24,7 +24,7 @@ export const TOOL_KINDS = {
   dove: { l: "Kırlangıç kuyruğu frezesi", g: "form", as: "form", under: 1, on: ["under"], f: ["d", "ang", "w", "dn", "z", "l"] }, lolli: { l: "Lolipop (alttan kesme) freze", g: "form", as: "form", under: 1, on: ["under"], f: ["d", "dn", "z", "l"] },
   form: { l: "Özel form freze (kendi çiziminiz)", g: "form", as: "form", on: ["rough", "pocket", "contour", "engrave", "under"], f: ["z"], own: 1 }, tmill: { l: "Diş frezesi", g: "form", f: ["d", "pitch", "rows", "z", "l"] },
   drill: { l: "Matkap", g: "hole", f: ["d", "ang", "l"] }, idrill: { l: "Takma uçlu matkap (U-drill)", g: "hole", as: "drill", f: ["d", "z", "l"] }, sdrill: { l: "Kademeli matkap", g: "hole", as: "drill", f: ["d", "ang", "l1", "ds", "l"] }, center: { l: "Punta matkabı (A tipi)", g: "hole", as: "spot", f: ["d", "d1", "l1", "ang", "l"] },
-  spot: { l: "NC punta matkabı", g: "hole", f: ["d", "ang", "l"] }, csink: { l: "Konik havşa", g: "hole", as: "spot", f: ["d", "ang", "tip", "z", "l"] }, cbore: { l: "Silindirik havşa", g: "hole", as: "drill", f: ["d", "z", "l"] },
+  probe: { l: "Ölçme probu (tastır)", g: "hole", f: ["d", "l"] }, spot: { l: "NC punta matkabı", g: "hole", f: ["d", "ang", "l"] }, csink: { l: "Konik havşa", g: "hole", as: "spot", f: ["d", "ang", "tip", "z", "l"] }, cbore: { l: "Silindirik havşa", g: "hole", as: "drill", f: ["d", "z", "l"] },
   tap: { l: "Kılavuz", g: "hole", f: ["d", "pitch", "l", "left"] }, ftap: { l: "Ovalama kılavuzu", g: "hole", as: "tap", f: ["d", "pitch", "l", "left"] }, ream: { l: "Rayba", g: "hole", f: ["d", "z", "l"] }, bore: { l: "Delik işleme barası", g: "hole", f: ["d", "rc", "l"] },
   tod: { l: "Dış kater", g: "turn", turn: 1, f: ["ang", "rc", "lead", "le", "kw", "b"], ins: 1 }, tid: { l: "İç kater (delik barası)", g: "turn", turn: 1, f: ["ang", "rc", "lead", "d", "out", "b"], ins: 1 }, groove: { l: "Kanal / kesme kateri", g: "turn", turn: 1, f: ["w", "rc", "dep", "b"] },
   cutoff: { l: "Kesme kalemi (kopartma)", g: "turn", turn: 1, as: "groove", f: ["w", "rc", "dep", "kw", "b"] }, gin: { l: "İç kanal kateri", g: "turn", turn: 1, as: "groove", f: ["w", "rc", "dep", "d", "b"] }, gface: { l: "Alın kanal kateri", g: "turn", turn: 1, f: ["w", "rc", "dep", "b"] }, thread: { l: "Diş kateri", g: "turn", turn: 1, f: ["pitch", "ang", "b"] },
@@ -68,6 +68,7 @@ export function cutting(t) {
     case "tslot": case "saw": { const w = Math.max(0.1, +t.w || 3); return [[0, 0], [R, 0], [R, w], [rn, w], [rn, up(w)]]; }
     case "dove": { const w = Math.max(0.1, +t.w || 3), r = Math.max(0.05, R - w / tan(+t.ang || 60)), n = Math.min(rn, r); return [[0, 0], [R, 0], [r, w], [n, w], [n, up(w)]]; }
     case "lolli": { const a = 90 - (Math.asin(Math.min(1, rn / R)) * 180) / Math.PI; return [...arc(0, R, R, -90, a, 24), [rn, up(2 * R)]]; }
+    case "probe": return [...arc(0, R, R, -90, 60, 20), [R / 2, up(2 * R)]];
     case "form": return outline(t.pts || NEW_FORM);
     case "drill": case "spot": { const h = cone(t.ang || (t.k === "spot" ? 90 : 118)); return [[0, 0], [R, h], [R, up(h)]]; }
     case "sdrill": { const h = cone(t.ang), l1 = Math.max(h, +t.l1 || L / 2), r2 = Math.max(R, (+t.ds || +t.d * 1.4) / 2); return [[0, 0], [R, h], [R, l1], [r2, l1 + (r2 - R)], [r2, up(l1 + r2 - R)]]; }
@@ -140,6 +141,7 @@ const FINE = { 8: 1, 10: 1, 12: 1.5, 14: 1.5, 16: 1.5, 18: 1.5, 20: 1.5, 24: 2 }
 const mill = (k, d, o = {}) => ({ k, d, z: d < 3 ? 2 : d < 12 ? 3 : 4, l: R2(Math.max(d * 2.5, 3), 1), mat: "carb", ...o });
 const hole = (k, d, o = {}) => ({ k, d, l: R2(Math.max(20, d * 6), 1), mat: "hss", ...o });
 export const LIBRARY = [
+  ...[6, 4, 2].map((d) => ({ k: "probe", d, l: d * 6 + 14, mat: "carb" })),
   mill("face", 50, { z: 5, l: 40 }), mill("face", 80, { z: 6, l: 40 }), mill("face", 40, { z: 4, l: 40 }), mill("face", 63, { z: 6, l: 40 }), mill("face", 100, { z: 8, l: 45 }), mill("face", 125, { z: 10, l: 50 }), mill("face", 50, { z: 5, kr: 45, l: 40 }), mill("face", 80, { z: 6, kr: 45, l: 40 }),
   ...[1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 0.5, 2.5, 7, 9, 14, 18, 25, 32].map((d) => mill("flat", d)),
   ...[2, 3, 4, 6, 8, 10, 12, 1, 5, 16, 20].map((d) => mill("ball", d, { z: 2 })), mill("bull", 10, { rc: 1 }), mill("bull", 16, { rc: 2 }), ...[[4, 0.5], [6, 0.5], [6, 1], [8, 0.5], [8, 1], [10, 0.5], [12, 0.5], [12, 1], [12, 2], [16, 1], [20, 1], [20, 3]].map(([d, rc]) => mill("bull", d, { rc })),

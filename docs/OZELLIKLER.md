@@ -60,6 +60,15 @@ Hesabın kapsamı (kullanmadan önce bilinmesi iyi olur):
 
 **Analiz Hazırlığı** sekmesi geometriyi denetler, küçük delik ve kavisleri ayıklar, yük bölgesi için yüzleri böler.
 
+## Üretim (CAM)
+
+- **Simülasyon** talaş kaldırmayı bütün işlemlerde gösterir: tornalama, frezeleme, alın kanalı, eksen dışı delik, alttan kesme, döner eksen ve 5 eksen. Hızlı hareketin malzemeye girmesini, torna kaleminin gövdesinin parçaya ve aynaya çarpmasını denetler. Ayna, ham parçanın arka ucunda sayılır. Freze takımlarında sap ve tutucu yalnızca "Tutucudan çıkma" yazılıysa denetlenir; tezgahın kendisi, mengene ve pabuçlar modelde yoktur.
+- **Toleranslı boylar:** tornada omuzlar ve boylar da çaplar gibi toleranslarının ortasına işlenir.
+- **Trokoidal boşaltma:** Kaba boşaltma ve Cep işlemlerinde "Desen" altında seçilir. Takım tam kesme boyuyla iner, yana ince paso alır ve dar yerde halkalar çizerek ilerler. Dalış yerinde ve dar köşelerde takım kısa süre daha geniş sarılır.
+- **İkinci iş mili:** Bağlama > İkinci İş Mili, parçayı karşı aynaya aktarır, çubuktan keser ve arka yüzü aynı programda işler. Ayna, eş dönüş ve eksen kodları tezgah üreticisine göre değişir; Tezgah penceresinde yazılır. Fanuc'taki hazır kodlar Haas tipi tezgahlar içindir, Siemens'te ayna kodları boştur. Eksik kod varken program yazılmaz. Mazatrol çıktılarında aktarma yoktur.
+- **Tezgahta ölçme:** Delik > Prob ile Sıfır Alma, düz yüz, X veya Y'ye dik yan yüz, delik ya da göbekten sıfır noktasını düzeltir. Prob ile Ölçü Denetleme, ölçü tolerans dışındaysa programı durdurur. Fanuc ve Mazak EIA çıktısı Renishaw Inspection Plus makrolarını ister, Heidenhain kendi TCH PROBE çevrimlerini, Siemens ve LinuxCNC kendi dokunma komutlarını kullanır. GRBL'de, tornada ve eğik düzlemde yoktur.
+- **Denenmedi:** hiçbir program gerçek tezgahta çalıştırılmadı. İlk çalıştırmayı parçasız, düşük hızda ve tek satır ile yapın.
+
 ## Makine elemanları
 
 "Makine Elemanları" sekmesinde 66 hesap vardır: mil, yatak, geçme, cıvata, perçin, kaynak, düz, konik ve sonsuz vidalı dişli, kayış, zincir, kaplin, kavrama, fren, volan, yay, mukavemet, yorulma, vinç ve halat, mengene. Değerleri yazdıkça sonuç, denetimler, hesap adımları ve kaynak görünür; hesaplar çizimle birlikte saklanır, rapor olarak kaydedilir.

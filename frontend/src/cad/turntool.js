@@ -4,17 +4,22 @@ import { kindOf } from "./camtools";
 
 const rad = (a) => (a * Math.PI) / 180, dir = (a) => [Math.sin(rad(a)), Math.cos(rad(a))], add = (p, q, k = 1) => [p[0] + q[0] * k, p[1] + q[1] * k];
 // Corners rounded with a radius
-export function rounded(P, r, n = 8) {
+export function rounded(L, r, n = 8) {
+  const P = L.filter((p, i) => { const q = L[(i + L.length - 1) % L.length]; return L.length < 2 || Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-9; }); // a corner given twice is one corner
+  if (P.length < 3) return P;
   return P.flatMap((p, i) => {
     const a = P[(i + P.length - 1) % P.length], b = P[(i + 1) % P.length], u = [a[0] - p[0], a[1] - p[1]], v = [b[0] - p[0], b[1] - p[1]], lu = Math.hypot(...u), lv = Math.hypot(...v), half = Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (lu * lv)))) / 2;
-    if (!(r > 0) || half > Math.PI / 2 - 0.02) return [p];
+    if (!(r > 0) || half > Math.PI / 2 - 0.02 || half < 1e-3) return [p]; // no corner here, or one that folds back on itself
     const cut = Math.min(r / Math.tan(half), lu * 0.49, lv * 0.49), q = cut * Math.tan(half), s = add(p, u, cut / lu), e = add(p, v, cut / lv), m = [u[0] / lu + v[0] / lv, u[1] / lu + v[1] / lv], c = add(p, m, Math.hypot(q, cut) / Math.hypot(...m)), a0 = Math.atan2(s[1] - c[1], s[0] - c[0]);
     let d = Math.atan2(e[1] - c[1], e[0] - c[0]) - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
     return Array.from({ length: n + 1 }, (_, k) => [c[0] + q * Math.cos(a0 + (d * k) / n), c[1] + q * Math.sin(a0 + (d * k) / n)]);
   });
 }
+// The outline around some points; of points on one line the two ends, of one place that place
 export function hull(pts) {
-  const P = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = (L) => { const H = []; for (const p of L) { while (H.length > 1 && (H[H.length - 1][0] - H[H.length - 2][0]) * (p[1] - H[H.length - 2][1]) - (H[H.length - 1][1] - H[H.length - 2][1]) * (p[0] - H[H.length - 2][0]) <= 1e-12) H.pop(); H.push(p); } return H.slice(0, -1); };
+  const P = pts.filter((p) => p.every(Number.isFinite)).sort((a, b) => a[0] - b[0] || a[1] - b[1]).filter((p, i, A) => !i || p[0] !== A[i - 1][0] || p[1] !== A[i - 1][1]);
+  if (P.length < 3) return P;
+  const half = (L) => { const H = []; for (const p of L) { while (H.length > 1 && (H[H.length - 1][0] - H[H.length - 2][0]) * (p[1] - H[H.length - 2][1]) - (H[H.length - 1][1] - H[H.length - 2][1]) * (p[0] - H[H.length - 2][0]) <= 1e-12) H.pop(); H.push(p); } return H.slice(0, -1); };
   return [...half(P), ...half([...P].reverse())];
 }
 const circle = (c, r, n = 40) => Array.from({ length: n }, (_, i) => [c[0] + r * Math.cos((2 * Math.PI * i) / n), c[1] + r * Math.sin((2 * Math.PI * i) / n)]);
@@ -30,6 +35,8 @@ function plate(t, L) {
   const F = [A[0] + B[0] - O[0], A[1] + B[1] - O[1]];
   return { P: rounded([O, A, F, B], rn), c: [(O[0] + F[0]) / 2, (O[1] + F[1]) / 2], ic: L * Math.sin(rad(ang)) * (t.ins === "K" ? 0.6 : 1) };
 }
+// How far the tip of an inside tool stands out over its bar, as usual bars have it
+export const overhang = (t) => Math.max(Math.min(4, (+t.d || 16) * 0.2), t.k === "gin" ? +t.dep || 1.5 * (+t.w || 3) : 0);
 // { insert: { P, th }, screw: { c, r } | null, solids: [{ P, y0, y1 }], bars: [{ r, R, z0, z1, half }] }, or null for tools that are round
 // themselves. solids reach from height y0 down to y1; half: only the lower half of the bar is there, under the insert.
 export function turnTool(t, op = {}) {
@@ -56,16 +63,17 @@ export function turnTool(t, op = {}) {
     far = Math.max(...T.map((p) => p[1])); mid = Math.max(...T.map((p) => p[0]));
     if (!inside) {
       // seat: the insert stands out over it at its cutting edges. The shank stays inside the two edges, where the paths know the tool to be
-      const seat = T.map((p) => add(c, [p[0] - c[0], p[1] - c[1]], 0.86)), z0 = k === "thread" ? -b * 0.3 : t.ins === "R" || !(t.ang > 0) ? 2 * (+t.rc || 4) * 0.2 : b * 0.28, open = k === "thread" ? 90 : (t.lead ?? 5) + (t.ang ?? 80), r0 = Math.max(far + 3, open < 89 && open > 0 && t.ins !== "R" ? (z0 + b) / Math.tan(rad(open)) : 0);
+      const seat = T.map((p) => add(c, [p[0] - c[0], p[1] - c[1]], 0.86)), z0 = k === "thread" ? -b * 0.3 : t.ins === "R" || !(t.ang > 0) ? 2 * (+t.rc || 4) * 0.2 : b * 0.28, open = k === "thread" ? 90 : (t.lead ?? 5) + (t.ang ?? 80), r0 = Math.max(far + 3, open < 89 && open > 3 && t.ins !== "R" ? (z0 + b) / Math.tan(rad(open - 3)) : 0);
       const lean = k !== "thread" && t.ins !== "R" && (t.lead ?? 5) > 0 ? z0 / Math.tan(rad(t.lead ?? 5)) : 1e3; // how far the shank may go before the leading edge would pass it
       out.solids.push({ P: hull([...seat, [z0, r0], [z0 + b, r0]]), y0: -out.insert.th * 0.3, y1: -h }, { P: rect(z0, r0 - 0.01, z0 + b, Math.min(r0 + 80, Math.max(r0 + 40, lean))), y0: 0, y1: -h });
       return out;
     }
   }
+  const flip = (P) => P.map(([z, r]) => [z, -r]);
   // inside: a bar along the axis, its front cut away down to the middle for the insert
-  const R = D / 2, ax = R + 0.5, z0 = k === "groove" ? w * 0.1 : k === "thread" ? 0 : Math.max(0.4, D * Math.tan(rad(Math.max(0, t.lead ?? 5)))), z1 = Math.max(z0 + 2, mid + R * 0.5);
+  const R = D / 2, ax = R + overhang(t), z0 = k === "groove" ? w * 0.1 : k === "thread" ? 0 : Math.max(0.4, D * Math.tan(rad(Math.max(0, t.lead ?? 5)))), z1 = Math.max(z0 + 2, mid + R * 0.5);
+  out.solids.push({ P: flip(hull([...out.insert.P.map((p) => { const c = out.screw?.c || [w / 2, far / 2]; return add(c, [p[0] - c[0], p[1] - c[1]], 0.8); }), [z0, ax], [z1, ax]])), y0: -out.insert.th * 0.3, y1: -out.insert.th * 0.3 - R * 0.6 });
   out.bars.push({ r: ax, R, z0, z1, half: true }, { r: ax, R, z0: z1, z1: z1 + (+t.out || 4 * D), half: false });
   if (k !== "groove" && far > D) out.insert.P = out.insert.P.map(([z, r]) => [z, Math.min(r, D)]);
-  const flip = (P) => P.map(([z, r]) => [z, -r]);
   return { ...out, insert: { ...out.insert, P: flip(out.insert.P) }, screw: out.screw && { ...out.screw, c: [out.screw.c[0], -out.screw.c[1]] }, bars: out.bars.map((q) => ({ ...q, r: -q.r })) };
 }
