@@ -1,5 +1,5 @@
 // Choosing the kind of a new study, and the table of material values.
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { DialogContent } from "@/components/ui/dialog";
 import { commit, setState, useStore } from "@/cad/store";
 import { TYPES } from "@/cad/studies";
@@ -26,6 +26,7 @@ export const StudyDialog = () => (
 
 export const MaterialDialog = () => {
   const doc = useStore((s) => s.doc), bodies = useStore((s) => s.bodies), study = useStore(activeStudy), first = bodies.map((b) => doc.mats?.[b.src || b.id]).find(Boolean) || "Çelik";
+  const seen = useCallback((e) => e?.scrollIntoView?.({ block: "nearest" }), []);
   const [name, setName] = useState(first), [error, setError] = useState(null), names = materialNames(doc), m = material(doc, name) || {}, own = !(name in MATERIALS), changed = !own && !!doc.matprops?.[name];
   const put = (k, raw) => {
     const v = raw.trim() === "" ? 0 : +raw.replace(",", ".");
@@ -43,7 +44,7 @@ export const MaterialDialog = () => {
       <Head title="Malzemeler">Hazır değerler oda sıcaklığı içindir; kaynağı olanlarda altta yazar, ötekiler tipik değerdir. Elinizde üreticinin sertifikası varsa değerleri buradan değiştirin; bu çizimle birlikte kaydedilir.</Head>
       <div className="grid grid-cols-[190px_1fr] gap-3">
         <div className="max-h-[380px] overflow-y-auto rounded border border-[#2F3746] bg-[#0F1217] py-1">
-          {names.map((n) => <button key={n} data-testid={`mat-${n}`} onClick={() => { setName(n); setError(null); }} className={`block w-full truncate px-2.5 py-[3px] text-left text-[12px] ${n === name ? "bg-[#00E5FF]/15 text-white" : "hover:bg-[#232936]"}`}>{n}{doc.matprops?.[n] ? " •" : ""}</button>)}
+          {names.map((n) => <button key={n} ref={n === name ? seen : undefined} data-testid={`mat-${n}`} onClick={() => { setName(n); setError(null); }} className={`block w-full truncate px-2.5 py-[3px] text-left text-[12px] ${n === name ? "bg-[#00E5FF]/15 text-white" : "hover:bg-[#232936]"}`}>{n}{doc.matprops?.[n] ? " •" : ""}</button>)}
         </div>
         <div className="space-y-1">
           {own && <label className="grid grid-cols-[170px_1fr] items-center gap-2 text-[11.5px]"><span className="text-[#8C97A7]">Ad</span><Cell id="matprop-name" value={name} onChange={rename} /></label>}
