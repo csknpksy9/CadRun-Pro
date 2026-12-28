@@ -45,6 +45,15 @@ def test_a_notch_closes_when_the_outline_grows():
     assert body(curves, off=0.5)["volume"] == pytest.approx((31 * 21 - 1 * 8) * 10, rel=1e-6)
 
 
+def test_a_rounding_that_no_longer_reaches_its_corner_goes_on_straight():
+    # the outline of a punch beside a rounded part: a square corner right after a hollow rounding of 2 mm
+    curves = [{"id": f"l{i}", "t": "line", "p1": a, "p2": b} for i, (a, b) in enumerate([((0, 0), (0, 20)), ((-2, 22), (-2, 24)), ((-2, 24), (10, 24)), ((10, 24), (10, 0)), ((10, 0), (0, 0))])]
+    curves.append({"id": "a", "t": "arc", "c": (-2, 20), "r": 2, "a0": 0, "a1": math.pi / 2})
+    d = 1.2
+    r, box, step = 2 - d, (12 + 2 * d) * (24 + 2 * d), 2 * 22  # the step under the head keeps its size, its rounding gets smaller
+    assert body(curves, off=d)["volume"] == pytest.approx((box - step + (1 - math.pi / 4) * r * r) * 10, rel=1e-5)
+
+
 def test_too_much_is_refused():
     r = cad_engine.build([sketch("s", {"std": "XY"}, *rect(0, 0, 10, 6)), F("e", "extrude", sketch="s", op="new", h=5, off=-4)])
     assert "Kenardan pay" in r["errors"][0]["message"]

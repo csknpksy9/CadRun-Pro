@@ -24,8 +24,12 @@ const LEAST = [[1, 1, 1.2, 1.6], [1.5, 1.6, 2, 2.5], [2.5, 2.5, 3, 4], [3, 3, 4,
 const LINE = [[0.1, 0.3], [0.2, 0.33], [0.25, 0.35], [0.3, 0.36], [0.4, 0.37], [0.5, 0.38], [0.6, 0.385], [0.8, 0.405], [1, 0.42], [1.5, 0.435], [1.8, 0.45], [2, 0.455], [2.5, 0.46], [3, 0.47], [4, 0.475], [5, 0.48]];
 const BLOCKS = [22, 28, 34, 43, 48, 59, 70, 76, 88, 98, 110, 125, 140, 160, 180, 200];
 // Springs: hole, rod, [free length, rate N/mm]
-const SPRINGS = [[10, 5, [[25, 10], [38, 6.8], [51, 5], [76, 3.2]]], [12.5, 6.3, [[25, 17.9], [38, 13.6], [51, 11.4], [76, 7.1]]], [16, 8, [[25, 23.4], [38, 19.3], [51, 15.7], [76, 10], [102, 7.8]]], [20, 10, [[25, 55.8], [38, 33.3], [51, 24.5], [76, 16], [102, 12], [127, 9.5], [152, 7.5]]], [25, 12.5, [[25, 100], [38, 62], [51, 44], [64, 35.2], [76, 28], [89, 24], [102, 21.1], [127, 16.7], [152, 14], [178, 12.5]]],
+export const SPRINGS = [[10, 5, [[25, 10], [38, 6.8], [51, 5], [76, 3.2]]], [12.5, 6.3, [[25, 17.9], [38, 13.6], [51, 11.4], [76, 7.1]]], [16, 8, [[25, 23.4], [38, 19.3], [51, 15.7], [76, 10], [102, 7.8]]], [20, 10, [[25, 55.8], [38, 33.3], [51, 24.5], [76, 16], [102, 12], [127, 9.5], [152, 7.5]]], [25, 12.5, [[25, 100], [38, 62], [51, 44], [64, 35.2], [76, 28], [89, 24], [102, 21.1], [127, 16.7], [152, 14], [178, 12.5]]],
   [32, 16, [[38, 94], [51, 67], [64, 53], [76, 44], [102, 32], [127, 25], [152, 21.5], [203, 15.8]]], [40, 20, [[51, 92], [76, 63], [102, 43], [127, 37], [152, 28], [203, 22.7]]], [50, 25, [[64, 156], [89, 109], [115, 81], [139, 66.5], [178, 52]]]];
+// What the wall of a one-sided or U die goes by: radius at its mouth, gap beside the sheet for a leg of the length L, how far the leg springs open
+export const mouthOf = (S) => MOUTH[col(S)][1], wallGap = (S, L, tol) => S + tol + row(GAP, L)[1][col(S)] * S;
+export const openBy = (S, r, rm, Rm, E) => Math.atan((0.75 * (rm + r + 1.25 * S) * Rm) / ((1 - between(LINE, r / S)) * S * E));
+export const leastRadius = (S, Rm, E) => (E > 150000 ? between(LEAST.map((q) => [q[0], q[Rm <= 400 ? 1 : Rm <= 500 ? 2 : 3]]), S) * Math.min(1, S / LEAST[0][0]) : S * (0.5 + (0.0085 * Rm) / G / 0.12));
 const SMALLCAPS = { ...CAPS, 5: [8.5, 5] };
 
 // ---------- the bends of a part ----------
@@ -102,7 +106,7 @@ export const BENDDIES = {
       const pairsOnly = ways.filter((w) => w.kind === "U"), way = ways.find((w) => w.id === v.way) || longest(part, pairsOnly.length ? pairsOnly : ways.some((w) => w.kind === "V") ? ways.filter((w) => w.kind === "V") : ways), one = way.kind === "L", U = one || way.kind === "U", { loops, F } = one ? single(part, way.on, S, +v.other) : laid(part, way.on), P = points(loops[0], 4), b = boxOfPts(P), warn = [], rows = [], steps = [], pass = (x) => x === true;
       const Rm = v.Rm, E = v.E > 0 ? v.E : STEEL_E, Re = v.Re > 0 && v.mat ? v.Re : 0.6 * Rm, r = F[0].r, sumL = F.reduce((s, f) => s + f.L, 0), c = col(S), [, rm, vh, vT] = MOUTH[c], k = between(LINE, r / S), stiff = STEEL_E / E;
       need(r > 0 && sumL > 1, "Büküm okunamadı");
-      const least = E > 150000 ? between(LEAST.map((q) => [q[0], q[Rm <= 400 ? 1 : Rm <= 500 ? 2 : 3]]), S) * Math.min(1, S / LEAST[0][0]) : S * (0.5 + (0.0085 * Rm) / G / 0.12);
+      const least = leastRadius(S, Rm, E);
       const ds = S <= 3 ? 8 : S <= 6 ? 10 : 12, [capD] = CAPS[ds], pinD = S <= 3 ? 6 : 8, Ymax = Math.max(-b[1], b[3]);
       let g, Pb, Pe, stroke, W; // the shape of the die, the forces, the way
       if (!U) {
@@ -122,9 +126,9 @@ export const BENDDIES = {
       } else {
         const w = one ? 2 * (F[0].x - (PI / 4) * (r + NEUTRAL * S) + r) : F[1].x - F[0].x - (PI / 2) * (r + NEUTRAL * S) + 2 * r; need(w > 2 * r, "İki büküm birbirine çok yakın; U kalıbına sığmaz"); need(one || w >= 12, "U kalıbı için iç genişlik en az 12 mm olmalı");
         const legs = (one ? [[F[0], 1]] : [[F[0], -1], [F[1], 1]]).map(([f, i]) => reach(P, f, i).map((x) => x - (PI / 4) * (r + NEUTRAL * S) + r + S)), L = Math.max(...legs.map((x) => x[1])), shortest = Math.min(...legs.map((x) => x[0]));
-        const n = row(GAP, L)[1][c], Z = S + v.tol + n * S, long = row(DEPTH, L)[1], K = L <= 25.001 ? roundUp(+L.toFixed(2) + BEYOND[c], 1) : long[Math.min(c, long.length - 1)];
+        const n = row(GAP, L)[1][c], Z = wallGap(S, L, v.tol), long = row(DEPTH, L)[1], K = L <= 25.001 ? roundUp(+L.toFixed(2) + BEYOND[c], 1) : long[Math.min(c, long.length - 1)];
         Pb = 0.22 * S * sumL * Rm; const Pz = 0.3 * Pb; Pe = Pb + Pz; stroke = K + rm + 0.2;
-        const l = rm + r + 1.25 * S, da = Math.atan((0.75 * l * Rm) / ((1 - k) * S * E)), xo = w / 2 + Z, tip = [-b[0], b[2]], near = one || tip[0] > tip[1] ? 1 : 0; need(L <= 250, "Kol boyu 250 mm'yi aşıyor; bu kalıp tipi uygun değil");
+        const l = rm + r + 1.25 * S, da = openBy(S, r, rm, Rm, E), xo = w / 2 + Z, tip = [-b[0], b[2]], near = one || tip[0] > tip[1] ? 1 : 0; need(L <= 250, "Kol boyu 250 mm'yi aşıyor; bu kalıp tipi uygun değil");
         g = { w, Z, K, L, rm, da, xo, tip, near, Pz, r1: r, legs, one, foot: F[0].curl ? r + S : 0, back: one ? xo - 0.02 : w / 2 };
         steps.push(["Sac boşluğu", "Z = Smax + n·S", `n = ${f2(n)} ; ${f3(Z)} mm`], ["Bükme kuvveti", "Pb = 0,22·S·L·σb", `L = ${say(sumL)} mm ; ${say(Pb / 1000)} kN`], ["Karşı baskı", "Pz = 0,3·Pb", `${say(Pz / 1000)} kN`], ["Son bükme kuvveti", "Pe = Pb + Pz", `${say(Pe / 1000)} kN`], ["Çene derinliği", L <= 25.001 ? "K = kol + t (kısa kol)" : "K: kol boyu ve kalınlığa göre tablo", `${say(K)} mm`], ["Bükme yolu", "h = K + rm + 0,2", `${say(stroke)} mm`], ["Geri yaylanma", "tan Δα = 0,75·l·σb/(m·S·E), l = rm + rs + 1,25·S, m = 1 − k", `l = ${say(l)} ; k = ${f3(k)} ; Δα = ${f2(deg(da))}°`]);
         rows.push(["Zımba genişliği", w, "mm"], ["Sac boşluğu, bir yan", Z, `mm (sac ${f2(S)})`], ["Zımba yanlarına verilecek açı", deg(da), "° (bir yan, geri yaylanma için)"], ["Karşı baskı kuvveti", Pz / 1000, "kN"], F[0].curl ? ["Uç bükme", "90°", `çenenin dibindeki R${f2(r + S)} oyuğa oturtulur; kalanını yuvarlama kalıbı yapar`] : ["En kısa kol, dıştan", shortest, `mm (en az ${f2(r + 2 * S)})`, pass(shortest >= r + 2 * S - 1e-6)]);

@@ -9,6 +9,7 @@ import { dieComp } from "./diecompmodel";
 import { dieHem } from "./diehemmodel";
 import { dieCurl } from "./diecurlmodel";
 import { dieDraw } from "./diedrawmodel";
+import { dieProg } from "./dieprogmodel";
 import { FRONT, GENERAL, ISO, LEFT, SECTION, TOP, beamPart, bearingPart, bearingRow, boltPart, boreUnder, box4, cylPart, discPart, drumRim, geoTol, hookPart, platePart, ropePart, ropeRim, shaftPart, veeRim } from "./machparts";
 
 const rad = (a) => (a * Math.PI) / 180, row = (c, v, ...d) => ({ c, v, d });
@@ -290,6 +291,6 @@ function vise(v, o) {
   return q;
 }
 
-const MAKE = { ...DRIVE, diecut: (v, o) => dieCut(o), diebend: (v, o) => dieBend(o), diecomp: (v, o) => dieComp(o), diehem: (v, o) => dieHem(o), diecurl: (v, o) => dieCurl(o), diedraw: (v, o) => dieDraw(o), vise, jib, bridge: (v, o) => bridge(v, o, false), mono: (v, o) => bridge(v, o, true), tackle, elevator, tower: (v, o) => hoistOf("Kule vinç kaldırma takımı", v, o), winch: (v, o) => hoistOf("Çekme vinci", v, o) };
+const MAKE = { ...DRIVE, diecut: (v, o) => dieCut(o), diebend: (v, o) => dieBend(o), diecomp: (v, o) => dieComp(o), diehem: (v, o) => dieHem(o), diecurl: (v, o) => dieCurl(o), diedraw: (v, o) => dieDraw(o), dieprog: (v, o) => dieProg(o), vise, jib, bridge: (v, o) => bridge(v, o, false), mono: (v, o) => bridge(v, o, true), tackle, elevator, tower: (v, o) => hoistOf("Kule vinç kaldırma takımı", v, o), winch: (v, o) => hoistOf("Çekme vinci", v, o) };
 export const isProject = (kind) => kind in MAKE;
 export function projectOf(kind, v, r) { const q = MAKE[kind]?.(v, r.out); return q || null; }
