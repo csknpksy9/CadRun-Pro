@@ -157,6 +157,14 @@ async def cad_cup(body: FlatIn):
         raise HTTPException(400, str(e))
 
 
+@api_router.post("/cad/mouldpart")
+async def cad_mould_part(body: FlatIn):
+    try:
+        return await run_in_threadpool(cad_engine.mould_part, body.features, body.params)
+    except (ValueError, KeyError) as e:
+        raise HTTPException(400, str(e))
+
+
 class EvaluateIn(FeaturesIn):
     params: dict = {}
 

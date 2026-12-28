@@ -1,0 +1,123 @@
+<div align="center">
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="desktop/logo/cadrun-koyu-zemin.svg"><img src="desktop/logo/cadrun-acik-zemin.svg" alt="CADRUN" height="84"></picture>
+
+**From drawing to machine in one program: open source CAD, CAE and CAM**
+
+[![test](https://github.com/csknpksy9/CadRunCAD-Pro/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/csknpksy9/CadRunCAD-Pro/actions/workflows/test.yml)
+[![windows](https://github.com/csknpksy9/CadRunCAD-Pro/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/csknpksy9/CadRunCAD-Pro/actions/workflows/windows.yml)
+[![Release](https://img.shields.io/github/v/release/csknpksy9/CadRunCAD-Pro?label=release&color=00b8d4)](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest)
+[![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
+
+**[Download for Windows](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest)** · [User manual](frontend/public/manual/cadrun-en.pdf) · [Türkçe](README.md)
+
+<img src="docs/resimler/freze-simulasyonu.gif" alt="Milling simulation of a flange in CADRUN: the stock is machined step by step" width="880">
+
+</div>
+
+With CADRUN you draw a part, model it in 3D, check its strength, make the technical drawing and write the CNC program, all in one window and on one file. It is free, works offline, needs no account and does not send your drawings anywhere.
+
+> The interface is in Turkish for now. The [English manual](frontend/public/manual/cadrun-en.pdf) gives every Turkish label with its translation, and many commands also have the familiar English names (`LINE`, `TRIM`, `EXTRUDE`).
+
+## What it does
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/resimler/2b-cizim.png" alt="2D drawing of a dimensioned plate">
+<h3>2D drafting</h3>
+Commands, layers, blocks and a command line that AutoCAD and ZWCAD users will recognise. Opens and saves DWG and DXF. Change the value of a dimension and the geometry follows.
+</td>
+<td width="50%" valign="top">
+<img src="docs/resimler/3b-parca.png" alt="3D model of a flange with its model tree">
+<h3>3D design and assemblies</h3>
+Sketch-based parts with an editable history. Surface, sheet metal, profile and mould tools; assemblies with mates and interference checks.
+</td>
+</tr>
+<tr>
+<td valign="top">
+<img src="docs/resimler/teknik-resim.png" alt="Assembly drawing of a vise with title block and parts list">
+<h3>Technical drawings</h3>
+Views and sections from the model, ISO tolerances, surface symbols, a title block with your company logo and a parts list. Output as PDF, DWG and DXF.
+</td>
+<td valign="top">
+<img src="docs/resimler/analiz.png" alt="Stress distribution in a bracket">
+<h3>Analysis (CAE)</h3>
+Finite element strength, natural frequency, buckling, fatigue, heat, drop and impact. Contact, friction and permanent deformation are taken into account.
+</td>
+</tr>
+<tr>
+<td valign="top">
+<img src="docs/resimler/torna.png" alt="Turning simulation of a stepped shaft">
+<h3>Manufacturing (CAM)</h3>
+Automatic operation plan, simulation and G-code for milling, turning and multitasking machines: Fanuc, Siemens, Heidenhain, Mazak EIA/ISO, LinuxCNC, GRBL. Also reads and writes Mazatrol files (.PBQ).
+</td>
+<td valign="top">
+<img src="docs/resimler/maliyet.png" alt="Cost and carbon per part">
+<h3>Cost</h3>
+Works out the cost and carbon footprint per part from the material and the times in the operation plan, and shows how it falls with quantity.
+</td>
+</tr>
+<tr>
+<td valign="top">
+<img src="docs/resimler/makine-projeleri.png" alt="Ready machine projects: vise, cranes, drives">
+<h3>Machine elements</h3>
+66 calculations for shafts, bearings, gears, bolts, springs, belts and more, and 19 ready projects from a vise to a bridge crane. One button turns a calculation into a 3D model and drawings.
+</td>
+<td valign="top">
+<img src="docs/resimler/sac-metal-kalip.png" alt="Progressive die built from the calculation">
+<h3>Die and mould design</h3>
+Reads the sheet part from the model, does the calculation and builds the die with all its elements: cutting, compound, bending, hemming, curling, drawing and progressive dies. Two-plate injection moulds for plastic parts are built the same way.
+</td>
+</tr>
+</table>
+
+<img src="docs/resimler/arayuz.png" alt="The CADRUN window: work areas on top, the stress in a bracket in the middle, the results on the right">
+
+## Download
+
+1. Get `CADRUN-Kurulum-….exe` from the [latest release](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest) (about 300 MB).
+2. Run it. No administrator rights are needed; the installer has an English option.
+3. The installer is not signed yet, so Windows may show a warning. Choose "More info", then "Run anyway".
+
+Windows 10 or 11 (64-bit) is required. On Linux and macOS the program runs in the browser [from source](#run-from-source); there is no ready package, and macOS has not been tried.
+
+## File types
+
+| | Opens | Saves |
+| --- | --- | --- |
+| **2D** | DWG, DXF, PDF, SVG, PLT and pictures | DWG, DXF, PDF, SVG, PLT, PNG |
+| **3D** | STEP, IGES, BREP, FreeCAD | STEP, IGES, BREP |
+| **Other CAD programs** | SolidWorks, CATIA V5, NX, Parasolid (Inventor, Solid Edge, Rhino and ACIS are untested) | |
+| **Meshes** | STL, 3MF, OBJ, PLY, GLB and others | STL, 3MF, OBJ, PLY, GLB |
+
+SolidWorks, CATIA and NX files come in as exact solids without their feature history, and not every file opens.
+
+## Good to know
+
+CADRUN is young and moving fast, which is why its version starts with 0.
+
+- The G-code has not been run on a real machine yet. Make the first run in the air, without a part.
+- Analysis results are checked automatically against examples that can be worked out by hand; a comparison with another analysis program is still to be done.
+- Machine element and die calculations are preliminary designs. A qualified engineer should check them before anything is made.
+
+## Run from source
+
+You need Python 3.13, Node.js 22 and Yarn 1.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r backend/requirements.txt      # Windows: .venv\Scripts\pip
+cd frontend && yarn install && yarn build && cd ..
+cd backend && ../.venv/bin/uvicorn server:app --port 8001
+```
+
+Then open http://localhost:8001. On Linux the analysis mesher also needs `libglu1-mesa libxft2 libxcursor1 libxinerama1`. To open SolidWorks, CATIA and NX files, run `sh backend/cadmpeg.sh` once with Rust 1.89 or later (15 to 30 minutes).
+
+## Contributing
+
+Bug reports, ideas and code are welcome, in English or Turkish: see the [contributing guide](CONTRIBUTING.md). The most useful thing you can do is try the program with your own part and [tell us what happened](https://github.com/csknpksy9/CadRunCAD-Pro/issues/new/choose).
+
+## License
+
+GNU General Public License, version 3 or later (`GPL-3.0-or-later`), see [LICENSE](LICENSE). The third-party components and their licenses are listed in the [Turkish README](README.md#lisans).

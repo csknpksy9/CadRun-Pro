@@ -10,6 +10,7 @@ import { dieHem } from "./diehemmodel";
 import { dieCurl } from "./diecurlmodel";
 import { dieDraw } from "./diedrawmodel";
 import { dieProg } from "./dieprogmodel";
+import { mould } from "./mouldmodel";
 import { FRONT, GENERAL, ISO, LEFT, SECTION, TOP, beamPart, bearingPart, bearingRow, boltPart, boreUnder, box4, cylPart, discPart, drumRim, geoTol, hookPart, platePart, ropePart, ropeRim, shaftPart, veeRim } from "./machparts";
 
 const rad = (a) => (a * Math.PI) / 180, row = (c, v, ...d) => ({ c, v, d });
@@ -122,7 +123,7 @@ function bridge(v, o, mono) {
   const g = drumSet(q, o.drum, [0, zd], { base: false, foot }), LP = Math.max(g.LB, 2 * (xp + 60));
   q.add(platePart({ key: "deck", name: "Taşıyıcı sac", t: 20, P: box4(-LP / 2, -pw / 2, LP / 2, pw / 2, 15), holes: [] }), place([0, 0, low - 20]));
   flip(q, "stand", 0, zd);
-  const zb = zd - o.drum.Dt / 2 - 500, k = block(q, o.block, [0, 0, zb]), R = k.xs.flatMap((x, i) => [[[x, o.block.Dm / 2, zb], [x, g.rope, zd]], [[x, -o.block.Dm / 2, zb], [x, -o.block.Dm / 2 - (i ? 0 : 0), low - 20]]]);
+  const zb = zd - o.drum.Dt / 2 - 500, k = block(q, o.block, [0, 0, zb]), R = k.xs.flatMap((x, i) => [[[x, o.block.Dm / 2, zb], [x, g.rope, zd]], [[x, -o.block.Dm / 2, zb], [x, -o.block.Dm / 2, low - 20]]]);
   q.add(ropePart("rope", o.drum.d, R, RTEXT(v)), place([0, 0, 0]));
   q.asm = asmSpec(q, { views: [{ ...FRONT, hidden: false }, { ...LEFT, hidden: false }, ISO], dims: [{ v: "left", k: "h", a: [-Lg / 2, s.h / 2], b: [Lg / 2, s.h / 2], side: 1 }, { v: "left", k: "h", a: [-base / 2, reach], b: [base / 2, reach], side: 1 }], table: [["Kaldırma yükü", `${o.m} kg`], ["Açıklık", `${Lg} mm`]] });
   return q;
@@ -291,6 +292,6 @@ function vise(v, o) {
   return q;
 }
 
-const MAKE = { ...DRIVE, diecut: (v, o) => dieCut(o), diebend: (v, o) => dieBend(o), diecomp: (v, o) => dieComp(o), diehem: (v, o) => dieHem(o), diecurl: (v, o) => dieCurl(o), diedraw: (v, o) => dieDraw(o), dieprog: (v, o) => dieProg(o), vise, jib, bridge: (v, o) => bridge(v, o, false), mono: (v, o) => bridge(v, o, true), tackle, elevator, tower: (v, o) => hoistOf("Kule vinç kaldırma takımı", v, o), winch: (v, o) => hoistOf("Çekme vinci", v, o) };
+const MAKE = { ...DRIVE, diecut: (v, o) => dieCut(o), diebend: (v, o) => dieBend(o), diecomp: (v, o) => dieComp(o), diehem: (v, o) => dieHem(o), diecurl: (v, o) => dieCurl(o), diedraw: (v, o) => dieDraw(o), dieprog: (v, o) => dieProg(o), mould: (v, o) => mould(o), vise, jib, bridge: (v, o) => bridge(v, o, false), mono: (v, o) => bridge(v, o, true), tackle, elevator, tower: (v, o) => hoistOf("Kule vinç kaldırma takımı", v, o), winch: (v, o) => hoistOf("Çekme vinci", v, o) };
 export const isProject = (kind) => kind in MAKE;
 export function projectOf(kind, v, r) { const q = MAKE[kind]?.(v, r.out); return q || null; }
