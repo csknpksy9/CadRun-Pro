@@ -92,6 +92,17 @@ def levels(body, fr):
     return sorted(Z)
 
 
+def shadow(faces):
+    """The area inside the outer edges of faces in one plane; one that lies in the hollow of another does not count again."""
+    own = sorted((cq.Face.makeFromWires(f.outerWire()) for f in faces), key=lambda f: -f.Area())
+    out = []
+    for f in own:
+        p = f.outerWire().positionAt(0)
+        if all(g.distance(cq.Vertex.makeVertex(*p.toTuple())) > 1e-6 for g in out):
+            out.append(f)
+    return sum(f.Area() for f in out)
+
+
 def parting_height(body, fr):
     """The level edge around which the part is widest."""
     Z, best = levels(body, fr), None
@@ -101,7 +112,7 @@ def parting_height(body, fr):
         for eps in (-1e-3, 1e-3):
             if lo < z + eps < hi:
                 cut = body.cq().intersect(cq.Face.makePlane(1e5, 1e5, fr.at(0, 0, z + eps), fr.n))
-                area = max(area, sum(cq.Face.makeFromWires(f.outerWire()).Area() for f in cut.Faces()))
+                area = max(area, shadow(cut.Faces()))
         if best is None or area > best[1] * (1 + 1e-4):
             best = (z, area)
     return best[0] if best else (lo + hi) / 2
@@ -127,36 +138,31 @@ def join(parts, fid):
     return parts[0] if len(parts) == 1 else boolean("add", parts[0], parts[1:], fid) if parts else None
 
 
-def make_mold(st, fid, p):
-    bid = st.real(p.get("target"))
-    if bid not in st.bodies or not st.bodies[bid].cq().Solids():
-        raise ValueError("Kalıbı yapılacak katı parça seçilmemiş")
-    d = st.axis(p.get("dir") or {"axis": "Z"})[1].normalized() * (-1 if p.get("flip") else 1)
-    part, shrink = st.bodies[bid], features.num(p, "shrink")
-    if shrink:
-        if not -20 < shrink < 50:
-            raise ValueError("Çekme payı yüzde -20 ile 50 arasında olmalı")
-        whole = part.cq().Center()
-        t = part.cq().moved(cq.Location(whole * -1)).scale(1 + shrink / 100).moved(cq.Location(whole))
-        names = [n for _, n in part.faces()]
-        part = Body(t.wrapped, dict(enumerate(names, 1)), fid)
+def shrunk(body, percent, about, fid):
+    """The part made larger by what the material loses when it cools, seen from a fixed point."""
+    if not -20 < percent < 50:
+        raise ValueError("Çekme payı yüzde -20 ile 50 arasında olmalı")
+    t = body.cq().moved(cq.Location(about * -1)).scale(1 + percent / 100).moved(cq.Location(about))
+    return Body(t.wrapped, dict(enumerate([n for _, n in body.faces()], 1)), fid)
+
+
+def halves(part, d, fid, block, level=None):
+    """The block round a part cut into what leaves along d and what stays: (upper half, lower half, [pieces held by the part]).
+
+    block: the function that gives (u0, u1, v0, v1, lo, hi) for the box (u0, v0, z0, u1, v1, z1) of the part."""
     x = cq.Vector(1, 0, 0) if abs(d.x) < 0.9 else cq.Vector(0, 1, 0)
     fr = Frame((0, 0, 0), d.toTuple(), (x - d * x.dot(d)).normalized().toTuple())
     body, up, down = parted(part, d, fid)
     V = [fr.local(q) for q in body.cq().tessellate(0.05)[0]]
     (u0, v0, z0), (u1, v1, z1) = (tuple(f(q[k] for q in V) for k in range(3)) for f in (min, max))
-    m, over, under = features.positive(p, "m", 25, "Kenar payı"), features.positive(p, "over", 25, "Üst pay"), features.positive(p, "under", 25, "Alt pay")
-    if p.get("plane"):
-        pl = st.frame(p["plane"])
-        if abs(pl.n.dot(d)) < 1 - 1e-6:
-            raise ValueError("Ayırma düzlemi çekme yönüne dik olmalı")
-        level = pl.o.dot(d)
-    else:
+    *U, lo, hi = block((u0, v0, z0, u1, v1, z1))
+    if not (U[0] < u0 and u1 < U[1] and U[2] < v0 and v1 < U[3] and lo < z0 and z1 < hi):
+        raise ValueError("Parça kalıp bloğuna sığmıyor; bloğu büyütün")
+    if level is None:
         level = parting_height(body, fr)
-    if not z0 - under < level < z1 + over:
+    if not lo < level < hi:
         raise ValueError("Ayırma düzlemi kalıp bloğunun dışında")
-    U = (u0 - m, u1 + m, v0 - m, v1 + m)
-    lo, hi, far = z0 - under, z1 + over, z1 - z0 + over + under + 1
+    far = hi - lo + 1
     block = box(fr, *U, lo, hi, f"{fid}/b")
     inside = lambda b: boolean("common", b, [block], fid)  # noqa: E731
     above, below = (inside(join(swept(L, d * (far * s), fid), fid)) if L else None for L, s in ((up, 1), (down, -1)))
@@ -181,14 +187,41 @@ def make_mold(st, fid, p):
     core = boolean("cut", block, [body, cavity, *held], fid)
     out = [max(solids(q, fid, t), key=lambda s: s.volume()) for q, t in ((cavity, "u"), (core, "l"))]
     loose = [s for q, k, t in ((cavity, 0, "v"), (core, 1, "k")) for s in solids(q, fid, t) if abs(s.volume() - out[k].volume()) > 1e-6 and s.volume() > 1e-3]
-    made = [*out, *held, *loose]
+    return out[0], out[1], [*held, *loose]
+
+
+def make_mold(st, fid, p):
+    """Parameters of the insert of an injection mould: size [u0, u1, v0, v1, lo, hi], level: where the halves meet, keep: "up", "low" or "part"."""
+    bid = st.real(p.get("target"))
+    if bid not in st.bodies or not st.bodies[bid].cq().Solids():
+        raise ValueError("Kalıbı yapılacak katı parça seçilmemiş")
+    d = st.axis(p.get("dir") or {"axis": "Z"})[1].normalized() * (-1 if p.get("flip") else 1)
+    part, shrink, size = st.bodies[bid], features.num(p, "shrink"), p.get("size")
+    if shrink:
+        part = shrunk(part, shrink, cq.Vector(0, 0, 0) if size else part.cq().Center(), fid)
+    level = float(p["level"]) if p.get("level") is not None else None
+    if p.get("plane"):
+        pl = st.frame(p["plane"])
+        if abs(pl.n.dot(d)) < 1 - 1e-6:
+            raise ValueError("Ayırma düzlemi çekme yönüne dik olmalı")
+        level = pl.o.dot(d)
+    if size:
+        def block(_):
+            return [float(q) for q in size]
+    else:
+        m, over, under = features.positive(p, "m", 25, "Kenar payı"), features.positive(p, "over", 25, "Üst pay"), features.positive(p, "under", 25, "Alt pay")
+
+        def block(b):
+            return b[0] - m, b[3] + m, b[1] - m, b[4] + m, b[2] - under, b[5] + over
+    up, low, side = halves(part, d, fid, block, level)
+    made = [part] if p.get("keep") == "part" else [up] if p.get("keep") == "up" else [low] if p.get("keep") == "low" else [up, low, *side]
     for i, b in enumerate(made):
         st.bodies[fid if i == 0 else f"{fid}.{i}"] = b
     st.tools[fid] = (made, "new", None)
     if p.get("hide"):
         st.bodies.pop(bid, None)
-    if held or loose:
-        st.errors.append({"id": fid, "message": f"Parçada çekme yönünde takılan {len(held) + len(loose)} yer var; bunlar ayrı yan maça gövdeleri olarak bırakıldı", "warn": True})
+    if side:
+        st.errors.append({"id": fid, "message": f"Parçada çekme yönünde takılan {len(side)} yer var; bunlar ayrı yan maça gövdeleri olarak bırakıldı", "warn": True})
 
 
 def rim(body, column, fr, lo, hi, level):
