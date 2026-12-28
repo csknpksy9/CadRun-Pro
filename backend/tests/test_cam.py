@@ -834,3 +834,46 @@ def test_the_second_spindle_takes_the_part_before_it_is_cut_off(monkeypatch):
         assert max(r["handed"][0][0::2]) == pytest.approx(0.5) and max(r["handed"][0][1::2]) == pytest.approx(20, abs=0.02)
     finally:
         PLATES.pop()
+
+
+def test_a_probe_sets_the_zero_and_checks_sizes():
+    TOOLS.append({"id": "pr", "n": 30, "k": "probe", "d": 6, "l": 50})
+    try:
+        S = {**MILL, "ops": []}
+        top, bore = {"f": "e1/end"}, next(h for h in feature("hole") if h["d"] == 8)["refs"]
+        o = op("p", "probe", "pr", refs=[top], fz=1000, name="sifir")
+        r = J.compute(PART, S, [o], TOOLS)["ops"]["p"]
+        q = r["probe"]["L"][0]
+        assert (q["k"], q["at"]) == ("z", pytest.approx(0)) and not shapely.box(20, 15, 60, 45).contains(shapely.Point(q["x"], q["y"]))
+        low = min(m[3] for m in r["moves"])
+        assert low == pytest.approx(0)
+        t, notes = text(PART, [{**S, "ops": [o]}], "fanuc", {"kind": "m3"})
+        assert "G65 P9811 Z0. S1" in t and t.index("P9832") < t.index("P9811") < t.index("P9833") and "Renishaw" in notes and "M3" not in t.replace("M30", "")
+        t, _ = text(PART, [{**S, "ops": [o]}], "heidenhain", {"kind": "m3"})
+        assert "TCH PROBE 417" in t and "Q333=+0 ;DATUM" in t
+        t, _ = text(PART, [{**S, "ops": [o]}], "siemens", {"kind": "m3"})
+        assert "MEAS=1 G1 Z-5" in t and "$P_UIFR[1,Z,TR]=$P_UIFR[1,Z,TR]+R5" in t and t.index("GOTOF PROB_YOK") < t.index("PROB_YOK:")
+        t, _ = text(PART, [{**S, "ops": [o]}], "linuxcnc", {"kind": "m3"})
+        assert "G38.2 Z-5." in t and "G10 L2 P1 Z[#5223+#105]" in t
+        with pytest.raises(ValueError, match="GRBL"):
+            text(PART, [{**S, "ops": [o]}], "grbl", {"kind": "m3"})
+        w = {**o, "refs": [top, {"f": "e1/s/l3"}, {"f": "e1/s/l0"}]}  # all three axes at once
+        L = J.compute(PART, S, [w], TOOLS)["ops"]["p"]["probe"]["L"]
+        assert [(q["k"], round(q["at"], 3), q["way"]) for q in L] == [("z", 0, -1), ("x", 2, 1), ("y", 2, 1)] and (L[1]["x"], L[1]["z"]) == pytest.approx((-1, -5))
+        t, _ = text(PART, [{**S, "ops": [w]}], "siemens", {"kind": "m3"})
+        assert "R5=R1+3-2" in t and "MEAS=1 G1 X4 " in t
+        t, _ = text(PART, [{**S, "ops": [w]}], "heidenhain", {"kind": "m3"})
+        assert t.count("TCH PROBE 419") == 2 and "Q272=1 " in t and "Q267=+1" in t and "Q261=-2 " in t
+        c = {**o, "refs": bore, "act": "check", "tol": 0.05}
+        t, _ = text(PART, [{**S, "ops": [c]}], "fanuc", {"kind": "m3"})
+        assert "G65 P9814 D8. H0.05" in t
+        t, _ = text(PART, [{**S, "ops": [c]}], "heidenhain", {"kind": "m3"})
+        assert "TCH PROBE 421" in t and "Q275=8.0500" in t and "Q273=+82" in t
+        t, _ = text(PART, [{**S, "ops": [c]}], "linuxcnc", {"kind": "m3"})
+        # the numbers of the four touches, worked out as the control would
+        v = {101: 83.02, 102: 80.98, 103: 33.02, 104: 30.98}
+        for k, e in re.findall(r"#(10[567])=\[(.+)\]\n", t):
+            v[int(k)] = eval(re.sub(r"#(\d+)", lambda m: str(v[int(m[1])]), e).replace("[", "(").replace("]", ")"))
+        assert v[105] == pytest.approx(0) and v[106] == pytest.approx(0) and v[107] == pytest.approx(0.04)
+    finally:
+        TOOLS.pop()

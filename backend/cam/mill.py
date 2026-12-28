@@ -8,6 +8,7 @@ from shapely import affinity
 
 from kernel import find_edge, find_face
 
+from . import probe
 from .drop import Dropper, along
 from .geom import EMPTY, EPS, LineString, Point, edge_points, grow, lines, longest_mid, merged, polys, ring_left, started, turned, union
 from .path import Path, arc_points, cut
@@ -905,7 +906,7 @@ class Mill:
                 self.half(x, y, R, z, -1)
             p.up()
 
-    KINDS = {"face": face, "pocket": pocket, "slot": slot, "rough": rough, "contour": contour, "engrave": engrave, "chamfer": chamfer, "parallel": parallel, "waterline": waterline, "drill": drill, "helix": helix, "threadmill": threadmill, "under": undercut}
+    KINDS = {"face": face, "probe": probe.run, "pocket": pocket, "slot": slot, "rough": rough, "contour": contour, "engrave": engrave, "chamfer": chamfer, "parallel": parallel, "waterline": waterline, "drill": drill, "helix": helix, "threadmill": threadmill, "under": undercut}
 
     def held(self):
         """Whether the neck, the shank or the holder touches the part, when it is known how far the tool stands out."""

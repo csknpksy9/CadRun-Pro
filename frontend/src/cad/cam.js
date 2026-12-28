@@ -93,6 +93,7 @@ export const OPS = {
   five: { l: "5 eksen yüzey finişi", icon: "Rotate3d", tools: ["ball"], p: [{ ...T.refs, none: "Bütün parça" }, T.ae, { k: "tilt", l: "En çok eğilme°", d: 30 }, T.allow, T.dir, { k: "a0", l: "En az eğim°", d: 0 }, { k: "a1", l: "En çok eğim°", d: 90 }, { k: "tol", l: "Hassasiyet", d: 0.01 }, T.bot] },
   rotary: { l: "Döner yüzey (sürekli C/A ekseni)", icon: "RefreshCw", both: 1, round: 1, tools: ["ball", "bull", "flat"], p: [{ ...T.refs, none: "Bütün boy" }, { k: "pattern", l: "Desen", t: "sel", d: "around", o: [["around", "Çevresinde halkalar"], ["along", "Eksen boyunca"]] }, T.ae, { k: "ap", l: "Kat kat paso", none: "tek geçiş" }, T.allow, { k: "z0", l: "Eksende başlangıç", none: "modelden" }, { k: "z1", l: "Eksende bitiş", none: "modelden" }, { k: "a0", l: "Başlangıç açısı°", d: 0 }, { k: "a1", l: "Bitiş açısı°", d: 360 }] },
   rline: { l: "Silindirde çizgi izleme", icon: "PenTool", both: 1, round: 1, tools: ["flat", "ball", "chamfer", "bull"], need: "Yuvarlak yüzdeki kenarları veya taslağı seçin", p: [{ ...T.refs, l: "Kenarlar", acc: ["edge"] }, T.sketches, { k: "depth", l: "Derinlik", d: 0.5 }, { k: "ap", l: "Paso derinliği", none: "tek geçiş" }] },
+  probe: { l: "Tezgahta ölçme (prob)", icon: "Crosshair", tools: ["probe"], need: "Ölçülecek yüzleri seçin", p: [T.refs, { k: "act", l: "Amaç", t: "sel", d: "set", o: [["set", "Sıfır noktasını düzelt"], ["check", "Ölçüyü denetle, dışındaysa dur"]] }, { k: "tol", l: "Tolerans ±", d: 0.1, when: (o) => o.act === "check" }, { k: "dz", l: "Yan yüzde kenardan aşağı", d: 5 }, { k: "near", l: "Yaklaşma", d: 5 }, { ...T.allow, l: "Yüzeyde duran pay" }] },
   tface: { l: "Alın tornalama", icon: "PanelRight", turn: 1, tools: ["tod"], p: [T.ap, { ...T.allow, l: "Talaş payı" }, T.bot] },
   trough: { l: "Kaba tornalama", icon: "Layers", turn: 1, tools: ["tod"], p: [{ k: "dirn", l: "Paso yönü", t: "sel", d: "z", o: [["z", "Eksen boyunca"], ["x", "Eksene doğru (alın yönü)"]] }, T.ap, { ...T.allow, l: "Talaş payı" }, { k: "into", l: "Kanalların içine gir", t: "bool" }, T.bot] },
   tfinish: { l: "Finiş tornalama", icon: "Spline", turn: 1, tools: ["tod"], p: [{ ...T.allow, l: "Talaş payı" }, { k: "ra", l: "İstenen Ra (µm)", d: 1.6 }, { k: "into", l: "Kanalların içine gir", t: "bool" }, { k: "face", l: "Alnı da işle", t: "bool" }, T.spring, T.bot] },
@@ -135,6 +136,7 @@ export function autoValues(op, tool, cam) {
     out.f = op.k === "tdrill" ? R2(turn, 3) : feed(S() * turn);
     return out;
   }
+  if (op.k === "probe") return { s: 0, f: 100, fz: 1000 };
   const small = op.k === "chamfer" || op.k === "engrave" ? 0.5 : op.k === "under" ? 0.4 : 1, z = +tool.z || 2, slim = tool.k === "saw" ? 0.02 : null, tipD = ["taper", "tball"].includes(tool.k) ? +tool.d : d;
   out.s = turnsAt(own(tool.vc) || C.mill * (tool.k === "saw" ? 0.5 : 1) * make, k === "chamfer" ? d * 0.6 : d, smax);
   out.f = feed(S() * z * (own(tool.fz) || slim || (tool.k === "hfeed" ? Math.min(1, 0.05 * d) : Math.min(tool.k === "face" ? 0.12 : 0.15, C.fz * tipD) * small)));

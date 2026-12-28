@@ -7,6 +7,7 @@ import math
 
 from . import machine, mazatrol, pbq
 from .millturn import MillTurn
+from .probe import Probing, Touching
 from .transfer import Transfer
 from .path import arc_length, lathe
 
@@ -25,7 +26,7 @@ def word(s, n=24):
     return "".join(c if c.isascii() and c.isalnum() else "_" for c in plain(s)).strip("_")[:n] or "PROGRAM"
 
 
-class ISO(MillTurn, Transfer):
+class ISO(MillTurn, Transfer, Probing):
     """Fanuc-like code; the others change parts of it."""
     name, ext, dec, canned = "ISO", "nc", 3, True
     G28 = True  # goes home over G28
@@ -130,6 +131,17 @@ class ISO(MillTurn, Transfer):
                 continue
             if op["k"] in ("rotary", "rline"):
                 self.about(op, t, r, t is not last, nxt)
+                last = t
+                continue
+            if op["k"] == "probe":
+                if plane is not None:
+                    raise ValueError(f"{op.get('name')}: prob çevrimleri ana bağlamaya yazılır, eğik düzleme değil")
+                if self.plane is not None:
+                    self.home()
+                    self.flat()
+                    self.plane = None
+                self.angle4 = 0.0
+                self.probing(op, t, r, t is not last)
                 last = t
                 continue
             if self.table and plane is not None:
@@ -492,8 +504,31 @@ class Mazak(ISO):
     name, ext, tilts = "Mazak EIA/ISO", "eia", True
 
 
-class Linux(ISO):
+class Linux(Touching, ISO):
     name, ext, dec = "LinuxCNC", "ngc", 4
+    lp, rp, ifs = "[", "]", 100
+
+    def var(self, i):
+        return f"#{100 + i}"
+
+    def touch(self, axis, goal, f, i):
+        self.line(f"G38.2 {axis}{self.num(goal)}", f"F{self.num(f, 1)}")
+        self.line(f"{self.var(i)}=#{5061 + 'XYZ'.index(axis)}")
+
+    def verdict(self, axis, v, b):
+        if b["act"] == "check":
+            self.line(f"o{self.ifs} if [ABS[{v}] GT {self.num(b['tol'])}]")
+            self.line(f"(ABORT, OLCU TOLERANS DISINDA: {axis})")
+            self.line(f"o{self.ifs} endif")
+            self.ifs += 1
+        else:
+            g = int(self.setup.get("wcs") or 54) - 54
+            self.line(f"G10 L2 P{g + 1} {axis}[#{5221 + 20 * g + 'XYZ'.index(axis)}+{v}]")
+
+    def probe_tool(self, t, change):
+        if change:
+            self.line(f"T{self.toolno(t)} M6")
+        self.line("G90", self.wcs(), f"G43 H{self.toolno(t)}")
 
     def head(self):
         self.say(self.title())
@@ -544,6 +579,9 @@ class Linux(ISO):
 class Grbl(ISO):
     name, canned = "GRBL", False
 
+    def probing(self, op, t, r, change):
+        raise ValueError(f"{op.get('name')}: GRBL hesap yapamadığı için ölçme yazılamıyor; bu işlemi kapatın veya başka kumanda seçin")
+
     def head(self):
         self.say(self.title())
         self.listing()
@@ -574,9 +612,33 @@ class Grbl(ISO):
         self.line("M30")
 
 
-class Siemens(ISO):
+class Siemens(Touching, ISO):
     name, ext, dec, tilts = "Siemens Sinumerik", "mpf", 4, True
     minute, turnwise, angle = "G94", "G95", "C=DC({})"
+    lp, rp, probed = "(", ")", False
+
+    def var(self, i):
+        return f"R{i}"
+
+    def touch(self, axis, goal, f, i):
+        self.line(f"MEAS=1 G1 {axis}{self.num(goal)}", f"F{self.num(f, 1)}")
+        self.line("STOPRE")
+        self.line("IF $AC_MEA[1]==0 GOTOF PROB_YOK")
+        self.line(f"{self.var(i)}=$AA_MW[{axis}]")
+
+    def verdict(self, axis, v, b):
+        if b["act"] == "check":
+            self.line(f"IF ABS({v})>{self.num(b['tol'])} GOTOF PROB_OLCU")
+        else:
+            a = f"$P_UIFR[{int(self.setup.get('wcs') or 54) - 53},{axis},TR]"
+            self.line(f"{a}={a}+{v}")
+
+    def probe_tool(self, t, change):
+        if change:
+            self.line(self.tool(t))
+            self.line("M6")
+        self.line("G90", self.wcs(), "D1")
+        self.probed = True
     polar, square = ("TRANSMIT", "TRAFOOF"), ("DIAMOF", "DIAMON")
     tcp, tcp_off = "TRAORI", "TRAFOOF"
 
@@ -704,6 +766,12 @@ class Siemens(ISO):
     def foot(self):
         self.home()
         self.line("M30")
+        if self.probed:
+            for k, w in (("PROB_YOK", "PROB TEMAS ETMEDI"), ("PROB_OLCU", "OLCU TOLERANS DISINDA")):
+                self.line(f'{k}: MSG("{w}")')
+                self.line("G0 G53 Z0 D0")
+                self.line("M0")
+                self.line("M30")
 
 
 class Heidenhain(ISO):
@@ -713,6 +781,43 @@ class Heidenhain(ISO):
     def step5(self, m, w, v):
         d = m[4:7] if m[0] == 5 else (0, 0, 1)
         self.line("LN", *self.xyz(m[1:4], True), *(k + self.num(q, 6) for k, q in zip(("TX", "TY", "TZ"), d)), "R0", self.feed(m[-1]))
+
+    def probe_tool(self, t, change):
+        if change:
+            self.line(f"TOOL CALL {self.toolno(t)} Z")
+
+    def probe_one(self, op, q, b):
+        """The cycles position themselves. Heights are those of the middle of the ball, places those of the surface."""
+        n, x, y, h = self.num, q["x"], q["y"], q["z"] + b["r"]
+        ways = [f"Q320={n(max(0.0, q.get('near', b['near']) - 2))} ;SET-UP CLEARANCE", f"Q260={n(b['clear'])} ;CLEARANCE HEIGHT"]
+        log, check = ["Q281=0 ;MEASURING LOG"], b["act"] == "check"
+        stop = ["Q309=1 ;PGM STOP IF ERROR", "Q330=0 ;TOOL"]
+        if q["k"] in ("bore", "boss"):
+            a, d = q["k"] == "bore", q["d"]
+            move = f"Q301={0 if a else 1} ;MOVE TO CLEARANCE"
+            ring = [f"Q262={d:.4g} ;NOMINAL DIAMETER", "Q325=+0 ;STARTING ANGLE", "Q247=+90 ;STEPPING ANGLE", f"Q261={n(h)} ;MEASURING HEIGHT", *ways, move]
+            if check:
+                rows = [f"TCH PROBE {421 if a else 422} {'MEASURE HOLE' if a else 'MEAS. CIRCLE OUTSIDE'}", f"Q273={n(x)} ;CENTER IN 1ST AXIS", f"Q274={n(y)} ;CENTER IN 2ND AXIS", *ring,
+                        f"{'Q275' if a else 'Q277'}={d + b['tol']:.4f} ;MAX. LIMIT", f"{'Q276' if a else 'Q278'}={d - b['tol']:.4f} ;MIN. LIMIT", f"Q279={b['tol']:.4g} ;TOLERANCE 1ST CENTER", f"Q280={b['tol']:.4g} ;TOLERANCE 2ND CENTER", *log, *stop, "Q423=4 ;NO. OF MEAS. POINTS", "Q365=1 ;TYPE OF TRAVERSE"]
+            else:
+                rows = [f"TCH PROBE {412 if a else 413} DATUM {'INSIDE' if a else 'OUTSIDE'} CIRCLE", f"Q321={n(x)} ;CENTER 1ST AXIS", f"Q322={n(y)} ;CENTER 2ND AXIS", *ring, "Q305=0 ;NO. IN TABLE", f"Q331={n(x)} ;DATUM", f"Q332={n(y)} ;DATUM", "Q303=+1 ;MEAS. VALUE TRANSFER",
+                        "Q381=0 ;PROBE IN TS AXIS", "Q382=+0 ;1ST CO. FOR TS AXIS", "Q383=+0 ;2ND CO. FOR TS AXIS", "Q384=+0 ;3RD CO. FOR TS AXIS", "Q333=+0 ;DATUM", "Q423=4 ;NO. OF MEAS. POINTS"]
+        else:
+            axis = "xyz".index(q["k"])
+            if axis < 2:
+                x, y = (q["at"], y) if axis == 0 else (x, q["at"])
+            place = [f"Q263={n(x)} ;1ST POINT 1ST AXIS", f"Q264={n(y)} ;1ST POINT 2ND AXIS"]
+            if check:
+                rows = ["TCH PROBE 427 MEASURE COORDINATE", *place, f"Q261={n(h if axis < 2 else q['at'])} ;MEASURING HEIGHT", ways[0], f"Q272={axis + 1} ;MEASURING AXIS", f"Q267={q['way']:+d} ;TRAVERSE DIRECTION", ways[1], *log, f"Q288={n(q['at'] + b['tol'])} ;MAX. LIMIT", f"Q289={n(q['at'] - b['tol'])} ;MIN. LIMIT", *stop]
+            elif axis == 2:
+                rows = ["TCH PROBE 417 DATUM IN TS AXIS", *place, f"Q294={n(q['at'])} ;1ST POINT 3RD AXIS", *ways, "Q305=0 ;NO. IN TABLE", f"Q333={n(q['at'])} ;DATUM", "Q303=+1 ;MEAS. VALUE TRANSFER"]
+            else:
+                rows = ["TCH PROBE 419 DATUM IN ONE AXIS", *place, f"Q261={n(h)} ;MEASURING HEIGHT", *ways, f"Q272={axis + 1} ;MEASURING AXIS", f"Q267={q['way']:+d} ;TRAVERSE DIRECTION", "Q305=0 ;NO. IN TABLE", f"Q333={n(q['at'])} ;DATUM", "Q303=+1 ;MEAS. VALUE TRANSFER"]
+        self.line(rows[0] + " ~")
+        self.out += [f"    {v}{' ~' if i < len(rows) - 2 else ''}" for i, v in enumerate(rows[1:])]
+
+    def probe_end(self, b):
+        pass
 
     def home(self):
         self.line("L Z+0 R0 FMAX M91")

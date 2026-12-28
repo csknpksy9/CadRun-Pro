@@ -1,4 +1,4 @@
-import { Crib, autoValues, dropSetup, newCam, newSetup, newSub, newTilt, handedOver, leftFor, plan, putTilt, ready, suits, threadOf, toolName } from "./cam";
+import { Crib, autoValues, dropSetup, fitsOp, newCam, newSetup, newSub, newTilt, handedOver, leftFor, plan, putTilt, ready, suits, threadOf, toolName } from "./cam";
 import { MillStock, TurnStock, arcPoints, insertOf, pieces, profileOf } from "./camsim";
 import { demands, facing, feedForRa, lensOn, onFaces, sizesOn, turnedTo, zone } from "./tbm";
 
@@ -223,4 +223,9 @@ test("the second spindle gets only what the first has left", () => {
   const rows = [{ k: "front" }, { k: "outside" }, { k: "behind" }, { k: "inside" }, { k: "hole", off: true, refs: [{ f: "h/1" }] }, { k: "hole", off: true, refs: [{ f: "h/2" }] }];
   expect(leftFor(all, sub, rows).map((r) => r.k)).toEqual(["front", "hole"]);
   expect(dropSetup(all, main.id).setups).toEqual([]); expect(dropSetup(all, sub.id).setups).toEqual([main]);
+});
+
+test("a probe is offered for measuring only", () => {
+  const crib = new Crib([], []), t = suits("probe", crib);
+  expect(t).toMatchObject({ k: "probe", d: 6 }); expect(autoValues({ k: "probe" }, t, { mat: "steel" })).toEqual({ s: 0, f: 100, fz: 1000 }); expect(fitsOp("pocket", t)).toBe(false); expect(fitsOp("probe", { k: "flat" })).toBe(false);
 });
