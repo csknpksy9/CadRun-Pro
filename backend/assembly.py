@@ -66,7 +66,7 @@ def make_component(st, fid, p):
         st.bodies[own], st.src[own] = c, part.src.get(bid, bid)  # src: the body of the part, for its material
         out.append(c)
         if bid in part.bars:
-            st.bars[own] = {**part.bars[bid], "of": b}  # measured in the part, whichever way it lies here
+            st.bars[own] = {**part.bars[bid], "of": b, "moves": [*(part.bars[bid].get("moves") or []), *([FLIP] if turned else []), t]}  # measured in the part, whichever way it lies here
     st.tools[fid] = (out, "new", None)
     st.comps[fid] = p["part"]
     for e in part.errors:
