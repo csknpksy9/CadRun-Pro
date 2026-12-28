@@ -116,7 +116,7 @@ export function discPart({ key, name, S, bore = [], hollow, holes, keyed, mat = 
 // ---------- a plate ----------
 // P: corners [x, y] or [x, y, r]; holes: [{ x, y, d, fit, n: how many alike, main }]; lies in XY, t thick upwards
 // loc, pos: how exact the places of fitted holes are, as size and as true position; cutX: where the side view is cut
-const rounded = (P) => { // corners with a radius become arcs
+export const rounded = (P) => { // corners with a radius become arcs
   const n = P.length, E = []; P.forEach((p, i) => { const r = p[2] || 0, a = P[(i + n - 1) % n], b = P[(i + 1) % n]; if (!r) return E.push({ id: `${i}`, p: [p[0], p[1]] });
     const u = unit(a, p), w = unit(b, p), h = Math.acos(Math.max(-1, Math.min(1, u[0] * w[0] + u[1] * w[1]))) / 2, t = r / Math.tan(h), from = [p[0] + u[0] * t, p[1] + u[1] * t], to = [p[0] + w[0] * t, p[1] + w[1] * t], m = [u[0] + w[0], u[1] + w[1]], s = r / Math.sin(h) / Math.hypot(...m), c = [p[0] + m[0] * s, p[1] + m[1] * s], A = Math.atan2(from[1] - c[1], from[0] - c[0]), Z = Math.atan2(to[1] - c[1], to[0] - c[0]), ccw = u[0] * w[1] - u[1] * w[0] < 0;
     E.push({ id: `${i}r`, p: from, arc: ccw ? [c, r, A, Z] : [c, r, Z, A] }, { id: `${i}`, p: to }); }); return E; };
