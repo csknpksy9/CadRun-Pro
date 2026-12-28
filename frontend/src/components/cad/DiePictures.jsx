@@ -18,7 +18,7 @@ export const PartField = ({ part, id, kind }) => {
 };
 export const StripPicture = ({ s }) => {
   const { lay, N, at, stop, side, pilots, xm, LP, WP, cop } = s, set = (loop, i) => pathOf(moved(loop, lay.th, [lay.o[0] + i * lay.step, lay.o[1]])), X0 = Math.min(xm - LP / 2, -lay.step), X1 = Math.max(xm + LP / 2, (N + 1) * lay.step + lay.w / 2), cuts = side ? side.K : [], half = lay.B / 2, edge = (q) => { const k = cuts.find((c) => c.s === q); return k ? [[X0, q * (half + side.trim)], [k.x0, q * (half + side.trim)], [k.x0, q * half], [X1, q * half]] : [[X0, q * half], [X1, q * half]]; }, m = (X1 - X0) * 0.03, u = (X1 - X0) / 440, fine = { vectorEffect: "non-scaling-stroke" };
-  const gone = []; for (let i = 0; i <= N + 1; i++) { if (i >= N) gone.push([set(at.outer, i), i === N]); at.holes.forEach((h) => { if (i >= h.st && i < N) gone.push([set(h.loop, i), i === h.st]); }); }
+  const gone = []; for (let i = 0; i <= N + 1; i++) { if (i >= N) gone.push([set(at.outer, i), i === N]); if (s.both && i === N) at.holes.forEach((h) => gone.push([set(h.loop, i), true])); at.holes.forEach((h) => { if (i >= h.st && i < N) gone.push([set(h.loop, i), i === h.st]); }); }
   return (
     <div className="mb-3" data-testid="die-strip"><div className="text-[11px] text-[#8C97A7]">Bant yerleşimi ve istasyonlar (besleme soldan sağa)</div>
       <svg viewBox={`${X0 - m} ${-WP / 2 - m} ${X1 - X0 + 2 * m} ${WP + 2 * m}`} className="max-h-[230px] w-full" role="img" aria-label={`Bant ${size(lay.B + (side ? side.trim * cuts.length : 0))} mm, adım ${size(lay.step)} mm, ${N + 1} istasyon`}>
@@ -27,28 +27,29 @@ export const StripPicture = ({ s }) => {
         {gone.map(([d, now], i) => <path key={i} d={d} fill={now ? "#1F5F7A" : "#0F1217"} stroke={now ? "#00E5FF" : "#5E6877"} {...fine} />)}
         {stop && <circle cx={stop.x} cy={-stop.y} r={stop.rh} fill="#ffb300" />}
         {cuts.map((k) => <g key={k.s}><path d={pathOf(k.loop)} fill="#1F5F7A" stroke="#00E5FF" {...fine} /><rect x={k.x} y={k.s > 0 ? -half - side.wide : half} width={14} height={side.wide} fill="#ffb300" /></g>)}
+        {(s.guides || []).map((p, i) => <circle key={`g${i}`} cx={p.x} cy={-p.y} r={p.r} fill="#ffb300" />)}
         {pilots.map((p, i) => <circle key={i} cx={p.c[0]} cy={-p.c[1]} r={p.d / 2} fill="#7fb0a0" />)}
         <path d={`M${cop[0] - 6 * u} ${-cop[1]}h${12 * u}M${cop[0]} ${-cop[1] - 6 * u}v${12 * u}`} stroke="#FF6B6B" strokeWidth="1.6" {...fine} />
       </svg>
-      <div className="flex flex-wrap gap-x-4 text-[11px] text-[#8C97A7]">{[["#00E5FF", "Bu vuruşta kesilen"], ["#ffb300", side ? "Yan çakı dayaması" : "Dayama pimi"], ...(pilots.length ? [["#7fb0a0", "Arama pimi"]] : []), ["#FF6B6B", "Basınç merkezi (sap)"], ["#5E6877", "Dişi plaka"]].map(([c, l]) => <span key={l} className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full" style={{ background: c }} />{l}</span>)}</div>
+      <div className="flex flex-wrap gap-x-4 text-[11px] text-[#8C97A7]">{[["#00E5FF", "Bu vuruşta kesilen"], ["#ffb300", side ? "Yan çakı dayaması" : s.guides ? "Dayama ve kılavuz pimleri" : "Dayama pimi"], ...(pilots.length ? [["#7fb0a0", "Arama pimi"]] : []), ["#FF6B6B", "Basınç merkezi (sap)"], ["#5E6877", s.guides ? "Kesme plakası" : "Dişi plaka"]].map(([c, l]) => <span key={l} className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full" style={{ background: c }} />{l}</span>)}</div>
     </div>
   );
 };
 // Section across a bending die, closed, with the sheet as it lies before the stroke
 export const BendPicture = ({ s }) => {
-  const { U, g, S, extra, wp, Hp, P } = s, h = U ? extra.H : g.T, X = U ? g.xo + extra.Tj : g.Xd, fine = { vectorEffect: "non-scaling-stroke", strokeWidth: 1.2 }, tan = U ? 0 : Math.tan(g.h), base = U ? extra.tp + S : h - g.deep + S, top = base + Hp, m = X * 0.05;
+  const { U, g, S, extra, wp, Hp, P } = s, one = U && g.one, h = U ? extra.H : g.T, X = U ? g.xo + extra.Tj : g.Xd, fine = { vectorEffect: "non-scaling-stroke", strokeWidth: 1.2 }, tan = U ? 0 : Math.tan(g.h), base = U ? extra.tp + S : h - g.deep + S, top = base + Hp, m = X * 0.05;
   const poly = (Q) => `M${Q.map(([x, y]) => `${x.toFixed(2)} ${(-y).toFixed(2)}`).join("L")}Z`, both = (Q) => [...Q, ...[...Q].reverse().map(([x, y]) => [-x, y])];
   // the bent sheet, from one leg round to the other
-  const R = (r, c, a0, a1) => Array.from({ length: 9 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / 8; return [c[0] + r * Math.sin(a), c[1] - r * Math.cos(a)]; }), legs = U ? g.legs.map((q) => q[1]) : g.tip;
+  const R = (r, c, a0, a1) => Array.from({ length: 9 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / 8; return [c[0] + r * Math.sin(a), c[1] - r * Math.cos(a)]; }), legs = U ? g.legs.map((q) => q[1]) : g.tip, flat = one ? P[0] : 0;
   const side = (r, L, i) => { const c = U ? [g.w / 2 - g.r1, base + g.r1] : [0, base + g.r1], a1 = U ? Math.PI / 2 : Math.PI / 2 - g.h, Q = R(r, c, 0, a1), e = Q.at(-1), l = U ? L - S - g.r1 : L - a1 * (g.r1 + 0.44 * S); return [...Q, [e[0] + l * Math.cos(a1), e[1] + l * Math.sin(a1)]].map(([x, y]) => [i * x, y]); };
-  const sheet = [...[...side(g.r1, legs[0], -1)].reverse(), ...side(g.r1, legs[1], 1), ...[...side(g.r1 + S, legs[1], 1)].reverse(), ...side(g.r1 + S, legs[0], -1)];
-  const high = Math.max(top, ...sheet.map((q) => q[1])), wide = Math.max(X, -P[0], P[2], ...sheet.map((q) => Math.abs(q[0]))), V = `${-wide - m} ${-high - m} ${2 * wide + 2 * m} ${high + 2 * m}`, w2 = wp / 2;
-  const lower = U ? [-1, 1].map((i) => [[g.xo, 0], [g.xo + extra.Tj, 0], [g.xo + extra.Tj, h], [g.xo + g.rm, h], [g.xo + g.rm * 0.3, h - g.rm * 0.3], [g.xo, h - g.rm]].map(([x, y]) => [i * x, y])) : [both([[X, 0], [X, h], [g.W / 2 + g.rm * 0.2, h], [g.W / 2 - g.rm * 0.2 * tan, h - g.rm * 0.2], ...[...R(g.r1 + S, [0, base + g.r1], 0, Math.PI / 2 - g.h)].reverse()])];
-  const punch = U ? both([[w2, top], [w2, base + g.r1], ...[...R(g.r1, [g.w / 2 - g.r1, base + g.r1], 0, Math.PI / 2)].reverse()]) : both([[w2, top], [w2, base + w2 / tan - (g.r1 / Math.sin(g.h) - g.r1)], ...[...R(g.r1, [0, base + g.r1], 0, Math.PI / 2 - g.h)].reverse()]);
-  const key = [["#5E6877", U ? "Çeneler" : "V kalıp"], ["#3E6F8E", "Zımba"], ...(U ? [["#5B7F6B", "Karşı baskı"]] : []), ["#ffb300", "Bükülen parça"], ["#8C97A7", "Vuruştan önce sac"]];
+  const sheet = one ? [[flat, base], ...side(g.r1, legs[0], 1), ...[...side(g.r1 + S, legs[0], 1)].reverse(), [flat, base - S]] : [...[...side(g.r1, legs[0], -1)].reverse(), ...side(g.r1, legs[1], 1), ...[...side(g.r1 + S, legs[1], 1)].reverse(), ...side(g.r1 + S, legs[0], -1)];
+  const high = Math.max(top, h + (extra?.heel || 0), ...sheet.map((q) => q[1])), wide = Math.max(X, -P[0], P[2], ...sheet.map((q) => Math.abs(q[0]))), V = `${-wide - m} ${-high - m} ${2 * wide + 2 * m} ${high + 2 * m}`, w2 = wp / 2;
+  const lower = U ? [-1, 1].map((i) => (one && i < 0 ? [[g.xo, 0], [g.xo + extra.Tj, 0], [g.xo + extra.Tj, h + extra.heel], [g.xo, h + extra.heel]] : [[g.xo, 0], [g.xo + extra.Tj, 0], [g.xo + extra.Tj, h], [g.xo + g.rm, h], [g.xo + g.rm * 0.3, h - g.rm * 0.3], [g.xo, h - g.rm]]).map(([x, y]) => [i * x, y])) : [both([[X, 0], [X, h], [g.W / 2 + g.rm * 0.2, h], [g.W / 2 - g.rm * 0.2 * tan, h - g.rm * 0.2], ...[...R(g.r1 + S, [0, base + g.r1], 0, Math.PI / 2 - g.h)].reverse()])];
+  const punch = one ? [[-g.back, base], ...R(g.r1, [g.w / 2 - g.r1, base + g.r1], 0, Math.PI / 2), [g.w / 2, top], [-g.back, top]] : U ? both([[w2, top], [w2, base + g.r1], ...[...R(g.r1, [g.w / 2 - g.r1, base + g.r1], 0, Math.PI / 2)].reverse()]) : both([[w2, top], [w2, base + w2 / tan - (g.r1 / Math.sin(g.h) - g.r1)], ...[...R(g.r1, [0, base + g.r1], 0, Math.PI / 2 - g.h)].reverse()]);
+  const key = [["#5E6877", one ? "Bükme çenesi ve karşı dayama" : U ? "Çeneler" : "V kalıp"], ["#3E6F8E", "Zımba"], ...(U ? [["#5B7F6B", "Karşı baskı"]] : []), ["#ffb300", "Bükülen parça"], ["#8C97A7", "Vuruştan önce sac"]];
   return (
     <div className="mb-3" data-testid="die-section"><div className="text-[11px] text-[#8C97A7]">Kalıp kesiti, kapalı</div>
-      <svg viewBox={V} className="max-h-[230px] w-full" role="img" aria-label={U ? "U bükme kalıbının kesiti" : "V bükme kalıbının kesiti"}>
+      <svg viewBox={V} className="max-h-[230px] w-full" role="img" aria-label={one ? "L bükme kalıbının kesiti" : U ? "U bükme kalıbının kesiti" : "V bükme kalıbının kesiti"}>
         {lower.map((Q, i) => <path key={i} d={poly(Q)} fill="#2B3444" stroke="#5E6877" {...fine} />)}
         {U && <path d={poly(both([[g.xo, 0], [g.xo, extra.tp]]))} fill="#2F4338" stroke="#5B7F6B" {...fine} />}
         <path d={poly(punch)} fill="#1F3A4C" stroke="#3E6F8E" {...fine} />
