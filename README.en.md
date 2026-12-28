@@ -103,7 +103,7 @@ CADRUN is young and moving fast, which is why its version starts with 0.
 
 ## Run from source
 
-You need Python 3.13, Node.js 22 and Yarn 1.
+You need Python 3.13, Node.js 22 (22.22.2 or later) and Yarn 1.
 
 ```bash
 python3 -m venv .venv
