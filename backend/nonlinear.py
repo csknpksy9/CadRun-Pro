@@ -142,12 +142,14 @@ class Rubber:
         K = (K + (self.soft[rows] / vol)[:, None, None] * n[:, :, None] * n[:, None, :]).reshape(m, 10, 3, 10, 3).swapaxes(2, 3)
         return S / MANDEL, K + np.einsum("eqai,eqij,eqbj,eq->eab", g, full(S / MANDEL), g, v, optimize=True)[..., None, None] * np.eye(3)
 
-    def settle(self):
+    def settle(self, enough):
         """Brings the pressure closer to what the real bulk modulus gives. → how far it was off, as a change of volume"""
         new = np.where(self.on, self.last * (1 - self.soft / np.maximum(self.k, 1e-300)), 0)
         far = np.abs(new - self.lag)[self.on] / self.soft[self.on]
-        self.lag = new
-        return float(np.sqrt((far ** 2).mean()))
+        off = float(np.sqrt((far ** 2).mean()))
+        if off > enough:  # a smaller change stays out, so that the balance found holds for the pressure it was found with
+            self.lag = new
+        return off
 
 
 def longest(X, T, u):
@@ -345,8 +347,7 @@ def follow(solid, touch, base, f, Q, held, val, shares, tell=lambda i, n, k: Non
             size = largest[0]
             first = first or rest
             if solid.rubber is not None and rest < 0.05 * size:
-                off = solid.rubber.settle()
-                if off > 1e-4:
+                if solid.rubber.settle(1e-4) > 1e-4:
                     g, data, S, after, state = balance(u, share)
                     best = max(best, np.linalg.norm(turn(share * f - g) * free))
                     continue

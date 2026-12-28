@@ -1,7 +1,7 @@
 // The report of an analysis as one HTML file that opens anywhere and prints well.
 import { modelName } from "./spaces";
 import { evalFormula, namesOf, refName } from "./solid";
-import { PROPS, material, sourceOf } from "./materials";
+import { PROPS, RUBBER, material, sourceOf } from "./materials";
 import { LEVELS, OPTS, boltsFit, PAIR, TYPES, defOf, heldBy, loadFits } from "./studies";
 import { FIELDS, LOW_IS_BAD, at, frameName, ramp, scaleOf, show, shown } from "./results";
 
@@ -68,7 +68,7 @@ ${s.members ? `<h2>Kirişler</h2>${table(["Eleman", "Profil", "Boy (mm)", "Eksen
 ${s.bolts ? `<h2>Cıvatalar</h2>${table(["Cıvata", "Ölçü", "Ön yük (N)", "Yük altında (N)", "Kesme (N)", "Eğilme (N·m)", "Gerilme (MPa)", "Emniyet"], s.bolts.map((b) => [b.name, `M${b.d}${b.tap ? ", dişli deliğe" : ", somunlu"}`, show(b.pre), show(b.n), show(b.v), show(b.m / 1000), show(b.vm), shown("fos", b.fos)]))}<p>Emniyet akma sınırına göredir; diş kökündeki yorulma ve dişlerin sıyrılması ayrıca denetlenmelidir.</p>` : ""}
 ${!s.members && s.bodies?.length > 1 ? `<h2>Gövdeler</h2>${table(["Gövde", "Gerilme (MPa)", "Yer değiştirme (mm)", "Emniyet"], s.bodies.map((b) => [bodies.find((q) => q.b.id === b.id)?.b.name || b.id, show(b.vm), show(b.disp), b.fos == null ? "-" : shown("fos", b.fos)]))}` : ""}
 ${s.reactions?.length ? `<h2>Mesnet tepkileri (N)</h2>${table(["Mesnet", "X", "Y", "Z", "Bileşke"], s.reactions.map((q) => [q.name, ...q.f.map((v) => show(v)), show(Math.hypot(...q.f))]))}` : ""}
-<h2>Malzemeler</h2>${table(["Özellik", ...used], PROPS.filter(([k]) => used.some((m) => material(doc, m)?.[k])).map(([k, l, u]) => [`${l}${u ? ` (${u})` : ""}`, ...used.map((m) => show(material(doc, m)?.[k] || null))]))}<p>${bodies.map((q) => `${esc(q.b.name)}: ${esc(q.mat)}`).join("; ")}</p>
+<h2>Malzemeler</h2>${table(["Özellik", ...used], [...PROPS, ...RUBBER.filter(([k]) => !PROPS.some((p) => p[0] === k))].filter(([k]) => used.some((m) => material(doc, m)?.[k])).map(([k, l, u]) => [`${l}${u ? ` (${u})` : ""}`, ...used.map((m) => show(material(doc, m)?.[k] || null))]))}<p>${bodies.map((q) => `${esc(q.b.name)}: ${esc(q.mat)}`).join("; ")}</p>
 ${srcs.length ? `<p>Değerlerin kaynağı: ${srcs.map(esc).join("; ")}</p>` : ""}
 ${heldBy(study.type) && items("fixtures").length ? `<h2>Mesnetler</h2>${table(["Ad", "Tür", "Ayrıntı"], items("fixtures").map((q) => [q.name, defOf("fixtures", q).label, itemText(doc, "fixtures", q)]))}` : ""}
 ${items("loads").length ? `<h2>Yükler</h2>${table(["Ad", "Tür", "Ayrıntı"], items("loads").map((q) => [q.name, defOf("loads", q).label, itemText(doc, "loads", q)]))}` : ""}
