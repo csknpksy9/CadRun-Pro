@@ -20,6 +20,7 @@ from OCP.IFSelect import IFSelect_RetDone
 import assembly
 import costing
 import cups
+import mouldpart
 import evaluate
 import exchange
 import features
@@ -496,6 +497,13 @@ def cup(feats, p):
     """The sizes of a drawn cup, for its drawing die."""
     with _lock:
         return cups.read(build_state(feats), p)
+
+
+def mould_part(feats, p):
+    """What an injection mould needs to know about its part."""
+    with _lock:
+        q, shape = mouldpart.read(build_state(feats), p)
+        return {**q, "brep": _brep_text(shape)}
 
 
 def areas(feats, sketch):
