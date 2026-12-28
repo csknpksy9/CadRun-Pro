@@ -549,10 +549,15 @@ class Mill:
                         e = a
                     if e == a and ends[0][0] >= 1e-3:
                         p.feed(*s, z, self.f)
+                    if not self.in_air(p.at[:2]):  # out beside the stock first: the head would take what stands over it along on the way up
+                        out = comp.difference(grow(deep, 0.5))
+                        way = shapely.shortest_line(Point(p.at[:2]), out) if not out.is_empty else None
+                        if way is not None and grow(comp, 2e-3).covers(way):
+                            p.feed(*way.coords[-1], z, self.f)
             p.up()
         if not did:
             raise ValueError("Bu takımın başı seçilen yere sığmıyor veya oraya ulaşmıyor")
-        p.note("Alttan kesmeden önce kanalın boynu parmak freze ile açılmış olmalı; simülasyon çıkıntının altını göstermez")
+        p.note("Alttan kesmeden önce kanalın boynu parmak freze ile açılmış olmalı")
 
     def engrave(self):
         """Along picked edges and sketches: on them, or beside them."""

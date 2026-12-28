@@ -690,7 +690,7 @@ class Turn:
             self.feed(z, R[-1])
             self.rapid(z=top + 1)
         self.rapid(z=self.job.clear)
-        self.path.note("Programlanan nokta takımın eksene yakın köşesidir. Simülasyon alın kanalını göstermez")
+        self.path.note("Programlanan nokta takımın eksene yakın köşesidir.")
 
     def wide(self):
         w = fnum(self.tool, "w", 3)

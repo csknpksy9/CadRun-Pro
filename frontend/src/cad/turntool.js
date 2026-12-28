@@ -4,17 +4,22 @@ import { kindOf } from "./camtools";
 
 const rad = (a) => (a * Math.PI) / 180, dir = (a) => [Math.sin(rad(a)), Math.cos(rad(a))], add = (p, q, k = 1) => [p[0] + q[0] * k, p[1] + q[1] * k];
 // Corners rounded with a radius
-export function rounded(P, r, n = 8) {
+export function rounded(L, r, n = 8) {
+  const P = L.filter((p, i) => { const q = L[(i + L.length - 1) % L.length]; return L.length < 2 || Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-9; }); // a corner given twice is one corner
+  if (P.length < 3) return P;
   return P.flatMap((p, i) => {
     const a = P[(i + P.length - 1) % P.length], b = P[(i + 1) % P.length], u = [a[0] - p[0], a[1] - p[1]], v = [b[0] - p[0], b[1] - p[1]], lu = Math.hypot(...u), lv = Math.hypot(...v), half = Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (lu * lv)))) / 2;
-    if (!(r > 0) || half > Math.PI / 2 - 0.02) return [p];
+    if (!(r > 0) || half > Math.PI / 2 - 0.02 || half < 1e-3) return [p]; // no corner here, or one that folds back on itself
     const cut = Math.min(r / Math.tan(half), lu * 0.49, lv * 0.49), q = cut * Math.tan(half), s = add(p, u, cut / lu), e = add(p, v, cut / lv), m = [u[0] / lu + v[0] / lv, u[1] / lu + v[1] / lv], c = add(p, m, Math.hypot(q, cut) / Math.hypot(...m)), a0 = Math.atan2(s[1] - c[1], s[0] - c[0]);
     let d = Math.atan2(e[1] - c[1], e[0] - c[0]) - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
     return Array.from({ length: n + 1 }, (_, k) => [c[0] + q * Math.cos(a0 + (d * k) / n), c[1] + q * Math.sin(a0 + (d * k) / n)]);
   });
 }
+// The outline around some points; of points on one line the two ends, of one place that place
 export function hull(pts) {
-  const P = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = (L) => { const H = []; for (const p of L) { while (H.length > 1 && (H[H.length - 1][0] - H[H.length - 2][0]) * (p[1] - H[H.length - 2][1]) - (H[H.length - 1][1] - H[H.length - 2][1]) * (p[0] - H[H.length - 2][0]) <= 1e-12) H.pop(); H.push(p); } return H.slice(0, -1); };
+  const P = pts.filter((p) => p.every(Number.isFinite)).sort((a, b) => a[0] - b[0] || a[1] - b[1]).filter((p, i, A) => !i || p[0] !== A[i - 1][0] || p[1] !== A[i - 1][1]);
+  if (P.length < 3) return P;
+  const half = (L) => { const H = []; for (const p of L) { while (H.length > 1 && (H[H.length - 1][0] - H[H.length - 2][0]) * (p[1] - H[H.length - 2][1]) - (H[H.length - 1][1] - H[H.length - 2][1]) * (p[0] - H[H.length - 2][0]) <= 1e-12) H.pop(); H.push(p); } return H.slice(0, -1); };
   return [...half(P), ...half([...P].reverse())];
 }
 const circle = (c, r, n = 40) => Array.from({ length: n }, (_, i) => [c[0] + r * Math.cos((2 * Math.PI * i) / n), c[1] + r * Math.sin((2 * Math.PI * i) / n)]);
