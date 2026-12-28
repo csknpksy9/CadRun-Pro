@@ -31,7 +31,7 @@ test("a U die agrees with the worked example", () => { // 5 mm, 34 kg/mm², both
 test("bends that one stroke can make are found", () => {
   expect(waysOf(BENTSAMPLE).map((w) => w.id)).toEqual(["U1-2", "V1", "V2", "L1", "L2"]);
   for (const o of [{ up: false }, { angle: 60 }, { p1: [-20, 40], p2: [20, 40] }, { r: 5 }]) expect(waysOf(plate(200, 100, fold(-30, 20), fold(30, 20, o))).map((w) => w.kind).filter((k) => k !== "L")).toEqual(["V", "V"]);
-  expect(waysOf(plate(90, 40, fold(0, 20, { angle: 180 })))).toEqual([]);
+  expect(waysOf(plate(90, 40, fold(0, 20, { angle: 180 }))).map((w) => w.kind)).toEqual(["L"]);
 });
 test("the bend lines stay with the sheet when it is centred and turned over", () => {
   const at = plateLoop(80, 40, 2).map((c) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, ["p1", "p2", "c"].includes(k) ? [v[0] + 100, v[1] + 50] : v])));
