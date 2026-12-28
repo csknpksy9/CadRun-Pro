@@ -5,7 +5,7 @@ import { COARSE, LIBRARY, TOOL_FIELDS, TOOL_KINDS, kindOf, mm, newTool, toolName
 import { lensOn, sizesOn } from "./tbm";
 import { overhang } from "./turntool";
 
-const R2 = (v, n = 2) => +v.toFixed(n);
+export const R2 = (v, n = 2) => +v.toFixed(n);
 
 // ---------- cutting values ----------
 // Common starting values, m/min and per mm of tool diameter: mill (carbide), hss (drilling), tap, turn; fz: feed per tooth, fd: drilling
@@ -152,7 +152,7 @@ export function autoValues(op, tool, cam) {
   if (op.k === "waterline") out.ap = R2(ap || Math.max(0.05, tipD * 0.06));
   return out;
 }
-const blank = (v) => v === undefined || v === null || v === "";
+export const blank = (v) => v === undefined || v === null || v === "";
 // The operation as it is sent: automatic values filled in, whether they are used or not
 export function ready(op, cam) {
   const auto = autoValues(op, (cam.tools || []).find((t) => t.id === op.tool), cam), out = { ...op };
@@ -212,6 +212,21 @@ export function newTilt(cam, base, dir) {
   const word = base.kind === "turn" ? "Frezeleme yönü" : "Eğik düzlem"; let i = 1; while (cam.setups.some((s) => s.name === `${word} ${i}`)) i++;
   return { id: uid("su"), name: `${word} ${i}`, kind: "mill", on: base.id, dir, clear: 10, ops: [] };
 }
+// The second spindle takes the part of a turning setup: seen from the other end, in the same program. top: what parting off leaves there
+export function newSub(cam, main, top = 0.5) {
+  const st = main.stock || {};
+  return newSetup(cam, "turn", { name: "İkinci iş mili", dir: main.dir, flip: main.flip ? 0 : 1, sub: main.id, ...(main.bodies ? { bodies: main.bodies } : {}), stock: { k: "cyl", side: st.side ?? 2, ...(st.d ? { d: st.d } : {}), ...(st.hole ? { hole: st.hole } : {}), top, low: 0 }, wcs: Math.min(59, (main.wcs || 54) + 1) });
+}
+// How far the first spindle has made the part that it hands over: 0 nothing sure, 1 its outside, 2 its hole all through as well
+export function handedOver(cam, s) {
+  const L = (cam.setups.find((q) => q.id === s.sub)?.ops || []).filter((o) => !o.off), has = (...k) => L.some((o) => k.includes(o.k));
+  return !has("trough", "tfinish") ? 0 : has("borefin") || L.some((o) => o.k === "tdrill" && o.through && !L.some((q) => q.k === "bore")) ? (L.some((o) => o.k === "tdrill" && o.through) ? 2 : 1) : 1;
+}
+// What is left for the second spindle of what was found from its side
+export function leftFor(cam, s, rows) {
+  const done = handedOver(cam, s), refs = new Set(cam.setups.filter((q) => q.id === s.sub || q.on === s.sub).flatMap((q) => q.ops).filter((o) => !o.off).flatMap((o) => o.refs || []).map((r) => r.f));
+  return rows.filter((r) => !(done && ["outside", "groove", "behind"].includes(r.k)) && !(done === 2 && r.k === "inside") && !(r.k === "hole" && r.refs?.length && r.refs.every((q) => refs.has(q.f))));
+}
 // Tilted planes stay behind the setup that they belong to
 export function putTilt(cam, tilt) { const L = [...cam.setups], k = L.reduce((m, s, i) => (s.id === tilt.on || s.on === tilt.on ? i : m), -1); L.splice(k + 1, 0, tilt); return { ...cam, setups: L }; }
 // The order in which a clamping is machined, as the program is written: [{ s, ops: [[operation, its place in the setup]], last }]. The main
@@ -224,7 +239,7 @@ export function machining(cam, id) {
 }
 // Directions with milling that the chosen control leaves out: the Mazatrol outputs hold turning only
 export const leftOut = (cam) => (["pbq", "mazatrol"].includes(cam.post) ? cam.setups.filter((s) => s.on && s.ops.some((o) => !o.off)).map((s) => s.name) : []);
-export const dropSetup = (cam, id) => ({ ...cam, setups: cam.setups.filter((s) => s.id !== id && s.on !== id) });
+export const dropSetup = (cam, id) => ({ ...cam, setups: cam.setups.filter((s, _, L) => ![s.id, s.on, s.sub, L.find((q) => q.id === s.on)?.sub].includes(id)) });
 export const mapSetup = (cam, id, f) => ({ ...cam, setups: cam.setups.map((s) => (s.id === id ? f(s) : s)) });
 export const mapOp = (cam, sid, oid, f) => mapSetup(cam, sid, (s) => ({ ...s, ops: s.ops.map((o) => (o.id === oid ? f(o) : o)) }));
 export const newOp = (k, tool, o = {}) => ({ id: uid("op"), k, tool: tool?.id, ...o });

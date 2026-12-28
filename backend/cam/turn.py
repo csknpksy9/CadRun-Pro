@@ -104,6 +104,15 @@ def features(job, g):
     return out
 
 
+def handed(job, R):
+    """What the first spindle hands over once the outside is turned there: the part, and at its new front a slice of the bar.
+    Its hole is still to be made unless setup["after"] is 2."""
+    g, z, bored = job.turned()["g"], job.part_top, job.setup.get("after") == 2
+    if not bored:
+        g = union([g, *(shapely.Polygon([a, b, (b[0], 0), (a[0], 0)]).buffer(0) for q in polys(g) for a, b in zip(q.exterior.coords, q.exterior.coords[1:]) if abs(a[0] - b[0]) > 1e-7)])
+    return union([g, shapely.box(z, lower(g, z - 0.01) if bored else 0, job.top, upper(g, z - 0.01))]) if job.top > z + 1e-6 else g
+
+
 def behind(job):
     """Shoulders that look towards the chuck and that even a slim insert can not cut square"""
     return [{"k": "behind", "z": round(q.bounds[2], 4), "d": round(2 * q.bounds[1], 2), "h": round(q.bounds[3] - q.bounds[1], 3), "l": round(q.bounds[2] - job.part_bottom, 3)} for q in Turn(job, {"k": "tfinish", "f": 0.1}, {"rc": 0.4, "ang": 35, "lead": 3}).out_of_reach() if q.bounds[3] - q.bounds[1] > 0.3]
@@ -473,6 +482,8 @@ class Turn:
 
     def stock(self):
         z0, z1 = self.job.bottom, self.job.top
+        if self.s > 0 and self.job.setup.get("after"):
+            return handed(self.job, self.R)
         return shapely.box(z0, 0, z1, self.R) if self.s > 0 else shapely.box(z0, -self.R, z1, -self.pilot)
 
     def finish(self):

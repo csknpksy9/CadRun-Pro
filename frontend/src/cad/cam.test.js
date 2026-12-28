@@ -1,4 +1,4 @@
-import { Crib, autoValues, dropSetup, newCam, newSetup, newTilt, plan, putTilt, ready, suits, threadOf, toolName } from "./cam";
+import { Crib, autoValues, dropSetup, newCam, newSetup, newSub, newTilt, handedOver, leftFor, plan, putTilt, ready, suits, threadOf, toolName } from "./cam";
 import { MillStock, TurnStock, arcPoints, insertOf, pieces, profileOf } from "./camsim";
 import { demands, facing, feedForRa, lensOn, onFaces, sizesOn, turnedTo, zone } from "./tbm";
 
@@ -214,4 +214,13 @@ test("a part turned from the bar is cut off last, with a tool that reaches the a
 test("trochoidal roughing takes the whole cutting length with a thin step sideways", () => {
   const tool = { k: "flat", d: 10, l: 22, z: 4, mat: "carb" }, v = (o) => autoValues({ k: "pocket", ...o }, tool, { mat: "steel" }), a = v({}), b = v({ pattern: "troch" });
   expect(b.ap).toBe(20); expect(b.ae).toBeCloseTo(1.2); expect(b.ae).toBeLessThan(a.ae); expect(b.f).toBeGreaterThan(a.f);
+});
+
+test("the second spindle gets only what the first has left", () => {
+  const cam = newCam("steel"), main = { ...newSetup(cam, "turn"), flip: 1, wcs: 54, ops: [{ id: "a", k: "trough" }, { id: "b", k: "tdrill", through: 1 }, { id: "c", k: "drill", refs: [{ f: "h/1" }] }] }, sub = newSub({ ...cam, setups: [main] }, main), all = { ...cam, setups: [main, sub] };
+  expect(sub).toMatchObject({ sub: main.id, flip: 0, wcs: 55, stock: { top: 0.5, low: 0 } });
+  expect(handedOver(all, sub)).toBe(2);
+  const rows = [{ k: "front" }, { k: "outside" }, { k: "behind" }, { k: "inside" }, { k: "hole", off: true, refs: [{ f: "h/1" }] }, { k: "hole", off: true, refs: [{ f: "h/2" }] }];
+  expect(leftFor(all, sub, rows).map((r) => r.k)).toEqual(["front", "hole"]);
+  expect(dropSetup(all, main.id).setups).toEqual([]); expect(dropSetup(all, sub.id).setups).toEqual([main]);
 });

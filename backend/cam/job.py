@@ -19,7 +19,7 @@ from .machine import plane
 from .mill import Mill, num
 from . import multi  # noqa: F401  (adds its operations)
 from .path import arc_length, arc_points
-from .turn import Turn, behind, profile
+from .turn import Turn, behind, handed, profile
 
 
 class Job:
@@ -186,7 +186,7 @@ def text(*a):
     return hashlib.sha1(json.dumps(a, sort_keys=True).encode()).hexdigest()
 
 
-SETUP = ("kind", "bodies", "dir", "flip", "rot", "stock", "org", "clear", "avoid", "base")
+SETUP = ("kind", "bodies", "dir", "flip", "rot", "stock", "org", "clear", "avoid", "base", "after")
 
 
 def job_of(feats, setup):
@@ -296,6 +296,8 @@ def compute(feats, setup, ops, tools, mach=None):
         res = {**job.json(), "ops": out}
         if job.kind == "turn":
             res["profile"] = job.turned()["json"]
+            if setup.get("after"):
+                res["handed"] = [[round(v, 4) for c in q.exterior.coords for v in c] for q in polys(handed(job, 0))]
         return res
 
 
@@ -343,8 +345,16 @@ def program(feats, cam, setups):
                 raise ValueError(f"{s.get('name')}: bağlı olduğu bağlama programda yok")
             b = main[s["on"]]
             b[2].append((s, r, plane(b[1]["frame"], r["frame"])))
+        elif s.get("sub") and any(not o.get("off") for o in s["ops"]):  # taken over by the second spindle: the same program goes on
+            if s["sub"] not in main:
+                raise ValueError(f"{s.get('name')}: parçayı veren bağlama programda yok")
+            b = main[s["sub"]]
+            if len(b) > 3:
+                raise ValueError(f"{b[0].get('name')}: parçayı yalnızca bir bağlama devralabilir")
+            main[s.get("id")] = q = [s, r, []]
+            b.append(q)
         else:
-            main[s.get("id")] = q = (s, r, [])
+            main[s.get("id")] = q = [s, r, []]
             parts.append(q)
     return post.write(cam, parts)
 
