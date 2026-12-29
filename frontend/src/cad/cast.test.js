@@ -23,7 +23,13 @@ const CUP = {
   gate: { x: -35, s: 1 },
   outline: [ring, ring.map((c) => c.map((x) => (x * 32.5) / 35))],
 };
+const HOLE = { way: 1, y0: -8, y1: 8, top: 18, in: 28, out: 30 };
+const SIDED = { ...MOULDSAMPLE, slides: [HOLE], across: { y: MOULDSAMPLE.box[1], s: 1 } };
+const PAIR = { ...SIDED, slides: [HOLE, { ...HOLE, way: -1, y0: -3, y1: 13 }] };
 const CASES = {
+  slide: { part: SIDED },
+  slides: { part: PAIR },
+  zincslide: { part: PAIR, metal: "ZP5" },
   one: {},
   two: { n: "2" },
   cup: { part: CUP },
@@ -71,8 +77,12 @@ test("the sleeve lies below the castings and nothing meets a cooling hole", () =
   for (const [k, v] of Object.entries(CASES)) {
     const { out: o } = run(v);
     const c = o.cast;
-    expect([k, c.x + c.Ds / 2 < o.box[0] - o.shift[0]]).toEqual([k, true]);
-    expect([k, c.x - c.Ds / 2 > -o.a / 2 + 10, o.b / 2 > c.Ds / 2 + 10]).toEqual([k, true, true]);
+    // the metal comes along X, or along Y between slides
+    const [at, from, len, wide] = o.slide
+      ? [c.y, o.box[1] - o.shift[1], o.b, o.a]
+      : [c.x, o.box[0] - o.shift[0], o.a, o.b];
+    expect([k, at + c.Ds / 2 < from]).toEqual([k, true]);
+    expect([k, at - c.Ds / 2 > -len / 2 + 10, wide / 2 > c.Ds / 2 + 10]).toEqual([k, true, true]);
     expect([k, o.pins.length]).toEqual([k, o.pinD.length]);
     o.pins.forEach(([x, y], i) => {
       for (const w of o.cool) expect([k, i, Math.abs(x - w) >= o.pinD[i] / 2 + o.d / 2 + 2.9]).toEqual([k, i, true]);
@@ -83,11 +93,37 @@ test("the sleeve lies below the castings and nothing meets a cooling hole", () =
         true,
       ]);
     });
-    for (const w of o.cool) expect([k, Math.abs(w - c.x) > c.Ds / 2 + o.d / 2]).toEqual([k, true]);
+    for (const w of o.coolUp || o.cool) expect([k, Math.abs(w - c.x) > c.Ds / 2 + o.d / 2]).toEqual([k, true]);
   }
 });
+test("slides stand clear of the metal and their heels add to the opening force", () => {
+  const [r, plain] = [run({ part: PAIR }), run({ part: { ...SIDED, slides: [] } })];
+  const { slide: g, cast: c, out } = { ...r.out, out: r.out };
+  expect(g.faces.map((f) => f.u)).toEqual([1, -1]);
+  // 12 MPa on the nose of 16.1 × 18.1 mm round about, 2 mm deep, with 1° of draft; and 100 N
+  const k = out.k ** 3;
+  expect(g.Q).toBeGreaterThan(100);
+  expect(g.be).toBeCloseTo(g.al + 3, 9);
+  expect(g.push).toBeCloseTo(16 * 18 * out.k ** 2 * c.P, 3);
+  expect(out.F).toBeGreaterThan(
+    2 * g.push * Math.tan((g.be * Math.PI) / 180) + c.P * plain.out.part.proj * k ** (2 / 3),
+  );
+  for (const f of g.faces) {
+    expect(Math.abs(f.x)).toBeCloseTo(out.a / 2, 9);
+    expect(Math.abs(f.y - c.y) > g.half + 2 || Math.abs(f.x) > c.Ds / 2).toBe(true);
+  }
+  expect(plain.out.slide).toBeFalsy();
+  // all the metal lies along Y: the sleeve below, the overflows above
+  const Y = c.metal.flatMap((m) => (m.P || []).map((p) => p[1]));
+  expect(Math.min(...Y)).toBeLessThan(MOULDSAMPLE.box[1]);
+  expect(Math.max(...Y)).toBeGreaterThan(MOULDSAMPLE.box[4]);
+});
 test("what cannot be cast is said", () => {
-  expect(() => run({ part: { ...MOULDSAMPLE, slides: [{ way: 1 }] } })).toThrow(/Yan delikli/);
+  expect(() => run({ part: { ...MOULDSAMPLE, side: 2 } })).toThrow(/yan maçalarla çıkmayan 2 yer/);
+  expect(() => run({ part: SIDED, n: "2" })).toThrow(/tek gözlüdür/);
+  expect(() => run({ part: { ...SIDED, across: undefined } })).toThrow(/yeniden okuyun/);
+  const wide = { ...HOLE, y0: -90, y1: 90, top: 60, in: 0 };
+  expect(() => run({ part: { ...SIDED, slides: [wide] } })).toThrow(/hidrolik/);
   expect(() => run({ part: { ...MOULDSAMPLE, gate: null } })).toThrow(/yolluğun gireceği/);
   expect(() => run({ s: 0.3 })).toThrow(/Et kalınlığı/);
   expect(() => run({ Pm: 300 })).toThrow(/Döküm basıncı/);
@@ -109,6 +145,9 @@ test("the die is complete and has no broken number", () => {
       ["Yolluk konisi", "Yolluk burcu", "Su perdesi"],
     ];
     const zinc = k.startsWith("zin");
+    if (k.includes("slide"))
+      for (const what of ["Yan maça", "Eğik pim", "Kilit takozu", "Kılavuz çıta"])
+        expect([k, what, names.includes(what)]).toEqual([k, what, true]);
     for (const what of ["Erkek lokma", "Dişi lokma", ...(zinc ? warm : cold), "İtici pim", "dağıtıcısıyla"])
       expect([k, what, names.includes(what)]).toEqual([k, what, true]);
     for (const not of [...(zinc ? cold : warm), "Merkezleme bileziği"])

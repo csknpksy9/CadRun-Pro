@@ -4,7 +4,7 @@ import { place } from "./machasm";
 import { axis, line, outline } from "./machmodel";
 import { SECTION, box4, cylPart } from "./machparts";
 import { sinkRound, upwards } from "./diemodel";
-import { PIPE, along, nipple } from "./mouldmodel";
+import { PIPE, across, along, nipple } from "./mouldmodel";
 import { CAST } from "./cast";
 
 const STEEL = "Çelik";
@@ -26,7 +26,7 @@ const LOOSE = ["Toleransı yazılmayan ölçüler: ISO 2768-mK", "Belirtilmeyen 
 // Hot chamber: the nozzle of the machine presses on the bush in the cover half; the metal runs down between its hole and the spreader, a cone in the
 // moving half. Water crosses under the spreader; a strip in its bore sends it up to the tip.
 function hotChamber(o, z) {
-  const { x, Ds, flange, hot: h, n, pitch, metal } = o.cast;
+  const { x, y, aside, Ds, flange, hot: h, n, pitch, metal } = o.cast;
   const { flangeH, seat } = CAST;
   const { hl, T2 } = o;
   const [d, drop] = [o.d, 4]; // the channel lies 4 mm under the insert
@@ -40,7 +40,7 @@ function hotChamber(o, z) {
   const top = Math.floor(hl + rise); // end of the bore, from the back of the spreader
   const all = neat(hl + h.hs);
   const mouth = neat(h.r0 + seat);
-  const here = (c, dia) => [{ x: neat(x + c[0]), y: c[1], d: dia }];
+  const here = (c, dia) => [{ x: neat(x + c[0]), y: neat(y + c[1]), d: dia }];
   const mid = [0, 0];
   const B = [
     [0, h.Rb],
@@ -72,20 +72,22 @@ function hotChamber(o, z) {
       sinkRound(m, body, "spread", "Koni yuvası", here([sx, sy], wide), -hl, neat(hl + 0.2));
       sinkRound(m, body, "collar", "Koni flanşı yuvası", here([sx, sy], h.collar), -hl, collarH);
     },
-    lower: (m, body, Y, dn) => {
-      const c = [{ x: neat(x), z: zc, d }];
-      const wider = [{ x: neat(x), z: zc, d: PIPE[d][1] }];
-      along(m, body, "cone", "Koninin su kanalı", c, -Y, Y);
-      along(m, body, "coneport1", "Rakor dişi", wider, Y - dn, Y);
-      along(m, body, "coneport2", "Rakor dişi", wider, -Y, -Y + dn);
+    lower: (m, body, dn) => {
+      // along Y, or along X when slides stand at both sides and the metal comes along Y
+      const [bore, E] = aside ? [across, o.W / 2] : [along, o.L / 2];
+      const c = [{ x, y, z: zc, d }];
+      const wider = [{ x, y, z: zc, d: PIPE[d][1] }];
+      bore(m, body, "cone", "Koninin su kanalı", c, -E, E);
+      bore(m, body, "coneport1", "Rakor dişi", wider, E - dn, E);
+      bore(m, body, "coneport2", "Rakor dişi", wider, -E, -E + dn);
       sinkRound(m, body, "conebore", "Koniye su", here(mid, h.db), neat(zc - d / 2), neat(foot - zc + d / 2));
       sinkRound(m, body, "coneseal", "O-ring yuvası", here(mid, od), neat(foot - 1.9), 1.9);
     },
     notesLow: [
-      `Yolluk konisinin suyu: lokma yuvasının tabanından ${drop + d / 2} mm altta Ø${d}, x = ${f3(x)} mm, boydan boya, ağızlarında ${pipe} (Ø${f3(tap)}); ortasından yukarı Ø${h.db}, tabanda O-ring yuvası Ø${od}, derinlik 1,9`,
+      `Yolluk konisinin suyu: lokma yuvasının tabanından ${drop + d / 2} mm altta Ø${d}, ${aside ? `y = ${f3(y)}` : `x = ${f3(x)}`} mm, boydan boya, ağızlarında ${pipe} (Ø${f3(tap)}); ortasından yukarı Ø${h.db}, tabanda O-ring yuvası Ø${od}, derinlik 1,9`,
     ],
-    hole: { x, y: 0, d: Ds, fit: "H7", text: `Ø${f3(Ds)} H7, yolluk burcu` },
-    front: { x, y: 0, d: Ds + 2, text: `Ø${f3(Ds + 2)}, alttan havşa Ø${f3(flange)} H7 derinlik ${flangeH}` },
+    hole: { x, y, d: Ds, fit: "H7", text: `Ø${f3(Ds)} H7, yolluk burcu` },
+    front: { x, y, d: Ds + 2, text: `Ø${f3(Ds + 2)}, alttan havşa Ø${f3(flange)} H7 derinlik ${flangeH}` },
     seat: (m, body) => sinkRound(m, body, "seat", "Burç flanşı yuvası", here(mid, flange), 0, flangeH),
     notesIn: (upper) =>
       upper
@@ -135,7 +137,7 @@ function hotChamber(o, z) {
             ],
           },
         },
-        upwards([x, 0, z.zp]),
+        upwards([x, y, z.zp]),
       );
       q.add(
         {
@@ -166,7 +168,7 @@ function hotChamber(o, z) {
             notes: [...LOOSE, "Koni boyuna parlatılacak; su deliğinin dibi yuvarlatılacak"],
           },
         },
-        upwards([x, 0, neat(z.zp - hl)]),
+        upwards([x, y, neat(z.zp - hl)]),
       );
       q.add(
         {
@@ -186,7 +188,7 @@ function hotChamber(o, z) {
               h: stripL,
             }),
         },
-        place([x, 0, neat(z.core + zc - d / 2)], [1, 0, 0], [0, 1, 0], [0, 0, 1]),
+        place([x, y, neat(z.core + zc - d / 2)], [1, 0, 0], [0, 1, 0], [0, 0, 1]),
       );
       q.add(
         cylPart("oringc", `O-ring ${h.db + 1}×2,5`, od, 1.9, {
@@ -195,30 +197,35 @@ function hotChamber(o, z) {
           text: "FKM",
           std: "ISO 3601-1",
         }),
-        upwards([x, 0, neat(z.core + foot - 1.9)]),
+        upwards([x, y, neat(z.core + foot - 1.9)]),
       );
-      const [Y, up] = [o.L / 2 - 10, neat(z.core + zc)];
-      q.add(nipple(d), place([x, Y, up], [0, 1, 0], [-1, 0, 0]), place([x, -Y, up], [0, -1, 0], [1, 0, 0]));
+      const [E, up] = [(aside ? o.W : o.L) / 2 - 10, neat(z.core + zc)];
+      q.add(
+        nipple(d),
+        ...[1, -1].map((i) =>
+          aside ? place([i * E, y, up], [i, 0, 0], [0, i, 0]) : place([x, i * E, up], [0, i, 0], [-i, 0, 0]),
+        ),
+      );
     },
     whole: ["baffle", "oringc"],
-    says: "Makinede sağ yan yukarı gelir: metal memeden gelir, dağıtıcıdan yukarı, gözlere doğru akar",
+    says: `Makinede ${o.cast.aside ? "üst" : "sağ"} yan yukarı gelir: metal memeden gelir, dağıtıcıdan yukarı, gözlere doğru akar`,
   };
 }
 
 export function castModel(o, z) {
   if (o.cast.hot) return hotChamber(o, z);
-  const { x, D, Ds, Lb, flange, n, pitch, metal } = o.cast;
+  const { x, y, D, Ds, Lb, flange, n, pitch, metal } = o.cast;
   const { flangeH } = CAST;
   const long = neat(z.end - z.zp);
-  const up = (h) => place([x, 0, neat(h)], [0, 0, 1], [1, 0, 0], [0, 1, 0]);
-  const here = (d) => [{ x, y: 0, d }];
+  const up = (h) => place([x, y, neat(h)], [0, 0, 1], [1, 0, 0], [0, 1, 0]);
+  const here = (d) => [{ x, y, d }];
   return {
     feature: { cast: { n, pitch, metal } },
     // the hole for the sleeve through the insert of the cover half
     cavity: (m, body, [sx, sy]) =>
-      sinkRound(m, body, "sleeve", "Kovan yuvası", [{ x: neat(x + sx), y: sy, d: Ds }], 0, neat(o.hu)),
-    hole: { x, y: 0, d: Ds, fit: "H7", text: `Ø${f3(Ds)} H7, kovan` },
-    front: { x, y: 0, d: Ds + 1, text: `Ø${f3(Ds + 1)}, üstten havşa Ø${f3(flange)} H7 derinlik ${flangeH}` },
+      sinkRound(m, body, "sleeve", "Kovan yuvası", [{ x: neat(x + sx), y: neat(y + sy), d: Ds }], 0, neat(o.hu)),
+    hole: { x, y, d: Ds, fit: "H7", text: `Ø${f3(Ds)} H7, kovan` },
+    front: { x, y, d: Ds + 1, text: `Ø${f3(Ds + 1)}, üstten havşa Ø${f3(flange)} H7 derinlik ${flangeH}` },
     seat: (m, body) => sinkRound(m, body, "seat", "Kovan flanşı yuvası", here(flange), o.Tc - flangeH, flangeH),
     notesIn: (upper) =>
       upper
@@ -293,6 +300,6 @@ export function castModel(o, z) {
       );
     },
     whole: ["tip"],
-    says: "Makinede sağ yan yukarı gelir: metal kovandan yukarı, gözlere doğru akar",
+    says: `Makinede ${o.cast.aside ? "üst" : "sağ"} yan yukarı gelir: metal kovandan yukarı, gözlere doğru akar`,
   };
 }
