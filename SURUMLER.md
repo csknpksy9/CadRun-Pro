@@ -10,6 +10,10 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.40 | 29 Aralık | Sıcak dövme için kapalı kalıp: çapak köprüsü ve odası, dövme kuvveti, pres ve takoz hesabı; iki lokma, sütunlu pabuçlar ve itici |
+| 0.39 | 29 Aralık | Çinko (Zamak) parçalar için sıcak kamaralı basınçlı döküm kalıbı: yolluk burcu, suyla soğuyan yolluk konisi; malzeme listesinde Zamak ve magnezyum |
+| 0.38 | 29 Aralık | Alüminyum ve magnezyum için basınçlı döküm kalıbı: dolum süresi, yolluk ağzı, dağıtıcı, taşma cepleri, piston ve makine hesaplanır; gözler, dağıtıcı ve taşma cepleri sıcak iş çeliği lokmalarda, döküm kovanı ve iticilerle kurulur |
+| 0.37 | 29 Aralık | Şişe ve bidonlar için şişirme kalıbı: içi boş parça modelden okunur, hortum, şişirme oranı, kapama kuvveti ve soğutma hesaplanır; dip, gövde ve boyun blokları, kesme kenarı ve çapak yuvası, çakı plakaları ve üfleme pimiyle kurulur |
 | 0.36 | 29 Aralık | Isıyla sertleşen plastikler için sıkıştırma ve transfer kalıbı: toz boşluğu ya da pota, pişme süresi, pres kuvveti ve ısıtma gücü hesaplanır; yükleme plakası, pota, zımba, fişek rezistanslar ve yalıtım levhalarıyla kurulur |
 | 0.35 | 29 Aralık | Sıcak yolluklu plastik enjeksiyon kalıbı: 2 ya da 4 gözde her parçaya ısıtmalı meme girer, yolluk artığı kalmaz; dağıtıcı, memeler, ısıtma gücü, ısıl uzama ve soğuk boşluklar hesaplanıp kurulur |
 | 0.34 | 29 Aralık | Üç plakalı plastik enjeksiyon kalıbı: yolluk 2 ya da 4 gözde parçalara üstten nokta olarak girer ve kendiliğinden kopar; sıyırma plakası, taşıyıcı sütunlar, mesafe cıvataları ve plakaların açılma yolları hesaplanıp kurulur |

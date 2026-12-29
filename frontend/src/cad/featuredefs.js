@@ -143,7 +143,7 @@ export const SOLID = {
     { k: "d", l: "Uzaklık", d: 20, t: "num", when: (p) => (p.kind || "offset") === "offset" }, { k: "angle", l: "Açı°", d: 45, t: "num", when: (p) => p.kind === "angle" }, { k: "angle", l: "Açı°", d: 0, t: "num", when: (p) => p.kind === "tangent" }, { ...FLIP, when: (p) => ["offset", "angle", "tangent"].includes(p.kind || "offset") }, { ...FLIP, l: "Öbür açıortay", when: (p) => p.kind === "mid" }] },
 };
 // Density in g/cm3
-export const MATERIALS = { "Çelik": 7.85, "S355 çelik": 7.85, "C45 çelik": 7.85, "42CrMo4 (ıslah)": 7.85, "Paslanmaz çelik": 7.9, "Dökme demir": 7.2, "Alüminyum": 2.7, "Alüminyum 7075-T6": 2.81, "Pirinç": 8.5, "Bakır": 8.96, "Titanyum": 4.5, "Ti-6Al-4V": 4.43, "POM": 1.41, "Naylon (PA)": 1.14, "ABS": 1.05, "PLA": 1.24, "Beton": 2.4, "NBR kauçuk (70 Shore A)": 1.17, "EPDM kauçuk (70 Shore A)": 1.1, "Silikon kauçuk (70 Shore A)": 1.32 };
+export const MATERIALS = { "Çelik": 7.85, "S355 çelik": 7.85, "C45 çelik": 7.85, "42CrMo4 (ıslah)": 7.85, "Paslanmaz çelik": 7.9, "Dökme demir": 7.2, "Alüminyum": 2.7, "Alüminyum 7075-T6": 2.81, "Magnezyum AZ91D": 1.81, "Zamak (çinko)": 6.6, "Pirinç": 8.5, "Bakır": 8.96, "Titanyum": 4.5, "Ti-6Al-4V": 4.43, "POM": 1.41, "Naylon (PA)": 1.14, "ABS": 1.05, "PLA": 1.24, "Beton": 2.4, "NBR kauçuk (70 Shore A)": 1.17, "EPDM kauçuk (70 Shore A)": 1.1, "Silikon kauçuk (70 Shore A)": 1.32 };
 // The same feature types also exist in files from before sketches, with other parameters.
 const MARK = { extrude: ["sketch"], revolve: ["sketch"], fillet: ["refs"], chamfer: ["refs"], shell: ["refs"], mirror: ["about"], hole: ["face", "sketch"] };
 export const isSolid = (f) => (MARK[f.type] ? MARK[f.type].some((k) => k in f.params) : f.type in SOLID);

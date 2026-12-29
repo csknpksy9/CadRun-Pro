@@ -20,10 +20,12 @@ from OCP.IFSelect import IFSelect_RetDone
 import assembly
 import costing
 import cups
+import forgings
 import mouldpart
 import evaluate
 import exchange
 import features
+import blows  # after features, which holds its block
 import refgeo
 import scenefile
 import gdt
@@ -501,9 +503,16 @@ def cup(feats, p):
 
 
 def mould_part(feats, p):
-    """What an injection mould needs to know about its part."""
+    """What an injection mould needs to know about its part; with `forge` in p: a forging die."""
     with _lock:
-        q, shape = mouldpart.read(build_state(feats), p)
+        q, shape = (forgings if p.get("forge") else mouldpart).read(build_state(feats), p)
+        return {**q, "brep": _brep_text(shape)}
+
+
+def blow_part(feats, p):
+    """What a blow mould needs to know about its part."""
+    with _lock:
+        q, shape = blows.read(build_state(feats), p)
         return {**q, "brep": _brep_text(shape)}
 
 
