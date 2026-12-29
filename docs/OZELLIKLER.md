@@ -203,7 +203,17 @@ Eğimsiz yüzeyler, fazla uzun takoz ve önce haddelenmesi ya da çekilmesi gere
 - Kalıp: üst yüzü parçanın biçiminde olan zımba, altı genişleyen kesme plakası, ayaklar üstünde sabit sıyırıcı, sütunlu pabuçlar. Parça alttan düşer, çapak plakanın üstünde kalır
 - Parçanın sıcakken büyük olan ölçüsü kesme ağzına ve zımbaya eklenir
 
-Sınırlar: delikleri kapatan zar kesilmez, ayrı bir delme işlemi gerekir; kademeli ayırma çizgisi desteklenmez. Boşluğun derinliğe göre dağılımı ve 900 °C'deki çelik dışındaki dayanımlar yaygın değerlerdir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+Sınırlar: delikleri kapatan zar bu kalıpta kesilmez, bunun için zar delme kalıbı kurulur; kademeli ayırma çizgisi desteklenmez. Boşluğun derinliğe göre dağılımı ve 900 °C'deki çelik dışındaki dayanımlar yaygın değerlerdir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+
+### Zar delme kalıbı
+
+**Zar Delme** (`ZARDELMEKALIBI`) dövmede deliklerin içinde kalan ince zarı çıkaran kalıbı kurar. Çapağı alınmış parça için yapılır; dosyada dövme kalıbı varsa parça, malzeme ve zar kalınlığı ondan alınır.
+
+- Hesap: sıcak ya da soğuk delme seçimi, kesilen çevre ve kalınlık, delme kuvveti, pres, her zımbadaki basınç, zımbanın burkulması, parçanın plakaya basıncı, en az pres kursu, zar hurdası
+- Kalıp: parçanın alt biçimine göre işlenmiş taşıyıcı plaka, her delik için başlı bir zımba, zımba plakası, sertleştirilmiş basınç plakası, ayaklar üstünde sabit sıyırıcı, sütunlu pabuçlar. Bütün delikler tek vuruşta açılır
+- Zımba deliğin zardaki ölçüsünden her yanda 0,2 mm küçüktür; parça, deliğin eğimli duvarının dışında kalan düz yüzeye oturur
+
+Sınırlar: deliğin çevresinde oturacak yer kalmayan, birbirine çok yakın olan ya da zımbanın taşıyamayacağı kadar dar delikler gerekçesiyle reddedilir; çapak kesme ile birleşik kalıp kurulmaz. Zımba çeliğinin taşıdığı basınç ve 900 °C'deki çelik dışındaki dayanımlar yaygın değerlerdir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ## Ekstrüzyon kalıpları
 

@@ -45,6 +45,19 @@ test("arcs are found in an outline of many points and stay round when it is shif
     for (const q of points(l, 5)) expect(Math.abs(toEdge(q, fine) - Math.abs(d))).toBeLessThan(0.04);
   }
 });
+test("a straight side between two arcs stays straight", () => {
+  const arc = (x, from) =>
+    Array.from({ length: 13 }, (_, i) => from + (i * Math.PI) / 12).map((a) => [
+      x + 11 * Math.cos(a),
+      11 * Math.sin(a),
+    ]);
+  const SLOT = [...arc(14, -Math.PI / 2), ...arc(-14, Math.PI / 2)];
+  for (const d of [-0.2, 0, 1, 2.8, 3.3, 6]) {
+    const l = shifted(SLOT, d);
+    const Y = points(l, 2).map((c) => Math.abs(c[1]));
+    expect([d, Math.max(...Y) < 11 + d + 0.02]).toEqual([d, true]);
+  }
+});
 test("a light part of plain steel is trimmed cold, a tough one is not", () => {
   const small = { ...HUBSAMPLE, V: 40000 };
   expect(run({ part: small }).out.cold).toBe(true);

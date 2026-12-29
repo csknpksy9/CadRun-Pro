@@ -1,8 +1,9 @@
 """What a forging die and its trimming die ask of its part beyond the mould's reading (mouldpart.py): how its metal is spread along it,
-how much of its skin stands too steep, and how far the upper walls reach in from its rim."""
+how much of its skin stands too steep, how far the upper walls reach in from its rim and the lower walls of its holes out from them."""
 import numpy as np
 
 import evaluate
+import kernel
 import mouldpart
 from kernel import Body
 
@@ -32,26 +33,29 @@ def steep(body):
     return round(float(size[lean < STEEP].sum() / max(size.sum(), 1e-9)), 4)
 
 
-def skirt(body, outline):
-    """How far the walls of the upper side reach in from the rim, mm: a trimming punch bears on what lies further in"""
+def skirt(body, loop, way=1):
+    """How far the walls of the upper side (way = 1) or the lower one (-1) reach away from a rim, mm. A trimming punch bears on what lies
+    further in than the walls at the outer rim, a piercing die on what lies further out than those of a hole."""
     tri = evaluate.triangles(body)
     n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     size = np.linalg.norm(n, axis=1)
-    lean = n[:, 2] / np.where(size > 0, size, 1)
-    wall = tri[(lean > 1e-3) & (lean < 0.5)]  # steeper than 60°
+    lean = way * n[:, 2] / np.where(size > 0, size, 1)
+    steep = (lean > 1e-3) & (lean < 0.5)  # than 60°
+    wall = tri[steep]
     if not len(wall):
         return 0.0
-    a = np.array(max(outline, key=lambda P: abs(sum(q[0] * r[1] - q[1] * r[0] for q, r in zip(P, P[1:] + P[:1])))), float)
+    a = np.array(loop, float)
     d = np.roll(a, -1, axis=0) - a
     far = np.empty((len(wall), 3))
     for k in range(3):  # from each corner to the nearest side of the outline
         q = wall[:, k, None, :2] - a[None]
         t = np.clip((q * d).sum(axis=2) / np.maximum((d * d).sum(axis=1), 1e-12), 0, 1)
         far[:, k] = np.linalg.norm(q - t[..., None] * d, axis=2).min(axis=1)
-    foot = far.min(axis=1) < 0.3  # those that begin at the rim
+    face = np.concatenate([np.full(f["c"] // 3, i) for i, f in enumerate(kernel.mesh(body)["faces"])])[steep]
+    foot = np.isin(face, face[far.min(axis=1) < 0.3])  # the faces that begin at the rim, with all their rows of triangles
     if not foot.any():
         return 0.0
-    reach, area = far[foot].max(axis=1), size[(lean > 1e-3) & (lean < 0.5)][foot]
+    reach, area = far[foot].max(axis=1), size[steep][foot]
     k = np.argsort(reach)  # a wall that crosses the part reaches far in at a few places only
     return round(float(reach[k][np.searchsorted(np.cumsum(area[k]), 0.9 * area.sum())]), 3)
 
@@ -60,4 +64,6 @@ def read(st, p):
     q, shape = mouldpart.read(st, p)
     body = Body(shape.wrapped, fid="p")
     outline = mouldpart.wires(shape, (q["gate"] or {"s": 1})["s"] * 1e-3, 49)  # the flash follows it, so it is taken finer
-    return {**q, "outline": outline, "spread": spread(body), "steep": steep(body), "skirt": skirt(body, outline)}, shape
+    rim = max(outline, key=lambda P: abs(sum(q[0] * r[1] - q[1] * r[0] for q, r in zip(P, P[1:] + P[:1]))))
+    under = [skirt(body, P, -1) for P in outline if P is not rim]  # one for each hole
+    return {**q, "outline": outline, "spread": spread(body), "steep": steep(body), "skirt": skirt(body, rim), "under": under}, shape

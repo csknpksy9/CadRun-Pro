@@ -16,7 +16,7 @@ export const TRIMMED = {
   6082: { T: 420, hot: 35, cold: 200, sh: 1, coldOk: 1 },
   cuzn: { T: 600, hot: 50, cold: 420, sh: 1.2, coldOk: 1 },
 };
-const PRESSES = [250, 400, 630, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000];
+export const PRESSES = [250, 400, 630, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000];
 // Clearance on a side by how deep the punch holds the forging, mm
 const PLAYS = [
   [5, 0.3],
@@ -37,6 +37,9 @@ function arcOf(P) {
   const m = [a[0] + ((c[1] - a[1]) * B - (b[1] - a[1]) * C) / d, a[1] + ((b[0] - a[0]) * C - (c[0] - a[0]) * B) / d];
   const r = Math.hypot(a[0] - m[0], a[1] - m[1]);
   if (r > 5000) return null;
+  const chords = P.slice(1).map((q, i) => Math.hypot(q[0] - P[i][0], q[1] - P[i][1]));
+  const [most, next] = chords.sort((x, y) => y - x);
+  if (most > 3 * next) return null; // a straight side that ends in the arc
   let way = 0;
   for (let i = 0; i < P.length; i++) {
     if (Math.abs(Math.hypot(P[i][0] - m[0], P[i][1] - m[1]) - r) > 0.02) return null;
@@ -183,7 +186,7 @@ export const TRIMS = {
         );
       if (inner.length)
         warn.push(
-          `Delikleri kapatan ${f2(tf)} mm'lik zar bu kalıpta kesilmez; ${inner.length} delik ayrı bir delme işleminde açılır`,
+          `Delikleri kapatan ${f2(tf)} mm'lik zar bu kalıpta kesilmez; ${inner.length} delik için zar delme kalıbını kurun (ZARDELMEKALIBI)`,
         );
       const holes = inner.map((P) => {
         const c = circular(P);
@@ -195,7 +198,7 @@ export const TRIMS = {
       const H = F < 6e5 ? 45 : F < 2.5e6 ? 55 : 70;
       const ring = wf + wg;
       const a = roundUp(x1 - x0 + 2 * (ring + ds + 14), 10);
-      const b = roundUp(y1 - y0 + 2 * Math.max(ring + 8, 45), 10);
+      const b = roundUp(Math.max(y1 - y0 + 2 * Math.max(ring + 8, 45), 2 * (ds + 4 + 3.2 * M + 10)), 10); // room for legs, screws and pins
       need(Math.max(a, b) <= 900, "Kesme plakası 900 mm'yi aşıyor; parça bu kalıp tipi için çok büyük");
       const Hs = roundUp(z1 - zf + 20, 5); // free height for laying the forging in
       const Ts = M === 12 ? 20 : M === 16 ? 25 : 32;
