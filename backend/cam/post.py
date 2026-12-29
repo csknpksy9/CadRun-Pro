@@ -26,6 +26,12 @@ def word(s, n=24):
     return "".join(c if c.isascii() and c.isalnum() else "_" for c in plain(s)).strip("_")[:n] or "PROGRAM"
 
 
+def stem(cam, s, n=40):
+    """The name of a file: the part, then the clamping; a long part name gives way, so that two clampings never get the same one"""
+    end = word(s.get("name") or "", 16) if s.get("name") else ""
+    return "_".join(q for q in (word((cam.get("prog") or {}).get("name") or "CADRUN", n - len(end) - 1).strip("_"), end) if q)
+
+
 class ISO(MillTurn, Transfer, Probing):
     """Fanuc-like code; the others change parts of it."""
     name, ext, dec, canned = "ISO", "nc", 3, True
@@ -998,13 +1004,13 @@ def write(cam, parts):
     if k == "pbq":
         for s, r, _ in parts:
             data, more = pbq.write(cam, s, r, r["job"])
-            files.append({"name": f"{word(f'{(cam.get("prog") or {}).get("name") or "CADRUN"} {s.get("name") or ""}', 28)}.PBQ", "text": pbq.read(data)[0], "data": base64.b64encode(data).decode()})
+            files.append({"name": f"{stem(cam, s, 28)}.PBQ", "text": pbq.read(data)[0], "data": base64.b64encode(data).decode()})
             notes += [q for q in more if q not in notes]
         return {"files": files, "notes": notes}
     if k == "mazatrol":
         for s, r, _ in parts:
             t, more = mazatrol.write(cam, s, r, r["job"])
-            files.append({"name": f"{word(f'{(cam.get("prog") or {}).get("name") or "CADRUN"} {s.get("name") or ""}', 40)}_mazatrol.txt", "text": t})
+            files.append({"name": f"{stem(cam, s)}_mazatrol.txt", "text": t})
             notes += [q for q in more if q not in notes]
         return {"files": files, "notes": notes}
     if k not in POSTS:
@@ -1015,7 +1021,7 @@ def write(cam, parts):
         if c.turn and k == "grbl":
             raise ValueError("GRBL çıktısı yalnızca freze için")
         t = c.write()
-        files.append({"name": f"{word(c.title(), 40)}.{c.ext}", "text": t})
+        files.append({"name": f"{stem(cam, s)}.{c.ext}", "text": t})
         notes += [q for q in c.notes if q not in notes]
     return {"files": files, "notes": notes}
 

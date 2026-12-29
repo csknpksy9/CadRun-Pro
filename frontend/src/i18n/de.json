@@ -11040,5 +11040,10 @@
   "Ⓕ serbest durum": "Ⓕ freier Zustand",
   "Ⓛ en az malzeme": "Ⓛ Minimum-Material",
   "Ⓜ en çok malzeme": "Ⓜ Maximum-Material",
-  "Ⓟ uzatılmış bölge": "Ⓟ projizierte Zone"
+  "Ⓟ uzatılmış bölge": "Ⓟ projizierte Zone",
+  "Parça adı": "Teilename",
+  "Örneğin MIL-001": "Zum Beispiel WELLE-001",
+  "Çizimin henüz adı yok. Dosyalar karışmasın diye parça adını yazın, dosya bu adla kaydedilir": "Die Zeichnung hat noch keinen Namen. Geben Sie den Teilenamen ein, damit Dateien nicht verwechselt werden; die Datei wird darunter gespeichert",
+  "Kesit görünüm": "Schnittansicht",
+  "Parçanın içi görünsün diye çeyreğini açar. Yalnızca görüntüdür, işlemeyi değiştirmez": "Öffnet ein Viertel des Teils, damit das Innere sichtbar wird. Das ist nur die Ansicht, die Bearbeitung ändert sich nicht"
 }

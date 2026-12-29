@@ -14,7 +14,7 @@ import { countOf, merged } from "./partinfo";
 import { withFileMaterials } from "./matfile";
 import { getState, setState, log, setFeatures, resetDoc, newDoc, commit, runtime, newTab, saved, untouched } from "./store";
 
-const NEW_NAME = /^(Çizim|Parça|Montaj|Resim|Drawing|Part|Assembly|Sheet|Zeichnung|Teil|Baugruppe|Blatt)\d*$/i; // given by the program, see session.js
+import { NEW_NAME } from "./partname";
 export const API = `${process.env.REACT_APP_BACKEND_URL || ""}/api`;
 
 const baseOf = (n) => n.split(/[\\/]/).pop(), stem = (n) => n.replace(/\.[^.]+$/, "");

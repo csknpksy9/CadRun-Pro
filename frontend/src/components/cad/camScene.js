@@ -1,10 +1,11 @@
 // What CAM shows in the 3D view: the axes of the setup, the raw stock, the tool paths, and the simulation of the cutting.
 import * as THREE from "three";
 import { getState, log, runtime, setState } from "@/cad/store";
-import { LIVE, MillStock, TurnStock, arcPoints, between, dents, sharp, pieces, profileOf } from "@/cad/camsim";
+import { LIVE, MillStock, TurnStock, arcPoints, between, dents, pieces, profileOf } from "@/cad/camsim";
 import { OPS, camOf, machining, opName, ready } from "@/cad/cam";
 import { cutting, holding } from "@/cad/camtools";
 import { SolidStock, profileDistance, rawOf } from "@/cad/camsolid";
+import { ROWS, milledRows, milledSkin, turnedSkin } from "@/cad/camskin";
 import { turnTool } from "@/cad/turntool";
 import { setupNow } from "@/cad/commandsCam";
 import { canvasMap } from "@/cad/overlay3d";
@@ -33,7 +34,11 @@ export function camScene(scene) {
   const place = (F) => { g.matrix.set(F.x[0], F.y[0], F.n[0], F.o[0], F.x[1], F.y[1], F.n[1], F.o[1], F.x[2], F.y[2], F.n[2], F.o[2], 0, 0, 0, 1); g.matrixWorldNeedsUpdate = true; };
   const letter = (t, color, w) => { const c = document.createElement("canvas"); c.width = c.height = 48; const x = c.getContext("2d"); x.font = '700 36px "IBM Plex Sans", sans-serif'; x.fillStyle = color; x.textAlign = "center"; x.fillText(t, 24, 37); const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasMap(c), depthTest: false })); m.scale.set(w, w, 1); m.renderOrder = 9; return m; };
 
-  const drawBase = (s, r, setup) => {
+  // From the coordinates of one setup to those of another, as a matrix
+  const across = (A, B) => { const F = between(A, B), o = F(0, 0, 0), [x, y, z] = [F(1, 0, 0), F(0, 1, 0), F(0, 0, 1)].map((p) => p.map((v, i) => v - o[i])); return new THREE.Matrix4().set(x[0], y[0], z[0], o[0], x[1], y[1], z[1], o[1], x[2], y[2], z[2], o[2], 0, 0, 0, 1); };
+
+  // main: the leg the simulation began with; its raw stock is shown, also while another direction is milled
+  const drawBase = (s, r, setup, main) => {
     clear(baseG);
     if (!r?.box) return;
     const [x0, y0, z0, x1, y1, z1] = r.box, size = Math.max(x1 - x0, y1 - y0, z1 - z0) * 0.22, turn = setup.kind === "turn";
@@ -45,10 +50,12 @@ export function camScene(scene) {
       baseG.add(a, l);
     }
     if (!s.camShow.stock) return;
-    const P = [], L = r.outline || [];
-    for (const q of L) for (let i = 0; i + 3 < q.length; i += 2) for (const z of [z0, z1]) P.push(q[i], q[i + 1], z, q[i + 2], q[i + 3], z);
-    for (const q of L) for (let k = 0, n = (q.length - 2) / 2, st = Math.max(1, Math.round(n / (n > 12 ? 8 : n))); k < n; k += st) P.push(q[2 * k], q[2 * k + 1], z0, q[2 * k], q[2 * k + 1], z1);
-    baseG.add(line(P, tone("#C9A25A"), { transparent: true, opacity: 0.85 }));
+    const other = main && main.setup.id !== setup.id ? main.r : null, P = [], L = (other || r).outline || [], [za, zb] = other ? [other.box[2], other.box[5]] : [z0, z1];
+    for (const q of L) for (let i = 0; i + 3 < q.length; i += 2) for (const z of [za, zb]) P.push(q[i], q[i + 1], z, q[i + 2], q[i + 3], z);
+    for (const q of L) for (let k = 0, n = (q.length - 2) / 2, st = Math.max(1, Math.round(n / (n > 12 ? 8 : n))); k < n; k += st) P.push(q[2 * k], q[2 * k + 1], za, q[2 * k], q[2 * k + 1], zb);
+    const raw = line(P, tone("#C9A25A"), { transparent: true, opacity: 0.85 });
+    if (other) raw.applyMatrix4(across(other.frame, r.frame));
+    baseG.add(raw);
     const V = [];
     for (const q of r.avoid || []) for (let i = 0; i + 3 < q.length; i += 2) for (const z of [z0, z1]) V.push(q[i], q[i + 1], z, q[i + 2], q[i + 3], z);
     if (V.length) baseG.add(line(V, tone("#FF5A5A")));
@@ -119,7 +126,8 @@ export function camScene(scene) {
       if (leg.n || !legs.length) legs.push(leg);
     }
     if (!list.length) return null;
-    const me = { legs, list, total: at, told: false, mesh: null, tool: null, needs: list.some(needs) };
+    const me = { legs, list, total: at, told: false, mesh: null, tool: null, inner: list.some((q) => q.leg.turn && (q.op.inside || ["bore", "borefin", "tdrill"].includes(q.op.k))), needs: list.some(needs) ? "all" : !legs[0].turn && legs.length > 1 ? "later" : "" }; // later: seen from another direction, a part that was milled is more than a field of heights
+    me.open = s.camShow.cut ?? me.inner;
     me.reset = () => { Object.assign(me, { k: 0, i: 0, part_: 0, now: 0, bad: [], compared: null, done: false, cur: null, pos: null, move: 0, main: null, cuts: [], solid: null }); enter(me, legs[0]); if (!legs[0].n) enter(me, list[0].leg); };
     me.reset();
     const from = legs.find((q) => q.setup.id === s.camSim.setup && q.n); // a direction that was chosen: from its first operation
@@ -131,7 +139,7 @@ export function camScene(scene) {
     const { r, setup } = leg, main = me.legs[0], same = me.leg === leg && me.mesh;
     if (setup.id === main.setup.id) {
       if (!me.main) me.main = leg.turn ? new TurnStock(r, +setup.stock?.hole || 0) : new MillStock(r);
-      else if (leg.turn && me.cuts.length) me.main.dents = leg.dents ||= dents(me.main, (() => { const L = me.cuts.map((q) => [q.stock, between(r.frame, q.r.frame)]); return (x, y, z) => L.some(([S, to]) => S.gone(to(x, y, z))); })());
+      else if (leg.turn && me.cuts.length) me.main.dents = leg.dents ||= dents(me.main, goneIn(me, me.cuts, r.frame));
       me.stock = me.main; me.stock.dirty = leg.turn ? true : [0, 0, -1, -1];
     } else {
       const S = new MillStock(r);
@@ -142,9 +150,9 @@ export function camScene(scene) {
       }
       me.stock = S; me.cuts.push({ stock: S, r });
     }
-    Object.assign(me, { leg, r, setup, turn: leg.turn, seen: null, compared: null });
+    Object.assign(me, { leg, r, setup, turn: leg.turn, seen: null, compared: null, live: null });
     if (same) return;
-    place(r.frame); drawBase(getState(), r, setup);
+    place(r.frame); drawBase(getState(), r, setup, main);
     build(me);
   };
   const build = (me) => {
@@ -159,7 +167,13 @@ export function camScene(scene) {
       const n = new THREE.Vector3().setFromMatrixColumn(g.matrix, 2), o = new THREE.Vector3(0, 0, z0 + 1e-3).applyMatrix4(g.matrix);
       mat.clippingPlanes = [new THREE.Plane().setFromNormalAndCoplanarPoint(n, o)]; // where nothing is left there is nothing to see
       me.mesh = new THREE.Mesh(q, mat);
-    } else me.mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat);
+    } else me.mesh = new THREE.Group();
+    me.round = null; me.mat = mat;
+    if (me.turn || me.legs[0].turn) {
+      me.mat = me.turn ? mat : mat.clone(); me.mat.clippingPlanes = null;
+      Object.assign(me.mat, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); // for the dark lines at the corners
+      if (!me.turn) { me.round = new THREE.Group(); me.round.matrixAutoUpdate = false; me.round.matrix.copy(across(me.legs[0].r.frame, me.r.frame)); simG.add(me.round); Object.assign(mat, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); }
+    }
     me.mesh.frustumCulled = false; simG.add(me.mesh);
     me.whole = null; if (me.solid) me.solid.dirty.fill(1);
     me.tool = null; me.of = null;
@@ -182,8 +196,7 @@ export function camScene(scene) {
   const paintSolid = (me) => {
     settle(me);
     if (!me.whole) {
-      const F = between(me.legs[0].r.frame, me.r.frame), o = F(0, 0, 0), [x, y, z] = [F(1, 0, 0), F(0, 1, 0), F(0, 0, 1)].map((p) => p.map((v, i) => v - o[i]));
-      me.whole = new THREE.Group(); me.whole.matrixAutoUpdate = false; me.whole.matrix.set(x[0], y[0], z[0], o[0], x[1], y[1], z[1], o[1], x[2], y[2], z[2], o[2], 0, 0, 0, 1);
+      me.whole = new THREE.Group(); me.whole.matrixAutoUpdate = false; me.whole.matrix.copy(across(me.legs[0].r.frame, me.r.frame));
       me.skin = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.15, roughness: 0.6 }); simG.add(me.whole);
     }
     const S = me.solid, tones = new Map(), toneOf = (m) => { let c = tones.get(m); if (!c) tones.set(m, (c = m ? new THREE.Color(OP_COLORS[(m - 1) % OP_COLORS.length]).lerp(RAW, 0.35) : RAW)); return c; };
@@ -197,52 +210,46 @@ export function camScene(scene) {
       m.geometry.setAttribute("position", new THREE.Float32BufferAttribute(q.P, 3)); m.geometry.setAttribute("normal", new THREE.Float32BufferAttribute(q.N, 3)); m.geometry.setAttribute("color", new THREE.BufferAttribute(C, 3)); m.geometry.setIndex(q.I); m.name = `b${b}`; me.whole.add(m);
     }
   };
+  // What the cuts of other directions have taken, as a question about a place of the turned setup
+  const goneIn = (me, cuts, frame) => { const L = cuts.map((q) => [q.stock, between(frame, q.r.frame)]); return (x, y, z) => L.some(([S, to]) => S.gone(to(x, y, z))); };
+  // The turned stock as meshes under parent: what is only turned, and what was milled in blocks of rows, so that a cut renews few of them
+  const dress = (me, parent, S, dent, all, k0 = 0, k1 = S.n) => {
+    let q = parent.userData.skin;
+    if (!q || q.dent !== dent || all) {
+      if (q) for (const m of q.blocks.values()) { m.geometry.dispose(); parent.remove(m); }
+      q = parent.userData.skin = { dent, blocks: new Map(), base: q?.base, lines: q?.lines, rows: null };
+    }
+    const had = q.rows; q.rows = dent ? milledRows(dent, had, k0, k1) : null;
+    const put = (m, { P, V, C }) => { m.geometry.dispose(); m.geometry = new THREE.BufferGeometry(); for (const [k, v] of [["position", P], ["normal", V], ["color", C]]) m.geometry.setAttribute(k, new THREE.Float32BufferAttribute(v, 3)); }, mesh = () => { const m = new THREE.Mesh(new THREE.BufferGeometry(), me.mat); m.frustumCulled = false; parent.add(m); return m; };
+    if (!q.base) { q.base = mesh(); q.lines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: "#1B2230" })); q.lines.frustumCulled = false; parent.add(q.lines); }
+    if (!had || q.rows?.some((v, i) => v !== had[i])) { const G = turnedSkin(S, q.rows, me.open && !dent); put(q.base, G); q.lines.geometry.dispose(); q.lines.geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(G.E, 3)); }
+    if (dent) for (let b = Math.floor(Math.max(0, k0 - 1) / ROWS); b * ROWS <= Math.min(S.n - 1, k1); b++) { const G = milledSkin(S, dent, q.rows, b * ROWS, Math.min(S.n, (b + 1) * ROWS)); if (!G.P.length && !q.blocks.has(b)) continue; if (!q.blocks.has(b)) q.blocks.set(b, mesh()); put(q.blocks.get(b), G); }
+  };
   const paint = (me) => {
-    const solid = me.solid && !me.compared;
-    me.mesh.visible = !solid; if (me.whole) me.whole.visible = solid;
+    const solid = me.solid && !me.compared && (me.needs === "all" || me.leg !== me.legs[0]);
+    me.mesh.visible = !solid && (!me.round || !!me.compared); if (me.round) me.round.visible = !solid; if (me.whole) me.whole.visible = solid;
     if (solid) return paintSolid(me);
     const S = me.stock, col = (m) => (m ? new THREE.Color(OP_COLORS[(m - 1) % OP_COLORS.length]).lerp(RAW, 0.35) : RAW);
     if (me.turn) {
       if (!S.dirty) return;
       S.dirty = false;
-      const dent = S.dents, sw = Math.PI * (dent ? 2 : 1.5), M = dent ? 90 : 60, P = [], V = [], C = [], c = [RAW.r, RAW.g, RAW.b], c2 = [0.55, 0.6, 0.68], cutTone = [0.45, 0.72, 0.85], lid = [0.82, 0.55, 0.3], E = [], live = (k) => k >= 0 && k <= S.n && S.out[k] > S.in[k] + 1e-6;
-      const put = (p, v, q) => { P.push(...p); V.push(...v); C.push(...q); }, quad = (a, b, d, e, va, vb, vd, ve, q) => { put(a, va, q); put(b, vb, q); put(d, vd, q); put(b, vb, q); put(e, ve, q); put(d, vd, q); };
-      // a straight piece of the outline turned around the axis; every piece has its own shading, so that corners stay corners
-      const turnOf = ([za, ra], [zb, rb], q, s) => { const l = Math.hypot(zb - za, rb - ra) || 1, nr = (s * (zb - za)) / l, nz = (-s * (rb - ra)) / l; for (let j = 0; j < M; j++) { const u = (sw * j) / M, w = (sw * (j + 1)) / M, pt = (r, x, z) => [r * Math.cos(x), r * Math.sin(x), z], n0 = pt(nr, u, nz), n1 = pt(nr, w, nz); quad(pt(ra, u, za), pt(ra, w, za), pt(rb, u, zb), pt(rb, w, zb), n0, n1, n0, n1, q); } };
-      const edge = ([z, r]) => { for (let j = 0; j < M; j++) for (const x of [j, j + 1]) E.push(r * Math.cos((sw * x) / M), r * Math.sin((sw * x) / M), z); }; // a dark line at every corner, as on the model
-      const rows = dent ? me.leg.rows ||= Array.from({ length: S.n }, (_, k) => { for (let j = 0; j <= dent.m; j++) if (dent.D[k * (dent.m + 1) + j] < 1e9 || dent.D[(k + 1) * (dent.m + 1) + j] < 1e9) return true; return false; }) : null; // where something was milled
-      for (let k = 0; k <= S.n;) { // stretches with material; milled ones are drawn on their own
-        if (!live(k)) { k++; continue; }
-        let e = k; const milled = rows?.[k];
-        while (e < S.n && live(e + 1) && !!rows?.[e] === !!milled) e++;
-        if (e === k) { k++; continue; }
-        if (!milled) { const O = sharp(S.out.subarray(k, e + 1), S.z0 + k * S.dz, S.dz); for (let i = 1; i < O.length; i++) turnOf(O[i - 1], O[i], c, 1); O.forEach((q, i) => { const [a, b] = [O[i - 1], O[i + 1]], w = (x, y) => Math.atan2(y[1] - x[1], y[0] - x[0]); if (a && b && Math.abs(w(q, b) - w(a, q)) > 0.35) edge(q); }); }
-        else for (let i = k; i < e; i++) {
-          const m1 = dent.m + 1, W = (2 * Math.PI) / dent.m, z = S.z0 + i * S.dz, R = (a, j) => Math.min(S.out[i + a], dent.D[(i + a) * m1 + j]), dug = (j) => dent.D[i * m1 + j] < 1e9 || dent.D[(i + 1) * m1 + j] < 1e9;
-          for (let j = 0; j < dent.m;) {
-            const deep = dug(j) || dug(j + 1); let g = j + 1;
-            if (!deep) while (g < dent.m && g - j < 4 && !dug(g + 1)) g++;
-            const pt = (a, x) => { const r = R(a, x); return [r * Math.cos(x * W), r * Math.sin(x * W), z + a * S.dz]; }, A = pt(0, j), B = pt(0, g), D = pt(1, j), E = pt(1, g);
-            if (!deep) { const n = (x) => [Math.cos(x * W), Math.sin(x * W), 0]; quad(A, B, D, E, n(j), n(g), n(j), n(g), c); } else {
-              const u = B.map((v, x) => v - A[x] + E[x] - D[x]), w = D.map((v, x) => v - A[x] + E[x] - B[x]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1, v = n.map((x) => x / l);
-              quad(A, B, D, E, v, v, v, v, cutTone);
-            }
-            j = g;
-          }
-        }
-        const I = sharp(S.in.subarray(k, e + 1).map((r) => Math.min(r, S.R)), S.z0 + k * S.dz, S.dz); for (let i = 1; i < I.length; i++) if (I[i][1] > 1e-6 || I[i - 1][1] > 1e-6) turnOf(I[i - 1], I[i], c2, -1);
-        for (const [i, s] of [[k, -1], [e, 1]]) if (!live(i + s) || i + s < 0 || i + s > S.n) { turnOf([S.z0 + i * S.dz, S.in[i]], [S.z0 + i * S.dz, S.out[i]], c, -s); edge([S.z0 + i * S.dz, S.out[i]]); } // the ends
-        if (!dent) { const O = sharp(S.out.subarray(k, e + 1), S.z0 + k * S.dz, S.dz), at = (L, z) => { let i = 1; while (i < L.length - 1 && L[i][0] < z) i++; const [a, b] = [L[i - 1], L[i]], l = b[0] - a[0]; return l < 1e-9 ? b[1] : a[1] + ((b[1] - a[1]) * Math.min(1, Math.max(0, (z - a[0]) / l))); }; // the two faces of the open quarter
-          const Z = [...new Set([...O, ...I].map((q) => q[0]))].sort((p, q) => p - q);
-          for (const a of [0, sw]) for (let i = 1; i < Z.length; i++) { const x = Z[i - 1] + 1e-6, y = Z[i] - 1e-6, pt = (r, z) => [r * Math.cos(a), r * Math.sin(a), z], n = a ? [Math.sin(a), -Math.cos(a), 0].map((v) => -v) : [0, -1, 0]; quad(pt(at(I, x), Z[i - 1]), pt(at(O, x), Z[i - 1]), pt(at(I, y), Z[i]), pt(at(O, y), Z[i]), n, n, n, n, lid); } }
-        k = e;
-        if (!live(k + 1)) k++;
+      return dress(me, me.mesh, S, S.dents, true);
+    }
+    if (me.round) { // milled on a lathe: the turned part, round on all sides, with what the driven tools have taken so far
+      const T = me.main, { frame } = me.legs[0].r, D = S.dirty, all = !me.live;
+      if (all) me.live = me.leg.first ? { ...me.leg.first, D: me.leg.first.D.slice() } : dents(T, goneIn(me, me.cuts.slice(0, -1), frame));
+      if (all && !me.leg.first) me.leg.first = { ...me.live, D: me.live.D.slice() };
+      const some = D[2] >= 0 && D[2] >= D[0];
+      if (some) { // only the rows along the axis that the last moves can have reached
+        const to = me.leg.home ||= between(me.r.frame, frame), Z = [];
+        for (const i of [D[0] - 1, D[2] + 1]) for (const j of [D[1] - 1, D[3] + 1]) for (const z of [S.z0, S.z1]) Z.push(to(S.x0 + i * S.c, S.y0 + j * S.c, z)[2]);
+        const k0 = Math.max(0, Math.floor((Math.min(...Z) - T.z0) / T.dz)), k1 = Math.min(T.n, Math.ceil((Math.max(...Z) - T.z0) / T.dz));
+        if (k0 <= k1) { dents(T, goneIn(me, me.cuts, frame), T.n, me.live.m, me.live, k0, k1); if (!all) dress(me, me.round, T, me.live, false, k0, k1); }
       }
-      const q = new THREE.BufferGeometry(); q.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); q.setAttribute("normal", new THREE.Float32BufferAttribute(V, 3)); q.setAttribute("color", new THREE.Float32BufferAttribute(C, 3));
-      if (!me.lines || me.lines.parent !== me.mesh) { me.lines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: "#1B2230" })); me.lines.frustumCulled = false; me.mesh.add(me.lines); Object.assign(me.mesh.material, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); }
-      me.lines.geometry.dispose(); me.lines.geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(E, 3));
-      me.mesh.geometry.dispose(); me.mesh.geometry = q;
-      return;
+      if (all) dress(me, me.round, T, me.live, true);
+      S.clean();
+      if (!me.compared) return;
+      me.seen = null;
     }
     const { nx, ny, H, by, c } = S, [i0, j0, i1, j1] = S.dirty[2] < 0 ? [0, 0, nx - 1, ny - 1] : [Math.max(0, S.dirty[0] - 1), Math.max(0, S.dirty[1] - 1), Math.min(nx - 1, S.dirty[2] + 1), Math.min(ny - 1, S.dirty[3] + 1)];
     if (S.dirty[2] < 0 && me.seen === S) return;
@@ -253,6 +260,11 @@ export function camScene(scene) {
       P[3 * k + 2] = H[k]; N[3 * k] = x / l; N[3 * k + 1] = y / l; N[3 * k + 2] = 1 / l; C[3 * k] = t.r; C[3 * k + 1] = t.g; C[3 * k + 2] = t.b;
     }
     A.position.needsUpdate = A.normal.needsUpdate = A.color.needsUpdate = true;
+    if (me.round) { // over the round part: only where it is seen from above, without the walls down to the bottom
+      const I = [], up = (k) => H[k] > S.z0 + 1e-3;
+      for (let i = 0; i < nx - 1; i++) for (let j = 0; j < ny - 1; j++) { const k = i * ny + j; if (up(k) && up(k + 1) && up(k + ny) && up(k + ny + 1)) I.push(k, k + ny, k + 1, k + 1, k + ny, k + ny + 1); }
+      me.mesh.geometry.setIndex(I);
+    }
   };
   const hit = (me, q, p, deep, how) => { const prev = me.bad.find((b) => b.op === q.o.id && b.how === how); if (prev) { prev.n++; prev.deep = Math.max(prev.deep, deep); } else me.bad.push({ op: q.o.id, how, name: opName(q.o), deep, n: 1, at: p.b }); };
   // Goes on by some minutes of machining, for at most ms of computing. Returns false when it did not get there.
@@ -265,7 +277,7 @@ export function camScene(scene) {
       if (!p) { me.k++; me.i = 0; me.part_ = 0; me.now = Math.max(me.now, q.start + q.time); continue; }
       const left = p.t * (1 - me.part_), room = end - me.now, f = left <= room + 1e-12 ? 1 : me.part_ + room / p.t, at = (v) => p.a.map((x, i) => x + (p.b[i] - x) * v), lean = (v) => p.da.map((x, i) => x + (p.db[i] - x) * v), piece = me.part_ || f < 1 ? { ...p, a: at(me.part_), b: at(f), ...(p.da ? { da: lean(me.part_), db: lean(f) } : {}) } : p;
       const blind = needs(q) && q.op.k !== "five", flat = q.op.k === "probe" ? 0 : me.turn ? me.stock.cut(piece, q.t, q.op) : OPS[q.o.k].round ? 0 : me.stock.cut(upright(piece, q.t.d / 2), q.prof, (q.n % 254) + 1);
-      const cut = me.needs ? whole(me, q, piece) : 0, deep = !blind ? flat : piece.rapid && cut > 0.5 * me.solid.h + 0.05 ? cut : 0;
+      const cut = me.needs && q.op.k !== "probe" ? whole(me, q, piece) : 0, deep = !blind ? flat : piece.rapid && cut > 0.5 * me.solid.h + 0.05 ? cut : 0;
       if (deep > 0.02) hit(me, q, p, deep, "rapid");
       if (me.turn) { const T = me.stock.body(piece, q.t, q.op); if (T.part) hit(me, q, p, T.part, "body"); if (T.chuck) hit(me, q, p, T.chuck, "chuck"); }
       me.pos = piece.b; me.dir = piece.db; me.cur = q; me.move = p.i;
@@ -296,7 +308,7 @@ export function camScene(scene) {
     const t = performance.now();
     if (!force && t - said < 160) return;
     said = t;
-    setState({ camInfo: { now: me.now, total: me.total, op: me.cur?.o.id, name: me.cur ? opName(me.cur.o) : "", move: me.move, of: me.cur ? me.cur.leg.r.ops[me.cur.o.id].moves.length : 0, pos: me.pos, turn: me.turn, where: me.legs.length > 1 ? me.cur?.leg.setup.name : "", round: me.list.some((q) => !q.leg.turn && OPS[q.o.k].round), bad: me.bad, done: me.done, compared: me.compared && { gouge: me.compared.gouge, left: me.compared.left }, marks: me.list.map((q) => ({ id: q.o.id, name: opName(q.o), at: q.start / (me.total || 1), n: q.n })) } });
+    setState({ camInfo: { now: me.now, total: me.total, op: me.cur?.o.id, name: me.cur ? opName(me.cur.o) : "", move: me.move, of: me.cur ? me.cur.leg.r.ops[me.cur.o.id].moves.length : 0, pos: me.pos, turn: me.turn, where: me.legs.length > 1 ? me.cur?.leg.setup.name : "", open: me.open, section: me.turn && !me.stock.dents && !(me.solid && me.needs), round: me.list.some((q) => !q.leg.turn && OPS[q.o.k].round), bad: me.bad, done: me.done, compared: me.compared && { gouge: me.compared.gouge, left: me.compared.left }, marks: me.list.map((q) => ({ id: q.o.id, name: opName(q.o), at: q.start / (me.total || 1), n: q.n })) } });
   };
   const jump = (me, to) => { if (to < me.now - 1e-6) { me.reset(); me.seen = null; } else if (me.compared) { me.compared = null; me.seen = null; } me.want = to; };
   runtime.camSim = {
@@ -306,6 +318,8 @@ export function camScene(scene) {
     move: (d) => { if (!sim) return; let q = sim.list[Math.min(sim.k, sim.list.length - 1)], i = sim.k < sim.list.length ? Math.min(sim.i, q.L.length) : q.L.length; const T = q.L.slice(0, i).reduce((a, p) => a + p.t, 0); if (d > 0) { const p = q.L[i] || null; jump(sim, p ? q.start + T + p.t : sim.k < sim.list.length ? Math.min(sim.total, sim.now + 1e-6) : sim.now); } else jump(sim, Math.max(0, i > 1 ? q.start + T - q.L[i - 1].t : q.start - 1e-9)); },
     op: (d) => { if (!sim) return; const k = sim.list.findIndex((q) => sim.now < q.start + q.time - 1e-9), i = k < 0 ? sim.list.length : k; jump(sim, d > 0 ? (sim.list[i] ? sim.list[i].start + sim.list[i].time : sim.total) : i < sim.list.length && sim.now > sim.list[i].start + 1e-6 ? sim.list[i].start : sim.list[Math.max(0, i - 1)].start); },
     compare: () => sim && compare(sim),
+    // The turned part whole, or with a quarter taken out
+    section: () => { if (!sim) return; const cut = !sim.open; sim.open = cut; if (sim.main?.dirty === false) sim.main.dirty = true; setState((s) => ({ camShow: { ...s.camShow, cut } })); paint(sim); tell(sim, true); },
     get state() { return sim; },
   };
   // The open quarter of the turned stock and the rake face of the tool are turned to where one looks from: turning is the same on both
@@ -350,7 +364,7 @@ export function camScene(scene) {
     const show = sim ? sim.leg : { r, setup }; // while cutting, what is chosen in the list does not turn the axes away
     g.visible = !!show.r?.frame;
     if (g.visible) place(show.r.frame);
-    drawBase(s, show.r, show.setup || {}); drawPaths(s, show.r, show.setup || { ops: [] }, sim?.cur?.leg === sim?.leg ? sim?.cur?.o.id : undefined);
+    drawBase(s, show.r, show.setup || {}, sim?.legs[0]); drawPaths(s, show.r, show.setup || { ops: [] }, sim?.cur?.leg === sim?.leg ? sim?.cur?.o.id : undefined);
     pathG.visible = !sim || s.camShow.paths;
     return !!sim && on;
   };

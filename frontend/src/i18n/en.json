@@ -11040,5 +11040,10 @@
   "Ⓕ serbest durum": "Ⓕ free state",
   "Ⓛ en az malzeme": "Ⓛ least material",
   "Ⓜ en çok malzeme": "Ⓜ maximum material",
-  "Ⓟ uzatılmış bölge": "Ⓟ projected zone"
+  "Ⓟ uzatılmış bölge": "Ⓟ projected zone",
+  "Parça adı": "Part name",
+  "Örneğin MIL-001": "For example SHAFT-001",
+  "Çizimin henüz adı yok. Dosyalar karışmasın diye parça adını yazın, dosya bu adla kaydedilir": "The drawing has no name yet. Type the part name so that files do not get mixed up; the file is saved under it",
+  "Kesit görünüm": "Section view",
+  "Parçanın içi görünsün diye çeyreğini açar. Yalnızca görüntüdür, işlemeyi değiştirmez": "Opens a quarter of the part to show the inside. This is only the view; the machining does not change"
 }
