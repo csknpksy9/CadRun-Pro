@@ -14,7 +14,7 @@ const f3 = (v) => String(+v.toFixed(3)).replace(".", ",");
 const neat = (v) => +v.toFixed(4);
 
 // A round plate, drawn and measured as one
-function disk({ d, tol, dims = [], ...q }) {
+export function disk({ d, tol, dims = [], ...q }) {
   const r = d / 2;
   const p = platePart({ ...q, P: box4(-r, -r, r, r, r), cutX: 0, dims });
   const { spec } = p;

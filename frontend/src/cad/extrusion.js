@@ -80,8 +80,8 @@ function ahead(o, u, P) {
   });
   return best;
 }
-// Wall thickness at every piece: the largest circle in the profile that reaches there. end: the tip of a wall, held from three sides
-export function walls({ P, S, L }) {
+// Wall thickness at every piece: the largest circle that fits between the outlines and reaches there
+export function fits(S) {
   const R = S.map((a) => {
     let r = Infinity;
     for (const b of S) {
@@ -91,12 +91,18 @@ export function walls({ P, S, L }) {
     }
     return { r, c: [a.m[0] + r * a.u[0], a.m[1] + r * a.u[1]] };
   });
-  const turn = S.map((a, i) => Math.asin(Math.max(-1, Math.min(1, cross(S.at(i - 1).u, a.u)))));
   const slack = Math.max(...S.map((q) => q.l));
+  return S.map((a, i) =>
+    R.reduce((t, q) => (2 * q.r > t && dist(q.c, a.m) <= 1.45 * q.r + slack ? 2 * q.r : t), 2 * R[i].r),
+  );
+}
+// The same for a profile. end: the tip of a wall, held from three sides
+export function walls({ P, S, L }) {
+  const thick = fits(S);
+  const turn = S.map((a, i) => Math.asin(Math.max(-1, Math.min(1, cross(S.at(i - 1).u, a.u)))));
   const far = (a, b) => Math.min(Math.abs(a - b), L - Math.abs(a - b));
   const out = S.map((a, i) => {
-    let t = 2 * R[i].r;
-    for (const q of R) if (2 * q.r > t && dist(q.c, a.m) <= 1.45 * q.r + slack) t = 2 * q.r;
+    const t = thick[i];
     let w = 0;
     S.forEach((b, j) => (w += far(b.at - b.l / 2, a.at) <= t ? turn[j] : 0));
     return { t, end: w > 2.6 && ahead(a.m, a.u, P)[0] > 1.8 * t };
