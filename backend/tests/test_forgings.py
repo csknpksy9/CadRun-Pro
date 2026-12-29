@@ -1,4 +1,6 @@
 """What is read from a forging, and the blocks that are cut round it with its flash."""
+import math
+
 import cad_engine
 import cadquery as cq
 import pytest
@@ -60,11 +62,25 @@ def test_a_trimming_punch_keeps_the_shape_of_the_part_inside_its_outline():
 
 
 def test_a_straight_side_between_small_corners_stays_straight():
-    import math
-
     import gating
     corner = lambda x, y, a0: [(x + math.cos(a0 + k * math.pi / 24), y + math.sin(a0 + k * math.pi / 24)) for k in range(1, 12, 2)]
     P = corner(40, 10, 0) + corner(-40, 10, math.pi / 2) + corner(-40, -10, math.pi) + corner(40, -10, 1.5 * math.pi)
     e = gating.rounded(P, 0).Edges()
     assert max(q.Length() for q in e if q.geomType() == "CIRCLE") < 2
     assert sum(q.geomType() == "LINE" and q.Length() > 15 for q in e) == 4
+
+
+def test_the_lower_walls_of_a_hole_are_measured_for_the_piercing_die():
+    ring = lambda r, t: cq.Workplane("XY").circle(r).extrude(9, taper=t).union(cq.Workplane("XY").circle(r).extrude(-9, taper=t))  # noqa: E731
+    b = cad_engine._brep_text(ring(45, T).cut(ring(16, -T)).val())
+    q = cad_engine.mould_part([F("i", "imported", brep=b, format="BREP")], {"forge": 1, "dir": "z"})
+    assert len(q["outline"]) == 2
+    assert q["under"] == [pytest.approx(9 * 0.12278, abs=0.03)]
+    # the plate under the ring: its shape as far as the rim, and an opening under the hole
+    size, cut = [-70, 70, -70, 70, -45, 10], {"t": "cyl", "c": [0, 0], "r": 18, "z": -46, "h": 80}
+    p = {"target": "i", "size": size, "level": 5, "keep": "low", "hide": 1, "cast": {"n": 1, "pitch": 0, "metal": [cut]}}
+    r = cad_engine.build([F("i", "imported", brep=b, format="BREP"), F("m", "mold", **p)])
+    assert not r["errors"] and r["bodies"][0]["solid"]
+    cone = math.pi * 9 / 3 * (45**2 + 45 * 43.895 + 43.895**2)
+    full = 140 * 140 * 50 - cone - math.pi * 45**2 * 5 - math.pi * 18**2 * 36
+    assert r["bodies"][0]["volume"] == pytest.approx(full, rel=1e-3)
