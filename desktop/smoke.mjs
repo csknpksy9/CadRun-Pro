@@ -46,6 +46,7 @@ async function stop({ proc, browser, page }, answer) {
   const t0 = Date.now();
   const closed = await Promise.race([done.then(() => true), sleep(20000)]);
   console.log(`closed in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  if (!closed && MAC) await Promise.race([sleep(5000), page.screenshot({ path: path.join(out, "stays.png") }).catch((e) => console.log(`no picture: ${e.message}`))]);
   if (!closed) proc.kill();
   check(closed, "program ends when its window is closed");
   await sleep(1000);

@@ -3,7 +3,7 @@
 name: macos
 on:
   push:
-    branches: [main, claude/project-thread-iukuuu]
+    branches: [main]
 permissions:
   contents: read
 jobs:
@@ -93,7 +93,7 @@ jobs:
         run: |
           ls smoke || exit 0
           for f in ~/Library/Logs/DiagnosticReports/CADRUN*.ips; do [ -f "$f" ] && head -c 60000 "$f"; done
-          for f in desktop finder window cam; do [ -f smoke/$f.png ] || continue; sips -s format jpeg -s formatOptions 60 -Z 1300 smoke/$f.png --out $f.jpg >/dev/null; echo "PICTURE $f $(base64 -i $f.jpg | tr -d '\n')"; done
+          for f in stays desktop finder window; do [ -f smoke/$f.png ] || continue; sips -s format jpeg -s formatOptions 60 -Z 1300 smoke/$f.png --out $f.jpg >/dev/null; echo "PICTURE $f $(base64 -i $f.jpg | tr -d '\n')"; done
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "smoke-macos-26", path: smoke, if-no-files-found: ignore }
@@ -132,7 +132,7 @@ jobs:
         run: |
           ls smoke || exit 0
           for f in ~/Library/Logs/DiagnosticReports/CADRUN*.ips; do [ -f "$f" ] && head -c 60000 "$f"; done
-          for f in desktop finder window cam; do [ -f smoke/$f.png ] || continue; sips -s format jpeg -s formatOptions 60 -Z 1300 smoke/$f.png --out $f.jpg >/dev/null; echo "PICTURE $f $(base64 -i $f.jpg | tr -d '\n')"; done
+          for f in stays desktop finder window; do [ -f smoke/$f.png ] || continue; sips -s format jpeg -s formatOptions 60 -Z 1300 smoke/$f.png --out $f.jpg >/dev/null; echo "PICTURE $f $(base64 -i $f.jpg | tr -d '\n')"; done
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "smoke-macos-15", path: smoke, if-no-files-found: ignore }

@@ -28,7 +28,20 @@ const page = {
   $eval: (sel, fn) => evaluate(`(s) => (${fn})(document.querySelector(s))`, sel),
   $$eval: (sel, fn) => evaluate(`(s) => (${fn})([...document.querySelectorAll(s)])`, sel),
   async click(sel) {
-    const p = await evaluate((s) => { const e = document.querySelector(s); if (!e) return null; e.scrollIntoView({ block: "nearest" }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, sel);
+    // where it is once it has stopped moving: windows of the program slide in
+    const p = await evaluate(async (s) => {
+      let was = "";
+      for (let i = 0; i < 40; i++) {
+        const e = document.querySelector(s);
+        if (!e) return null;
+        if (!i) e.scrollIntoView({ block: "nearest" });
+        const r = e.getBoundingClientRect(), now = [r.x, r.y, r.width, r.height].join();
+        if (now === was && r.width) return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+        was = now;
+        await new Promise((f) => setTimeout(f, 60));
+      }
+      return null;
+    }, sel);
     if (!p) throw new Error(`nothing to click: ${sel}`);
     await ask("click", p); await sleep(80);
   },
