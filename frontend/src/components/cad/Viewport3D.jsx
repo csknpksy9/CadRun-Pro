@@ -34,6 +34,7 @@ import { ViewCube } from "./ViewCube";
 import { CamBar } from "./CamBar";
 import { camScene } from "./camScene";
 import { BodyLines, BodyMesh, geometryOf, mayOwn, patch, placeOf } from "./bodyGeo";
+import { tr } from "@/i18n";
 
 // The reference plane that a square view looks onto
 const FACING = { top: "XY", bottom: "XY", front: "XZ", back: "XZ", left: "YZ", right: "YZ" };
@@ -390,7 +391,7 @@ export const Viewport3D = () => {
     };
     const label = (text, color, w) => {
       const c = document.createElement("canvas"); c.width = 256; c.height = 40;
-      const x = c.getContext("2d"); x.font = '600 26px "IBM Plex Sans", sans-serif'; x.fillStyle = tone(color); x.fillText(text, 4, 29, 248);
+      const x = c.getContext("2d"); x.font = '600 26px "IBM Plex Sans", sans-serif'; x.fillStyle = tone(color); x.fillText(tr(text), 4, 29, 248);
       const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasMap(c), transparent: true, depthWrite: false })); m.scale.set(w, (w * 40) / 256, 1); return m;
     };
 

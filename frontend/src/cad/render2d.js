@@ -8,6 +8,7 @@ import { FONT, CAP, FONTS } from "./font";
 import { widthsOf } from "./paths";
 import { load, loaded, whenLoaded } from "./pictures";
 import { seen } from "./theme";
+import { tr } from "@/i18n";
 
 // paper: the context is in paper millimetres (sheets and plots) instead of screen pixels.
 // back: a background other than the usual dark one, on which every colour has to stay readable.
@@ -123,7 +124,7 @@ function image(ctx, v, e, opt) {
   if (opt.outline) { box(); ctx.stroke(); return; }
   if (!e.src) { // the file of the picture is not here: a crossed frame with its name
     box(); ctx.moveTo(...c[0]); ctx.lineTo(...c[2]); ctx.moveTo(...c[1]); ctx.lineTo(...c[3]); ctx.stroke();
-    const w = Math.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]), t = `Resim yok: ${e.file || "?"}`, s = Math.min(12, (w / t.length) * 1.6);
+    const w = Math.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]), t = tr(`Resim yok: ${e.file || "?"}`), s = Math.min(12, (w / t.length) * 1.6);
     if (s > 4) { ctx.font = `${s}px "IBM Plex Sans", sans-serif`; ctx.fillStyle = ctx.strokeStyle; ctx.fillText(t, c[0][0] + 6, c[0][1] - 6); }
     return;
   }
@@ -348,7 +349,7 @@ export function drawSnapMarker(ctx, v, s) {
   const labels = { end: "Uç nokta", mid: "Orta nokta", cen: "Merkez", quad: "Çeyrek", int: "Kesişim", perp: "Dik", tan: "Teğet", node: "Düğüm", ins: "Ekleme", near: "En yakın", gcen: "Geometrik merkez" };
   ctx.font = '11px "IBM Plex Sans", sans-serif';
   ctx.fillStyle = "#1E222B";
-  const t = labels[s.k] || s.k, w = ctx.measureText(t).width + 10;
+  const t = tr(labels[s.k] || s.k), w = ctx.measureText(t).width + 10;
   ctx.fillRect(x + 12, y + 10, w, 18);
   ctx.fillStyle = "#FFB300";
   ctx.fillText(t, x + 17, y + 23);

@@ -5,6 +5,7 @@ import { layerOf, layerShown } from "./store";
 import { textWidth, FONT, CAP } from "./font";
 import { FIELDS, LABELS, sizeOf, tbOf } from "./titleblock";
 import { pictureOf } from "./pictures";
+import { tr } from "@/i18n";
 
 export { FIELDS };
 
@@ -142,7 +143,7 @@ export function drawTitleBlock(ctx, sheet, { tb, x: X, y: Y } = titleBlock(sheet
   ctx.fillStyle = "#ffffff"; ctx.fillRect(X, Y, tb.w, tb.h); ctx.fillStyle = "#000000";
   const value = ({ key, text: t }) => (key === "text" ? t : key === "scale" ? sheet.scale && scaleLabel(sheet.scale) : key === "paper" ? sheet.paper : sheet[key]);
   for (const c of tb.cells) {
-    const x = X + c.x, y = Y + c.y, { w, h, key } = c, size = sizeOf(c), name = c.label ?? LABELS[key] ?? "", low = size > 2.5 ? 1 : 1.4;
+    const x = X + c.x, y = Y + c.y, { w, h, key } = c, size = sizeOf(c), name = tr(c.label ?? LABELS[key] ?? ""), low = size > 2.5 ? 1 : 1.4;
     rect(THIN, x, y, w, h);
     if (key === "logo") { if (sheet.logo) drawLogo(ctx, sheet.logo, x + 1, y + 1, w - 2, h - 2, true); else text(name, x + 1, y + 2.6, 1.8, "left", w - 2); continue; }
     if (key === "projection") { const d = Math.min(6, h - 2, (w - 3) / 3); drawProjection(ctx, x + w / 2 - d - 0.5, y + h / 2, d, sheet.projection === 3); continue; }

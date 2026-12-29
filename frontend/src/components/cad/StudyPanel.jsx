@@ -11,6 +11,7 @@ import { show, shown } from "@/cad/results";
 import { fmt } from "@/cad/geom";
 import { NumIn, Row, inCls } from "./PanelBits";
 import { Icon } from "./Icon";
+import { locale } from "@/i18n";
 
 const LINK = "text-[10.5px] text-[#5E8FC4] hover:text-[#00E5FF]", TINT = { fixtures: "text-[#30D158]", loads: "text-[#FF5FA2]", pairs: "text-[#B98CFF]", bolts: "text-[#FFD27A]" };
 // A row whose name needs more room
@@ -114,7 +115,7 @@ const Outcome = ({ s }) => {
     </Part>
   );
 };
-const Facts = ({ r }) => <><Wide k="Eleman / düğüm"><span className="font-mono">{r.summary.elements.toLocaleString("tr")} / {r.summary.nodes.toLocaleString("tr")}</span></Wide>{r.summary.poor > 0 && <Wide k="Bozuk eleman">{r.summary.poor}</Wide>}<Wide k="Hesap süresi">{show(r.seconds, 3)} s</Wide></>;
+const Facts = ({ r }) => <><Wide k="Eleman / düğüm"><span className="font-mono">{r.summary.elements.toLocaleString(locale())} / {r.summary.nodes.toLocaleString(locale())}</span></Wide>{r.summary.poor > 0 && <Wide k="Bozuk eleman">{r.summary.poor}</Wide>}<Wide k="Hesap süresi">{show(r.seconds, 3)} s</Wide></>;
 
 export const StudyPanel = () => {
   const doc = useStore((s) => s.doc), bodies = useStore((s) => s.bodies), s = useStore(activeStudy), jobs = useStore((q) => q.sim.jobs), failed = useStore((q) => q.sim.failed), L = studiesOf(doc);

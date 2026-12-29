@@ -17,6 +17,7 @@ import { makeView, drawEntity, drawSmall, drawGrips, drawSnapMarker, renderOpts,
 import { drawSheetFurniture, sheetGeom, titleBlock } from "@/cad/sheet";
 import { activeLayout, activeVp, layoutEnts, layoutSheet, modelEnts, patchVp, vpToModel, vpToPaper } from "@/cad/spaces";
 import { boxOf, snapPoints, entInter, perpFoot, tangentPts, hitDist, dist, ang, polar, rad, deg, fmt, segs, segInter, samplePts, bbox, pointInPoly, isClosed, polyArea, add, sub, mul, dot, cross, norm } from "@/cad/geom";
+import { tr } from "@/i18n";
 
 const visible = (doc, ents = doc.entities) => ents.filter((e) => !e.hid && layerShown(layerOf(doc, e.layer)));
 const endless = (e) => e.type === "xline" || e.type === "ray";
@@ -260,7 +261,7 @@ export const Canvas2D = () => {
         const at = v.toS(q.p || q.p2), L = q.k === "vis" ? [] : q.k === "rotate" ? [q.c, q.p] : [q.p1, q.p2];
         ctx.strokeStyle = ctx.fillStyle = T("#00B8D9"); ctx.lineWidth = 1.2; ctx.setLineDash([6, 3]); ctx.beginPath(); L.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).apply(ctx, v.toS(p)));
         if (q.box) { const a = v.toS([q.box[0], q.box[3]]), b = v.toS([q.box[2], q.box[1]]); ctx.rect(a[0], a[1], b[0] - a[0], b[1] - a[1]); }
-        ctx.stroke(); ctx.setLineDash([]); ctx.font = '11px "IBM Plex Sans", sans-serif'; ctx.fillText(q.name, at[0] + 8, at[1] - 8);
+        ctx.stroke(); ctx.setLineDash([]); ctx.font = '11px "IBM Plex Sans", sans-serif'; ctx.fillText(tr(q.name), at[0] + 8, at[1] - 8);
       }
       drawSizes(s, v, layout);
       S.marks = s.mode === "2d" ? drawCons(ctx, v, doc, { W, H, paper: !!layout || A.light, sel: s.conSel, mouse: !pr && S.mouse, shown: (e) => !e.hid && layerShown(layerOf(doc, e.layer)) }) : [];
@@ -279,7 +280,7 @@ export const Canvas2D = () => {
         ctx.lineWidth = 1; ctx.strokeStyle = layout ? "rgba(60,72,92,0.8)" : A.cross; ctx.beginPath();
         ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); ctx.stroke();
         if (pickMode) { ctx.strokeStyle = ink; ctx.strokeRect(x - 5, y - 5, 10, 10); }
-        const tag = (t, bx, by, col = "#C9D1D9") => { const w = ctx.measureText(t).width + 12; ctx.fillStyle = "rgba(30,34,43,0.95)"; ctx.fillRect(bx, by, w, 20); ctx.strokeStyle = "#3E485C"; ctx.strokeRect(bx, by, w, 20); ctx.fillStyle = col; ctx.fillText(t, bx + 6, by + 14); return w; };
+        const tag = (s, bx, by, col = "#C9D1D9") => { const t = tr(s), w = ctx.measureText(t).width + 12; ctx.fillStyle = "rgba(30,34,43,0.95)"; ctx.fillRect(bx, by, w, 20); ctx.strokeStyle = "#3E485C"; ctx.strokeRect(bx, by, w, 20); ctx.fillStyle = col; ctx.fillText(t, bx + 6, by + 14); return w; };
         if (pr?.msg) {
           ctx.font = '11px "IBM Plex Sans", sans-serif';
           tag(pr.msg.length > 60 ? `${pr.msg.slice(0, 60)}…` : pr.msg, x + 18, y + 18);

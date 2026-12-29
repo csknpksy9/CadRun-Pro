@@ -11,6 +11,7 @@ import { modelName, outOfSpace } from "./spaces";
 import { BOLT, FIXES, LOADS, bodiesIn, canEnter, heldBy, freshStudy, itemName, patchItem, patchStudy, sameStamp, stampOf, studiesOf, toSolver } from "./studies";
 import { fieldsOf, firstFrame, follows, frameName, read, show, shown, valuesOfField } from "./results";
 import { reportHtml } from "./simreport";
+import { locale, trHtml } from "@/i18n";
 
 const doc = () => getState().doc;
 const sim = () => getState().sim;
@@ -257,7 +258,7 @@ export async function runStudy(id, only) {
   }
 }
 function tell(s, r) {
-  const q = r.summary, L = [`${s.name}: ${q.elements.toLocaleString("tr")} eleman, ${show(r.seconds, 3)} s`];
+  const q = r.summary, L = [`${s.name}: ${q.elements.toLocaleString(locale())} eleman, ${show(r.seconds, 3)} s`];
   if (q.vm != null) L.push(`en yüksek gerilme ${show(q.vm)} MPa`, `yer değiştirme ${show(q.disp)} mm`);
   if (q.peeq > 0) L.push(`kalıcı uzama %${show(q.peeq * 100, 3)}`);
   if (q.force != null) L.push(`en büyük çarpma kuvveti ${show(q.force)} N`);
@@ -329,7 +330,7 @@ export async function makeReport(id) {
     if (src) shots.push({ src, key: v.key, frame: got.r.frames.length && got.r.type !== "thermal" ? frameName(got.r.type, got.r.frames[v.frame], v.frame) : null, view: sim().view });
   }
   setSim({ view: before });
-  const html = reportHtml({ doc: outOfSpace(doc()), bodies: bodiesIn(doc(), getState().bodies, s), study: s, r: got.r, shots, stale: isStale(getState(), s) });
+  const html = trHtml(reportHtml({ doc: outOfSpace(doc()), bodies: bodiesIn(doc(), getState().bodies, s), study: s, r: got.r, shots, stale: isStale(getState(), s) }));
   if (await download(html, `${modelName(doc())} - ${s.name}.html`, "text/html")) log("Rapor kaydedildi. Tarayıcıda açıp PDF olarak yazdırabilirsiniz", "result");
   return html;
 }

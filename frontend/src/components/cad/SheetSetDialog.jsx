@@ -6,6 +6,7 @@ import { addFile, addOpen, dropSheet, emptySet, moveSheet, openSet, openSheet, p
 import { run } from "@/cad/engine";
 import { DLG, Head, MAIN, inputCls } from "./DraftDialogs";
 import { Icon } from "./Icon";
+import { tr } from "@/i18n";
 
 const BTN = "h-7 rounded border border-[#3E485C] px-3 text-[11.5px] hover:border-[#00E5FF] disabled:opacity-40";
 const PROJECT = [["owner", "Yasal sahip"], ["dept", "Sorumlu bölüm"], ["creator", "Hazırlayan"], ["approver", "Onaylayan"], ["date", "Yayın tarihi"], ["rev", "Rev."], ["status", "Belge durumu"], ["ref", "Teknik referans"]];
@@ -21,7 +22,7 @@ export const SheetSetDialog = () => {
         <input data-testid="ss-name" aria-label="Set adı" value={set.name} onChange={(e) => putSet({ ...set, name: e.target.value })} className={`${inputCls} !w-[220px]`} />
         <button data-testid="ss-open" className={BTN} disabled={busy} onClick={go(openSet)}>Set aç</button>
         <button data-testid="ss-save" className={BTN} disabled={!set.sheets.length} onClick={go(saveSet)}>Seti kaydet</button>
-        <button data-testid="ss-new" className={BTN} onClick={() => (!set.sheets.length || window.confirm("Bu set kapatılsın mı? Kaydetmediyseniz kaybolur.")) && putSet(emptySet())}>Yeni set</button>
+        <button data-testid="ss-new" className={BTN} onClick={() => (!set.sheets.length || window.confirm(tr("Bu set kapatılsın mı? Kaydetmediyseniz kaybolur."))) && putSet(emptySet())}>Yeni set</button>
         <span className="flex-1" />
         <button data-testid="ss-add-open" className={BTN} onClick={go(addOpen)}>Açık çizimi ekle</button>
         <button data-testid="ss-add-file" className={BTN} disabled={busy} onClick={go(addFile)}>Dosyadan ekle</button>

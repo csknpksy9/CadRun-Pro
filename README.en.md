@@ -17,7 +17,7 @@
 
 With CADRUN you draw a part, model it in 3D, check its strength, make the technical drawing and write the CNC program, all in one window and on one file. It is free, works offline, needs no account and does not send your drawings anywhere.
 
-> The interface is in Turkish for now. The [English manual](frontend/public/manual/cadrun-en.pdf) gives every Turkish label with its translation, and many commands also have the familiar English names (`LINE`, `TRIM`, `EXTRUDE`).
+> The interface comes in English, German and Turkish. It starts in Turkish: choose **English** at the top of the start screen, or type `LANGUAGE`. The pictures here and in the [English manual](frontend/public/manual/cadrun-en.pdf) still show the Turkish labels; the manual gives each with its translation.
 
 ## What it does
 

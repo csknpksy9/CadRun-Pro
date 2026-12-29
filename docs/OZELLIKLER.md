@@ -2,11 +2,19 @@
 
 Bu sayfa her bölümün ne yaptığını, neyle denendiğini ve neyi yapmadığını ayrıntılı anlatır. Kısa tanıtım için [ana sayfaya](../README.md), adım adım kullanım için [kılavuza](../frontend/public/manual/cadrun-tr.pdf) bakın.
 
+- [Arayüz dili](#arayüz-dili)
 - [Dosya türleri](#dosya-türleri)
 - [Ölçülendirme](#ölçülendirme)
 - [Analiz](#analiz)
 - [Makine elemanları](#makine-elemanları)
 - [Sac metal kalıpları](#sac-metal-kalıpları)
+
+## Arayüz dili
+
+- Türkçe, İngilizce ve Almanca. Dil başlangıç ekranından, Görünüm > Dil menüsünden, alttaki dil düğmesinden ya da `DIL` (`LANGUAGE`) komutuyla seçilir; hemen uygulanır ve hatırlanır
+- Menüler, komut soruları, iletiler, hesap ve analiz raporları seçilen dildedir. Yeni kurulan otomatik teknik resimlerin yazıları ve parça listeleri de o dilde yazılır; önceden kurulmuş resimlerin yazıları olduğu gibi kalır, antet etiketleri dile uyar
+- Komutların Türkçe ve İngilizce adları her dilde çalışır. İngilizcede sayılar ekranda noktayla gösterilir, kutulara nokta ya da virgülle yazılabilir
+- Hazır metinli G-kodu açıklamaları, hesaptan kurulan gövdelerin STEP dosyasına yazılan adları, kurulum programının ve masaüstü pencerelerinin birkaç iletisi Türkçedir
 
 ## Dosya türleri
 

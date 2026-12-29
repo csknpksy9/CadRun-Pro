@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/cad/store";
 import { onMenu } from "@/cad/theme";
 import { submitText, respond, commandNames, resolveName, SELECT_HINT } from "@/cad/engine";
+import { keyShown } from "@/i18n/answers";
 
 const COLORS = { cmd: "#F0F6FC", echo: "#8C97A7", info: "#9DA7B3", warn: "#FFB300", err: "#FF6B6B", result: "#00E676" };
 
@@ -48,7 +49,7 @@ export const CommandLine = () => {
   return (
     <div className="z-20 flex flex-col border-t border-[#262C38] bg-[#0F1217] font-mono text-[12px] shadow-inner" data-testid="command-line">
       <div ref={box} className={`overflow-y-auto px-3 pt-1 leading-[18px] ${tall ? "h-[180px]" : "h-[58px]"}`} data-testid="command-history" onDoubleClick={() => setTall(!tall)}>
-        {log.slice(tall ? -200 : -12).map((l, i) => <div key={i} style={{ color: onMenu(COLORS[l.k], ui) }} className="whitespace-pre-wrap">{l.t}</div>)}
+        {log.slice(tall ? -200 : -12).map((l, i) => <div key={i} style={{ color: onMenu(COLORS[l.k], ui) }} translate={l.k === "echo" || l.k === "cmd" ? "no" : undefined} className="whitespace-pre-wrap">{l.t}</div>)}
       </div>
       <div className="relative flex h-[30px] items-center gap-2 border-t border-[#1D222C] px-3">
         <button onClick={() => setTall(!tall)} className="text-[#5E6877] hover:text-[#00E5FF]" data-testid="command-history-toggle" title="Geçmişi genişlet">{tall ? "▾" : "▴"}</button>
@@ -58,7 +59,7 @@ export const CommandLine = () => {
             [{prompt.options.map((o, i) => (
               <button key={o.key} data-testid={`cmd-option-${o.key.toLowerCase()}`} onClick={() => respond({ type: "keyword", key: o.key })}
                 className="rounded px-1 text-[#FFB300] transition-colors hover:bg-[#FFB300]/15">
-                {o.label} ({o.key}){i < prompt.options.length - 1 ? " /" : ""}
+                <span>{o.label}</span><span translate="no"> ({keyShown(o)})</span>{i < prompt.options.length - 1 ? " /" : ""}
               </button>
             ))}]:
           </span>
