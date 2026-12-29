@@ -94,7 +94,16 @@ export function quickDims(ents, vert, c, { mk, gap, there = [], round = () => fa
   const drawnAs = (d) => old.some((o) => [[o.p1, o.p2], [o.p2, o.p1]].some(([p, q]) => Math.abs(p[k] - d.p1[k]) < 1e-3 && Math.abs(q[k] - d.p2[k]) < 1e-3)), at = (x, y) => (vert ? [y, x] : [x, y]), line = (p1, p2, o) => mk({ kind: "linear", rotated: vert ? "v" : "h", p1, p2, off: c, ...o });
   // across the axis a keyway shows its width, or from its floor to the other side of the shaft
   const deep = cuts.map((q) => { const x = c[1 - k] < mid ? q.a : q.b, [lo, hi] = q.w || [Math.min(...q.floor), Math.max(...q.floor)]; return line(at(lo, x), at(hi, x)); }).filter((d) => !drawnAs(d));
-  const axes = mine.filter((e) => isAxis(e) && e.type === "line" && along([e.p1, e.p2], 1 - k)).map((e) => e.p1[k]);
+  // seen from its end a turned part shows circles: what lies straight there (a keyway) is no diameter
+  const cross = mine.filter((e) => isAxis(e) && e.type === "line"), hub = seen.find((e) => e.c && e.r && (e.type === "circle" || (e.type === "arc" && span(e.a0, e.a1) > 170 * DEG)) && !slots.has(e.id) && [0, 1].every((i) => cross.some((l) => along([l.p1, l.p2], 1 - i) && Math.abs(l.p1[i] - e.c[i]) < 1e-3 && Math.max(l.p1[1 - i], l.p2[1 - i]) > e.c[1 - i] + e.r && Math.min(l.p1[1 - i], l.p2[1 - i]) < e.c[1 - i] - e.r)) && spineOf(mine, 0) !== null && spineOf(mine, 1) !== null), endOn = !!hub;
+  if (hub) { // the mouth of the keyway on the circle is no size, and its width is one size, not two halves
+    const discs = seen.filter((e) => e.c && e.r), onRim = (L) => discs.some((e) => near(e.c, hub.c) && L.every((p) => Math.abs(Math.hypot(p[0] - e.c[0], p[1] - e.c[1]) - e.r) < 1e-3)), hole = (s) => s && discs.some((e) => !near(e.c, hub.c) && Math.abs(e.c[k] - s.at) < 1e-3);
+    for (let i = S.length - 1; i >= 0; i--) if (Math.abs(S[i].at - hub.c[k]) > 1e-3 && S[i].pts.length && onRim(S[i].pts) && !hole(S[i])) S.splice(i, 1);
+    const i = S.findIndex((s) => Math.abs(s.at - hub.c[k]) < 1e-3), [a, b] = [S[i - 1], S[i + 1]];
+    if (i > 0 && b && !hole(a) && !hole(b) && !hole(S[i]) && Math.abs(a.at + b.at - 2 * hub.c[k]) < 2e-3) S.splice(i, 1);
+    if (S.length < 2) return [];
+  }
+  const axes = endOn ? [] : mine.filter((e) => isAxis(e) && e.type === "line" && along([e.p1, e.p2], 1 - k)).map((e) => e.p1[k]);
   for (const x of axes) {
     const pairs = S.filter((s) => s.at > x + 1e-3).map((s) => [S.find((q) => Math.abs(q.at + s.at - 2 * x) < 2e-3), s]).filter(([q]) => q), vs = real[0]?.vs || 1, dia = pairs.filter(([q, s]) => round((s.at - q.at) / vs));
     if (dia.length) return inRows([...dia.map(([q, s]) => dim(q, s, { pre: "Ø" })), ...deep], k, side, gap, old, (d) => d.p2[k] - d.p1[k]);

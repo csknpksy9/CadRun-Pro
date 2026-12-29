@@ -11,6 +11,8 @@ import { closeParts, openPart } from "./parts";
 import { payload } from "./solid";
 import { asDrawn } from "./machteeth";
 import { facts, followed } from "./modeldata";
+import { onPaper, renewItems, speaks } from "./pmiview";
+import { build } from "./link";
 import { VIEW_NAMES, detailEntities, hasViews, renewViews, sectionFrame, viewDirs, viewEntities, viewNear, viewSym } from "./views";
 
 const doc = () => getState().doc;
@@ -49,7 +51,10 @@ async function project(views) {
 
 // ---------- drawing sheets ----------
 export const drawingsOf = (d) => layoutsOf(d).filter((l) => hasViews(d.space?.kind === "layout" && d.space.id === l.id ? d.entities : l.entities));
-export const stampOf = (d, part) => { const s = JSON.stringify(shownBy(d, { part })); let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return `${s.length}:${h}`; };
+const owner = (d, part) => { const q = closeParts(outOfSpace(d)); return part ? openPart(q, part) : q; };
+// What the model that a sheet shows says of itself
+export const saysOf = (d, part) => { const { pmi, info, marks } = owner(d, part); return { pmi, info, marks }; };
+export const stampOf = (d, part) => { const { pmi, info, marks } = saysOf(d, part), said = pmi || info || marks ? [pmi?.map(({ at, v, ...e }) => e), info?.notes, info?.draw?.length, marks?.map((m) => m.items.map((i) => i.text))] : "", s = JSON.stringify(shownBy(d, { part })) + (said && JSON.stringify(said)); let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return `${s.length}:${h}`; };
 export const newName = (d) => { const used = new Set(layoutsOf(d).map((l) => l.name)); let i = 1; while (used.has(`Resim${i}`)) i++; return `Resim${i}`; };
 export const projectViews = (names, o) => { const D = viewDirs(o.front, o.turns); return project(names.map((n) => ({ id: n, ...(o.part ? { part: o.part } : {}), ...D[n], hidden: o.hidden && n !== "iso", smooth: o.smooth }))); };
 // Puts a finished sheet into the drawing and opens it
@@ -58,6 +63,7 @@ export function openDrawing(layout) {
   commit((d) => { const q = outOfSpace(d); return enter({ ...q, layouts: [...layoutsOf(q), { ...layout, model: stampOf(d, layout.part) }] }, { kind: "layout", id: layout.id }); });
   setState({ ribbon: "teknik", selection: [], zoomFit2d: Date.now() });
   log(`"${layout.name}" paftası hazır (ölçek ${scaleLabel(layout.sheet.scale)}). Ölçü, tolerans ve semboller Teknik Resim sekmesinde, antet için antete çift tıklayın.`, "result");
+  const n = new Set(layout.entities.map((e) => e.pmi).filter(Boolean)).size; if (n) log(`Modelden ${n} ölçü, tolerans veya not bu paftaya geldi`, "result");
 }
 register("VIEWBASE", () => {
   if (!payload(doc()).length) { // a flat drawing has a sheet and a title block too
@@ -91,10 +97,12 @@ register("VIEWADD", function* () {
     const k = base.k || 1, id = uid("v"), o = sub(at, mul([(v.bbox[0] + v.bbox[2]) / 2, (v.bbox[1] + v.bbox[3]) / 2], k));
     if (role !== "iso") for (const i of [0, 1]) if (Math.abs(o[i] - base.p[i]) < 10 && Math.abs(o[1 - i] - base.p[1 - i]) > 10) o[i] = base.p[i];
     setEntities((l) => [...l, ...viewEntities(id, v, o, doc().layers, 1, k, flags.centers), sym(viewSym(id, v, o, 1, { k, role, ...flags, ...sourceOf(base) }))]);
-    log(`${VIEW_NAMES[role]} görünüş eklendi`, "result");
+    log(`${VIEW_NAMES[role]} görünüş eklendi`, "result"); bring();
   }).catch((e) => log(`Görünüş alınamadı: ${e.message}`, "err"));
 }, { alias: ["GORUNUSEKLE"] });
 
+// A new view may show what the others could not
+const bring = () => { const id = doc().space?.id; if (layoutsOf(doc()).find((l) => l.id === id)?.items) renew().catch((e) => log(`Görünüşler güncellenemedi: ${e.message}`, "err")); };
 const viewAt = (p) => viewNear(doc().entities.filter((e) => e.view), p, false)?.sym;
 
 register("SECTIONVIEW", function* () {
@@ -114,7 +122,7 @@ register("SECTIONVIEW", function* () {
     // aligned with the parent across the viewing direction, centred on the picked point along it
     const k = parent.k || null, c = mul([(v.bbox[0] + v.bbox[2]) / 2, (v.bbox[1] + v.bbox[3]) / 2], k || 1), free = sub(at, c), o = f.upright ? [free[0], parent.p[1]] : [parent.p[0], free[1]], id = uid("v");
     setEntities((l) => [...l, sym({ kind: "cut", letter, p, q, flip: flip(at) }), ...viewEntities(id, v, o, doc().layers, gctx.anno, k, parent.centers !== false), sym(viewSym(id, v, o, gctx.anno, { label: `${letter}-${letter}`, cut: f.cut, hidden: false, ...sourceOf(parent), ...(k ? { k, smooth: !!parent.smooth, centers: parent.centers !== false } : {}) }))]);
-    log(`${letter}-${letter} kesiti eklendi`, "result");
+    log(`${letter}-${letter} kesiti eklendi`, "result"); bring();
   }).catch((e) => log(`Kesit alınamadı: ${e.message}`, "err"));
 }, { alias: ["VIEWSECTION", "KESITGORUNUS"] });
 // Cutting lines are horizontal or vertical unless clearly oblique.
@@ -145,20 +153,49 @@ function weighed(d, l, got) {
   const v = (l.mech || l.part) && l.entities.find((e) => e.kind === "view" && got.has(e.view)), mass = v && facts(d, got.get(v.view).bodies).mass;
   return mass ? { ...l.sheet, ...followed(l.sheet, { mass }) } : l.sheet;
 }
-// Takes every view of the model anew, on all sheets
-async function renew() {
+// The model of a sheet with its bodies: those on the screen, or built for it
+export async function modelOf(d, part, all) {
+  const says = saysOf(d, part), s = getState(); if (!all && !speaks(says)) return { ...says, bodies: [] };
+  if ((s.doc.part || undefined) === (part || undefined) && !s.building && s.bodies.length && s.doc.features === d.features) return { ...says, bodies: s.bodies };
+  return { ...says, bodies: (await build(payload(owner(d, part)))).bodies };
+}
+// Takes every view of the model anew, on all sheets, with the sizes and tolerances that come from the model. open: the sheet that gets them from now on
+export async function renew(open) {
   const d = outOfSpace(doc()), places = [d.entities, ...layoutsOf(d).map((l) => l.entities || [])];
   const vs = places.flat().filter((e) => e.type === "sym" && e.kind === "view" && e.n);
   if (!vs.length) return 0;
   const got = new Map((await project(vs.map((v) => ({ id: v.view, n: v.n, x: v.x, cut: v.cut, hidden: v.hidden, smooth: !!v.smooth, ...(v.slice ? { slice: true } : {}), ...(v.whole ? { whole: v.whole } : {}), ...sourceOf(v) })))).map((v) => [v.id, v]));
   const stamps = new Map(); // one for each part that has sheets
   layoutsOf(d).forEach(({ part }) => stamps.has(part) || stamps.set(part, stampOf(d, part)));
+  const models = new Map(); for (const l of layoutsOf(d)) if ((l.items || l.id === open) && hasViews(l.entities) && !models.has(l.part)) models.set(l.part, await modelOf(d, l.part));
+  const T = d.settings.dimtxt, told = [];
+  const said = (now, q, l) => {
+    const entities = renewViews(l.entities, got, q.layers, 1), M = models.get(l.part); if (!M || !(l.items || l.id === open)) return { entities };
+    const r = onPaper(() => renewItems(l.entities, entities, got, M, { T, sheet: layoutSheet(q, l), seen: l.id === open ? [] : l.items?.seen || [] })); told.push({ id: l.id, ...r });
+    return { entities: r.ents, items: { seen: r.seen } };
+  };
   commit((now) => {
     const q = outOfSpace(now), anno = 1 / (q.sheet?.scale || 1);
-    return enter({ ...q, entities: renewViews(q.entities, got, q.layers, anno), ...(q.layouts ? { layouts: q.layouts.map((l) => (hasViews(l.entities) ? { ...l, model: stamps.get(l.part), sheet: weighed(now, l, got), entities: renewViews(l.entities, got, q.layers, 1) } : l)) } : {}) }, now.space);
+    return enter({ ...q, entities: renewViews(q.entities, got, q.layers, anno), ...(q.layouts ? { layouts: q.layouts.map((l) => (hasViews(l.entities) ? { ...l, model: stamps.get(l.part), sheet: weighed(now, l, got), ...said(now, q, l) } : l)) } : {}) }, now.space);
   });
+  const r = told.find((x) => x.id === (open || doc().space?.id)); if (r) tell(r);
   return got.size;
 }
+// What came from the model onto the sheet that is open
+function tell({ added, gone, left, noRoom }) {
+  if (added) log(`Modelden ${added} ölçü, tolerans veya not bu paftaya geldi`, "result");
+  if (gone) log(`${gone} ölçü veya tolerans modelde artık olmadığı için paftadan kaldırıldı`, "warn");
+  if (left.length) log(leftText(left.length), "warn");
+  if (noRoom) log("Parça notları için paftada boş yer yok. Daha büyük kâğıt seçin ya da görünüşleri kaydırın, sonra Modelden Al deyin", "warn");
+}
+export const leftText = (n) => `Modeldeki ${n} ölçü veya işaret bu görünüşlerde gösterilemiyor. Uygun bir görünüş veya kesit eklerseniz oraya gelir`;
+register("MODELITEMS", () => {
+  if (!onSheet()) return;
+  const id = doc().space.id, l = layoutsOf(doc()).find((x) => x.id === id);
+  if (!speaks(saysOf(doc(), l.part))) return log("Modelde ölçü, tolerans veya not yok. 3B bölümünde MBD Ölçüler sekmesinden ekleyebilirsiniz", "warn");
+  const n = doc().entities.length;
+  renew(id).then(() => doc().space?.id === id && doc().entities.length === n && log("Modeldeki ölçü, tolerans ve notlar bu paftada zaten var; değerleri yenilendi", "result")).catch((e) => log(`Modelden alınamadı: ${e.message}`, "err"));
+}, { alias: ["MODELDENAL", "MODELOLCULERI"] });
 register("VIEWUPDATE", () => {
   renew().then((n) => (n ? log(`${n} görünüş güncellendi`, "result") : log("Güncellenecek görünüş yok", "warn"))).catch((e) => log(`Görünüşler güncellenemedi: ${e.message}`, "err"));
 }, { alias: ["GORUNUSGUNCELLE"] });

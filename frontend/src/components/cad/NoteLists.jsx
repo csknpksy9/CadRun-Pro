@@ -3,6 +3,7 @@ import { setState, useStore } from "@/cad/store";
 import { run } from "@/cad/engine";
 import { KINDS, said, solve } from "@/cad/pmi";
 import { dropPmi } from "@/cad/commandsPmi";
+import { dropNote } from "@/cad/commandsGeotol";
 import { dropMarkView, openMark } from "@/cad/commandsMark";
 import { groups, has, infoFor } from "@/cad/partinfo";
 import { massText, materialRows, weightText } from "@/cad/matfile";
@@ -23,7 +24,7 @@ export const InfoList = () => {
         {info.mat && <div data-testid="info-mat"><Sub>Malzeme</Sub>{materialRows(info.mat).map((q) => <Pair key={q.n} {...q} />)}</div>}
         {info.mass > 0 && <div title="Dosyayı kaydeden programın hesapladığı değer"><Sub>Dosyada yazan kütle</Sub><Pair n="Kütle" v={massText(info.mass * 1e6)} /><Pair n="Ağırlık" v={weightText(info.mass * 1e6)} /></div>}
         {info.props && <><Sub>Özellikler</Sub>{info.props.map((q, i) => <Pair key={i} {...q} />)}</>}
-        {groups(info).map(([title, L]) => <div key={title}><Sub>{title}</Sub>{L.map((q, i) => <Pair key={i} n={q.n} v={q.v} />)}</div>)}
+        {groups(info).map(([title, L]) => <div key={title}><Sub>{title}</Sub>{L.map((q, i) => (q.own && !name ? <div key={i} className="group flex items-start pr-3"><div className="min-w-0 flex-1"><Pair n={q.n} v={q.v} /></div><button title="Sil" data-testid="note-drop" onClick={() => dropNote(q)} className="mt-1 opacity-0 hover:text-[#FF6B6B] group-hover:opacity-100"><Icon name="Trash2" size={12} /></button></div> : <Pair key={i} n={q.n} v={q.v} />))}</div>)}
         {info.tols && <div title="Dosya bunların hangi yüze ait olduğunu söylemiyor ya da yeri okunamadı"><Sub>Yüzü belirtilmemiş ölçü ve toleranslar</Sub>{info.tols.map((q, i) => <Pair key={i} n={KINDS[q.k]} v={q.t} />)}</div>}
         {info.draw && !name && <><Sub>Model üzerindeki yazı ve semboller</Sub>{info.draw.map((q, i) => (
           <div key={i} data-testid="info-draw" onClick={() => setState({ selInfo: on === q ? null : q, showPmi: true })} className={`cursor-pointer truncate px-3 py-[2px] text-[11.5px] ${on === q ? "bg-[#00E5FF]/15 text-white" : "text-[#C9D1D9] hover:bg-[#232936]"}`}>{q.n || `Yazı ${i + 1}`}</div>))}</>}

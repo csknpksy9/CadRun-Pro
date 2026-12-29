@@ -191,6 +191,9 @@ export const FORMS = {
   cut: { title: "Kesit çizgisi (ISO 128-3)", cols: 1, init: { letter: "A" }, fields: [["letter", "Kesit harfi", "text"]] },
 };
 
+// The form behind the rows of a frame that was not made in the dialog
+export const formOf = (e) => Object.assign({ note: e.note, around: e.around }, ...(e.rows || []).slice(0, 3).map((r, i) => { const m = /^(SØ|Ø)?\s*([\d.,]+)\s*([ⓂⓁⓅⒻ])?/.exec(r.v) || []; return { [`c${i + 1}`]: r.c, [`v${i + 1}`]: m[2] || r.v, [`z${i + 1}`]: m[1] || "", [`m${i + 1}`]: m[3] || "", [`d${i + 1}`]: (r.d || []).map((x) => x.replace(/ /g, "")).join(" ") }; }));
+
 // Turns a filled form into symbol fields, or returns { error } explaining what the standard still needs.
 export function fromForm(kind, form) {
   if (kind !== "fcf") {

@@ -8,7 +8,7 @@ import { DIMS, automatic, find, kindFor, measure, nextLetter, solve } from "./pm
 import { plus, sub, unit } from "./bodyfaces";
 
 const doc = () => getState().doc, list = () => doc().pmi || [];
-const put = (...L) => commit((d) => ({ ...d, pmi: [...(d.pmi || []), ...L] }));
+export const put = (...L) => commit((d) => ({ ...d, pmi: [...(d.pmi || []), ...L] }));
 export const changePmi = (id, patch) => commit((d) => ({ ...d, pmi: d.pmi.map((e) => (e.id === id ? { ...e, ...patch } : e)) }));
 export function dropPmi(...ids) {
   commit((d) => ({ ...d, pmi: d.pmi.filter((e) => !ids.includes(e.id)) }));
@@ -16,7 +16,7 @@ export function dropPmi(...ids) {
 }
 const middle = () => { const B = getState().bodies, lo = [0, 1, 2].map((i) => Math.min(...B.map((b) => b.bbox[i]))), hi = [0, 1, 2].map((i) => Math.max(...B.map((b) => b.bbox[i + 3]))); return { c: lo.map((v, i) => (v + hi[i]) / 2), s: Math.hypot(...sub(hi, lo)) }; };
 // Asks for the place of the text; Enter puts it a little outside the model
-function* place(from, make, what = "Ölçünün") {
+export function* place(from, make, what = "Ölçünün") {
   const r = yield { kind: "place3d", from, preview: make, msg: `${what} yerine tıklayın <kendiliğinden>` }, { c, s } = middle();
   if (r.type === "point3d") return r.p;
   return r.type === "enter" ? plus(from, unit(plus(sub(from, c), [0.1, 0.1, 1], 0.05 * s)), 0.18 * s) : null;
@@ -50,7 +50,8 @@ const open = (kind, init) => () => setState({ mode: "3d", dialog: "symbol", symK
 register("PMIGTOL", open("fcf"), { alias: ["3BGEOTOL"] });
 register("PMIDATUM", open("datum", () => ({ letter: nextLetter(list()) })), { alias: ["3BREFERANS"] });
 register("PMIROUGH", open("surface"), { alias: ["3BPURUZLULUK"] });
-const KIND = { fcf: "gtol", datum: "datum", surface: "rough" };
+register("PMIWELD", open("weld"), { alias: ["3BKAYNAK"] });
+const KIND = { fcf: "gtol", datum: "datum", surface: "rough", weld: "weld" };
 export function placePmi(draft, id) {
   const { kind, ...f } = draft, m = kind === "surface" && /R[az]\s*([\d.,]+)/i.exec(f.a || ""), e = { k: KIND[kind], ...f, ...(m ? { ra: +m[1].replace(",", ".") } : {}) };
   setState({ dialog: null, sym3d: null });
@@ -92,6 +93,7 @@ function* chosen(msg) {
 register("PMIEDIT", function* () {
   const id = yield* chosen("Değişecek ölçüye veya sembole tıklayın"), e = list().find((x) => x.id === id);
   if (!e) return;
+  if (e.k === "note") { const r = yield { kind: "text", msg: `Not <${e.text}>` }, text = r.type === "text" && r.s?.trim(); return text ? changePmi(id, { text }) : undefined; }
   if (!DIMS.has(e.k)) return setState({ dialog: "symbol", symKind: Object.keys(KIND).find((k) => KIND[k] === e.k), symId: id, sym3d: {} });
   const tol = yield* askTol(e.tol);
   changePmi(id, { tol: tol || undefined });
