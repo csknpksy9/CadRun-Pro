@@ -124,7 +124,7 @@ class State:
         for b in targets:
             old = self.bodies[b]
             new = boolean(op, old, tools, fid, fuzzy)
-            idle = lambda: len(targets) == 1 and op == "cut" and new is not None and abs(new.volume() - old.volume()) < 1e-6 * max(1.0, old.volume())  # noqa: E731, B023
+            idle = lambda: len(targets) == 1 and op == "cut" and new is not None and abs(new.volume() - old.volume()) < 1e-8 * max(100.0, old.volume())  # noqa: E731, B023
             if not fuzzy and idle():  # the kernel now and then loses a cut along curved faces; a little play finds it
                 new = boolean(op, old, tools, fid, FUZZY)
                 if not idle():

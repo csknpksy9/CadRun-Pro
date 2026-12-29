@@ -21,7 +21,10 @@ import assembly
 import costing
 import cups
 import forgings
+import thermoforms
 import mouldpart
+import extrusions
+import powders
 import evaluate
 import exchange
 import features
@@ -493,6 +496,8 @@ def _speeds(feats):
 
 def flat_pattern(feats, p):
     with _lock:
+        if p.get("bar") or p.get("powder"):
+            return (extrusions if p.get("bar") else powders).read(build_state(feats), p)
         return sheet.drawing(build_state(feats), p)
 
 
@@ -503,9 +508,9 @@ def cup(feats, p):
 
 
 def mould_part(feats, p):
-    """What an injection mould needs to know about its part; with `forge` in p: a forging die."""
+    """What an injection mould needs to know about its part; with `forge` in p: a forging die, with `form`: a vacuum forming tool."""
     with _lock:
-        q, shape = (forgings if p.get("forge") else mouldpart).read(build_state(feats), p)
+        q, shape = (forgings if p.get("forge") else thermoforms if p.get("form") else mouldpart).read(build_state(feats), p)
         return {**q, "brep": _brep_text(shape)}
 
 

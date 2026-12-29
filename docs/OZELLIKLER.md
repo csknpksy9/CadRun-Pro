@@ -154,13 +154,24 @@ Sınırlar: yan maçalar tek eksende çalışır; iki eksende yan deliği ya da 
 
 ## Metal döküm kalıpları
 
-"Kalıp Araçları" sekmesindeki "Metal Döküm" bölümünde **Basınçlı Döküm** (`BASINCLIDOKUMKALIBI`) açık modeldeki alüminyum ya da magnezyum parçayı okur ve soğuk kamaralı makine için kalıbını kurar:
+"Kalıp Araçları" sekmesindeki "Döküm" bölümünde **Basınçlı Döküm** (`BASINCLIDOKUMKALIBI`) açık modeldeki alüminyum ya da magnezyum parçayı okur ve soğuk kamaralı makine için kalıbını kurar:
 
 - Hesap: et kalınlığına ve alaşıma göre dolum süresi, yolluk ağzının alanı ve metalin hızı, dağıtıcı kesiti, taşma ceplerinin hacmi, dağıtıcı ve topukla birlikte açma kuvveti, makine, piston çapı, kovanın doluluğu ve piston hızı, katılaşma ve çevrim süresi, ısı yükü ve su, parçayı itme kuvveti ve pim basıncı, hareketli plakanın esnemesi
 - 1 ya da 2 göz. Gözler, yelpaze yolluk, dağıtıcı ve taşma cepleri çekme payı eklenmiş modelle birlikte aynı lokmadan kesilir; döküm kovanı, piston ucu, itici pimler (topuk, dağıtıcı ve ceplerin altında da), soğutma, kılavuzlar ve plakalar ayrı parçalardır. Montajda döküm, dağıtıcısı ve topuğuyla görünür
 - Çinko (Zamak 3 ve 5) seçilince ya da `ZAMAKKALIBI` ile kalıp sıcak kamaralı makineye göre kurulur: kovan ve piston yerine makinenin memesine oturan konik yolluk burcu ile hareketli yarımda yolluk konisi. Koninin içinden, su perdesiyle ucuna kadar çıkan su geçer. Burç ile koni arasındaki kesit her yükseklikte dağıtıcıdan büyük tutulur; dolum süresi, yolluk ağzı, basınç ve çevrim çinkonun değerleriyle hesaplanır
 
 Sınırlar: yan delikli parça reddedilir. Sıcak kamaralı makinenin pistonu ve memesinin ölçüsü hesaba girmez; makinenin kitabıyla karşılaştırılmalıdır. Soğuk kamaralı kalıpta topuğun karşısında ayrı soğutmalı dağıtıcı ve vakum bağlantısı yoktur; hava kanalları resimde notla verilir. Soğuma katsayısı, büzülme ve pim basıncı ile piston yolu yaygın değerlerdir. Dolum ve gözenek benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+
+## Vakumla şekillendirme kalıpları
+
+"Kalıp Araçları" sekmesindeki "Plastik" bölümünde **Vakum Kalıbı** (`VAKUMKALIBI`) açık modeldeki ince duvarlı, bir yanı açık parçayı (tepsi, kap, kapak) okur ve ısıtılmış plastik levhadan şekillendirme kalıbını kurar.
+
+- Dişi ya da erkek kalıp seçilir; dişide parçanın dışı, erkekte içi kalıba değer. 1-4 göz yan yana dizilir
+- Hesap: yüzey büyümesinden levha kalınlığı ve ortalama duvar, derinlik oranı, vakum deliklerinin çapı, yeri ve sayısı, havanın boşalma süresi, ısıtma ve soğuma süresi, soğutma gücü, su ve kanal yüzeyi, kalıptaki sıcaklık farkı, vakumun kuvveti
+- Malzemeler: PS, ABS, PET-G, A-PET, PVC-U, PP, PE-HD, PC, PMMA
+- Kalıp: duvar diplerine açılan, arkadan genişletilen vakum delikleriyle alüminyum kalıp, içinde taşıyıcı sütunlar bulunan vakum kutusu, conta, su kanalları ve rakorlar, vakum ağzı, levha çerçevesi, derin kaplarda itici takoz ve plakası
+
+Az eğimli duvar, fazla derin kap ve yavaş boşalan kalıp söylenir. Sınırlar: girintili ve yan delikli parça reddedilir; çevredeki levhayı kesen kalıp kurulmaz; duvar kalınlığı ortalama olarak hesaplanır, köşelerdeki incelme benzetilmez; ısıtıcı, çerçevenin hareketi ve kıskaçlar makineye aittir; yüksek erkek kalıbın içine su kanalı açılmaz. Kalıptan çıkma sıcaklıkları, ısıl yayılım ve sütun aralığı yaygın değerler ya da kendi seçimimizdir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ## Dövme kalıpları
 
@@ -171,3 +182,23 @@ Sınırlar: yan delikli parça reddedilir. Sıcak kamaralı makinenin pistonu ve
 - Kalıp: çekme payı eklenmiş biçimiyle alt ve üst lokma, sütunlu pabuçlar, burçlar, cıvatalar ve alt itici. Parça çapağıyla gösterilir; delikler çapak kalınlığında bir zarla kapalı kalır
 
 Eğimsiz yüzeyler, fazla uzun takoz ve önce haddelenmesi ya da çekilmesi gereken parça söylenir. Sınırlar: tek boşluk; ön kalıp, çapak kesme kalıbı ve şahmerdan kalıbı kurulmaz, yan delikli parça reddedilir, eğim kendiliğinden eklenmez. Paslanmaz, alüminyum ve pirincin çeliğe göre kuvvet oranları ile çekme payları yaygın değerlerdir. Metal akışı benzetilmez. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+
+## Ekstrüzyon kalıpları
+
+"Kalıp Araçları" sekmesindeki "Ekstrüzyon" bölümünde **Ekstrüzyon Kalıbı** (`EKSTRUZYONKALIBI`) alüminyum profilin kesitini açık modelden ya da 2B çizimde seçili kapalı çizgilerden okur ve düz (solid) kalıbını kurar. Model, boyunca aynı kesitli, delinmemiş profil olmalıdır.
+
+- Hesap: pres ve kovan, açıklık sayısı ve yerleri, ekstrüzyon oranı, akma gerilmesi, kalıp basıncı, kovan sürtünmesi ve kuvvet, çekme payı, et kalınlığına ve merkeze uzaklığa göre bölge bölge yatak boyları, kalıpta kalan dilin gerilmesi ve kalıp kalınlığı, takoz, çıkış hızı
+- Alaşımlar: EN AW-6063/6060, 6005A, 6061, 6082, 7075
+- Kalıp: besleme cebi, yataklar ve arkasındaki basamaklı boşluk, destek plakası, yastık, kalıp bileziği, kama, pim ve cıvatalar; yatak boyları kalıbın teknik resminde yazılıdır
+
+Sınırlar: içinde kapalı boşluk olan boru ve kutu profiller köprülü (porthole) kalıp ister, bu kalıp onları reddeder. Akma sabitleri yalnız 6063 için kaynaklıdır; öteki alaşımların dayanım oranları, pres ve takım ölçüleri, dilin izin verilen gerilmesi ve yatağın merkeze göre artışı yaygın değer ya da kendi seçimimizdir. Metal akışı ve sıcaklık benzetilmez; yataklar gerçekte ilk denemeden sonra düzeltilir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+
+## Toz metal kalıpları
+
+"Kalıp Araçları" sekmesindeki "Toz Metal" bölümünde **Toz Presleme** (`TOZKALIBI`) açık modeldeki parçayı okur ve metal tozunu basan kalıbını kurar. Parça tek kalınlıkta ya da bir flanş ile bir göbekten oluşmalı, bütün duvarları pres yönüne paralel, delikleri boydan boya olmalıdır.
+
+- Hesap: yoğunluktan basınç, pres, dolum oranı ve her basamağın dolum derinliği, en ince duvar, maça milinin inceliği, ortadaki basınç düşüşü, sıyırma kuvveti, genleşme ve sinterleme payı, zımba boşlukları, sıkı geçme bilezikte ve kalıp deliğinde gerilme
+- Tozlar: demir, Fe-2Cu-0,8C, 316L, CuSn10
+- Kalıp: sert metal ya da takım çeliği göbek, sıkı geçme bilezik, üst zımba, göbek ve flanş için ayrı alt zımbalar, her delik için maça mili, plakalar, sütunlar ve burçlar; basma sonundaki yeriyle gösterilir
+
+Sınırlar: pah, radyus, eğim, kör delik ve ikiden çok basamak reddedilir. Basınç eğrisi yalnız demir tozu için üretici belgesindendir; öteki tozların değerleri, duvarda kalan basınç, pres dizisi ve izin verilen gerilmeler yaygın değer ya da kendi seçimimizdir. Köşeli boşlukta köşelerdeki gerilme yığılması hesaplanmaz. Presin sürücüsü, doldurma ayakkabısı ve sinterleme kurulmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.

@@ -350,12 +350,16 @@ def with_stripper(low, deep, size, fid):
 def make_mold(st, fid, p):
     """Parameters of the insert of an injection mould: size [u0, u1, v0, v1, lo, hi], level: where the halves meet, keep: "up", "low",
     "part", "strip" or "slide0", "slide1"; strip: thickness of a stripper plate below z = 0; slides: what is drawn out sideways, see with_slides.
-    cast: {n, pitch, metal} for a pressure die casting die: n parts side by side along Y in one insert, metal: see gating.piece."""
+    pose: {flip, z}: the part is turned over and moved first.
+    cast: {n, pitch, metal, end} for a pressure die casting die: n parts side by side along Y in one insert, metal: see gating.piece;
+    end: by how much the lower insert is longer at both ends."""
     bid = st.real(p.get("target"))
     if bid not in st.bodies or not st.bodies[bid].cq().Solids():
         raise ValueError("Kalıbı yapılacak katı parça seçilmemiş")
     d = st.axis(p.get("dir") or {"axis": "Z"})[1].normalized() * (-1 if p.get("flip") else 1)
     part, shrink, size = st.bodies[bid], features.num(p, "shrink"), p.get("size")
+    if p.get("pose"):
+        part = Body(gating.posed(part.cq(), p["pose"].get("flip"), float(p["pose"].get("z") or 0)).wrapped, fid=fid)
     if shrink:
         part = shrunk(part, shrink, cq.Vector(0, 0, 0) if size else part.cq().Center(), fid)
     level = float(p["level"]) if p.get("level") is not None else None
@@ -379,10 +383,15 @@ def make_mold(st, fid, p):
     noses = []
     if p.get("cast") and size:
         c = p["cast"]
-        metal = gating.system(c["metal"], f"{fid}/m")
+        metal = gating.system(c["metal"], f"{fid}/m") if c.get("metal") else None
         up, low, part = (gating.beside(q, int(c["n"]), float(c.get("pitch") or 0), fid) for q in (up, low, part))
-        up, low = (max(solids(boolean("cut", q, [metal], fid), fid, t), key=lambda s: s.volume()) for q, t in ((up, "u"), (low, "l")))
-        part = boolean("add", part, [metal], fid)
+        if metal:
+            up, low = (max(solids(boolean("cut", q, [metal], fid), fid, t), key=lambda s: s.volume()) for q, t in ((up, "u"), (low, "l")))
+            part = boolean("add", part, [metal], fid)
+        if c.get("end"):
+            q = [float(v) for v in size]
+            back = q[2] + int(c["n"]) * float(c["pitch"]) if int(c["n"]) > 1 else q[3]
+            low = boolean("add", low, [box(Frame((0, 0, 0), (0, 0, 1), (1, 0, 0)), q[0], q[1], y, y + float(c["end"]), q[4], level or 0, f"{fid}/e{i}") for i, y in enumerate((q[2] - float(c["end"]), back))], fid)
     if p.get("slides"):
         up, noses, side = with_slides(part, up, side, p["slides"], fid)
     keep, ring = str(p.get("keep") or ""), None
