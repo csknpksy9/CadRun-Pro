@@ -181,7 +181,17 @@ Az eğimli duvar, fazla derin kap ve yavaş boşalan kalıp söylenir. Sınırla
 - Malzemeler: C45, 42CrMo4, 16MnCr5, 1.4301, EN AW-6082, CuZn39Pb3
 - Kalıp: çekme payı eklenmiş biçimiyle alt ve üst lokma, sütunlu pabuçlar, burçlar, cıvatalar ve alt itici. Parça çapağıyla gösterilir; delikler çapak kalınlığında bir zarla kapalı kalır
 
-Eğimsiz yüzeyler, fazla uzun takoz ve önce haddelenmesi ya da çekilmesi gereken parça söylenir. Sınırlar: tek boşluk; ön kalıp, çapak kesme kalıbı ve şahmerdan kalıbı kurulmaz, yan delikli parça reddedilir, eğim kendiliğinden eklenmez. Paslanmaz, alüminyum ve pirincin çeliğe göre kuvvet oranları ile çekme payları yaygın değerlerdir. Metal akışı benzetilmez. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+Eğimsiz yüzeyler, fazla uzun takoz ve önce haddelenmesi ya da çekilmesi gereken parça söylenir. Sınırlar: tek boşluk; ön kalıp ve şahmerdan kalıbı kurulmaz, yan delikli parça reddedilir, eğim kendiliğinden eklenmez. Paslanmaz, alüminyum ve pirincin çeliğe göre kuvvet oranları ile çekme payları yaygın değerlerdir. Metal akışı benzetilmez. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+
+### Çapak kesme kalıbı
+
+**Çapak Kesme** (`CAPAKKALIBI`) dövülen parçanın çevresindeki çapağı alan kalıbı kurar. Dosyada dövme kalıbı varsa parça ve çapak ölçüleri ondan alınır, yoksa parça açık modelden okunur.
+
+- Hesap: sıcak ya da soğuk kesme seçimi, kesilen çevre ve kalınlık, kesme kuvveti, pres, zımba ile ağız arasındaki boşluk, zımbanın parçaya basıncı, en az pres kursu, çapak hurdası
+- Kalıp: üst yüzü parçanın biçiminde olan zımba, altı genişleyen kesme plakası, ayaklar üstünde sabit sıyırıcı, sütunlu pabuçlar. Parça alttan düşer, çapak plakanın üstünde kalır
+- Parçanın sıcakken büyük olan ölçüsü kesme ağzına ve zımbaya eklenir
+
+Sınırlar: delikleri kapatan zar kesilmez, ayrı bir delme işlemi gerekir; kademeli ayırma çizgisi desteklenmez. Boşluğun derinliğe göre dağılımı ve 900 °C'deki çelik dışındaki dayanımlar yaygın değerlerdir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ## Ekstrüzyon kalıpları
 
@@ -191,7 +201,16 @@ Eğimsiz yüzeyler, fazla uzun takoz ve önce haddelenmesi ya da çekilmesi gere
 - Alaşımlar: EN AW-6063/6060, 6005A, 6061, 6082, 7075
 - Kalıp: besleme cebi, yataklar ve arkasındaki basamaklı boşluk, destek plakası, yastık, kalıp bileziği, kama, pim ve cıvatalar; yatak boyları kalıbın teknik resminde yazılıdır
 
-Sınırlar: içinde kapalı boşluk olan boru ve kutu profiller köprülü (porthole) kalıp ister, bu kalıp onları reddeder. Akma sabitleri yalnız 6063 için kaynaklıdır; öteki alaşımların dayanım oranları, pres ve takım ölçüleri, dilin izin verilen gerilmesi ve yatağın merkeze göre artışı yaygın değer ya da kendi seçimimizdir. Metal akışı ve sıcaklık benzetilmez; yataklar gerçekte ilk denemeden sonra düzeltilir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+Sınırlar: içinde kapalı boşluk olan boru ve kutu profiller için aşağıdaki köprülü kalıp açılır. Akma sabitleri yalnız 6063 için kaynaklıdır; öteki alaşımların dayanım oranları, pres ve takım ölçüleri, dilin izin verilen gerilmesi ve yatağın merkeze göre artışı yaygın değer ya da kendi seçimimizdir. Metal akışı ve sıcaklık benzetilmez; yataklar gerçekte ilk denemeden sonra düzeltilir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+
+### Köprülü (porthole) kalıp
+
+**Köprülü Kalıp** (`KOPRULUKALIP`) boru, kutu ve en çok 8 boşluklu alüminyum profiller içindir. Takoz üst kalıbın köprülerinde bölünür, alt kalıbın kaynak odasında yeniden birleşir ve maça ile açıklık arasından çıkar.
+
+- Hesap: pres ve kovan, port oranı, köprü sayısı, eni ve yüksekliği, köprülerin eğilme ve kesme gerilmesi, kaynak odası, maçanın boy/en oranı, portlardaki sürtünmeyle birlikte ekstrüzyon kuvveti, köprü altında ve port altında ayrı yatak boyları, takoz, profil boyu, çıkış hızı
+- Kalıp: köprüleri ve maçasıyla üst kalıp, kaynak odası ve yataklarıyla alt kalıp, destek plakası, yastık, bilezik, kama, pim ve cıvatalar
+
+Sınırlar: tek açıklık; metal akışı, kaynak yerinin dayanımı ve maçanın yana kaçması benzetilmez, bunlar için yalnız oranlar denetlenir. Kaynak odasının kovana göre derinliği, köprü eni ve 650 MPa'lık sınır yaygın değerlerdir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ## Toz metal kalıpları
 
