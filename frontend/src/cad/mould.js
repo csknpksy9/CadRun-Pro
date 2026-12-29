@@ -1,6 +1,7 @@
 // Two-plate injection moulds ("Kalıp Araçları > Plastik"): the calculation; mouldmodel.js builds the mould from `out`.
 // The part comes from backend/mouldpart.py: it opens along +Z, the halves meet at z = 0, the middle of its box is on the axis, and it
 // shrinks onto the core below. In the mould the core is on the moving side, the gate of the part looks towards the sprue at x = 0.
+import { BOARD, HEATER, LOAD, POT, RESINS, chamber, deepPressure, heaters, pot, potSize } from "./mouldset";
 import { HOT, hotRunner, manifoldLine, manifoldOf, nozzleFor } from "./mouldhot";
 import { PLATE3, edges, threePlates } from "./mould3";
 import { need, num, roundUp, say, sel, upTo } from "./machfields";
@@ -291,7 +292,11 @@ export const MOULDS = {
     ],
     run(v) {
       const p = v.part;
-      const q = PLASTICS[v.plastic];
+      const pressed = v.process === "press"; // compression of thermosets: the core closes a chamber of loose compound
+      const moved = v.process === "transfer"; // the compound is pressed out of a pot
+      const set = pressed || moved;
+      const q = (set ? RESINS : PLASTICS)[v.plastic];
+      need(q, "Reçineyi seçin");
       const n = +v.n;
       const third = n > 1 && v.runner === "top"; // three plates, pin points from above
       const heated = n > 1 && v.runner === "hot"; // a hot nozzle over each part
@@ -320,17 +325,22 @@ export const MOULDS = {
       const A = p.A * k * k;
       const proj = p.proj * k * k;
       // ---------- cooling channels and inserts ----------
-      const d = s <= 2 ? 8 : s <= 4 ? 10 : 12;
+      const d = set ? HEATER : s <= 2 ? 8 : s <= 4 ? 10 : 12;
       const near = 1.75 * d;
       const deep = Math.max(z1, -z0);
       const m = roundUp(Math.max(18, 12 + 0.3 * deep), 1);
-      if (n === 1) need(p.top, "Yolluğun gireceği düz bir yer bulunamadı; 2 gözlü kalıp seçin");
-      else if (!above)
+      if (pressed)
+        need(
+          z0 > -0.5,
+          "Parçanın kenarı ayırma düzleminin altına iniyor; zımba toz boşluğuna giremez, transfer kalıbını seçin",
+        );
+      else if (n === 1) need(p.top, "Yolluğun gireceği düz bir yer bulunamadı; 2 gözlü kalıp seçin");
+      else if (!above && !pressed)
         need(
           p.gate,
           "Ayırma düzeyinde yolluğun gireceği yer bulunamadı; üstten ya da sıcak yolluk ya da tek gözlü kalıp seçin",
         );
-      const spot = n === 1 ? p.top.map((c) => c * k) : [0, 0];
+      const spot = n === 1 && !pressed ? p.top.map((c) => c * k) : [0, 0];
       const half = [Math.max(x1 - spot[0], spot[0] - x0), Math.max(y1 - spot[1], spot[1] - y0)];
       const nozzle = heated ? nozzleFor((V * q.rho) / 1000, q.K) : null;
       const apart = d / 2 + (nozzle ? nozzle.wide / 2 + 2 : 6); // from the axis of a drop to the axis of a channel
@@ -340,6 +350,10 @@ export const MOULDS = {
       const wins = windows(p.slides || [], k, shift);
       const b = 2 * roundUp(Math.max(half[1] + m, ...wins.map((c) => Math.abs(c.y) + c.win / 2 + 20)), 1);
       const plated = v.eject === "plate";
+      need(
+        !set || !wins.length,
+        "Yan delikli parçada sıkıştırma ve transfer kalıbı kurulmaz; delikleri modelden kaldırıp sonradan delin",
+      );
       if (plated) {
         need(p.rim !== undefined, "Bu parça eski sürümle okunmuş; sıyırıcı plaka için modelden yeniden okuyun");
         need(p.rim, "Parçanın kenarı ayırma düzleminde bitmiyor; sıyırıcı plaka onu itemez, itici pim seçin");
@@ -353,7 +367,7 @@ export const MOULDS = {
         need(!wins.length, `${kind} kalıpta yan maça kurulmaz; yandan yolluk seçin`);
       }
       const zu = +roundUp(Math.max(z1, 0) + near, 0.5).toFixed(2);
-      const Pc = (v.P1 * q.K) / 10;
+      const Pc = pressed ? deepPressure(v.P1, deep) : moved ? v.P2 / 10 : (v.P1 * q.K) / 10;
       const holds = (h) => pushOff(v.mu, q.E, sh / 100, Math.min(s, p.sm * k * 1.2), Math.max(h, 1));
       const gear = wins.length ? slideSizes(wins, { al: v.al, pull: holds, Pc }) : null;
       const hu = roundUp(Math.max(zu + 1.5 * d, gear ? gear.hb + HEEL.gap : 0), 1);
@@ -393,6 +407,17 @@ export const MOULDS = {
               [-Xc, y, -1],
             ]);
       const Xi = Xc + a / 2;
+      const Dr = n === 1 ? 0 : Math.min(10, Math.max(3, roundUp(s + 1.5, 0.5)));
+      const Dm = n === 4 ? Math.min(12, roundUp(Dr * 2 ** (1 / 3), 0.5)) : Dr;
+      const landG = 1;
+      const gx = n === 1 || above || pressed ? 0 : p.gate.x * k;
+      const xr = Xc + gx - landG; // xr: where the runner ends
+      const spread = n === 1 ? 0 : 2 * xr * Dr * (n / 2) + (n === 4 ? 2 * Yc * Dm : 0); // the runner in the parting plane, from above
+      const potD = moved ? potSize(n * proj + spread) : 0;
+      const potX = potD / 2 + POT.wall + POT.play2 + HEATER / 2 + 4;
+      const load = pressed
+        ? chamber({ V, bulk: v.bf || q.bulk, room: 0.9 * proj * Math.max(z1, 0), w, l, plates: PLATES })
+        : null;
       const form = heated ? manifoldOf(nozzle, over3, cav) : null;
       const Yi = Yc + b / 2;
       const hold = [-1, 1].flatMap((i) => [-1, 1].map((j) => [i * (a / 2 - 1.5 * inM), j * (b / 2 - 1.5 * inM)]));
@@ -405,7 +430,8 @@ export const MOULDS = {
         return (
           E / 2 - Math.max(rp / 2 + 5, 11) >= Xi + rp / 2 + 3 &&
           W / 2 - (dp + 8) - 8 >= Xi + 6 &&
-          (!form || (W - R) / 2 - M / 2 - 4 >= form.x + HOT.side)
+          (!form || (W - R) / 2 - M / 2 - 4 >= form.x + HOT.side) &&
+          (!moved || (W - R) / 2 - HEADS[M][0] / 2 - 2 >= potX)
         );
       });
       need(units.length, "Lokmalar 596 mm genişliğe kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın");
@@ -457,7 +483,8 @@ export const MOULDS = {
         q2 / 2 >= Yi + 22 &&
         q2 / 2 >= dp + HEADS[M][0] / 2 + 55 &&
         q2 / 2 >= reach + 10 &&
-        (!form || q2 / 2 >= form.y + form.h + HOT.side + 15);
+        (!form || q2 / 2 >= form.y + form.h + HOT.side + 15) &&
+        q2 / 2 >= potD / 2 + 30;
       let unit = units[0];
       let L = null;
       let slide = null;
@@ -479,10 +506,9 @@ export const MOULDS = {
       const strip = plated
         ? strips({ F: n * Fe, one: Fe, rim: p.rim, k, s, span: 2 * Math.abs(back[0][0]), L, rp, plates: PLATES })
         : null;
-      const Ts = strip ? strip.T : 0; // the stripper plate lies between the halves; the core stands below it
+      const Ts = strip ? strip.T : load ? load.T : 0; // stripper or loading plate between the halves; the core stands below it
       const zl = -+roundUp(Math.max(-z0, 0) + near + Ts, 0.5).toFixed(2);
       const hl = roundUp(-zl + 1.5 * d, 1);
-      const Dr = n === 1 ? 0 : Math.min(10, Math.max(3, roundUp(s + 1.5, 0.5)));
       const three = third
         ? {
             ...threePlates({
@@ -529,27 +555,26 @@ export const MOULDS = {
       need(hu + 14 <= T1 && hl - Ts + 18 <= T20 && slot + 10 <= T20, "Parça bu kalıp tipi için çok yüksek");
       if (slide) need(slide.hb + HEEL.gap + 18 <= T1, "Yan maça bu kalıp tipi için çok yüksek");
       // ---------- runner, gate, sprue ----------
-      const Dm = n === 4 ? Math.min(12, roundUp(Dr * 2 ** (1 / 3), 0.5)) : Dr;
       const hg = +Math.min(Math.max(0.4, q.g * s), 0.8 * Dr || 9).toFixed(2);
       const wg = +Math.min(Math.max(1.5, 2 * hg, (q.w * Math.sqrt(A)) / 30), Dr || 9).toFixed(1);
-      const landG = 1;
-      const gx = n === 1 || above ? 0 : p.gate.x * k;
-      const xr = Xc + gx - landG; // xr: where the runner ends
       const d0 = 3.5;
-      const zTop = T1 + Tc;
+      const zTop = moved ? T1 + POT.floor + 5 : T1 + Tc;
       const from = n === 1 ? z1 : 0;
-      const Ls = hot ? 0 : three ? PLATE3.sprue : zTop - 5 - from;
+      const Ls = hot || pressed ? 0 : three ? PLATE3.sprue : zTop - 5 - from;
       const dE = +(d0 + 2 * Ls * Math.tan((1.25 * PI) / 180)).toFixed(2);
       const Vs = hot ? 0 : ((PI * Ls) / 12) * (d0 * d0 + d0 * dE + dE * dE);
       const Vr =
         n === 1
           ? 0
-          : three || hot
+          : three || hot || pressed
             ? three?.V || 0
             : n === 2
               ? ((PI * Dr * Dr) / 4) * 2 * xr
               : ((PI * Dm * Dm) / 4) * 2 * Yc + ((PI * Dr * Dr) / 4) * 4 * xr;
-      const waste = Vs + Vr;
+      const potted = moved
+        ? pot({ D: potD, area: n * proj + spread, V: n * V + Vs + Vr, bulk: v.bf || q.bulk, plates: PLATES })
+        : null;
+      const waste = pressed ? n * V * (LOAD.over - 1) : Vs + Vr + (potted?.cull || 0);
       const shot = n * V + waste;
       if (!three && !hot && dE > shankD - 3) need(false, "Yolluk burcu bu kalınlıkta plakalar için yetmiyor");
       const away = above
@@ -557,13 +582,16 @@ export const MOULDS = {
         : Math.hypot(w, l / 2);
       const flow = (n === 1 ? Math.max(Math.hypot(half[0], half[1]), 1) : away) + deep;
       const ratio = flow / s;
-      if (ratio > 200)
+      if (!pressed && ratio > 200)
         warn.push(
           `Akış yolu et kalınlığının ${say(ratio, 3)} katı; parça dolmayabilir, eti ya da yolluk sayısını artırın`,
         );
       // ---------- forces ----------
-      const area =
-        n * proj + (n === 1 || hot ? 0 : three ? three.area : 2 * xr * Dr * (n / 2) + (n === 4 ? 2 * Yc * Dm : 0));
+      const area = pressed
+        ? n * load.area // the force closes on the rim of the chamber
+        : potted
+          ? potted.A
+          : n * proj + (hot ? 0 : three ? three.area : spread);
       const F = Pc * area;
       const press = PRESSES.find((x) => x * 1000 >= F * v.SF);
       need(press, "Gereken kapama kuvveti listedeki en büyük makineyi aşıyor; göz sayısını azaltın");
@@ -580,7 +608,7 @@ export const MOULDS = {
             hold.every((h) => Math.hypot(c[0] - h[0], c[1] - h[1]) >= dpin / 2 + inM / 2 + 3),
         );
       const want = Math.min(12, Math.max(4, Math.ceil(proj / 900)));
-      const limit = 15;
+      const limit = set ? 30 : 15; // cured thermosets are stiff when they leave the mould
       const aim = Math.min(10, Math.max(3, Math.sqrt(proj) / 10));
       const press1 = (e) => Fe / ((e.C.length * PI * e.d ** 2) / 4);
       const sets = [];
@@ -643,7 +671,7 @@ export const MOULDS = {
       if (sag > most)
         warn.push(`Erkek plaka ${f2(sag * 1000)} µm esniyor; parçada çapak kalabilir. Göz sayısını azaltın`);
       // ---------- time and water ----------
-      const tc = coolingTime(s, q);
+      const tc = set ? s * q.cure : coolingTime(s, q);
       const cycle = tc + v.idle;
       const mass = (shot * q.rho) / 1000;
       const heat = (mass / 1000) * q.cp * (q.Tm - q.Te);
@@ -653,12 +681,22 @@ export const MOULDS = {
       const nu = 0.8;
       const need1 = ((10000 * PI * d * nu) / 4 / 1000 / 1000) * 60;
       const each = Math.max(need1, water / tubes);
-      if (core && Math.max(...p.cores) * k > 3 * d)
+      const tall = T1 + Ts + T2 + H + 2 * Tc + (potted?.T || 0);
+      const warmth = set
+        ? heaters({
+            kg: W * L * tall * 7.85e-6,
+            rise: q.Tw - 20,
+            minutes: v.warm,
+            count: tubes + (moved ? 2 : 0),
+            L: L - 10,
+          })
+        : null;
+      if (!set && core && Math.max(...p.cores) * k > 3 * d)
         warn.push(
           "Erkek taraf kanallara göre yüksek; içine su köprüsü (baffle) ya da hava/su borusu koymak soğumayı kısaltır",
         );
       if (s > 1.6 * p.sm * k) warn.push("Et kalınlığı yer yer çok değişiyor; kalın yerlerde çöküntü olabilir");
-      if (n > 1 && !above && Math.abs(gx) < 0.2 * w)
+      if (n > 1 && !above && !pressed && Math.abs(gx) < 0.2 * w)
         warn.push("Yolluk parçanın içine yakın bir yere giriyor; yerini denetleyin");
       const at = (P, [cx, cy, t]) => P.map(([x, y]) => [cx + t * (x * k - shift[0]), cy + t * (y * k - shift[1])]);
       const bar = (X0, Y0, X1, Y1) => [
@@ -669,7 +707,7 @@ export const MOULDS = {
       ];
       const dot = (c, r) => points([{ t: "circle", c, r }], 15);
       const runner =
-        n === 1
+        n === 1 || pressed
           ? []
           : hot
             ? hot.drops.map((c) => dot(c, hot.body / 2))
@@ -710,7 +748,14 @@ export const MOULDS = {
             ),
             ...cav.flatMap((c) => p.outline.map((P, i) => [at(P, c), i ? "g" : "s"])),
             ...runner.map((P) => [P, "w"]),
-            ...(hot ? [[manifoldLine(form), "m"]] : [[dot([0, 0], dE / 2), "w"]]),
+            ...(pressed
+              ? cav.map(([cx, cy]) => {
+                  const [e, g] = load.size.map((c) => c / 2);
+                  return [bar(cx - e, cy - g, cx + e, cy + g), "m"];
+                })
+              : []),
+            ...(potted ? [[dot([0, 0], potD / 2), "m"]] : []),
+            ...(pressed || potted ? [] : hot ? [[manifoldLine(form), "m"]] : [[dot([0, 0], dE / 2), "w"]]),
             ...cav.flatMap(([cx, cy, t]) => pins.C.map((c) => [dot([cx + t * c[0], cy + t * c[1]], pins.d / 2), "e"])),
             ...posts.map((c) => [dot(c, dp / 2), "g"]),
             ...(slide?.faces || []).flatMap((f) => {
@@ -728,8 +773,9 @@ export const MOULDS = {
           key: [
             ["s", "Parça"],
             ["a", "Lokma"],
-            ["p", "Soğutma kanalı"],
-            ["w", "Yolluk"],
+            ["p", set ? "Isıtıcı" : "Soğutma kanalı"],
+            ...(pressed ? [] : [["w", "Yolluk"]]),
+            ...(set ? [["m", pressed ? "Toz boşluğu" : "Pota"]] : []),
             ...(strip ? [] : [["e", "İtici pim"]]),
             ["g", "Plaka ve sütun"],
             ...(hot ? [["m", "Sıcak yolluk dağıtıcısı"]] : []),
@@ -773,6 +819,11 @@ export const MOULDS = {
           Tt,
           three,
           hot,
+          set,
+          load,
+          pot: potted,
+          heat: warmth,
+          head: HEADS[M],
           over,
           ring: three ? Math.max(ring, 100) : ring,
           E,
@@ -794,7 +845,7 @@ export const MOULDS = {
           d0,
           dE,
           shankD,
-          spotZ: n === 1 ? z1 : 0,
+          spotZ: n === 1 && !pressed ? z1 : 0,
           pins: pins.C.map((c) => c.map((x) => +x.toFixed(4))),
           dpin: pins.d,
           pinHead,
@@ -823,21 +874,49 @@ export const MOULDS = {
           ["Çekme payı", sh, "%"],
           ["Bir gözün hacmi", V / 1000, "cm³"],
           [
-            hot ? "Bir baskı" : "Bir baskı, yollukla",
+            hot || pressed ? "Bir baskı" : "Bir baskı, yollukla",
             mass,
-            hot ? "g, yolluk artığı yok" : `g (yolluk ${say((waste / shot) * 100, 2)} %)`,
+            pressed
+              ? `g (taşma ${say((waste / shot) * 100, 2)} %)`
+              : hot
+                ? "g, yolluk artığı yok"
+                : `g (yolluk ${say((waste / shot) * 100, 2)} %)`,
           ],
-          ["Göz basıncı", Pc * 10, "bar"],
-          ["Kapama kuvveti", F / 1000, "kN"],
-          ["Seçilen makine", press, `kN (gereken ${say((F * v.SF) / 1000)} kN)`],
-          ["Akış yolu / et", ratio, "en çok 200", pass(ratio <= 200)],
-          ["Soğuma süresi", tc, "s"],
+          [moved ? "Pota basıncı" : "Göz basıncı", Pc * 10, "bar"],
+          [set ? "Pres kuvveti" : "Kapama kuvveti", F / 1000, "kN"],
+          [set ? "Seçilen pres" : "Seçilen makine", press, `kN (gereken ${say((F * v.SF) / 1000)} kN)`],
+          ...(pressed ? [] : [["Akış yolu / et", ratio, "en çok 200", pass(ratio <= 200)]]),
+          [set ? "Pişme süresi" : "Soğuma süresi", tc, set ? `s (${q.cure} s/mm)` : "s"],
           ["Çevrim", cycle, "s"],
           ["Saatte", Math.floor((3600 / cycle) * n), "parça"],
-          ["Soğutma gücü", power, "kW"],
-          ["Soğutma kanalı", `Ø${d}`, `mm, yarım başına ${cool.length * (n === 1 ? 1 : 2)} hat`],
-          ["Bir hattaki su", each, "l/dk (Re en az 10000)"],
-          ...(n === 1
+          ...(set
+            ? [
+                ["Isıtma gücü", warmth.power, `kW (${say(v.warm)} dakikada ${q.Tw} °C)`],
+                ["Fişek rezistans", `${warmth.count} × ${warmth.each} W`, `Ø${HEATER}, boy ${L - 10} mm`],
+                ["Rezistansta yüzey yükü", warmth.load, "W/cm² (en çok 10)", pass(warmth.load <= 10)],
+              ]
+            : [
+                ["Soğutma gücü", power, "kW"],
+                ["Soğutma kanalı", `Ø${d}`, `mm, yarım başına ${cool.length * (n === 1 ? 1 : 2)} hat`],
+                ["Bir hattaki su", each, "l/dk (Re en az 10000)"],
+              ]),
+          ...(pressed
+            ? [
+                ["Bir göze konan toz", ((V * LOAD.over) / 1000) * q.rho, `g ; ${say(load.powder / 1000)} cm³`],
+                [
+                  "Toz boşluğu",
+                  `${f2(load.size[0])}×${f2(load.size[1])}`,
+                  `mm, derinlik ${load.T} (gereken ${say(load.least)})`,
+                ],
+              ]
+            : potted
+              ? [
+                  ["Pota", `Ø${potD}`, `mm, derinlik ${potted.T - POT.floor}`],
+                  ["Bir baskıda potaya konan toz", (potted.charge / 1000) * q.rho, "g"],
+                  ["Pota alanı / göz ve dağıtıcı alanı", potted.ratio, "en az 1,1", pass(potted.ratio >= 1.1)],
+                ]
+              : []),
+          ...(n === 1 || pressed
             ? []
             : hot
               ? [
@@ -875,7 +954,7 @@ export const MOULDS = {
                     ["Dağıtıcı", n === 4 ? `Ø${f2(Dm)} / Ø${f2(Dr)}` : `Ø${f2(Dr)}`, "mm"],
                     ["Yolluk ağzı", `${f2(wg)} × ${f2(hg)}`, `mm, boy ${landG}`],
                   ]),
-          ...(hot ? [] : [["Yolluk", `Ø${f2(d0)} → Ø${f2(dE)}`, `mm, boy ${f2(Ls)}`]]),
+          ...(hot || pressed ? [] : [["Yolluk", `Ø${f2(d0)} → Ø${f2(dE)}`, `mm, boy ${f2(Ls)}`]]),
           ["İtme kuvveti, bir göz", Fe, "N"],
           strip
             ? ["Sıyırıcı plaka", Ts, `mm kalın, esneme ${f2(strip.sag * 1000)} µm`]
@@ -905,7 +984,19 @@ export const MOULDS = {
                 ["Kızağın çekildiği açılma", slide.open, "mm"],
               ]
             : []),
-          ["Kapalı kalıp yüksekliği", T1 + Ts + T2 + H + Tc + Tt + (three ? PLATE3.T : hot ? hot.Tf : 0), "mm"],
+          [
+            "Kapalı kalıp yüksekliği",
+            T1 +
+              Ts +
+              T2 +
+              H +
+              Tc +
+              Tt +
+              (potted?.T || 0) +
+              (set ? 2 * BOARD : 0) +
+              (three ? PLATE3.T : hot ? hot.Tf : 0),
+            "mm",
+          ],
           ...(three
             ? [
                 [
@@ -917,14 +1008,41 @@ export const MOULDS = {
             : []),
         ],
         steps: [
-          ["Kapama kuvveti", "F = p·K·A", `${f2(v.P1)}·${f2(q.K)} bar · ${say(area / 100)} cm² = ${say(F / 1000)} kN`],
-          [
-            "Soğuma",
-            "t = s²/(π²·a)·ln(4/π·(Tm − Tw)/(Te − Tw))",
-            `a = ${f2(q.al * 100)}·10⁻² mm²/s, ${q.Tm}/${q.Tw}/${q.Te} °C ; ${say(tc)} s`,
-          ],
+          ...(set
+            ? [
+                [
+                  "Pres kuvveti",
+                  pressed ? "F = (p + 41 bar·(h − 25,4)/25,4)·A" : "F = p·A",
+                  `${say(Pc * 10)} bar · ${say(area / 100)} cm² = ${say(F / 1000)} kN`,
+                ],
+                ["Pişme", "t = c·s", `${q.cure}·${f2(s)} ; ${say(tc)} s`],
+                [
+                  "Isıtma",
+                  "P = 1,2·m·c·ΔT/t",
+                  `1,2·${say(W * L * tall * 7.85e-6)}·0,5·${q.Tw - 20}/${say(v.warm * 60)} ; ${say(warmth.power)} kW`,
+                ],
+                pressed
+                  ? [
+                      "Toz boşluğu",
+                      "h = (1,05·V·k − Vgöz)/A + 5",
+                      `V = ${say(V / 1000)} cm³, k = ${f2(v.bf || q.bulk)}, Vgöz = ${say(load.room / 1000)} cm³ ; ${say(load.least)} mm`,
+                    ]
+                  : ["Pota", "A = 1,15·ΣA", `1,15·${say((n * proj + spread) / 100)} cm² ; Ø${potD} mm`],
+              ]
+            : [
+                [
+                  "Kapama kuvveti",
+                  "F = p·K·A",
+                  `${f2(v.P1)}·${f2(q.K)} bar · ${say(area / 100)} cm² = ${say(F / 1000)} kN`,
+                ],
+                [
+                  "Soğuma",
+                  "t = s²/(π²·a)·ln(4/π·(Tm − Tw)/(Te − Tw))",
+                  `a = ${f2(q.al * 100)}·10⁻² mm²/s, ${q.Tm}/${q.Tw}/${q.Te} °C ; ${say(tc)} s`,
+                ],
+              ]),
           ["İtme", "F = μ·E·ε·s·2π·ΣL", `E = ${q.E} MPa (sıcakken, yaklaşık), L = ${f2(core)} mm ; ${say(Fe)} N`],
-          ...(n === 1
+          ...(n === 1 || pressed
             ? []
             : hot
               ? [
@@ -964,7 +1082,9 @@ export const MOULDS = {
                 ["Kızağın açılması", "H = S/tan α", `${f2(slide.S)}/tan ${f2(slide.al)}° = ${say(slide.open)} mm`],
               ]
             : []),
-          ["Soğutma", "P = m·c·(Tm − Te)/t ; su = P/(4,186·ΔT)", `${say(power)} kW ; ${say(water)} l/dk`],
+          ...(set
+            ? []
+            : [["Soğutma", "P = m·c·(Tm − Te)/t ; su = P/(4,186·ΔT)", `${say(power)} kW ; ${say(water)} l/dk`]]),
           [
             "Plaka",
             "f = 5·F·l³/(384·E·I), cep için I yarıya iner",
@@ -973,5 +1093,42 @@ export const MOULDS = {
         ],
       };
     },
+  },
+};
+const own = (k) => MOULDS.mould.inputs.find((q) => q.k === k);
+MOULDS.thermoset = {
+  ...MOULDS.mould,
+  label: "Sıkıştırma ve Transfer Kalıbı",
+  src: "Sıkıştırma basıncı ve derinlik payı: Crescent Institute ders notu; itme: Menges; toz hacim oranı, pişme süresi ve pota payı yaygın değerler",
+  note: "Isıyla sertleşen plastikler (fenolik, üre, melamin, epoksi, BMC) için. Sıkıştırmada toz ya da tablet alttaki dişinin üstündeki boşluğa konur, zımba onu parçaya basar; transferde üstteki potadan yollukla gözlere geçer. Kalıp fişek rezistanslarla ısıtılır, parçayı itici pimler iter.",
+  inputs: [
+    own("part"),
+    sel(
+      "plastic",
+      "Reçine",
+      "PF",
+      Object.entries(RESINS).map(([k, q]) => [k, q.n]),
+    ),
+    sel("process", "Kalıp tipi", "press", [
+      ["press", "Sıkıştırma"],
+      ["transfer", "Transfer (potalı)"],
+    ]),
+    own("n"),
+    num("sh", "Çekme payı (0: reçineye göre)", "%", 0),
+    own("s"),
+    num("bf", "Tozun hacim oranı (0: reçineye göre)", "", 0),
+    num("P1", "Göz basıncı", "bar", 200, { when: (v) => v.process !== "transfer" }),
+    num("P2", "Pota basıncı", "bar", 500, { when: (v) => v.process === "transfer" }),
+    { ...own("SF"), l: "Pres emniyeti" },
+    own("mu"),
+    num("idle", "Doldurma, gaz alma, açma ve itme süresi", "s", 40),
+    num("warm", "Kalıbın ısınma süresi", "dk", 90),
+    own("steel"),
+  ],
+  run(v) {
+    need(!v.bf || (v.bf >= 1 && v.bf <= 10), "Tozun hacim oranı 1 ile 10 arasında olmalı");
+    need(v.warm >= 10, "Isınma süresi en az 10 dakika olmalı");
+    need(v.process !== "transfer" || (v.P2 >= 100 && v.P2 <= 1500), "Pota basıncı 100 ile 1500 bar arasında olmalı");
+    return MOULDS.mould.run({ ...v, eject: "pins", runner: "side", dT: 3, al: 20 });
   },
 };

@@ -1,5 +1,6 @@
 // Injection moulds: the numbers behind the mould, where its parts stand and what it refuses
 import { HOT, heating, manifoldLine, nozzleFor } from "./mouldhot";
+import { LOAD, RESINS, chamber, deepPressure, heaters, pot, potSize } from "./mouldset";
 import { PLATE3, pointGate } from "./mould3";
 import { fresh, passes, solve } from "./machcalc";
 import { MOULDSAMPLE, PLASTICS, coolingTime, farthest, pushOff } from "./mould";
@@ -78,6 +79,20 @@ const HEATED = {
   hot4: { runner: "hot", n: "4", plastic: "PC" },
   hotBig: { runner: "hot", part: tray(120, 80, 30, 2.5) },
   hotAside: { runner: "hot", n: "4", part: { ...MOULDSAMPLE, top: [10, 4, 20, 6] } },
+};
+const WARM = {
+  press1: { n: "1" },
+  press2: { n: "2", part: tray(60, 100, 20, 2.5) },
+  press4: { n: "4", plastic: "MF" },
+  pot1: { n: "1", process: "transfer" },
+  pot2: { n: "2", process: "transfer", part: tray(60, 100, 20, 2.5) },
+  pot4: { n: "4", process: "transfer", plastic: "UP" },
+};
+const warm = (v) => solve("thermoset", { ...fresh("thermoset"), ...v }, mat);
+const at = (v, key) => {
+  const e = { id: "h", kind: "thermoset", name: "K", v: { ...fresh("thermoset"), ...v }, at: [0, 0, 0] };
+  const spec = projectFor({ ...newDoc(), mech: [e] }, e);
+  return spec.places.filter((p) => p.key === key).map((p) => p.m[11]);
 };
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
@@ -305,10 +320,45 @@ test("points are spread as far from one another as can be", () => {
     ),
   ).toHaveLength(1);
 });
+test("moulds for thermosets: pressure, powder, pot and heating follow their formulas", () => {
+  expect(deepPressure(200, 20)).toBe(20);
+  expect(deepPressure(200, 50.8)).toBeCloseTo(24.1, 6); // one inch deeper: 41 bar more
+  const c = chamber({ V: 20000, bulk: 2.5, room: 10000, w: 92, l: 42, plates: [16, 26, 36] });
+  expect(c.size).toEqual([100, 50]);
+  expect(c.powder).toBeCloseTo(52500, 6);
+  expect(c.least).toBeCloseTo(42500 / c.area + LOAD.spare, 9);
+  expect(c.T).toBe(16);
+  expect(() => chamber({ V: 20000, bulk: 9, room: 0, w: 20, l: 20, plates: [16, 26] })).toThrow(/sığmıyor/);
+  const D = potSize(5000);
+  const g = pot({ D, area: 5000, V: 30000, bulk: 2.5, plates: [36, 46, 56, 66] });
+  expect(g.ratio).toBeGreaterThanOrEqual(1.15);
+  expect(((g.T - 16) * Math.PI * D * D) / 4).toBeGreaterThan(g.charge * 2.5);
+  const h = heaters({ kg: 100, rise: 150, minutes: 60, count: 8, L: 200 });
+  expect(h.power).toBeCloseTo(2.5, 6); // 100 kg of steel by 150 K in an hour, 20 % lost
+  expect(h.each).toBe(350);
+});
+test("moulds for thermosets are heated, hold their powder and close under a press", () => {
+  for (const [k, v] of Object.entries(WARM)) {
+    const { out: o } = warm(v);
+    const q = RESINS[v.plastic || "PF"];
+    expect([k, passes(warm(v))]).toEqual([k, true]);
+    expect([k, o.set, o.heat.count]).toEqual([k, true, at(v, "heater").length]);
+    if (o.load) expect([k, o.Ts, o.load.T * o.load.area + o.load.room > o.load.powder]).toEqual([k, o.load.T, true]);
+    else expect([k, o.Ts, o.pot.ratio >= 1.1]).toEqual([k, 0, true]);
+    expect([k, JSON.stringify(warm(v).rows).includes(`${q.cure} s/mm`)]).toEqual([k, true]);
+  }
+  expect(() => warm({ part: { ...MOULDSAMPLE, box: [-30, -20, -5, 30, 20, 15] } })).toThrow(/transfer/);
+  expect(() => warm({ bf: 12 })).toThrow(/hacim oranı/);
+});
+test("the compression mould stands with its chamber below the force", () => {
+  expect(at(WARM.press1, "clampb")[0]).toBeGreaterThan(at(WARM.press1, "lplate")[0]);
+  expect(at(WARM.pot1, "pplate")[0]).toBeGreaterThan(at(WARM.pot1, "clampb")[0]);
+});
 test("the mould is complete and has no broken number", () => {
-  for (const [k, v] of Object.entries({ ...CASES, ...SLIDES, ...STRIPPED, ...THREE, ...HEATED })) {
+  for (const [k, v] of Object.entries({ ...CASES, ...SLIDES, ...STRIPPED, ...THREE, ...HEATED, ...WARM })) {
+    const kind = k in WARM ? "thermoset" : "mould";
     let n = 0;
-    const e = { id: "h", kind: "mould", name: "K", v: { ...fresh("mould"), ...v }, at: [0, 0, 0] };
+    const e = { id: "h", kind, name: "K", v: { ...fresh(kind), ...v }, at: [0, 0, 0] };
     const d = { ...newDoc(), mech: [e] };
     const spec = projectFor(d, e);
     const w = withProject(d, e, spec, (x) => `${x}${++n}`);
@@ -325,7 +375,7 @@ test("the mould is complete and has no broken number", () => {
       "Ayak",
       "İtici plaka",
       "İtici tutucu plaka",
-      "Ön bağlama plakası",
+      ...(k.startsWith("pot") ? [] : ["Ön bağlama plakası"]),
       "Arka bağlama plakası",
       ...(k in HEATED
         ? [
@@ -337,13 +387,16 @@ test("the mould is complete and has no broken number", () => {
             "Isıtmalı giriş burcu",
             "Bağlantı prizi",
           ]
-        : ["Yolluk burcu"]),
-      "Merkezleme bileziği",
+        : k.startsWith("press")
+          ? ["Yükleme plakası"]
+          : ["Yolluk burcu"]),
+      ...(k in WARM
+        ? ["Fişek rezistans", "Alt yalıtım levhası", "Üst yalıtım levhası"]
+        : ["Merkezleme bileziği", "O-ring", "Hortum rakoru"]),
+      ...(k.startsWith("pot") ? ["Pota plakası", "Pota Ø", "Pota zımbası", "Zımba plakası"] : []),
       "Kılavuz sütun",
       "Kılavuz burç",
       ...(k in STRIPPED ? ["Sıyırıcı plaka", "Sıyırıcı lokma", "İtme çubuğu"] : ["İtici pim", "Geri itme pimi"]),
-      "O-ring",
-      "Hortum rakoru",
       "Cıvata",
       ...(k in SLIDES ? ["Yan maça", "Eğik pim", "Kilit takozu", "Kılavuz çıta", "Yaylı bilyalı pim"] : []),
       ...(k in THREE
