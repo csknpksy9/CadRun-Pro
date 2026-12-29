@@ -11,8 +11,8 @@ ARGS = ("--disable-background-networking", "--disable-component-update", "--no-p
 
 def webview2(args=ARGS, own_crashes=True, reputation=False):
     """To be called before the window is made. pywebview has no setting for these: the window's WebView2 gets an environment of ours."""
+    from webview.platforms import edgechromium as edge  # first: it brings .NET, where the next two come from
     import System.Windows.Forms as forms
-    from webview.platforms import edgechromium as edge
     from Microsoft.Web.WebView2.Core import CoreWebView2Environment, CoreWebView2EnvironmentOptions
     make, ready = edge.WebView2, edge.EdgeChrome.on_webview_ready
 

@@ -26,8 +26,10 @@ def run(n, wait):
     if mode == "crash":
         env["CADRUN_DEBUG_PORT"] = "9222"
     p = subprocess.Popen(exe.split("|"), env=env)
+    time.sleep(20)
+    assert p.poll() is None, "the program did not start"
     if mode == "crash":
-        time.sleep(60)
+        time.sleep(40)
         subprocess.run(["node", "--input-type=module", "-e", CRASH], check=False)
     time.sleep(wait)
     assert p.poll() is None, "the program ended by itself"
