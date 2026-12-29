@@ -1,9 +1,11 @@
 // Drives the packaged program through its WebView: draw, build a solid, save files, restart, close with unsaved work, recover it after a crash.
-// Usage: node smoke.mjs <path to program> <output folder>      (needs puppeteer-core)
+// Usage: node smoke.mjs <path to program> <output folder>      (needs puppeteer-core; on macOS nothing, see smoke-mac.mjs)
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import puppeteer from "puppeteer-core";
+
+const MAC = process.platform === "darwin", mac = MAC && (await import("./smoke-mac.mjs"));
+const puppeteer = MAC ? mac.default : (await import("puppeteer-core")).default;
 
 const [exe, outArg] = process.argv.slice(2);
 const out = path.resolve(outArg);
@@ -18,6 +20,7 @@ async function until(fn, what, ms = 60000) {
 async function start(...files) {
   const t0 = Date.now();
   const proc = spawn(exe, files, { env: { ...process.env, CADRUN_DEBUG_PORT: "9222", CADRUN_TEST_SAVE_DIR: out }, stdio: "inherit" });
+  proc.once("exit", (code, signal) => console.log(`program ended: ${signal || code}`));
   const browser = await until(() => puppeteer.connect({ browserURL: "http://127.0.0.1:9222", defaultViewport: null }), "program window", 120000);
   const page = await until(async () => (await browser.pages()).find((p) => p.url().startsWith("http://127.0.0.1")), "program page");
   await page.waitForSelector("[data-testid=cmd-input]", { timeout: 60000 });
@@ -28,21 +31,22 @@ async function start(...files) {
 const text = (page) => page.evaluate(() => document.body.innerText);
 // Closes the window as a user would (taskkill without /F sends WM_CLOSE). Closing the page over the debug port instead never returns.
 // With unsaved work the program asks first: answer is the button to press there.
-const closeWindow = (proc) => execFileSync("taskkill", ["/PID", String(proc.pid)], { stdio: "inherit" });
+const closeWindow = (proc) => MAC ? mac.closeWindow().catch(() => {}) : execFileSync("taskkill", ["/PID", String(proc.pid)], { stdio: "inherit" });
 async function stop({ proc, browser, page }, answer) {
   const done = new Promise((r) => proc.once("exit", r));
   if (answer) {
-    closeWindow(proc);
+    await closeWindow(proc);
     await page.waitForSelector(`[data-testid=${answer}]`, { timeout: 10000 });
     check(proc.exitCode === null, "closing with unsaved work asks first");
     page.click(`[data-testid=${answer}]`).catch(() => {}); // the page may be gone before the click is answered
     await Promise.race([done, sleep(1500)]);
   }
   await browser.disconnect();
-  if (!answer) closeWindow(proc);
+  if (!answer) await closeWindow(proc);
   const t0 = Date.now();
   const closed = await Promise.race([done.then(() => true), sleep(20000)]);
   console.log(`closed in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  if (!closed && MAC) await Promise.race([sleep(5000), page.screenshot({ path: path.join(out, "stays.png") }).catch((e) => console.log(`no picture: ${e.message}`))]);
   if (!closed) proc.kill();
   check(closed, "program ends when its window is closed");
   await sleep(1000);
@@ -79,7 +83,7 @@ for ($i = 0; $i -lt 100; $i++) {
   Start-Sleep -Milliseconds 200
 }
 exit 3`;
-const answerDialog = (file = "") => new Promise((res) => {
+const answerDialog = MAC ? mac.answerDialog : (file = "") => new Promise((res) => {
   const p = spawn("pwsh", ["-NoProfile", "-EncodedCommand", Buffer.from(DIALOG, "utf16le").toString("base64")], { env: { ...process.env, DIALOG_FILE: file }, stdio: ["ignore", "inherit", "ignore"] });
   p.once("exit", (code) => res({ 0: "answered", 3: "no dialog", 4: "dialog stays open" }[code] || `code ${code}`));
 });
@@ -110,7 +114,7 @@ try {
   const dwg = await until(async () => fs.readdirSync(out).find((f) => f.endsWith(".dwg")), "DWG file");
   check(fs.readFileSync(path.join(out, dwg), "latin1").startsWith("AC10"), "DWG saved");
   const [opened] = await Promise.all([answerDialog(path.join(out, dwg)), cmd("IMPORT")]);
-  check(opened === "answered", `the file window of Windows for IMPORT: ${opened}`);
+  check(opened === "answered", `the file window of the system for IMPORT: ${opened}`);
   await until(async () => /4 nesne/.test(await text(page)), "DWG read back");
   check(true, "a changed dimension, DWG saved and read back (4 objects)");
   await cmd("U");
@@ -168,6 +172,7 @@ try {
   check(Math.abs(sag[1].disp - 0.1905) < 0.006, `a thin strip as a shell, by hand 0.1905 mm: ${told(sag[1])}`);
   check(sag[2].peeq > 0, `metal that yields: ${told(sag[2])}`);
   check(Math.abs(sag[3].touch - 0.0387) < 0.004, `a bar against a wall, by hand 0.0387 ms: ${told(sag[3])}`); // 2 l / c
+  if (MAC) for (const h of await mac.outside()) external.add(h);
   check(external.size === 0, `no outside connections (${[...external]})`);
   await cmd("2D", "EXPORTPDF");
   await until(async () => fs.readdirSync(out).some((f) => f.endsWith(".pdf")), "PDF file");
@@ -179,7 +184,7 @@ try {
   fs.copyFileSync(path.join(out, "start.png"), logo);
   for (const f of ["", logo]) {
     const [told] = await Promise.all([answerDialog(f), page.click("[data-testid=drawing-logo]")]);
-    check(told === "answered", `the file window of Windows for the logo${f ? "" : ", cancelled"}: ${told}`);
+    check(told === "answered", `the file window of the system for the logo${f ? "" : ", cancelled"}: ${told}`);
   }
   await page.waitForSelector("[data-testid=drawing-logo-shown]", { timeout: 15000 });
   check(true, "a logo with Turkish letters in its name is on the title block");
@@ -225,7 +230,7 @@ try {
   check((await leftover()) === 0, "work thrown away on purpose does not come back");
   // a crash: the work is offered, not opened
   await app.page.click("[data-testid=start-flat]"); await line();
-  app.browser.disconnect().catch(() => {}); execFileSync("taskkill", ["/F", "/T", "/PID", String(app.proc.pid)], { stdio: "inherit" }); await sleep(2000);
+  app.browser.disconnect().catch(() => {}); if (MAC) app.proc.kill("SIGKILL"); else execFileSync("taskkill", ["/F", "/T", "/PID", String(app.proc.pid)], { stdio: "inherit" }); await sleep(2000);
   app = await start();
   await until(async () => (await leftover()) === 1, "unsaved work offered after a crash", 15000);
   await app.page.screenshot({ path: path.join(out, "crash.png") });
@@ -266,10 +271,40 @@ try {
   }
   // an update over an installed program: the next start shows the new pages, not the ones WebView2 has kept
   await stop(app, (await app.page.$eval("[data-testid=doc-title]", (e) => e.textContent)).includes("*") ? "ask-drop" : undefined);
-  const page0 = path.join(path.dirname(exe), "_internal", "frontend", "build", "index.html"), before = fs.readFileSync(page0, "utf8");
+  const page0 = path.join(path.dirname(exe), MAC ? "../Resources" : "_internal", "frontend", "build", "index.html"), before = fs.readFileSync(page0, "utf8");
   fs.writeFileSync(page0, before.replace("<head>", '<head><meta name="smoke" content="updated">'));
   app = await start();
   check(await app.page.evaluate(() => !!document.querySelector("meta[name=smoke]")), "after an update the new program is on screen");
+  if (MAC) {
+    const { page } = app, keys = async (k) => { await page.keyboard.down("Control"); await page.keyboard.press(k); await page.keyboard.up("Control"); await sleep(400); };
+    const drawn = async () => (await page.$eval("[data-testid=status-counts]", (e) => e.textContent)).split(" ")[0];
+    const wrong = [], look = (ok, what) => { if (!ok) wrong.push(what); console.log(`${ok ? "ok  " : "FAILED"} ${what}`); }; // each trial on a Mac takes long to get: say all that is wrong at once
+    await page.click("[data-testid=start-flat]"); await sleep(300);
+    for (const l of ["LINE", "0,0", "33,44", "", "ZOOM", "E"]) { await page.click("[data-testid=cmd-input]"); await page.keyboard.type(l); await page.keyboard.press("Enter"); await sleep(250); }
+    const one = await drawn();
+    await page.evaluate(() => document.querySelector("[data-testid=cad-canvas-2d]").focus()); await keys("a"); await page.keyboard.press("Backspace"); await sleep(500);
+    await page.screenshot({ path: path.join(out, "mac.png") });
+    look((await drawn()) !== one, `the delete key of a Mac erases (${one}, then ${await drawn()})`);
+    await keys("z"); look((await drawn()) === one, "Cmd+Z brings it back");
+    await keys("a"); await keys("c"); await sleep(300);
+    look(/COPYCLIP|kopyalandı/i.test(await text(page)), "Cmd+C copies objects");
+    // a file from Finder, into the program that is open
+    execFileSync("open", ["-a", path.resolve(exe, "../../.."), path.join(out, "Şase ığİ.cadrun")]);
+    const came = await until(async () => (await text(page)).includes("Şase ığİ.cadrun açıldı"), "file from Finder", 20000).catch(() => false);
+    look(came, "a file from Finder opens in the program that is open");
+    await page.screenshot({ path: path.join(out, "finder.png") });
+    const done = new Promise((r) => app.proc.once("exit", (code) => r(code)));
+    await keys("q");
+    await page.waitForSelector("[data-testid=ask-drop]", { timeout: 10000 });
+    check(app.proc.exitCode === null, "Cmd+Q with unsaved work asks first");
+    await page.click("[data-testid=ask-drop]").catch(() => {});
+    check((await Promise.race([done, sleep(20000).then(() => "still open")])) === 0, "and then the program ends");
+    app = await start(); // nothing unsaved: ends at once
+    const end = new Promise((r) => app.proc.once("exit", (code) => r(code)));
+    await keys("q").catch(() => {});
+    check((await Promise.race([end, sleep(20000).then(() => "still open")])) === 0, "Cmd+Q ends the program");
+    check(!wrong.length, wrong.join("; "));
+  }
 } finally {
   app.proc.kill();
   await Promise.race([app.browser.disconnect(), sleep(3000)]);

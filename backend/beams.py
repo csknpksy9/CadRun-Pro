@@ -178,6 +178,7 @@ def section_of(curves):
     return _sections[key]
 
 
+@meshing.meshes
 def _mesh(face):
     """→ points (n, 2), triangles (t, 6), numbers of the points on the outline"""
     import gmsh
@@ -185,7 +186,7 @@ def _mesh(face):
     import tempfile
     A, S = face.Area(), sum(e.Length() for e in face.Edges())
     h = max(1.1 * A / S, math.sqrt(A / 3000))
-    with meshing._gmsh, tempfile.TemporaryDirectory() as d:
+    with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, "s.brep")
         BRepTools.Write_s(face.wrapped, path)
         gmsh.initialize(interruptible=False)

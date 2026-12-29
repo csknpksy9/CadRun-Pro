@@ -1,4 +1,4 @@
-# Publishes the installer of a finished "windows" run as a release. Started by hand; nothing is built again.
+# Publishes the installer of a finished "windows" run as a release, with the disk image of the "macos" run of the same commit if that passed too. Started by hand; nothing is built again.
 name: yayim
 on:
   workflow_dispatch:
@@ -26,25 +26,39 @@ jobs:
           v=$(basename "$file" .exe); v=${v#CADRUN-Kurulum-}
           [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Dosya adındaki sürüm okunamadı: $v"; exit 1; }
           sha=$(jq -r .head_sha run.json)
+          up=("$file") mac="" sums="SHA-256: \`$(sha256sum "$file" | cut -d' ' -f1)\` (Windows)"
+          id=$(gh api "repos/$GH_REPO/actions/workflows/macos.yml/runs?head_sha=$sha&event=push&branch=main&status=success" --jq '.workflow_runs[0].id // empty')
+          if [ -n "$id" ]; then
+            gh run download "$id" --name CADRUN-Mac --dir paket
+            mac="paket/CADRUN-Kurulum-$v-Mac.dmg"
+            [ -f "$mac" ] || { echo "::error::Mac paketinin sürümü $v değil"; exit 1; }
+            up+=("$mac") sums="$sums, \`$(sha256sum "$mac" | cut -d' ' -f1)\` (Mac)"
+          else
+            echo "::warning::Bu değişikliğin denemelerden geçmiş bir Mac paketi yok; yalnız Windows yayımlanıyor"
+          fi
           gh api "repos/$GH_REPO/contents/SURUMLER.md?ref=$sha" -H "Accept: application/vnd.github.raw" > surumler.md
           news=$(awk -F' [|] ' -v k="| ${v%.*}" '$1 == k { sub(/ [|]$/, "", $3); print $3 }' surumler.md)
           {
             echo "**Windows 10/11 (64 bit):** aşağıdaki \`$(basename "$file")\` dosyasını indirip çalıştırın. Yönetici izni gerekmez. Dosya henüz imzalı olmadığı için Windows uyarı gösterebilir: \"Ek bilgi\", ardından \"Yine de çalıştır\"."
             echo
+            if [ -n "$mac" ]; then
+              echo "**Mac (Apple Silicon, macOS 14 ve sonrası):** \`$(basename "$mac")\` dosyasını açıp CADRUN'u Applications klasörüne sürükleyin. İlk açılışta macOS uyarı verir: [nasıl izin verileceği](https://github.com/$GH_REPO#mac)."
+              echo
+            fi
             echo "**Bu sürümde:** $news"
             echo
             echo "[Sürüm geçmişi](https://github.com/$GH_REPO/blob/main/SURUMLER.md) · [Kullanım kılavuzu](https://github.com/$GH_REPO/tree/main/frontend/public/manual)"
             echo
-            echo "**English:** download and run the \`.exe\` below. No administrator rights are needed. The installer is not signed yet; if Windows warns, choose \"More info\", then \"Run anyway\". The interface is in Turkish, the manual is also in English, German and Spanish."
+            echo "**English:** download and run the \`.exe\` below. No administrator rights are needed. The installer is not signed yet; if Windows warns, choose \"More info\", then \"Run anyway\". On a Mac with Apple silicon use the \`.dmg\`, if there is one below; [how to open it the first time](https://github.com/$GH_REPO/blob/main/README.en.md#mac). The interface is in Turkish, the manual is also in English, German and Spanish."
             echo
-            echo "SHA-256: \`$(sha256sum "$file" | cut -d' ' -f1)\`"
+            echo "$sums"
           } > notes.md
           cat notes.md
           # A second run for the same version completes or refreshes its release; another commit never takes over the number
           if old=$(gh release view "v$v" --json targetCommitish --jq .targetCommitish 2>/dev/null); then
             [ "$old" = "$sha" ] || { echo "::error::v$v başka bir değişiklikten ($old) yayımlanmış"; exit 1; }
-            gh release upload "v$v" "$file" --clobber
+            gh release upload "v$v" "${up[@]}" --clobber
             gh release edit "v$v" --title "CADRUN $v" --notes-file notes.md --draft=false
           else
-            gh release create "v$v" "$file" --target "$sha" --title "CADRUN $v" --notes-file notes.md
+            gh release create "v$v" "${up[@]}" --target "$sha" --title "CADRUN $v" --notes-file notes.md
           fi
