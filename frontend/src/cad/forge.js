@@ -59,9 +59,9 @@ const GUTTERS = [
 ];
 // Forging pressure on steel, N/mm² over the part and its flash land: r = width of the flash / (its thickness · mean height)
 export const pressureOf = (simple, r) => 9806.65 * (simple ? 0.0354 * r ** 0.025 : 0.0538 * r ** 0.009);
-const areaOf = (P) =>
+export const areaOf = (P) =>
   P.reduce((x, c, i) => x + c[0] * P[(i + 1) % P.length][1] - c[1] * P[(i + 1) % P.length][0], 0) / 2;
-const round = (P) => P.reduce((x, c, i) => x + Math.hypot(c[0] - P.at(i - 1)[0], c[1] - P.at(i - 1)[1]), 0);
+export const round = (P) => P.reduce((x, c, i) => x + Math.hypot(c[0] - P.at(i - 1)[0], c[1] - P.at(i - 1)[1]), 0);
 // A circle when the outline is one: its middle and radius
 export function circular(P) {
   const X = P.map((c) => c[0]);
@@ -71,11 +71,12 @@ export function circular(P) {
   const r = Math.max(...R);
   return P.length >= 12 && r - Math.min(...R) < 0.004 * r ? { c, r } : null;
 }
-// An outline grown by d. Points on its shifted sides that come nearer than d to another side are left out; what stays, in order, is the new outline.
+// An outline grown by d, or made smaller when d is negative. Points on its shifted sides that come nearer than d to another side are left out; what stays, in order, is the new outline.
 export function grown(P0, d) {
   const P = areaOf(P0) < 0 ? [...P0].reverse() : P0;
   const L = P.filter((c, i) => Math.hypot(c[0] - P.at(i - 1)[0], c[1] - P.at(i - 1)[1]) > 1e-6);
-  const step = Math.max(d / 3, round(L) / 400);
+  const far = Math.abs(d);
+  const step = Math.max(far / 3, round(L) / 400);
   const out = [];
   L.forEach((a, i) => {
     const b = L[(i + 1) % L.length];
@@ -88,21 +89,29 @@ export function grown(P0, d) {
     const l2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
     const n2 = [(c[1] - b[1]) / l2, (b[0] - c[0]) / l2];
     const turn = Math.atan2(n[0] * n2[1] - n[1] * n2[0], n[0] * n2[0] + n[1] * n2[1]);
-    const m = turn > 0 ? Math.floor(turn / 0.26) : 0; // round an outer corner
+    const m = turn * d > 0 ? Math.floor(Math.abs(turn) / 0.26) : 0; // round an outer corner
     for (let j = 1; j <= m; j++) {
       const t = Math.atan2(n[1], n[0]) + (turn * j) / (m + 1);
       out.push([b[0] + d * Math.cos(t), b[1] + d * Math.sin(t)]);
     }
   });
-  const free = out.filter((q) => toEdge(q, L) > d - 1e-3 * d && !within(q, L));
+  const free = out.filter((q) => toEdge(q, L) > far - Math.max(0.02, 1e-3 * far) && within(q, L) === d < 0);
   const thin = free.filter((q, i) => Math.hypot(q[0] - free.at(i - 1)[0], q[1] - free.at(i - 1)[1]) > 0.05);
-  // points along a straight side say nothing new
-  return thin.filter((q, i) => {
-    const a = thin.at(i - 1);
-    const b = thin[(i + 1) % thin.length];
+  // points along a straight side say nothing new: one stays when the line from the last one kept to the next would pass another by more than 0,004
+  const kept = [];
+  let from = 0;
+  thin.forEach((q, i) => {
+    if (!i) return kept.push(q);
+    const [a, b] = [thin[from], thin[(i + 1) % thin.length]];
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    return l < 1e-9 || Math.abs((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])) / l > 0.004;
+    const off = (c) => Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / l;
+    if (l < 1e-9 || thin.slice(from + 1, i + 1).some((c) => off(c) > 0.004)) {
+      kept.push(q);
+      from = i;
+    }
+    return undefined;
   });
+  return kept;
 }
 
 // A hub on a round flange, all walls 7°: half section [r, z]
@@ -135,6 +144,7 @@ export const HUBSAMPLE = {
   way: "z",
   steep: 0,
   spread: { way: "x", step: 80, A: [1900] },
+  skirt: 0.74,
   prof: HUB,
 };
 

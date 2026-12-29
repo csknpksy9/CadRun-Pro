@@ -14,7 +14,8 @@ def _face(P, z):
 
 
 def _arc(P, tol):
-    """Whether the points lie on one arc of less than a full turn: they do when the circle through the ends and the middle meets them all."""
+    """Whether the points lie on one arc of less than a full turn: they do when the circle through the ends and the middle meets them all
+    and does not stand out between two of them: a long straight side is not part of an arc."""
     a, b, c = P[0], P[len(P) // 2], P[-1]
     d = 2 * ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
     if abs(d) < 1e-9:
@@ -23,7 +24,7 @@ def _arc(P, tol):
     m = (a[0] + ((c[1] - a[1]) * B - (b[1] - a[1]) * C) / d, a[1] + ((b[0] - a[0]) * C - (c[0] - a[0]) * B) / d)
     r = math.dist(a, m)
     far = max(math.dist(p, q) for p, q in zip(P, P[1:]))
-    return r < 1e4 and all(abs(math.dist(p, m) - r) < tol for p in P) and far < 0.6 * r and sum(math.dist(p, q) for p, q in zip(P, P[1:])) < 5 * r
+    return r < 1e4 and all(abs(math.dist(p, m) - r) < tol for p in P) and far * far / (8 * r) < 0.03 + 0.009 * r and sum(math.dist(p, q) for p, q in zip(P, P[1:])) < 5 * r
 
 
 def rounded(P, z, tol=0.02):

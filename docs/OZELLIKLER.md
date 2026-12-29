@@ -181,7 +181,17 @@ Az eğimli duvar, fazla derin kap ve yavaş boşalan kalıp söylenir. Sınırla
 - Malzemeler: C45, 42CrMo4, 16MnCr5, 1.4301, EN AW-6082, CuZn39Pb3
 - Kalıp: çekme payı eklenmiş biçimiyle alt ve üst lokma, sütunlu pabuçlar, burçlar, cıvatalar ve alt itici. Parça çapağıyla gösterilir; delikler çapak kalınlığında bir zarla kapalı kalır
 
-Eğimsiz yüzeyler, fazla uzun takoz ve önce haddelenmesi ya da çekilmesi gereken parça söylenir. Sınırlar: tek boşluk; ön kalıp, çapak kesme kalıbı ve şahmerdan kalıbı kurulmaz, yan delikli parça reddedilir, eğim kendiliğinden eklenmez. Paslanmaz, alüminyum ve pirincin çeliğe göre kuvvet oranları ile çekme payları yaygın değerlerdir. Metal akışı benzetilmez. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+Eğimsiz yüzeyler, fazla uzun takoz ve önce haddelenmesi ya da çekilmesi gereken parça söylenir. Sınırlar: tek boşluk; ön kalıp ve şahmerdan kalıbı kurulmaz, yan delikli parça reddedilir, eğim kendiliğinden eklenmez. Paslanmaz, alüminyum ve pirincin çeliğe göre kuvvet oranları ile çekme payları yaygın değerlerdir. Metal akışı benzetilmez. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+
+### Çapak kesme kalıbı
+
+**Çapak Kesme** (`CAPAKKALIBI`) dövülen parçanın çevresindeki çapağı alan kalıbı kurar. Dosyada dövme kalıbı varsa parça ve çapak ölçüleri ondan alınır, yoksa parça açık modelden okunur.
+
+- Hesap: sıcak ya da soğuk kesme seçimi, kesilen çevre ve kalınlık, kesme kuvveti, pres, zımba ile ağız arasındaki boşluk, zımbanın parçaya basıncı, en az pres kursu, çapak hurdası
+- Kalıp: üst yüzü parçanın biçiminde olan zımba, altı genişleyen kesme plakası, ayaklar üstünde sabit sıyırıcı, sütunlu pabuçlar. Parça alttan düşer, çapak plakanın üstünde kalır
+- Parçanın sıcakken büyük olan ölçüsü kesme ağzına ve zımbaya eklenir
+
+Sınırlar: delikleri kapatan zar kesilmez, ayrı bir delme işlemi gerekir; kademeli ayırma çizgisi desteklenmez. Boşluğun derinliğe göre dağılımı ve 900 °C'deki çelik dışındaki dayanımlar yaygın değerlerdir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ## Ekstrüzyon kalıpları
 

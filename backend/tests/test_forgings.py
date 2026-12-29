@@ -42,3 +42,29 @@ def test_upright_walls_are_noticed():
     b = cad_engine._brep_text(cq.Workplane("XY").box(60, 40, 20).val())
     q = cad_engine.mould_part([F("i", "imported", brep=b, format="BREP")], {"forge": 1, "dir": "z"})
     assert q["steep"] == pytest.approx(4000 / 8800, abs=0.01)
+
+
+def test_the_walls_at_the_rim_are_measured_for_the_trimming_punch():
+    b = cad_engine._brep_text(tapered(BAR, 8).val())
+    q = cad_engine.mould_part([F("i", "imported", brep=b, format="BREP")], {"forge": 1, "dir": "z"})
+    assert q["skirt"] == pytest.approx(8 * 0.12278, abs=0.02)  # 8·tan 7°
+
+
+def test_a_trimming_punch_keeps_the_shape_of_the_part_inside_its_outline():
+    b = cad_engine._brep_text(tapered(BAR, 8).val())
+    ring = {"t": "prism", "P": [[-200, -200], [200, -200], [200, 200], [-200, 200]], "z": -20, "h": 50, "inner": {"t": "prism", "P": [[-48, -13], [48, -13], [48, 13], [-48, 13]], "z": -21, "h": 52}}
+    p = {"target": "i", "size": [-60, 60, -25, 25, -20, 45], "level": 0, "keep": "up", "hide": 1, "cast": {"n": 1, "pitch": 0, "metal": [ring]}}
+    r = cad_engine.build([F("i", "imported", brep=b, format="BREP"), F("m", "mold", **p)])
+    assert not r["errors"] and r["bodies"][0]["solid"]
+    assert r["bodies"][0]["volume"] == pytest.approx(120 * 50 * 15 + 96 * 26 * 22, rel=1e-3)
+
+
+def test_a_straight_side_between_small_corners_stays_straight():
+    import math
+
+    import gating
+    corner = lambda x, y, a0: [(x + math.cos(a0 + k * math.pi / 24), y + math.sin(a0 + k * math.pi / 24)) for k in range(1, 12, 2)]
+    P = corner(40, 10, 0) + corner(-40, 10, math.pi / 2) + corner(-40, -10, math.pi) + corner(40, -10, 1.5 * math.pi)
+    e = gating.rounded(P, 0).Edges()
+    assert max(q.Length() for q in e if q.geomType() == "CIRCLE") < 2
+    assert sum(q.geomType() == "LINE" and q.Length() > 15 for q in e) == 4

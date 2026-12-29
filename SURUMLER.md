@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.44 | 29 Aralık | Dövme parçalar için çapak kesme kalıbı: sıcak ya da soğuk kesme, kesme kuvveti, boşluk ve pres hesaplanır; parçanın biçimindeki zımba, kesme plakası, sıyırıcı ve sütunlu set kurulur |
 | 0.43 | 29 Aralık | Toz metal parçalar için presleme kalıbı: tek basamaklı ya da göbekli flanşlı parça okunur; basınç, dolum, pres, sıkı geçme bilezik hesaplanır; ayrı alt zımbalar, maça milleri ve sütunlu set kurulur |
 | 0.42 | 29 Aralık | Alüminyum profiller için ekstrüzyon kalıbı: dolu ve açık profilin kesiti okunur; pres, açıklık sayısı, oran, basınç, kuvvet ve bölge bölge yatak boyları hesaplanır; kalıp, destek, yastık, bilezik ve teknik resimler kurulur |
 | 0.41 | 29 Aralık | Vakumla şekillendirme kalıbı: ince duvarlı kaptan dişi ya da erkek kalıp, vakum delikleri, vakum kutusu, soğutma, levha çerçevesi ve itici takoz; parça okuma hızlandı |
