@@ -19,17 +19,51 @@ const row = (c, v, ...d) => ({ c, v, d });
 const f3 = (v) => String(+v.toFixed(3)).replace(".", ",");
 const neat = (v) => +v.toFixed(4);
 const at = ([x, y]) => ({ x: neat(x), y: neat(y) });
-const LEN = [
+export const LEN = [
   12, 16, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 180, 200, 220, 240, 260,
 ];
-const longest = (x) => LEN.filter((q) => q <= x).at(-1);
-const PIPE = { 8: ["G1/8", 8.8, 9.7, 14], 10: ["G1/4", 11.8, 13.2, 17], 12: ["G3/8", 15.2, 16.7, 22] };
+export const longest = (x) => LEN.filter((q) => q <= x).at(-1);
+export const PIPE = { 8: ["G1/8", 8.8, 9.7, 14], 10: ["G1/4", 11.8, 13.2, 17], 12: ["G3/8", 15.2, 16.7, 22] };
 const BODY = { POM: "POM", "PA 6": "Naylon (PA)", "PA 66": "Naylon (PA)" };
 const bodyOf = (n) => BODY[n] || "ABS";
 const RC = 8;
 const ORING = 2.5;
 const SQUEEZE = 1.9;
 
+const DN = 12; // depth of the thread for a hose connector
+// A hose connector along X; its thread ends at x = DN - 2
+export const nipple = (d) => {
+  const [pipe, , thread, hex] = PIPE[d];
+  const dn = DN;
+  return {
+    key: "nipple",
+    name: `Hortum rakoru ${pipe}`,
+    mat: "Pirinç",
+    text: "Pirinç",
+    std: "ISO 228-1",
+    build: (m) => {
+      m.add("body", "revolve", "Rakor", {
+        sketch: m.sketch("sk", "Rakor kesiti", { std: "XY", d: 0 }, [
+          ...outline(
+            [
+              [0, d * 0.35],
+              [0, thread / 2],
+              [dn - 2, thread / 2],
+              [dn - 2, hex / 2],
+              [dn + 5, hex / 2],
+              [dn + 5, d / 2 + 0.5],
+              [dn + 25, d / 2 + 0.5],
+              [dn + 25, d * 0.35],
+            ].map((pt, i) => ({ id: i, p: pt })),
+          ),
+          axis(0, -5, dn + 30),
+        ]),
+        angle: 360,
+        op: "new",
+      });
+    },
+  };
+};
 // The part as it was drawn, standing in the mould: from its own shape, or the sample cover
 function drawn(m, p) {
   if (p.brep) return m.add("src", "imported", "Parça", { brep: p.brep, format: "BREP" });
@@ -51,7 +85,7 @@ function drawn(m, p) {
   return src;
 }
 // Level holes along Y, from y = to down to y = from
-const along = (m, b, key, name, C, from, to) =>
+export const along = (m, b, key, name, C, from, to) =>
   C.length &&
   m.add(key, "extrude", name, {
     sketch: m.sketch(
@@ -66,7 +100,7 @@ const along = (m, b, key, name, C, from, to) =>
     target: b,
   });
 // Level holes along X
-const across = (m, b, key, name, C, from, to) =>
+export const across = (m, b, key, name, C, from, to) =>
   m.add(key, "extrude", name, {
     sketch: m.sketch(
       `${key}sk`,
@@ -219,7 +253,7 @@ export function mould(o) {
   const area = cav.map(([cx, cy]) => [cx - a / 2, cy - b / 2, cx + a / 2, cy + b / 2, RC]);
   const fine = { loc: "±0,01", pos: "0,02" };
   const dw = 10;
-  const dn = 12;
+  const dn = DN;
   const corner = [-X, -Y];
   const tapped = (C, dia, name, deep) =>
     located(
@@ -989,34 +1023,7 @@ export function mould(o) {
     );
   if (!o.set)
     q.add(
-      {
-        key: "nipple",
-        name: `Hortum rakoru ${pipe}`,
-        mat: "Pirinç",
-        text: "Pirinç",
-        std: "ISO 228-1",
-        build: (m) => {
-          m.add("body", "revolve", "Rakor", {
-            sketch: m.sketch("sk", "Rakor kesiti", { std: "XY", d: 0 }, [
-              ...outline(
-                [
-                  [0, d * 0.35],
-                  [0, thread / 2],
-                  [dn - 2, thread / 2],
-                  [dn - 2, hex / 2],
-                  [dn + 5, hex / 2],
-                  [dn + 5, d / 2 + 0.5],
-                  [dn + 25, d / 2 + 0.5],
-                  [dn + 25, d * 0.35],
-                ].map((pt, i) => ({ id: i, p: pt })),
-              ),
-              axis(0, -5, dn + 30),
-            ]),
-            angle: 360,
-            op: "new",
-          });
-        },
-      },
+      nipple(d),
       ...lines.flatMap((x) =>
         [zu, zl].flatMap((zc) => [
           place([x, Y - dn + 2, neat(z.zp + zc)], [0, 1, 0], [-1, 0, 0]),

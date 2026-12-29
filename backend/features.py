@@ -19,6 +19,7 @@ from OCP.gp import gp_Ax1, gp_Dir, gp_Pnt, gp_Vec
 
 import assembly
 import bending
+import blows
 import drawing2d
 import folding
 import forming
@@ -1234,7 +1235,7 @@ MAKERS = {
     "smtab": bending.make_tab, "smmiter": bending.make_miter, "smswept": bending.make_swept, "smunfold": bending.make_unfold, "smfold": bending.make_fold, "smrip": bending.make_rip, "sminsert": bending.make_insert, "smnormal": bending.make_normal_cut,
     "smweld": sheetwork.make_weld, "smbreak": sheetwork.make_break, "smnotch": sheetwork.make_notch, "smgusset": sheetwork.make_gusset, "smtabslot": sheetwork.make_tabslot, "smvent": sheetwork.make_vent, "smcross": sheetwork.make_cross,
     "member": members.make_member, "endcap": members.make_endcap, "gusset": members.make_gusset,
-    "ruled": surfaces.make_ruled, "midsurf": surfaces.make_midsurf, "replace": surfaces.make_replace, "mold": molds.make_mold, "core": molds.make_core, "subs": members.make_subs, "baseplate": members.make_baseplate, "dome": shapes.make_dome, "wrap": shapes.make_wrap, "thread": shapes.make_thread, "splitline": shapes.make_splitline, "flex": shapes.make_flex,
+    "ruled": surfaces.make_ruled, "midsurf": surfaces.make_midsurf, "replace": surfaces.make_replace, "mold": molds.make_mold, "core": molds.make_core, "blow": blows.make_blow, "subs": members.make_subs, "baseplate": members.make_baseplate, "dome": shapes.make_dome, "wrap": shapes.make_wrap, "thread": shapes.make_thread, "splitline": shapes.make_splitline, "flex": shapes.make_flex,
     "fillpat": shapes.make_fillpat, "delbody": shapes.make_delbody, "boss": shapes.make_boss, "lip": shapes.make_lip, "axis": shapes.make_axis,
     "splitface": lambda st, fid, p: prepare.make_splitface(st, fid, p, faces_by_body(st, p.get("refs") or [])),
     "component": assembly.make_component, "mate": assembly.make_mate,
