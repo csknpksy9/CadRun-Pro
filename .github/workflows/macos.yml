@@ -4,6 +4,8 @@ name: macos
 on:
   push:
     branches: [main]
+# One run at a time; of those waiting, only the newest is kept, so that the few Macs go to the newest version
+concurrency: { group: macos }
 permissions:
   contents: read
 jobs:

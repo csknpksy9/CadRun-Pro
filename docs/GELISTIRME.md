@@ -34,7 +34,7 @@ pip install -r desktop/requirements.txt
 pyinstaller desktop/cadrun.spec      # sonuç: dist/CADRUN, Mac'te dist/CADRUN.app
 ```
 
-Kurulumu herkese açık sürüm olarak yayımlamak için Actions sayfasındaki `yayim` işi, denemelerden geçmiş bir `windows` çalışmasının numarasıyla elle başlatılır. Aynı değişikliğin `macos` çalışması da geçmişse Mac paketi sürüme eklenir.
+Kurulumu herkese açık sürüm olarak yayımlamak için Actions sayfasındaki `yayim` işi, denemelerden geçmiş bir `windows` çalışmasının numarasıyla elle başlatılır. Aynı değişikliğin `macos` çalışması da geçmişse Mac paketi sürüme eklenir; `macos` sonradan geçerse paket kendiliğinden eklenir.
 
 ## İsteğe bağlı bulut kaydı
 

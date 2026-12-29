@@ -84,7 +84,7 @@ Windows 10 veya 11 (64 bit) gerekir.
 
 ### Mac
 
-1. [Son sürüm](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest) sayfasından `CADRUN-Kurulum-…-Mac.dmg` dosyasını indirip açın, CADRUN'u yanındaki Applications klasörüne sürükleyin.
+1. [Son sürüm](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest) sayfasından `CADRUN-Kurulum-…-Mac.dmg` dosyasını indirip açın, CADRUN'u yanındaki Applications klasörüne sürükleyin. Mac paketi yeni sürüme Windows'tan bir süre sonra eklenir; henüz yoksa [önceki sürümlere](https://github.com/csknpksy9/CadRunCAD-Pro/releases) bakın.
 2. CADRUN'u açın. Apple'ın ücretli geliştirici imzası olmadığı için macOS ilk seferde programı açmaz. "Bitti" ile kapatın (çöp sepetine taşımayın).
 3. Sistem Ayarları > Gizlilik ve Güvenlik sayfasının altında CADRUN satırındaki "Yine de Aç" düğmesine basın ve parolanızla onaylayın. Bu yalnız bir kez gerekir.
 
