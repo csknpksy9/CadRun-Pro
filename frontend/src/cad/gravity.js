@@ -4,6 +4,7 @@
 import { edgeAt } from "./cast";
 import { areaOf, round } from "./forge";
 import { MOULDSAMPLE, RISERS, farthest } from "./mould";
+import { oneSide, sideCore, sideRows, sideStep } from "./sidecore";
 import { need, num, roundUp, say, sel } from "./machfields";
 
 const PI = Math.PI;
@@ -28,7 +29,7 @@ export const GATESPEED = 500; // mm/s: aluminium tears its oxide skin when it en
 const EFF = 0.14; // the share of its metal that a round open riser can give
 const PINS = [6, 8, 10, 12, 16];
 export const PUSH = 15; // MPa a hot casting bears under a pin
-const GRIP = 5; // MPa with which it holds the core at most: a thin wall yields before, at 40 MPa
+export const GRIP = 5; // MPa with which it holds the core at most: a thin wall yields before, at 40 MPa
 export const AIR = 25; // W/(m²K) from the outside of the die to the air, radiation included
 
 // How long a wall of the modulus M (mm) takes to solidify and to cool to Te. The metal gives its heat through the contact, h = 4459·t^-0,44 W/(m²K)
@@ -49,7 +50,7 @@ export function solidTime(q, M, Td, w, Te = q.Ts) {
 export const riserM = (D, H = 1.5 * D) => (D * H) / (4 * H + D);
 
 const TURNS = { y: 0, x: 90, "-y": 180, "-x": -90 };
-const turned = (a) => {
+export const turned = (a) => {
   const [c, s] = [Math.round(Math.cos(rad(a))), Math.round(Math.sin(rad(a)))];
   return ([x, y, ...r]) => [c * x - s * y, s * x + c * y, ...r];
 };
@@ -62,20 +63,20 @@ export const bar = (x0, y0, x1, y1) => [
 const flip = (P) => P.map(([x, y]) => [y, x]);
 
 // Pillars, screws, ejector plates and return pins of a die of two halves of the size a × b, seen from the parting plane
-export function frameOf(a, b) {
+export function frameOf(a, b, into = 0) {
   const M = 12;
   const gx = a / 2 - GRAVITY.guide;
   const gy = b / 2 - GRAVITY.guide;
   const dp = a > 420 ? 24 : 20;
-  const posts = [1, -1].flatMap((i) => [1, -1].map((j) => [i * gx, j * gy + (i > 0 && j > 0 ? -3 : 0)]));
+  const posts = [1, -1].flatMap((i) => [1, -1].map((j) => [i * (gx - into), j * gy + (i > 0 && j > 0 ? -3 : 0)]));
   const ys = b / 2 - 62;
   const bolts = [1, -1].flatMap((i) =>
     (b >= 320 ? [-ys, 0, ys] : [-ys, ys]).map((y) => [i * (a / 2 - GRAVITY.leg / 2), y]),
   );
   const E = a - 2 * GRAVITY.leg - 4; // width of the ejector plates
   const rp = 12;
-  const back = [1, -1].flatMap((i) => [1, -1].map((j) => [i * (E / 2 - 10), j * (b / 2 - 35)]));
-  const tie = [1, -1].flatMap((i) => [1, -1].map((j) => [i * (E / 2 - 10), j * (b / 2 - 62)]));
+  const back = [1, -1].flatMap((i) => [1, -1].map((j) => [i * (E / 2 - 10), j * (b / 2 - (into ? 50 : 35))]));
+  const tie = [1, -1].flatMap((i) => [1, -1].map((j) => [i * (E / 2 - 10), j * (b / 2 - (into ? 75 : 62))]));
   return { M, dp, db: dp + 10, posts, bolts, E, rp, back, tie };
 }
 // The pins that push a hot casting off its core. to: how it was turned, lines: its outlines as it stands, span: the narrower side of the core
@@ -130,6 +131,7 @@ export const GRAVITIES = {
       num("Td", "Kalıp sıcaklığı", "°C", 320),
       num("w", "Kaplama kalınlığı", "mm", 0.2),
       num("wall", "Kalıp duvarı (0: ete göre)", "mm", 0),
+      num("ph", "Maça silindirinin basıncı", "bar", 100, { when: (v) => !!v.part?.slides?.length }),
       num("idle", "Açma, çıkarma, kapama süresi", "s", 25),
       sel("steel", "Kalıp malzemesi", "2344", [
         ["2344", "1.2344, 44 HRC"],
@@ -143,8 +145,8 @@ export const GRAVITIES = {
       const warn = [];
       need(p?.box && p.outline?.length, "Önce parçayı modelden okuyun");
       need(
-        !p.side && !p.slides?.length,
-        "Yan delikli ya da girintili parçada bu kalıp kurulmaz; delikleri modelden kaldırıp sonradan delin ya da açılma yönünü değiştirin",
+        !p.side && !p.lifts?.length && (!p.slides?.length || oneSide(p)),
+        "Bu kalıpta yan delikler yalnız bir yanda, tek maçayla çıkarılır; öteki delikleri ve girintileri modelden kaldırın ya da açılma yönünü değiştirin",
       );
       need(v.sh >= 0 && v.sh <= 3, "Çekme payı % 0 ile 3 arasında olmalı");
       need(v.Td >= 150 && v.Td <= 450, "Kalıp sıcaklığı 150 ile 450 °C arasında olmalı");
@@ -159,7 +161,12 @@ export const GRAVITIES = {
       // ---------- how the part stands ----------
       const wide = p.box[3] - p.box[0];
       const tall = p.box[4] - p.box[1];
-      const turn = TURNS[v.up === "auto" ? (tall <= wide ? "y" : "x") : v.up];
+      const aside = p.slides?.[0]; // its core leaves to the right, away from the sprue
+      need(
+        !aside || v.up === "auto" || v.up === (aside.way > 0 ? "y" : "-y"),
+        `Yan delikli parça bu kalıpta yalnız ${aside?.way > 0 ? "+Y" : "−Y"} yukarı bakacak biçimde durur; Kendiliğinden seçin`,
+      );
+      const turn = aside ? (aside.way > 0 ? 0 : 180) : TURNS[v.up === "auto" ? (tall <= wide ? "y" : "x") : v.up];
       const to = turned(turn);
       const B = p.box.map((c) => c * k);
       const [c0, c1] = [to([B[0], B[1]]), to([B[3], B[4]])];
@@ -170,7 +177,7 @@ export const GRAVITIES = {
       need(x1 - x0 >= 20 && h >= 15, "Parça bu kalıp için çok küçük");
       const V = p.V * k ** 3;
       const lines = p.outline.map((P) => P.map((c) => to(c.map((x) => x * k))));
-      const rim = lines.reduce((g, P) => (areaOf(P) > areaOf(g) ? P : g));
+      const rim = lines.reduce((g, P) => (Math.abs(areaOf(P)) > Math.abs(areaOf(g)) ? P : g));
       const face = p.gate?.s ?? (z1 > -z0 ? 1 : -1); // on which side of the parting plane the wall at the rim lies
       // ---------- risers on the upper edge ----------
       const over = flip(rim);
@@ -199,6 +206,26 @@ export const GRAVITIES = {
         R.n === 1 ? (e0 + e1) / 2 : e0 + ((i + 0.5) * (e1 - e0)) / R.n,
       );
       const seat = Math.max(...spots.map(topAt)) + GRAVITY.neck; // the risers stand on one height
+      // ---------- side core ----------
+      const mu = 0.45 * Math.cos(rad(2)) - Math.sin(rad(2));
+      let core = null;
+      if (aside) {
+        const Y2 = [aside.y0, aside.y1].map((y) => y * k * aside.way).sort((c, g) => c - g);
+        const win = { y0: Y2[0], y1: Y2[1], top: aside.top * k, in: aside.in * k, out: aside.out * k };
+        core = sideCore(win, {
+          grip: Math.min(GRIP, (2 * 40 * s) / Math.min(win.y1 - win.y0, win.top)),
+          mu,
+          ph: v.ph,
+          x: neat(Math.max(x1, spots.at(-1) + R.D / 2) + 8),
+          dies: q.rho * 9.81 * (y1 - y0 + 1.5 * R.D),
+        });
+        core.tip = neat(win.in);
+        core.cut = [1, neat(win.y0), neat(win.y1), neat(win.top)];
+        // the pillars stand above and below it, so that small parts get higher risers
+        core.clear = Math.max(core.half + GRAVITY.guide + 17, core.off + 10);
+        const H = Math.max(R.H, roundUp(core.y + core.clear - seat, 1));
+        R = { ...R, H, V: (R.n * PI * R.D * R.D * H) / 4 };
+      }
       const ytop = neat(seat + R.H);
       const neckW = Math.min(0.8 * R.D, 0.9 * (x1 - x0));
       const neckT = Math.min(1.2 * s, 0.8 * R.D);
@@ -234,15 +261,21 @@ export const GRAVITIES = {
       const poured = V + R.V + Vs + R.n * neckW * neckT * GRAVITY.neck;
       // ---------- halves ----------
       const wall = v.wall || Math.min(50, Math.max(25, roundUp(3 * s, 5)));
-      const [left, right] = [Math.min(xs - rc, spots[0] - R.D / 2), Math.max(x1, spots.at(-1) + R.D / 2)];
+      const [left, right] = [
+        Math.min(xs - rc, spots[0] - R.D / 2),
+        Math.max(x1, spots.at(-1) + R.D / 2, core ? core.x + core.long - GRAVITY.edge : -1e9),
+      ];
       const a = roundUp(right - left + 2 * GRAVITY.edge, 10);
-      const b = Math.max(200, roundUp(ytop - y0 + Math.max(wall, 45), 10)); // room for pillars and screws at the sides
+      let b = Math.max(200, roundUp(ytop - y0 + Math.max(wall, 45), 10)); // room for pillars and screws at the sides
+      if (core) {
+        b = Math.max(b, roundUp(ytop - core.y + core.clear, 10));
+      }
       const shift = [neat((left + right) / 2), neat(ytop - b / 2)];
-      const hu = roundUp(Math.max(z1, R.D / 2, rc) + wall, 5);
+      const hu = roundUp(Math.max(z1 + wall, R.D / 2 + wall, rc + wall, core?.need || 0), 5);
       const hl = roundUp(Math.max(-z0, R.D / 2, rc) + wall, 5);
       need(a <= 900 && b <= 900 && hu <= 300, "Kalıp 900 mm'yi aşıyor; bu tip için parça çok büyük");
       const local = ([x, y, z]) => [neat(x - shift[0]), neat(y - shift[1]), neat(z)];
-      const frame = frameOf(a, b);
+      const frame = frameOf(a, b, core?.into);
       // ---------- ejection ----------
       const { pins, height, Fe, press } = castPins({ p, k, to, s, lines, rim, span: Math.min(x1 - x0, h) });
       const sigma = press(pins);
@@ -324,6 +357,15 @@ export const GRAVITIES = {
             ...lines.map((c) => [shown(c), c === rim ? "s" : "g"]),
             ...every.map((c, i) => [dot(c, pinD[i] / 2), "e"]),
             ...frame.posts.map((c) => [dot(c, frame.dp / 2), "g"]),
+            ...(core
+              ? [
+                  [
+                    bar(core.x - shift[0], core.y - shift[1] - core.sw / 2, a / 2, core.y - shift[1] + core.sw / 2),
+                    "m",
+                  ],
+                  [bar(core.tip - shift[0], core.cut[1] - shift[1], core.x - shift[0], core.cut[2] - shift[1]), "m"],
+                ]
+              : []),
           ],
           key: [
             ["s", "Parça"],
@@ -331,6 +373,7 @@ export const GRAVITIES = {
             ["w", "Yolluk ve besleyiciler"],
             ["e", "İtici pim"],
             ["g", "Kılavuz sütun"],
+            ...(core ? [["m", "Yan maça (karşı yarımda)"]] : []),
           ],
         },
         out: {
@@ -345,6 +388,7 @@ export const GRAVITIES = {
           hl,
           shift,
           metalwork: metal,
+          side: core,
           ...frame,
           leg: GRAVITY.leg,
           Hr,
@@ -394,6 +438,7 @@ export const GRAVITIES = {
           ["İtici pimler", `${pins.C.length}×Ø${pins.d}`, `yolluk ve besleyicilerde ${must.length}×Ø8`],
           ["Pimin sıcak parçaya basıncı", sigma, `MPa (en çok ${PUSH})`, pass(sigma <= PUSH)],
           ["İtme yolu", travel, "mm"],
+          ...(core ? sideRows(core) : []),
         ],
         steps: [
           ["Yolluk altı", "A = Q/(0,8·√(2·g·Ho))", `${say(Q / 1000)} cm³/s, Ho = ${f2(head)} mm ; ${f2(choke)} mm²`],
@@ -419,6 +464,7 @@ export const GRAVITIES = {
             "t = E/(α·A·ΔT)",
             `${say(heat)} kJ / ${say(loses, 3)} kW = ${say(heat / loses, 3)} s ; α = ${AIR} W/m²K`,
           ],
+          ...(core ? [sideStep(core)] : []),
         ],
       };
     },
