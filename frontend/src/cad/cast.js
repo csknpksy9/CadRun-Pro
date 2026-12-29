@@ -3,6 +3,7 @@
 // z = 0. One insert holds all cavities and the runner. In the machine +X looks up: the shot sleeve, or the sprue of a hot
 // chamber die, lies below the castings.
 import { HEADS, LONG, MOULDSAMPLE, PLATES, RISERS, SAG, UNITS, farthest, stiffen } from "./mould";
+import { HEEL, placeSlides, slideSizes, windows } from "./mouldslide";
 import { need, num, roundUp, say, sel, upTo } from "./machfields";
 import { points } from "./dieshape";
 
@@ -195,8 +196,8 @@ export const CASTS = {
     group: "kalip",
     title: "Metal Döküm Kalıpları",
     icon: "Boxes",
-    src: "Dolum süresi, yolluk ağzı, dağıtıcı ve taşma cebi: MM Science Journal 2024 (NADCA ve CSN 22 8601); çinko: zinc.org, IS 1655; ısı yükü: plaka ve gizli ısı bağıntısı; soğuma katsayısı, büzülme basıncı ve pim basıncı yaygın değerler",
-    note: "Alüminyum ve magnezyumda soğuk kamaralı makine için: erimiş metal kovana dökülür, piston onu dağıtıcı ve ince yolluk ağzından çok kısa sürede kalıba basar. Çinkoda (Zamak) sıcak kamaralı makine için: metal potadan memeyle, yolluk burcu ve suyla soğuyan yolluk konisinden gelir. Taşma cepleri ilk gelen soğuk metali ve havayı alır. Gözler ve dağıtıcı aynı sıcak iş çeliği lokmada işlenir.",
+    src: "Dolum süresi, yolluk ağzı, dağıtıcı ve taşma cebi: MM Science Journal 2024 (NADCA ve CSN 22 8601); çinko: zinc.org, IS 1655; ısı yükü: plaka ve gizli ısı bağıntısı; soğuma katsayısı, büzülme basıncı ve pim basıncı yaygın değerler; yan maça: IJERT CONV3IS26021 (takozun açma kuvveti, açılar)",
+    note: "Alüminyum ve magnezyumda soğuk kamaralı makine için: erimiş metal kovana dökülür, piston onu dağıtıcı ve ince yolluk ağzından çok kısa sürede kalıba basar. Yan delikli parçada kalıba eğik pimli yan maçalar eklenir ve metal, maçaların yoluna çıkmayacak yandan gelir. Çinkoda (Zamak) sıcak kamaralı makine için: metal potadan memeyle, yolluk burcu ve suyla soğuyan yolluk konisinden gelir. Taşma cepleri ilk gelen soğuk metali ve havayı alır. Gözler ve dağıtıcı aynı sıcak iş çeliği lokmada işlenir.",
     inputs: [
       { k: "part", l: "Döküm parça", t: "part", d: MOULDSAMPLE },
       sel(
@@ -220,6 +221,7 @@ export const CASTS = {
       num("SF", "Kapama emniyeti", "", 1.2),
       num("idle", "Döküm, açma, çıkarma ve yağlama süresi (0: alaşıma göre)", "s", 0),
       num("dT", "Suyun ısınması", "°C", 8),
+      num("al", "Eğik pim açısı", "°", 18, { when: (v) => !!v.part?.slides?.length }),
       sel("steel", "Lokma çeliği", "2344", [
         ["2344", "1.2344, 46 HRC"],
         ["2343", "1.2343, 46 HRC"],
@@ -235,10 +237,18 @@ export const CASTS = {
       const warn = [];
       need(p?.box && p.outline?.length, "Önce parçayı modelden okuyun");
       need(
-        !p.side && !p.slides?.length,
-        "Yan delikli ya da girintili parçada bu kalıp kurulmaz; delikleri modelden kaldırıp sonradan delin ya da açılma yönünü değiştirin",
+        !p.side,
+        `Parçada tek eksende çalışan yan maçalarla çıkmayan ${p.side} yer var (içe bakan tırnak, iki eksende yan delik gibi); o yerleri değiştirin ya da açılma yönünü elle seçin`,
       );
-      need(p.gate, "Ayırma düzeyinde yolluğun gireceği kenar bulunamadı; açılma yönünü elle seçin");
+      // Slides move along X. A part that needs them is filled along Y, so that neither the gate nor the overflows stand in their way: all that has to
+      // do with the metal is calculated with the part turned by a quarter and turned back at the end.
+      const aside = !!p.slides?.length;
+      const turn = aside ? ([x, y, ...c]) => [y, -x, ...c] : (c) => c;
+      const back0 = aside ? ([x, y, ...c]) => [-y, x, ...c] : (c) => c;
+      const entry = aside ? p.across && { x: p.across.y, s: p.across.s } : p.gate;
+      need(!aside || n === 1, "Yan maçalı döküm kalıbı tek gözlüdür; göz sayısını 1 seçin");
+      need(!aside || p.across !== undefined, "Bu parça eski sürümde okunmuş; modelden yeniden okuyun");
+      need(entry, "Ayırma düzeyinde yolluğun gireceği kenar bulunamadı; açılma yönünü elle seçin");
       need(v.sh >= 0 && v.sh <= 3, "Çekme payı % 0 ile 3 arasında olmalı");
       need(v.Pm === 0 || (v.Pm >= 10 && v.Pm <= 120), "Döküm basıncı 10 ile 120 MPa arasında olmalı");
       need(v.vg === 0 || (v.vg >= 15 && v.vg <= 90), "Yolluk ağzında hız 15 ile 90 m/s arasında olmalı");
@@ -248,13 +258,15 @@ export const CASTS = {
       const k = 1 + sh / 100;
       const s = v.s || p.s;
       need(s >= 0.6 && s <= 10, `Et kalınlığı ${f2(s)} mm; bu hesap 0,6 ile 10 mm arası içindir`);
-      const [x0, y0, z0, x1, y1, z1] = p.box.map((c) => c * k);
+      const box = p.box.map((c) => c * k);
+      const [z0, z1] = [box[2], box[5]];
+      const [x0, y0, x1, y1] = aside ? [box[1], -box[3], box[4], -box[0]] : [box[0], box[1], box[3], box[4]];
       const l = y1 - y0;
       const V = p.V * k ** 3;
       const proj = p.proj * k * k;
-      const lines = p.outline.map((P) => P.map((c) => c.map((x) => x * k)));
+      const lines = p.outline.map((P) => P.map((c) => turn(c.map((x) => x * k))));
       const rim = lines.reduce((a, P) => (areaOf(P) > areaOf(a) ? P : a));
-      const up = p.gate.s > 0; // the edge of the part lies over the parting plane: gates are cut into the cover half
+      const up = entry.s > 0; // the edge of the part lies over the parting plane: gates are cut into the cover half
       // ---------- gate ----------
       const fill = fillTime(q, s);
       const vg = v.vg || q.vg;
@@ -278,7 +290,7 @@ export const CASTS = {
       const one = channel(Math.max(least, 1.5 * Math.max(Ag, hg * wg)));
       const main = n === 1 ? one : channel(Math.max(least, 2 * 1.5 * Math.max(Ag, hg * wg) * 1.1));
       const hf = neat(Math.min(one.h, Math.max(1.3 * hg, 2)));
-      const gx = p.gate.x * k;
+      const gx = entry.x * k;
       const fan = roundUp(Math.max(12, (wg - one.w) / 2, 1.5 * one.h), 1);
       const xf = gx - CAST.land; // end of the fan at the gate
       const xm = xf - fan; // the fan begins
@@ -305,10 +317,18 @@ export const CASTS = {
       const pitch = roundUp(Math.max(l + 2 * m, n > 1 ? wg + 30 : 0), 1);
       const zu = roundUp(Math.max(z1, 0) + CAST.near, 0.5);
       const zl = -roundUp(Math.max(-z0, 0, main.h, one.h, ho) + CAST.near, 0.5);
-      const hu = roundUp(zu + 1.5 * d, 1);
+      // ---------- slides ----------
+      const wins = aside ? windows(p.slides, k, [0, 0]) : [];
+      const al1 = rad(1); // draft of the moulding faces
+      const loosen = q.mu * Math.cos(al1) - Math.sin(al1);
+      const pulls = wins.map((w) => q.grip * 2 * (w.win + w.top) * Math.max(w.out - w.in, 1) * loosen);
+      const gear = aside ? slideSizes(wins, { al: v.al, pull: () => Math.max(...pulls), Pc: P }) : null;
+      const wedge = wins.reduce((g, w) => g + w.win * w.top * P * Math.tan(rad(gear.be)), 0); // the heels push the die open
+      const hu = roundUp(Math.max(zu + 1.5 * d, gear ? gear.hb + HEEL.gap : 0), 1);
       const hl = roundUp(-zl + 1.5 * d, 1);
-      const T1 = PLATES.find((t) => t >= hu + 20);
-      const T20 = PLATES.find((t) => t >= hl + 25);
+      const T1 = PLATES.find((t) => t >= Math.max(hu + 20, gear ? gear.hb + HEEL.gap + 38 : 0));
+      const slot = gear && gear.tip < 0 ? 4 - gear.tip : 0; // the angle pin reaches into the lower plate
+      const T20 = PLATES.find((t) => t >= Math.max(hl + 25, slot + 10, gear ? 51 : 0));
       need(T1 && T20, "Parça bu kalıp tipi için çok yüksek");
       const runs = (foot) =>
         n === 1 ? (one.w - 1.4 * one.h * 0.13) * one.h * foot : (pitch + foot) * main.h * 0.91 * main.w;
@@ -334,7 +354,7 @@ export const CASTS = {
           n * (proj + count * wo * lo + (fan * (one.w + wg)) / 2) +
           (n === 1 ? one.w * (foot - sp.Rb) : main.w * pitch + main.w * (foot - main.w - sp.Rb)) +
           PI * sp.Rb ** 2;
-        const F = P * flat;
+        const F = P * flat + wedge;
         const press = HOTPRESSES.find((x) => x * 1000 >= F * v.SF);
         if (press) shot = { D: 2 * sp.Rb, Lb: 0, xs: neat(xm - foot), foot, all, flat, F, press };
       } else
@@ -350,7 +370,7 @@ export const CASTS = {
             n * (proj + count * wo * lo + (fan * (one.w + wg)) / 2) +
             (n === 1 ? one.w * Math.max(0, foot - D / 2) : main.w * pitch + main.w * gap) +
             A;
-          const F = P * flat;
+          const F = P * flat + wedge;
           const i = PRESSES.findIndex((x) => x * 1000 >= F * v.SF);
           if (i < 0) continue;
           const level = all / (A * STROKES[i]);
@@ -372,32 +392,42 @@ export const CASTS = {
       // ---------- the insert ----------
       const left = xs - Ds / 2 - 18;
       const right = xo + lo + 18;
-      const a = 2 * roundUp((right - left) / 2, 1);
-      const b = n === 1 ? 2 * roundUp(Math.max(l / 2 + m, Ds / 2 + 18), 1) : 2 * pitch;
+      const long = 2 * roundUp((right - left) / 2, 1); // along the metal
+      const wide = n === 1 ? 2 * roundUp(Math.max(l / 2 + m, Ds / 2 + (aside ? 42 : 18)), 1) : 2 * pitch; // beside a sleeve between slides runs water
+      const [a, b] = aside ? [wide, long] : [long, wide];
       const cell = b / n;
-      const shift = [neat((left + right) / 2), neat((n - 1) * (cell / 2))];
+      const shift0 = [neat((left + right) / 2), neat((n - 1) * (cell / 2))];
+      const shift = back0(shift0).map(neat);
+      wins.forEach((w) => (w.y = neat(w.y - shift[1])));
       const at = Array.from({ length: n }, (_, i) => neat(i * cell));
       const inM = Math.min(a, b) >= 100 ? 10 : 8;
       const hold = [-1, 1].flatMap((i) => [-1, 1].map((j) => [i * (a / 2 - 1.5 * inM), j * (b / 2 - 1.5 * inM)]));
       // ---------- pins that have to be: under the biscuit, the runner and the overflows ----------
       const dp0 = 8;
       const must = [
-        [xs + (warm ? sp.pin : 0), shift[1], -(n === 1 ? one.h : main.h)],
+        [xs + (warm ? sp.pin : 0), shift0[1], -(n === 1 ? one.h : main.h)],
         ...at.flatMap((y) => spots.map((c) => [xo + lo / 2, y + c, -ho])),
         ...(n === 1 ? [] : at.map((y) => [xm - main.w / 2, y, -main.h])),
-      ];
+      ].map(back0);
       // ---------- cooling: holes along Y between those pins and beside the sleeve ----------
       const free = (x) =>
         must.every((c) => Math.abs(x - c[0]) >= dp0 / 2 + d / 2 + 3) &&
-        Math.abs(x - xs) >= Ds / 2 + d / 2 + 5 &&
+        (aside || Math.abs(x - xs) >= Ds / 2 + d / 2 + 5) &&
         Math.abs(x - shift[0]) <= a / 2 - 2.2 * inM - d / 2 - 2;
       const holes = (gap, from = 0) => {
         const C = [];
-        for (let x = Math.ceil(left) + from; x <= right; x++)
+        for (let x = Math.ceil(aside ? -a / 2 : left) + from; x <= (aside ? a / 2 : right); x++)
           if (free(x) && (!C.length || x - C.at(-1) >= gap * d)) C.push(x);
         return C;
       };
       need(holes(2.8).length, "Parça soğutma kanalları için çok dar");
+      // Between slides the sleeve stands in the way of the water in the cover half, which has channels of its own there
+      const upper = [];
+      if (aside)
+        for (let x = Math.ceil(Ds / 2 + d / 2 + 5); x <= a / 2 - 2.2 * inM - d / 2 - 2; x += Math.ceil(2.8 * d))
+          upper.push(-x, x);
+      upper.sort((g, c) => g - c);
+      need(!aside || upper.length, "Dişi lokmada kovanın yanına soğutma kanalı sığmıyor");
       // ---------- ejector pins ----------
       const height = Math.max(0, ...p.cores) * k;
       const inner = lines.filter((c) => c !== rim).reduce((x, c) => x + round(c), 0) || 0.8 * round(rim);
@@ -446,7 +476,7 @@ export const CASTS = {
       const local = (c) => [c[0] - shift[0], c[1] - shift[1], c[2]].map((x) => +x.toFixed(4));
       const every = [...at.flatMap((y) => pins.C.map((c) => local([c[0], c[1] + y, c[2]]))), ...must.map(local)];
       // ---------- plates ----------
-      const Xs = xs - shift[0];
+      const [Xs, Ys] = back0([xs, 0]).map((c, i) => neat(c - shift[i] * (aside || !i)));
       const Xi = a / 2;
       const Yi = b / 2;
       const flange = Ds + 2 * CAST.flange;
@@ -471,6 +501,33 @@ export const CASTS = {
         const tie = [-rx, rx].flatMap((x) => [-1, 1].map((j) => [x, j * (L / 2 - 46)]));
         return { E, db, posts, bolts, dowels, back, tie };
       };
+      const inserts = wins.map((w) => ({ x: (w.way * a) / 2, y: w.y, u: w.way }));
+      const slidesIn = (u, c) => {
+        const f = stand(u, c);
+        const [, , dp, M, rp] = u;
+        return placeSlides(gear, inserts, {
+          W: u[0],
+          L: c,
+          T1,
+          hu,
+          high: [
+            ...f.bolts.map((e) => [...e, HEADS[M][0] / 2 + 1]),
+            ...f.dowels.map((e) => [...e, 5]),
+            ...f.posts.map((e) => [...e, dp / 2 + 3]),
+            [Xs, Ys, Ds / 2 + 2],
+          ],
+          through: [...f.posts.map((e) => [...e, f.db / 2]), ...f.back.map((e) => [...e, rp / 2])],
+          own: (t) => hold.map((e) => [e[0] * t.u - a / 2, (e[1] - t.y) * t.u, HEADS[inM][0] / 2 + 1]),
+        });
+      };
+      // The water of the spreader runs along X between slides: past the screws, pins and columns
+      const passes = (u, c) => {
+        const f = stand(u, c);
+        const [, , dp, M, rp] = u;
+        const by = (C, r) => C.every((e) => Math.abs(e[1] - Ys) >= r + d / 2 + 3);
+        return by(f.bolts, M / 2) && by(f.back, rp / 2) && by(f.posts, dp / 2 + 5) && by(f.dowels, 5);
+      };
+      let slide = null;
       let unit = null;
       let L = null;
       for (const u of UNITS) {
@@ -482,14 +539,17 @@ export const CASTS = {
           W / 2 - (dp + 8) - 8 >= Xi + 6 &&
           (W - R) / 2 - HEADS[M][0] / 2 - 2 >= Math.abs(Xs) + flange / 2 &&
           rx - rp / 2 - 3 >= Xi - 30 &&
-          (!warm || rx - rp / 2 - d / 2 - 4 >= Math.abs(Xs)); // the water of the spreader passes the return pins
+          (!warm || aside || rx - rp / 2 - d / 2 - 4 >= Math.abs(Xs)); // the water of the spreader passes the return pins
         const len = LONG.find(
           (c) =>
             c >= 0.55 * W &&
             c / 2 >= Yi + 22 &&
             c / 2 >= dp + HEADS[M][0] / 2 + 55 &&
             // return pins stand beyond the insert unless they pass beside it
-            (rx - rp / 2 - 3 >= Xi || c / 2 - 20 - rp / 2 - 3 >= Yi),
+            (rx - rp / 2 - 3 >= Xi || c / 2 - 20 - rp / 2 - 3 >= Yi) &&
+            ok &&
+            (!aside || !warm || passes(u, c)) &&
+            (!gear || (slide = slidesIn(u, c))),
         );
         if (ok && len) {
           unit = u;
@@ -526,7 +586,7 @@ export const CASTS = {
       const heat = (mass / 1000) * (q.Q + q.cp * (q.Ti - q.Te));
       const power = heat / cycle;
       const water = (power / (4.186 * v.dT)) * 60;
-      const tubes = 2 * cool.length;
+      const tubes = cool.length + (aside ? upper : cool).length;
       const re = ((10000 * PI * d * 0.8) / 4 / 1e6) * 60;
       const each = Math.max(re, water / tubes);
       // ---------- the metal round the castings, for the model ----------
@@ -549,7 +609,7 @@ export const CASTS = {
         return [[x, y - half], ...E, [x, y + half]].map((c) => c.map(neat));
       };
       const prism = (P1, h, taper = 0) => ({ t: "prism", P: P1.map((c) => c.map(neat)), z: 0, h: neat(h), taper });
-      const mid = [xs, shift[1]];
+      const mid = [xs, shift0[1]];
       const metal = [
         ...(warm
           ? [
@@ -562,7 +622,7 @@ export const CASTS = {
         n === 1
           ? prism(bar(xs - (warm ? 0 : 10), -one.w / 2, xm + 0.5, one.w / 2), -one.h, lean)
           : prism(
-              bar(xs - (warm ? 0 : 10), shift[1] - main.w / 2, xm - main.w / 2, shift[1] + main.w / 2),
+              bar(xs - (warm ? 0 : 10), shift0[1] - main.w / 2, xm - main.w / 2, shift0[1] + main.w / 2),
               -main.h,
               lean,
             ),
@@ -579,7 +639,13 @@ export const CASTS = {
             prism(move(door(1, 0.3 * wo, c, xo + (up ? CAST.lap : ho * cut + 0.5)), 0, y), gateZ * hog),
           ]),
         ]),
-      ];
+      ].map((c) =>
+        c.t === "loft"
+          ? { ...c, A: c.A.map(back0), B: c.B.map(back0) }
+          : c.t === "prism"
+            ? { ...c, P: c.P.map(back0) }
+            : { ...c, c: back0(c.c) },
+      );
       // ---------- picture ----------
       const shown = (P1, y = 0) => move(P1, -shift[0], y - shift[1]);
       const dot = (c, r) => points([{ t: "circle", c, r }], 15);
@@ -592,14 +658,18 @@ export const CASTS = {
       return {
         warn,
         figure: {
-          title: "Hareketli taraf, ayırma yüzeyinden; makinede sağ yan yukarı gelir",
+          title: `Hareketli taraf, ayırma yüzeyinden; makinede ${aside ? "üst" : "sağ"} yan yukarı gelir`,
           label: "Basınçlı döküm kalıbının yerleşimi",
           polys: [
             [bar(-W / 2, -L / 2, W / 2, L / 2), "g"],
             [bar(-a / 2, -b / 2, a / 2, b / 2), "a"],
             ...rel.map((x) => [bar(x - d / 2, -L / 2, x + d / 2, L / 2), "p"]),
             ...metal.filter((c) => !c.cut).map((c) => [shown(flat(c)), "w"]),
-            ...at.flatMap((y) => lines.map((c) => [shown(c, y), c === rim ? "s" : "g"])),
+            ...at.flatMap((y) => lines.map((c) => [shown(c.map(back0), y), c === rim ? "s" : "g"])),
+            ...(slide?.faces || []).map((f) => {
+              const X = [f.x, f.x + f.u * slide.xb].sort((g, c) => g - c);
+              return [bar(X[0], f.y - slide.sw / 2, X[1], f.y + slide.sw / 2), "m"];
+            }),
             ...every.map((c, i) => [dot(c, (i < n * pins.C.length ? dpin : dp0) / 2), "e"]),
             ...posts.map((c) => [dot(c, dp / 2), "g"]),
           ],
@@ -609,12 +679,30 @@ export const CASTS = {
             ["w", warm ? "Yolluk, dağıtıcı ve taşma cepleri" : "Topuk, dağıtıcı ve taşma cepleri"],
             ["p", "Soğutma kanalı"],
             ["e", "İtici pim"],
+            ...(slide ? [["m", "Yan maça kızağı"]] : []),
             ["g", "Plaka ve sütun"],
           ],
         },
         out: {
           part: p,
-          cast: { n, pitch: cell, metal, D, Ds, Lb, wall, flange, x: neat(Xs), fill: fill.t, dp0, press, P, hot: sp },
+          cast: {
+            n,
+            pitch: cell,
+            metal,
+            D,
+            Ds,
+            Lb,
+            wall,
+            flange,
+            x: neat(Xs),
+            y: neat(Ys),
+            aside,
+            fill: fill.t,
+            dp0,
+            press,
+            P,
+            hot: sp,
+          },
           k,
           sh,
           s,
@@ -623,7 +711,7 @@ export const CASTS = {
           b,
           m,
           shift,
-          box: [x0, y0, z0, x1, y1, z1],
+          box,
           d,
           zu,
           zl,
@@ -632,6 +720,8 @@ export const CASTS = {
           T1,
           T2: plate.T,
           cool: rel,
+          coolUp: aside ? upper.map((x) => neat(x - shift[0])) : undefined,
+          slide: slide && { ...slide, slot, wins },
           Xc: 0,
           Yc: 0,
           cav: [[0, 0, 1]],
@@ -729,6 +819,17 @@ export const CASTS = {
           ["İtici pimler", `${pins.C.length}×Ø${f2(dpin)}`, `bir gözde ; dağıtıcı ve ceplerde ${must.length}×Ø${dp0}`],
           ["Pimin sıcak parçaya basıncı", sigma, `MPa (en çok ${q.push})`, pass(sigma <= q.push)],
           ["İtme yolu", travel, "mm"],
+          ...(slide
+            ? [
+                ["Yan maça", inserts.length, `kızak, ${f2(slide.sw)} mm geniş, ${f2(slide.xb)} mm boyunda`],
+                ["Kızak yolu", slide.S, "mm"],
+                ["Eğik pim", `Ø${slide.d}`, `mm, ${f2(slide.al)}° (gereken Ø${f2(slide.least)})`],
+                ["Yan maçayı çekme kuvveti", slide.Q / 1000, "kN"],
+                ["Metalin kızağı itmesi", slide.push / 1000, `kN, takoz açısı ${f2(slide.be)}°`],
+                ["Takozda yüzey basıncı", slide.bearing, "MPa (en çok 80)", pass(slide.bearing <= 80)],
+                ["Kızağın çekildiği açılma", slide.open, "mm"],
+              ]
+            : []),
           [
             "Hareketli plakada esneme",
             plate.sag,
@@ -749,7 +850,11 @@ export const CASTS = {
             `(${say(V)} + ${say(Vo)})/(${say(fill.t, 3)}·${f2(vg * 1000)}) = ${f2(Ag)} mm²`,
           ],
           ["Dağıtıcı", "C = √(1,5·A/(2 − tan 10°)), en 2·C", `${f2(one.h)} mm derin, ${f2(one.w)} mm geniş`],
-          ["Açma kuvveti", "F = p·A", `${f2(P)} MPa · ${say(shot.flat / 100)} cm² = ${say(F / 1000)} kN`],
+          [
+            "Açma kuvveti",
+            aside ? "F = p·A + Σ p·Am·tan β" : "F = p·A",
+            `${f2(P)} MPa · ${say(shot.flat / 100)} cm²${aside ? ` + ${say(wedge / 1000)} kN (kilit takozlarından)` : ""} = ${say(F / 1000)} kN`,
+          ],
           ...(warm
             ? [
                 [
@@ -777,6 +882,21 @@ export const CASTS = {
             "F = p·A·(μ·cos α − sin α)",
             `${q.grip} MPa · ${say(hug / 100)} cm² ; μ = ${f2(q.mu)}, α = 1° ; ${say(Fe / 1000)} kN`,
           ],
+          ...(slide
+            ? [
+                [
+                  "Yan maçayı çekme",
+                  "Q = p·A·(μ·cos α − sin α) + 100 N",
+                  `${q.grip} MPa ; burnun çevresi · derinliği ; ${say(slide.Q)} N`,
+                ],
+                [
+                  "Eğik pim",
+                  "d = ∛(Q·h/(0,1·σ·cos²α))",
+                  `h = ${f2(slide.lever)} mm, σ = 300 MPa ; Ø${f2(slide.least)}`,
+                ],
+                ["Kızağın açılması", "H = S/tan α", `${f2(slide.S)}/tan ${f2(slide.al)}° = ${say(slide.open)} mm`],
+              ]
+            : []),
           ["Plaka", "f = 5·F·l³/(384·E·I), cep için I yarıya iner", `${f2(plate.sag * 1000)} µm`],
         ],
       };

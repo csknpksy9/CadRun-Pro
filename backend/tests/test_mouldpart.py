@@ -31,6 +31,7 @@ def test_a_hole_in_a_wall_asks_for_a_slide():
     q = cad_engine.mould_part(side, {})
     assert q["side"] == 0 and q["slides"] == [{"way": 1, "y0": pytest.approx(-8), "y1": pytest.approx(8), "top": pytest.approx(18), "in": pytest.approx(28), "out": pytest.approx(30)}]
     assert q["gate"]["x"] == pytest.approx(-30, abs=1e-2)  # the slide moves away from the sprue
+    assert q["across"] == {"y": pytest.approx(-20, abs=1e-2), "s": 1}  # a die casting is filled past the slides
     assert cad_engine.mould_part(COVER, {"dir": "-z"})["cores"] == []  # the other way up nothing stands on the lower half
 
 
@@ -95,3 +96,15 @@ def test_a_stripper_surrounds_the_core():
         V[keep] = r["bodies"][0]["volume"]
     assert sum(V.values()) == pytest.approx(100 * 80 * 105, rel=1e-6)
     assert V["strip"] < 26 * (100 * 80 - 56.4 * 36.4)  # the hole widens downwards
+
+
+def test_a_casting_with_a_slide_and_its_metal_fill_the_block():
+    side = COVER + [sketch("w", {"std": "YZ", "d": -40}, circle(0, 10, 3)), F("g", "extrude", sketch="w", op="cut", h=20, flip=1, target="b")]
+    q = cad_engine.mould_part(side, {})
+    s, size, V = q["slides"][0], [-50, 50, -80, 50, -26, 47], {}
+    metal = [{"t": "prism", "P": [[-5, -60], [5, -60], [5, -19.9], [-5, -19.9]], "z": 0, "h": -4, "taper": 10}]
+    for keep in ("up", "low", "part", "slide0"):
+        r = cad_engine.build([F("i", "imported", brep=q["brep"], format="BREP"), F("m", "mold", target="i", size=size, level=0, keep=keep, hide=1, cast={"n": 1, "pitch": 0, "metal": metal}, slides=[[s["way"], s["y0"], s["y1"], s["top"]]])])
+        assert not r["errors"] and len(r["bodies"]) == 1
+        V[keep] = r["bodies"][0]["volume"]
+    assert sum(V.values()) == pytest.approx(100 * 130 * 73, rel=1e-5) and V["part"] > q["V"] + 1000 and V["slide0"] > 16 * 18 * 20

@@ -253,6 +253,7 @@ export function stiffen({ T0, F, W, R, L, beside, blocked }) {
     for (let x = 0; x <= span / 6; x += 2)
       for (let y = 0; y <= L / 2 - dsup / 2 - 8; y += 2)
         if (
+          [x, y].every((c) => !c || 2 * c >= dsup + 2) && // nor each other
           [1, -1].every((i) =>
             [1, -1].every((j) => blocked.every((c) => Math.hypot(c[0] - i * x, c[1] - j * y) >= c[2] + dsup / 2)),
           )
