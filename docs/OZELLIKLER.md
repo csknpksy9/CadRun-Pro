@@ -132,6 +132,7 @@ Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir;
 - Sacın orta yüzeyinden açınım çapı, kesme payı, S/D oranına göre çekme sayısı ve her çekmenin çapı, derinliği, yarıçapları ve kuvveti
 - Ters kalıp: zımba altta, pot çemberi pres yastığının pimleri üstünde, çekme halkası ve itici üst kalıpta. Sonraki çekmelerde pot çemberi, önceki kabın geçtiği bir kovandır; kaçıncı çekmenin kalıbı kurulacağı seçilir
 - Çekme boşluğu, halka ve zımba yarıçapları, pot basıncı, çekme işi, pres kuvveti ve stroku
+- Flanşsız kabın ağzı istenirse aynı vuruşta kesilir: zımbadaki omuz vuruşun sonunda halkanın deliğine girer ve fazlayı kıstırarak keser. Açınım, kesme kuvveti ve kesilen halka buna göre bulunur. Yalnız tek çekmelik kaplarda; ağız incelir ve keskin çapaklı çıkar, tamburlanması gerekir, kesen köşeler çabuk aşınır
 - Flanşlı kap yalnızca tek çekmede; kare, konik ve kademeli kaplar için değildir
 
 **Flanş Kesme Kalıbı** (`FLANSKESMEKALIBI`) çekilmiş ya da biçimlendirilmiş parçanın düz flanşında kalan düzensiz kenarı ölçüsüne keser. Bitmiş parça modelden okunur; flanşın çevresi yuvarlak, köşeli ya da serbest biçimli, gövdesi eğimli ya da birden çok olabilir:
@@ -139,7 +140,7 @@ Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir;
 - Kesme payı, kesme boşluğu, kesme, sıyırma ve itme kuvveti, pres, çakıda gövdenin yanında kalan en ince et
 - Parça gövdesiyle alt çakının yuvasına oturur; dişi halka üstten iner, halkanın içindeki yaylı itici önce flanşı bastırır, sonra parçayı halkadan çıkarır. Pay halkasını lastik yaylı sıyırıcı çakıdan kaldırır
 - Yayların sayısı ve boyu, dayamalı cıvatalar, plaka kalınlıkları, sütunlar ve kapanma takozları hesapla gelir; parçalar ölçülü resimleriyle çıkar
-- Flanş düz olmalıdır. Flanşsız kabın ağzını kesmez, flanştaki delikleri delmez; pay halkası elle ya da kancayla alınır
+- Flanş düz olmalıdır. Flanşsız kabın ağzını kesmez (bunun için Çekme Kalıbı), flanştaki delikleri delmez; pay halkası elle ya da kancayla alınır
 
 **Bükmeli Adımlı Kalıp** (`BUKMELIADIMLIKALIP`) L ve U biçimli parçayı banttan tek kalıpta bitirir:
 
