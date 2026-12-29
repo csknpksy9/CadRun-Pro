@@ -92,6 +92,19 @@ const SHARE = [
 export const drawForce = (dm, S, Rm, m) => PI * dm * S * Rm * between(SHARE, m);
 export const holderPressure = (D, d, S, Rm) => 0.0025 * ((D / d - 1) ** 2 + (0.5 * d) / (100 * S)) * Rm;
 export const gapOf = (S, E) => S + (E < 100000 ? 0.02 : E < 150000 ? 0.04 : 0.07) * Math.sqrt(10 * S);
+// Trimming at the end of the draw: a shoulder on the punch meets the bore of the ring and pinches the wall off there
+export const pinchGap = (S) => +Math.max(0.01, 0.015 * S).toFixed(3); // between the two edges, a side
+const PASS = 1; // mm by which the shoulder goes into the bore
+// The cup with the flange that is still there when it is cut off: { rf, h, dfl, trim }
+export function pinched({ d, h, S, trim }) {
+  const rf = up1(Math.max(4 * S, 3), 0.5);
+  return {
+    rf,
+    h: h + PASS + rf + S,
+    dfl: +(d + 2 * S + 2 * rf + 2 * Math.max(3, 2 * S)).toFixed(3),
+    trim: trim > 0 ? trim : 2 * trimOf(h, d),
+  };
+}
 const RODS = { 20: 6, 25: 8, 32: 10, 40: 14, 50: 18, 64: 22 }; // knock-out rod through the shank
 
 // ---------- the sheet ----------
@@ -170,7 +183,7 @@ export const DRAWDIES = {
     label: "Çekme Kalıbı",
     group: "kalip",
     icon: "Cylinder",
-    src: "S. Ataşimşek, Sac Kalıpları (1977), 6. bölüm: çekme kalıpları",
+    src: "S. Ataşimşek, Sac Kalıpları (1977), 6. bölüm: çekme kalıpları; ağzı kıstırarak kesme: thefabricator.com, Die Basics 101; kesen köşelerin boşluğu ve 1 mm dalma yaygın tasarım değerleri",
     note: "Silindirik kabın açınımını, kaç çekmede yapılacağını ve seçilen çekmenin kalıbını hesaplar. Ters kalıptır: zımba altta, pot çemberi pres yastığının pimleri üstünde, çekme halkası üst kalıptadır.",
     inputs: [
       { k: "part", l: "Kap", t: "part", d: { name: "Örnek kap", cup: true } },
@@ -188,6 +201,16 @@ export const DRAWDIES = {
           (_, i) => [String(i + 1), `${i + 1}. çekme`],
         ),
       ),
+      sel(
+        "rim",
+        "Ağız kenarı",
+        "later",
+        [
+          ["later", "Sonra ayrı kesilir"],
+          ["pinch", "Aynı vuruşta kesilir"],
+        ],
+        { when: (v) => !(v.dfl > 0) },
+      ),
       sel("ratio", "Çekme oranı", "least", [
         ["least", "Tablonun alt sınırı"],
         ["safe", "Tablonun üst sınırı (daha güvenli)"],
@@ -203,7 +226,8 @@ export const DRAWDIES = {
       num("eks", "Pres emniyet katsayısı", "", 1.5),
     ],
     run(v) {
-      const { d, h, S, r, dfl, rf, Rm } = v;
+      const { d, S, r, Rm } = v;
+      const pinch = !(v.dfl > 0) && v.rim === "pinch";
       const warn = [];
       const pass = (x) => x === true;
       const E = v.E > 0 ? v.E : 210000;
@@ -214,12 +238,14 @@ export const DRAWDIES = {
       need(d >= 10 * S, `İç çap sac kalınlığının en az 10 katı (${f2(10 * S)} mm) olmalı`);
       need(r >= 0 && r <= d / 2 - 5, "Taban yarıçapı kaba sığmıyor; tabanda en az 10 mm düz yüzey kalmalı");
       need(
-        !(dfl > 0) || dfl >= d + 2 * S + 2 * rf + 2,
+        !(v.dfl > 0) || v.dfl >= d + 2 * S + 2 * v.rf + 2,
         "Flanş çapı, flanş dibi yarıçapından sonra düz yüzey bırakmalı",
       );
-      need(h >= r + (dfl > 0 ? rf + S : 0) + 1, "Derinlik yarıçaplara göre çok az");
+      need(v.h >= r + (v.dfl > 0 ? v.rf + S : 0) + 1, "Derinlik yarıçaplara göre çok az");
       need(!(v.trim < 0) && !(v.gap < 0), "Paylar eksi olamaz");
-      const { trim, D, pct, L, tall } = drawsOf(v);
+      const q = pinch ? { ...v, ...pinched(v) } : v; // what is drawn; with pinching a flange is left until the end
+      const { h, dfl, rf } = q;
+      const { trim, D, pct, L, tall } = drawsOf(q);
       const n = L.length;
       const i = Math.min(n, Math.max(1, +v.stage || 1)) - 1;
       const s = L[i];
@@ -228,18 +254,23 @@ export const DRAWDIES = {
       const limit = dfl ? highest(dfl / d, pct) : 0;
       need(
         !dfl || h / d <= limit,
-        `Bu flanşlı kap tek çekmede çıkmaz (h/d = ${f2(h / d)}, en çok ${f2(limit)}); birden çok çekmeli flanşlı kap bu kalıp tipinde yok`,
+        pinch
+          ? `Bu kap tek çekmede çıkmaz (kesilmeden önce h/d = ${f2(h / d)}, en çok ${f2(limit)}); ağzı kalıpta kesmek yalnız tek çekmelik kaplarda var, "Sonra ayrı kesilir" seçin`
+          : `Bu flanşlı kap tek çekmede çıkmaz (h/d = ${f2(h / d)}, en çok ${f2(limit)}); birden çok çekmeli flanşlı kap bu kalıp tipinde yok`,
       );
       need(!dfl || rf >= 2 * S, `Flanş dibi yarıçapı en az 2·S = ${f2(2 * S)} mm olmalı`);
       need(D <= 500, "Açınım çapı 500 mm'yi aşıyor; bu kalıp tipi uygun değil");
       const Sp = v.gap > 0 ? v.gap : +gapOf(S, E).toFixed(2);
       need(Sp >= S, "Çekme boşluğu sac kalınlığından küçük olamaz");
+      const c = pinchGap(S);
+      if (pinch) s.h = v.h;
+      const Pc = pinch ? PI * (d + 2 * S) * S * 0.8 * Rm : 0;
       const force = L.map((q) => drawForce(q.d + S, S, Rm, q.m));
       const P = force[i];
       const before = first ? D : prev.d + 2 * S;
       const p = holderPressure(first ? D : prev.d + S, s.d + S, S, Rm);
       const Pn = (PI / 4) * (before ** 2 - (s.d + S) ** 2) * p;
-      const need1 = v.eks * (P + Pn);
+      const need1 = v.eks * (P + Pn + Pc);
       const press = PRESSES.find((x) => x * 1000 >= need1);
       need(press, "Gereken kuvvet listedeki en büyük presi aşıyor");
       // ---------- the die, heights from the underside of the lower shoe ----------
@@ -254,10 +285,11 @@ export const DRAWDIES = {
       const cp = D <= 150 ? 12 : D <= 300 ? 16 : 20;
       // the punch hangs on three screws from below; a slim one gets a foot
       const pcdP0 = Math.max((capD + 5) / Math.sin(PI / 3), vent + ds + 8);
-      const df = dp >= pcdP0 + 2.6 * ds ? dp : roundUp(pcdP0 + 2.6 * ds, 1);
+      const pole = pinch ? +(bore - 2 * c).toFixed(3) : dp; // the punch below the shoulder
+      const df = pole >= pcdP0 + 2.6 * ds ? pole : roundUp(pcdP0 + 2.6 * ds, 1);
       const pcdP = +(df - 2.6 * ds).toFixed(2);
       const rec = 4;
-      const fh = df > dp ? roundUp(into + 5, 1) : 0;
+      const fh = df > pole ? roundUp(into + 5, 1) : 0;
       const collar = +(bore + 12).toFixed(2);
       const cave = +(collar + 1).toFixed(2);
       const pinD = 6;
@@ -274,10 +306,14 @@ export const DRAWDIES = {
       const pcdB = +((Math.max(cave, shank[0]) + Dr) / 2).toFixed(1);
       const pcdC = +((df + Dr) / 2).toFixed(1);
       const hr = roundUp(Math.max(into + 11, s.rd + Math.max(10, 4 * S)), 1);
-      const t1 = plateFor(Math.max(28, 1.2 * Math.cbrt((P + Pn) / 9.80665), capH + 1 + rec + 10), "Alt taban", warn);
+      const t1 = plateFor(
+        Math.max(28, 1.2 * Math.cbrt((P + Pn + Pc) / 9.80665), capH + 1 + rec + 10),
+        "Alt taban",
+        warn,
+      );
       const t2 = plateFor(Math.max(22, shank[5] - shank[3] + 1, capH + 9), "Üst taban", warn);
       const lip = 14;
-      const hole = +(dp + 1).toFixed(2);
+      const hole = +(pole + 1).toFixed(2);
       const sleeve = first ? 0 : +(prev.d - 0.3).toFixed(2);
       const wall = first ? 0 : (sleeve - hole) / 2;
       need(first || wall >= 2, "Bu çekmede pot çemberi çok ince kalıyor (2 mm'den az); çekme oranını değiştirin");
@@ -315,9 +351,14 @@ export const DRAWDIES = {
       if (n > 2) warn.push("İkinci çekmeden sonra ara tavlama gerekebilir");
       if (v.part?.holes)
         warn.push(`Kaptaki ${v.part.holes} delik çekmeden sonra delinmeli; kalıp deliksiz kap içindir`);
-      warn.push(
-        `${dfl ? "Flanş" : "Ağız"} çekmeden sonra ${f2(trim)} mm paydan düzgün kesilecek; açınım çapını seri kesimden önce deneyin`,
-      );
+      if (pinch)
+        warn.push(
+          "Kıstırarak kesilen ağız incelir ve keskin çapaklı çıkar; kaplar aşındırıcıyla tamburlanmalı. Kesen köşeler çabuk aşınır, zımba ile halkayı yedekli yapın",
+        );
+      else
+        warn.push(
+          `${dfl ? "Flanş" : "Ağız"} çekmeden sonra ${f2(trim)} mm paydan düzgün kesilecek; açınım çapını seri kesimden önce deneyin`,
+        );
       const o = {
         S,
         D,
@@ -329,7 +370,8 @@ export const DRAWDIES = {
         r: s.r,
         rd: s.rd,
         hs: s.h,
-        dfl: dfl ? +(dfl + trim).toFixed(3) : 0,
+        dfl: dfl && !pinch ? +(dfl + trim).toFixed(3) : 0,
+        pinch: pinch && { d: pole, c, h: v.h, dfl: +(dfl + trim).toFixed(3) },
         Sp,
         bore,
         vent,
@@ -371,6 +413,7 @@ export const DRAWDIES = {
         press,
         P,
         Pn,
+        Pc,
         tool: TOOLS[v.tool],
         name: v.part?.name || "Kap",
       };
@@ -385,7 +428,7 @@ export const DRAWDIES = {
             ["s", "Pot çemberi"],
             ["a", "Çekme halkası ve üst gövde"],
             ["e", "İtici"],
-            ["w", "Kap"],
+            ["w", pinch ? "Kap ve kesilen halka" : "Kap"],
             ["g", first ? "Vuruştan önce açınım" : "Vuruştan önce kap"],
           ],
         },
@@ -416,6 +459,13 @@ export const DRAWDIES = {
           ["Zımba uç yarıçapı", s.r, "mm"],
           ["Çekme boşluğu", Sp, "mm, bir yanda"],
           ["Çekme kuvveti", P / 1000, "kN"],
+          ...(pinch
+            ? [
+                ["Kesme kuvveti", Pc / 1000, "kN, çekmenin sonunda"],
+                ["Kesen köşeler arasında boşluk", c, "mm, bir yanda"],
+                ["Kesilen halka", `Ø${f2(dfl + trim)}/Ø${f2(bore)}`, "mm, pot çemberinin üstünde kalır"],
+              ]
+            : []),
           ["Pot çemberi basıncı", p, "MPa"],
           ["Pres yastığının kuvveti", Pn / 1000, "kN"],
           ["Seçilen pres", press, `kN (gereken ${say(need1 / 1000)} kN)`],
@@ -445,8 +495,14 @@ export const DRAWDIES = {
             `${f2(Sp)} mm`,
           ],
           ["Çekme kuvveti", "P = π·d·S·σb·k, k tablodan (m)", `k = ${f2(between(SHARE, s.m))} ; ${say(P / 1000)} kN`],
+          ...(pinch
+            ? [
+                ["Kesme anında kap", "h + 1 + R + S derinlik, flanş payıyla", `${f2(h)} mm ; Ø${f2(dfl + trim)}`],
+                ["Kesme kuvveti", "Pk = π·(d + 2·S)·S·0,8·σb", `${say(Pc / 1000)} kN`],
+              ]
+            : []),
           ["Pot basıncı", "0,0025·((β − 1)² + 0,5·d/(100·S))·σb", `β = ${f2(1 / s.m)} ; ${say(p)} MPa`],
-          ["Pres", `${f2(v.eks)}·(P + Pn)`, `${say(need1 / 1000)} kN`],
+          ["Pres", `${f2(v.eks)}·(P + Pn${pinch ? " + Pk" : ""})`, `${say(need1 / 1000)} kN`],
           ["Çekme işi", "(P·x + Pn)·yol", `${say(work)} J`],
           ...(tall > 0 && !dfl ? [["Kesmeden önce kap", "h + pay", `${f2(tall)} mm`]] : []),
         ],
@@ -464,9 +520,11 @@ export const PROFILES = {
     const L = o.zp - o.t1 + o.rec;
     const R = o.dp / 2;
     const F = o.df / 2;
+    const C = o.pinch ? o.pinch.d / 2 : R;
     return [
       P0(0, F),
-      ...(o.fh ? [P0(o.fh, F), P0(o.fh, R)] : []),
+      ...(o.fh ? [P0(o.fh, F), P0(o.fh, C)] : []),
+      ...(o.pinch ? [P0(L - o.pinch.h, C), P0(L - o.pinch.h, R)] : []),
       ...bow(o.r, L - o.r, R, [L - o.r, R - o.r], 0, PI / 2),
       P0(L, R - o.r),
       P0(L, o.vent / 2),
@@ -508,6 +566,21 @@ export const PROFILES = {
       P0(L - 1.5 * o.rod, t),
       P0(L - 1.5 * o.rod, 0),
       P0(0, 0),
+    ];
+  },
+  // the ring of sheet that is pinched off, its flat side at x = 0
+  scrap: ({ S, rd, bore, pinch }) => {
+    const m = [S + rd, bore / 2 + rd];
+    const i = pinch.d / 2 + 0.02;
+    const a = PI + Math.asin((m[1] - i) / (rd + S));
+    return [
+      P0(0, pinch.dfl / 2),
+      P0(S, pinch.dfl / 2),
+      { p: [S, m[1]], arc: [m, rd, PI, 1.5 * PI] },
+      P0(m[0], bore / 2),
+      P0(m[0], i),
+      { p: [m[0] + (rd + S) * Math.cos(a), i], arc: [m, rd + S, PI, a] },
+      P0(0, m[1]),
     ];
   },
   cup: (o) => cup({ d: o.dp, h: o.hs, S: o.S, r: o.r, dfl: o.dfl, rf: o.rd }),
@@ -570,6 +643,7 @@ function section(o) {
         ...both(PROFILES.punch(o), o.t1 - o.rec, "p"),
         ...both(PROFILES.holder(o), o.low, "s"),
         ...both(PROFILES.cup(o), o.zp - o.hs, "w"),
+        ...(o.pinch ? both(PROFILES.scrap(o), o.zh, "w") : []),
         ...blank,
       ]
     : [];
