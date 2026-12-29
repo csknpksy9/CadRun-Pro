@@ -1,5 +1,6 @@
 """The inserts of a pressure die casting die: castings side by side with the metal that feeds them."""
 import cad_engine
+import gating
 import pytest
 from test_mouldpart import COVER
 from test_parametric import F
@@ -26,3 +27,9 @@ def test_two_castings_hang_on_one_runner_and_both_halves_let_them_go():
         V[keep] = r["bodies"][0]["volume"]
     assert sum(V.values()) == pytest.approx(150 * 140 * 70, rel=1e-6)  # the metal fills what the halves leave, and all of it hangs together
     assert V["part"] > 2 * q["V"] + 3.14159 * 15**2 * 20
+
+
+def test_the_spreader_stands_free_in_the_sprue():
+    pieces = [{"t": "cone", "c": [5, 0], "r1": 11, "r2": 6, "z": 0, "h": 60}, {"t": "cone", "c": [5, 0], "r1": 8, "r2": 5, "z": 0, "h": 40, "cut": True}]
+    V = gating.system(pieces, "f").cq().Volume()
+    assert V == pytest.approx(3.14159265 / 3 * (60 * (121 + 66 + 36) - 40 * (64 + 40 + 25)), rel=1e-6)

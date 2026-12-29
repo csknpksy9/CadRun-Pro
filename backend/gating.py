@@ -11,20 +11,24 @@ def _face(P, z):
 
 
 def piece(q):
-    """{t: "prism", P, z, h, taper} a drawn outline, h below 0: downwards; {t: "cyl", c, r, z, h}; {t: "loft", A, B} between two outlines in space."""
+    """{t: "prism", P, z, h, taper} a drawn outline, h below 0: downwards; {t: "cyl", c, r, z, h}; {t: "cone", c, r1, r2, z, h}; {t: "loft", A, B} between two outlines in space."""
     if q["t"] == "prism":
         return cq.Solid.extrudeLinear(_face(q["P"], q.get("z") or 0), cq.Vector(0, 0, float(q["h"])), float(q.get("taper") or 0))
     if q["t"] == "cyl":
         return cq.Solid.makeCylinder(float(q["r"]), float(q["h"]), cq.Vector(float(q["c"][0]), float(q["c"][1]), float(q.get("z") or 0)))
+    if q["t"] == "cone":
+        return cq.Solid.makeCone(float(q["r1"]), float(q["r2"]), float(q["h"]), cq.Vector(float(q["c"][0]), float(q["c"][1]), float(q.get("z") or 0)))
     if q["t"] == "loft":
         return cq.Solid.makeLoft([cq.Wire.makePolygon([cq.Vector(*map(float, p)) for p in P], close=True) for P in (q["A"], q["B"])], True)
     raise ValueError("Yolluk parçası anlaşılamadı")
 
 
 def system(L, fid):
-    """All pieces as one body"""
-    B = [Body(piece(q).wrapped, fid=f"{fid}/y{i}") for i, q in enumerate(L)]
-    return B[0] if len(B) == 1 else boolean("add", B[0], B[1:], fid)
+    """All pieces as one body, without those marked `cut`: steel that stands in the metal"""
+    B = [(Body(piece(q).wrapped, fid=f"{fid}/y{i}"), q.get("cut")) for i, q in enumerate(L)]
+    metal, steel = [b for b, c in B if not c], [b for b, c in B if c]
+    body = metal[0] if len(metal) == 1 else boolean("add", metal[0], metal[1:], fid)
+    return boolean("cut", body, steel, fid) if steel else body
 
 
 def beside(body, at, pitch, fid):

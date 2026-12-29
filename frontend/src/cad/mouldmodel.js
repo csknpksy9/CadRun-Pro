@@ -411,6 +411,7 @@ export function mould(o) {
         }
         if (load && !up) load.force(m, body, rim);
         if (up) (three || hot || cast)?.cavity(m, body, shift);
+        else cast?.core?.(m, body, shift);
         if (side && (up || !Ts)) {
           across(m, body, "runner", "Dağıtıcı kanal", [{ y: 0, z: 0, d: Dr }], size[0], o.gx - o.landG);
           if (o.gateSide > 0 === up) pocket(m, body, "gate", "Yolluk ağzı", [gate], up ? 0 : -o.hg, o.hg);
@@ -633,7 +634,7 @@ export function mould(o) {
           : []),
         ...water(zl),
         ...(slides?.notesLow || []),
-        ...(three?.notesLow || []),
+        ...((three || cast)?.notesLow || []),
         `Altta 2 merkezleme pimi deliği Ø${dw} H7, derinlik 13`,
       ],
       extra: (m, body) => {
@@ -681,6 +682,7 @@ export function mould(o) {
         channels(m, body, neat(T2 + Ts + zl));
         if (!strip) runner(m, body, T2);
         slides?.lower(m, body, pocket);
+        cast?.lower?.(m, body, Y, dn);
       },
     }),
     place([0, 0, z.core]),
@@ -1190,7 +1192,7 @@ export function mould(o) {
       ...(o.set
         ? [`Kalıp sıcaklığı fişek rezistanslarla tutulur, toplam ${f3(o.heat.power)} kW; her plakaya bir ısıl çift`]
         : []),
-      ...(cast ? ["Makinede sağ yan yukarı gelir: metal kovandan yukarı, gözlere doğru akar"] : []),
+      ...(cast ? [cast.says] : []),
       `${cast ? "Alaşım" : o.set ? "Reçine" : "Plastik"} ${o.plastic}, çekme payı % ${f3(o.sh)}`,
       `İtme yolu ${o.travel} mm`,
       ...(strip ? ["Sıyırıcı plaka itme çubuklarına bağlıdır; itici plaka makinenin çubuğuyla geri çekilir"] : []),
