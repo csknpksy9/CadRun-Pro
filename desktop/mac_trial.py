@@ -3,6 +3,7 @@ Clicks and keys go through the event queue of the program like those of a user. 
 import base64
 import json
 import queue
+import socketserver
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -91,4 +92,7 @@ def serve(port, window):
         def log_message(self, *a):
             pass
 
-    threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever, daemon=True).start()
+    class Server(ThreadingHTTPServer):
+        server_bind = socketserver.TCPServer.server_bind  # its own also asks the network for the name of this computer, for half a minute
+
+    threading.Thread(target=Server(("127.0.0.1", port), Handler).serve_forever, daemon=True).start()

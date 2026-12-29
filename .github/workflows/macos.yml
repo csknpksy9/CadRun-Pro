@@ -3,7 +3,7 @@
 name: macos
 on:
   push:
-    branches: [main]
+    branches: [main, claude/project-thread-iukuuu]
 permissions:
   contents: read
 jobs:
@@ -82,7 +82,10 @@ jobs:
         run: node desktop/smoke.mjs /Applications/CADRUN.app/Contents/MacOS/CADRUN smoke
       - name: Start it without the trial, as from Finder
         run: |
-          open /Applications/CADRUN.app; sleep 25
+          log="$HOME/Library/Application Support/CADRUN/cadrun.log"; rm -f "$log"; t=$SECONDS
+          open /Applications/CADRUN.app
+          until grep -q "GET /?build" "$log" 2>/dev/null || [ $((SECONDS - t)) -gt 90 ]; do sleep 0.5; done
+          echo "from Finder: page after $((SECONDS - t)) s"; [ $((SECONDS - t)) -lt 60 ]; sleep 5
           pgrep -lf CADRUN.app/Contents/MacOS/CADRUN
           mkdir -p smoke; screencapture -x smoke/desktop.png || true
           osascript -e 'tell application "CADRUN" to quit' || true; sleep 4
@@ -121,7 +124,10 @@ jobs:
         run: node desktop/smoke.mjs /Applications/CADRUN.app/Contents/MacOS/CADRUN smoke
       - name: Start it without the trial, as from Finder
         run: |
-          open /Applications/CADRUN.app; sleep 25
+          log="$HOME/Library/Application Support/CADRUN/cadrun.log"; rm -f "$log"; t=$SECONDS
+          open /Applications/CADRUN.app
+          until grep -q "GET /?build" "$log" 2>/dev/null || [ $((SECONDS - t)) -gt 90 ]; do sleep 0.5; done
+          echo "from Finder: page after $((SECONDS - t)) s"; [ $((SECONDS - t)) -lt 60 ]; sleep 5
           pgrep -lf CADRUN.app/Contents/MacOS/CADRUN
           mkdir -p smoke; screencapture -x smoke/desktop.png || true
           osascript -e 'tell application "CADRUN" to quit' || true; sleep 4
