@@ -1,6 +1,17 @@
 // Drawing dies: the blank, the number of draws, the forces and the die that is made from the calculation
 import { fresh, passes, solve } from "./machcalc";
-import { blankOf, drawForce, drawsOf, gapOf, heightOf, highest, holderPressure, trimFlange, trimOf } from "./diedraw";
+import {
+  blankOf,
+  cupArea,
+  drawForce,
+  drawsOf,
+  gapOf,
+  heightOf,
+  highest,
+  holderPressure,
+  trimFlange,
+  trimOf,
+} from "./diedraw";
 import { projectFor, withProject } from "./machproj";
 import { material } from "./materials";
 import { newDoc } from "./store";
@@ -18,6 +29,10 @@ const CASES = {
   big: { d: 220, h: 110, S: 2, r: 15 },
   pinch: { rim: "pinch", h: 25 },
   thick: { rim: "pinch", d: 120, h: 40, S: 2, r: 10 },
+  deeper: { rim: "pinch", h: 45, stage: "2" },
+  deep1: { ...deep, rim: "pinch", stage: "1" },
+  deep2: { ...deep, rim: "pinch", stage: "3" },
+  deep3: { d: 60, h: 130, S: 0.8, r: 6, rim: "pinch", stage: "4" },
   slim: { rim: "pinch", d: 26, h: 6, S: 0.5, r: 2 },
 };
 
@@ -69,7 +84,23 @@ test("a cup can be cut to its height at the end of the draw", () => {
   expect(o.pinch.dfl / 2).toBeGreaterThan(o.bore / 2 + o.rd + 3);
   expect(o.Pc).toBeCloseTo(Math.PI * 82 * 0.8 * 360, 6);
   expect(plain.out.pinch).toBe(false);
-  expect(() => run({ rim: "pinch", h: 60 })).toThrow(/tek çekmelik/);
+  for (const k of ["deeper", "deep2", "deep3"]) {
+    const q = run(CASES[k]).out;
+    const { prev, pinch } = q;
+    expect([k, q.stage, q.hs]).toEqual([k, q.n, CASES[k].h]);
+    // the sheet of the blank is the cup, what stands over the ring and the wall round the sleeve
+    const a = prev.r + q.S / 2;
+    const all =
+      cupArea({ d: q.dp, h: q.zp - q.zh, S: q.S, r: q.r, dfl: prev.d - 2 * prev.r, rf: q.rd }) +
+      Math.PI ** 2 * a * ((prev.d + q.S) / 2 - a + (2 * a) / Math.PI) +
+      Math.PI * (prev.d + q.S) * (pinch.tail - prev.r);
+    expect([k, Math.abs((Math.PI / 4) * q.D ** 2 - all) / all < 0.003]).toEqual([k, true]);
+    expect([k, prev.d / 2 - prev.r > q.bore / 2 + q.rd]).toEqual([k, true]); // flat between the two roundings
+    expect([k, prev.r >= 2 * q.S]).toEqual([k, true]);
+  }
+  expect(() => run({ d: 60, h: 130, S: 1.2, r: 6, rim: "pinch" })).toThrow(/çapa göre kalın/);
+  expect(run(CASES.deep1).out.pinch).toBe(false); // the first die only draws, from the same blank
+  expect(run(CASES.deep1).out.D).toBe(run(CASES.deep2).out.D);
   expect(run({ rim: "pinch", dfl: 120, rf: 5, h: 25 }).out.pinch).toBe(false); // a flanged cup keeps its flange
 });
 test("the parts of the die fit into one another", () => {

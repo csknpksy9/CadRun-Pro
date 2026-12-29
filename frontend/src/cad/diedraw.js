@@ -128,7 +128,7 @@ export const blankOf = (c) => Math.sqrt((4 * cupArea(c)) / PI);
 export const heightOf = (D, d, S, r) => r + ((PI * D * D) / 4 - cupArea({ d, h: r, S, r })) / (PI * (d + S));
 
 // The draws from the blank to the cup: [{ d, h: inside, r: of the punch, rd: of the ring, m, from: middle diameter before }]
-export function drawsOf({ d, h, S, r, dfl, rf, ratio, trim: own }) {
+export function drawsOf({ d, h, S, r, dfl, rf, ratio, trim: own, few = 1 }) {
   const dm = d + S;
   const trim = own > 0 ? own : dfl ? trimFlange(dfl, d) : trimOf(h, d);
   const tall = dfl ? h : h + trim;
@@ -140,7 +140,7 @@ export function drawsOf({ d, h, S, r, dfl, rf, ratio, trim: own }) {
   const M = [];
   let n = 1;
   let p = T[0][k];
-  while (!dfl && p > all * 1.006 && n < 6) {
+  while (!dfl && (p > all * 1.006 || n < few) && n < 6) {
     p *= T[Math.min(n, 4)][k];
     n += 1;
   } // half a percent is within the reading of the table
@@ -171,9 +171,66 @@ export function drawsOf({ d, h, S, r, dfl, rf, ratio, trim: own }) {
   return { trim, tall, D, pct, L: M };
 }
 
+// The draws to a cup whose mouth is pinched off in the last one: as drawsOf, and `cut`, the state in which that happens:
+// { h: depth to the holder, rf, dfl: flat rim, or 0 when the rest still stands round the sleeve of the holder, `tail` deep }
+export function pinchPlan(v, Sp) {
+  const { d, h, S, r } = v;
+  const q = pinched(v);
+  const one = drawsOf({ ...v, ...q });
+  if (q.h / d <= highest(q.dfl / d, one.pct)) return { ...one, cut: { h: q.h, rf: q.rf, dfl: q.dfl, tail: 0 } };
+  const own = v.trim > 0 ? v.trim : trimOf(h, d);
+  const tail = Math.max(3, 2 * S) + own;
+  const rp = 2 * S; // rounding of the cup before, small so that a flat ring is left between it and the drawing ring
+  const wide = up1(d + 2 * (Sp + q.rf + rp + 0.2));
+  let trim = 2 * own;
+  let p;
+  for (let k = 0; k < 40; k++) {
+    p = drawsOf({ ...v, dfl: 0, trim, few: 2 });
+    const { L, D } = p;
+    const [b, s] = L.slice(-2);
+    if (b.d < wide) {
+      // the last draw needs more room: the ones before it share what is left evenly
+      b.d = wide;
+      const M = L.slice(0, -1);
+      const even = ((wide + S) / D / M.reduce((x, c) => x * c.least, 1)) ** (1 / M.length);
+      let from = D;
+      for (const c of M) {
+        c.from = from;
+        if (c !== b) c.d = +(from * c.least * even - S).toFixed(1);
+        from = c.d + S;
+        c.m = from / c.from;
+        if (c !== b) {
+          c.r = Math.max(2 * S, Math.min(c.r, Math.floor(c.d - wide - 2) / 2));
+          c.h = +heightOf(D, c.d, S, c.r).toFixed(2);
+        }
+      }
+    }
+    b.r = Math.max(rp, Math.min(b.r, Math.floor(b.d - d - 2 * (Sp + q.rf) - 0.4 + 1e-6) / 2));
+    s.from = b.d + S;
+    s.m = (d + S) / s.from;
+    s.rd = q.rf;
+    b.h = +heightOf(D, b.d, S, b.r).toFixed(2);
+    const a = b.r + S / 2;
+    const whole =
+      cupArea({ d, h: q.h, S, r, dfl: b.d - 2 * b.r, rf: q.rf }) +
+      PI * PI * a * (b.d / 2 + S / 2 - a + (2 * a) / PI) +
+      PI * (b.d + S) * tail;
+    const next = heightOf(Math.sqrt((4 * whole) / PI), d, S, r) - h;
+    if (Math.abs(next - trim) < 0.01) break;
+    trim = next;
+  }
+  const L = p.L;
+  const s = L.at(-1);
+  need(
+    s.m >= s.least * 0.994 && L.every((c, i) => !i || c.d < L[i - 1].d),
+    "Bu kapta sac, çapa göre kalın; son çekmede ağzı kesecek halkaya yer kalmıyor. Ağız kenarı için Sonra ayrı kesilir seçin",
+  );
+  return { ...p, cut: { h: q.h, rf: q.rf, dfl: 0, tail: +(tail + L.at(-2).r).toFixed(3) } };
+}
+const gapFor = (v) => (v.gap > 0 ? +v.gap : +gapOf(+v.S, v.E > 0 ? v.E : 210000).toFixed(2));
 const plan = (v) => {
   try {
-    return drawsOf(v).L.length;
+    return (!(v.dfl > 0) && v.rim === "pinch" ? pinchPlan(v, gapFor(v)) : drawsOf(v)).L.length;
   } catch {
     return 1;
   }
@@ -227,7 +284,7 @@ export const DRAWDIES = {
     ],
     run(v) {
       const { d, S, r, Rm } = v;
-      const pinch = !(v.dfl > 0) && v.rim === "pinch";
+      const wants = !(v.dfl > 0) && v.rim === "pinch";
       const warn = [];
       const pass = (x) => x === true;
       const E = v.E > 0 ? v.E : 210000;
@@ -243,25 +300,23 @@ export const DRAWDIES = {
       );
       need(v.h >= r + (v.dfl > 0 ? v.rf + S : 0) + 1, "Derinlik yarıçaplara göre çok az");
       need(!(v.trim < 0) && !(v.gap < 0), "Paylar eksi olamaz");
-      const q = pinch ? { ...v, ...pinched(v) } : v; // what is drawn; with pinching a flange is left until the end
-      const { h, dfl, rf } = q;
-      const { trim, D, pct, L, tall } = drawsOf(q);
+      const Sp = gapFor(v);
+      need(Sp >= S, "Çekme boşluğu sac kalınlığından küçük olamaz");
+      const { trim, D, pct, L, tall, cut } = wants ? pinchPlan(v, Sp) : drawsOf(v);
       const n = L.length;
       const i = Math.min(n, Math.max(1, +v.stage || 1)) - 1;
       const s = L[i];
       const prev = L[i - 1];
       const first = !prev;
+      const pinch = wants && i === n - 1; // this is the die that cuts
+      const { h, dfl, rf } = pinch ? cut : v;
       const limit = dfl ? highest(dfl / d, pct) : 0;
       need(
         !dfl || h / d <= limit,
-        pinch
-          ? `Bu kap tek çekmede çıkmaz (kesilmeden önce h/d = ${f2(h / d)}, en çok ${f2(limit)}); ağzı kalıpta kesmek yalnız tek çekmelik kaplarda var, "Sonra ayrı kesilir" seçin`
-          : `Bu flanşlı kap tek çekmede çıkmaz (h/d = ${f2(h / d)}, en çok ${f2(limit)}); birden çok çekmeli flanşlı kap bu kalıp tipinde yok`,
+        `Bu flanşlı kap tek çekmede çıkmaz (h/d = ${f2(h / d)}, en çok ${f2(limit)}); birden çok çekmeli flanşlı kap bu kalıp tipinde yok`,
       );
       need(!dfl || rf >= 2 * S, `Flanş dibi yarıçapı en az 2·S = ${f2(2 * S)} mm olmalı`);
       need(D <= 500, "Açınım çapı 500 mm'yi aşıyor; bu kalıp tipi uygun değil");
-      const Sp = v.gap > 0 ? v.gap : +gapOf(S, E).toFixed(2);
-      need(Sp >= S, "Çekme boşluğu sac kalınlığından küçük olamaz");
       const c = pinchGap(S);
       if (pinch) s.h = v.h;
       const Pc = pinch ? PI * (d + 2 * S) * S * 0.8 * Rm : 0;
@@ -285,6 +340,7 @@ export const DRAWDIES = {
       const cp = D <= 150 ? 12 : D <= 300 ? 16 : 20;
       // the punch hangs on three screws from below; a slim one gets a foot
       const pcdP0 = Math.max((capD + 5) / Math.sin(PI / 3), vent + ds + 8);
+      const rest = +(dfl ? dfl + trim : prev ? prev.d + 2 * S : 0).toFixed(3); // diameter of the ring that is cut off
       const pole = pinch ? +(bore - 2 * c).toFixed(3) : dp; // the punch below the shoulder
       const df = pole >= pcdP0 + 2.6 * ds ? pole : roundUp(pcdP0 + 2.6 * ds, 1);
       const pcdP = +(df - 2.6 * ds).toFixed(2);
@@ -320,9 +376,9 @@ export const DRAWDIES = {
       const Hh = first ? plateFor(Math.max(18, D / 12), "Pot çemberi", warn) : roundUp(prev.h + 8 + lip, 1);
       const low = t1 + (fh ? fh - rec : 0) + 5;
       const zh = low + Hh;
-      const zr = zh + (dfl ? S : 0);
+      const zr = zh + (dfl || pinch ? S : 0);
       const free = 3;
-      const zp = +(dfl ? zh + h : zh + s.rd + free + s.h).toFixed(3);
+      const zp = +(dfl || pinch ? zh + h : zh + s.rd + free + s.h).toFixed(3);
       const stroke = zp - zh;
       const nose = hr - 1;
       const brow = 8;
@@ -371,7 +427,7 @@ export const DRAWDIES = {
         rd: s.rd,
         hs: s.h,
         dfl: dfl && !pinch ? +(dfl + trim).toFixed(3) : 0,
-        pinch: pinch && { d: pole, c, h: v.h, dfl: +(dfl + trim).toFixed(3) },
+        pinch: pinch && { d: pole, c, h: v.h, dfl: rest, tail: cut.tail },
         Sp,
         bore,
         vent,
@@ -463,7 +519,7 @@ export const DRAWDIES = {
             ? [
                 ["Kesme kuvveti", Pc / 1000, "kN, çekmenin sonunda"],
                 ["Kesen köşeler arasında boşluk", c, "mm, bir yanda"],
-                ["Kesilen halka", `Ø${f2(dfl + trim)}/Ø${f2(bore)}`, "mm, pot çemberinin üstünde kalır"],
+                ["Kesilen halka", `Ø${f2(rest)}/Ø${f2(bore)}`, "mm, pot çemberinin üstünde kalır"],
               ]
             : []),
           ["Pot çemberi basıncı", p, "MPa"],
@@ -497,14 +553,14 @@ export const DRAWDIES = {
           ["Çekme kuvveti", "P = π·d·S·σb·k, k tablodan (m)", `k = ${f2(between(SHARE, s.m))} ; ${say(P / 1000)} kN`],
           ...(pinch
             ? [
-                ["Kesme anında kap", "h + 1 + R + S derinlik, flanş payıyla", `${f2(h)} mm ; Ø${f2(dfl + trim)}`],
+                ["Kesme anında kap", "h + 1 + R + S derinlik, kalan halkayla", `${f2(h)} mm ; Ø${f2(rest)}`],
                 ["Kesme kuvveti", "Pk = π·(d + 2·S)·S·0,8·σb", `${say(Pc / 1000)} kN`],
               ]
             : []),
           ["Pot basıncı", "0,0025·((β − 1)² + 0,5·d/(100·S))·σb", `β = ${f2(1 / s.m)} ; ${say(p)} MPa`],
           ["Pres", `${f2(v.eks)}·(P + Pn${pinch ? " + Pk" : ""})`, `${say(need1 / 1000)} kN`],
           ["Çekme işi", "(P·x + Pn)·yol", `${say(work)} J`],
-          ...(tall > 0 && !dfl ? [["Kesmeden önce kap", "h + pay", `${f2(tall)} mm`]] : []),
+          ...(tall > 0 && !dfl && !wants ? [["Kesmeden önce kap", "h + pay", `${f2(tall)} mm`]] : []),
         ],
       };
     },
@@ -568,8 +624,29 @@ export const PROFILES = {
       P0(0, 0),
     ];
   },
-  // the ring of sheet that is pinched off, its flat side at x = 0
-  scrap: ({ S, rd, bore, pinch }) => {
+  // the ring of sheet that is pinched off, x = 0 at its lower end; after a second draw its rim still stands round the sleeve
+  scrap: ({ S, rd, bore, pinch, prev }) => {
+    if (pinch.tail) {
+      const x = pinch.tail;
+      const m = [x + S + rd, bore / 2 + rd];
+      const i = pinch.d / 2 + 0.02;
+      const a = PI + Math.asin((m[1] - i) / (rd + S));
+      const u = prev.d / 2;
+      const k = [x - prev.r, u - prev.r];
+      return [
+        P0(0, u + S),
+        { p: [k[0], u + S], arc: [k, prev.r + S, 0, PI / 2] },
+        P0(x + S, k[1]),
+        { p: [x + S, m[1]], arc: [m, rd, PI, 1.5 * PI] },
+        P0(m[0], bore / 2),
+        P0(m[0], i),
+        { p: [m[0] + (rd + S) * Math.cos(a), i], arc: [m, rd + S, PI, a] },
+        P0(x, m[1]),
+        { p: [x, k[1]], arc: [k, prev.r, 0, PI / 2] },
+        P0(k[0], u),
+        P0(0, u),
+      ];
+    }
     const m = [S + rd, bore / 2 + rd];
     const i = pinch.d / 2 + 0.02;
     const a = PI + Math.asin((m[1] - i) / (rd + S));
@@ -643,7 +720,7 @@ function section(o) {
         ...both(PROFILES.punch(o), o.t1 - o.rec, "p"),
         ...both(PROFILES.holder(o), o.low, "s"),
         ...both(PROFILES.cup(o), o.zp - o.hs, "w"),
-        ...(o.pinch ? both(PROFILES.scrap(o), o.zh, "w") : []),
+        ...(o.pinch ? both(PROFILES.scrap(o), o.zh - o.pinch.tail, "w") : []),
         ...blank,
       ]
     : [];

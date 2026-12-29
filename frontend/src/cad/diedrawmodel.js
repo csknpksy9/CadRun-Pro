@@ -408,7 +408,7 @@ export function dieDraw(o) {
         dims: [diam(0, o.pinch.dfl, -1)],
         notes: ["Hurda; yastık çıkarken pot çemberi zımbadan sıyırır, her vuruştan sonra alınır"],
       }),
-      upwards([0, 0, o.zh]),
+      upwards([0, 0, o.zh - o.pinch.tail]),
     );
 
   const whole = [...WHOLE, "locate", "cushion", "boltr1", "pinr", "rod"];
