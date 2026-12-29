@@ -1,17 +1,19 @@
-// The parts of a gravity casting die and where they stand, from the answer of gravity.js. Shown shut with the casting in it. As in the other dies z is
+// The parts of a gravity casting die, or of a low pressure casting die (o.low, from lowpress.js), and where they stand, from the answer of gravity.js. Shown shut with the casting in it. As in the other dies z is
 // the way it opens and z = 0 the underside of the back plate; at work the die stands upright, Y is up and the metal is poured in at the +Y end.
 import { asmSpec, place, set } from "./machasm";
-import { GENERAL, ISO, LEFT, SECTION, TOP, box4, cylPart, platePart } from "./machparts";
+import { GENERAL, ISO, LEFT, SECTION, TOP, box4, cylPart, platePart, under } from "./machparts";
 import { capScrew, downwards, headed, sinkRound, upwards } from "./diemodel";
 import { HEADS } from "./mould";
-import { drawn, longest } from "./mouldmodel";
+import { PIPE, along, drawn, longest, nipple } from "./mouldmodel";
+import { AIRWAY, BUSH } from "./lowpress";
 
 const STEEL = "Çelik";
 const f3 = (v) => String(+v.toFixed(3)).replace(".", ",");
 const neat = (v) => +v.toFixed(4) + 0;
 
 export function gravity(o) {
-  const q = set("Kokil döküm kalıbı");
+  const { low: air } = o; // low pressure
+  const q = set(air ? "Alçak basınçlı döküm kalıbı" : "Kokil döküm kalıbı");
   const { part: p, a, b, hu, hl, shift, dp, db, M, rp, E, leg, Hr, e1, e2, rest, Tb, Tf, over } = o;
   const [sx, sy] = shift;
   const [capD, capH] = HEADS[M];
@@ -63,6 +65,14 @@ export function gravity(o) {
           high - low,
         );
         sinkRound(m, body, "taps", "Bağlama dişleri", inPart(o.bolts, 0.85 * M), up ? neat(back - deep) : back, deep);
+        if (air) {
+          const C = (up ? air.airUp : air.airLow).map((x) => ({ x: neat(x + sx), z: up ? air.zUp : air.zLow }));
+          const [, tap] = PIPE[AIRWAY.d];
+          const dia = (d) => C.map((c) => ({ ...c, d }));
+          along(m, body, "air", "Hava kanalları", dia(AIRWAY.d), size[2], size[3]);
+          along(m, body, "port1", "Rakor dişleri", dia(tap), size[3] - 12, size[3]);
+          along(m, body, "port2", "Rakor dişleri", dia(tap), size[2], size[2] + 12);
+        }
         if (up) return;
         sinkRound(m, body, "returns", "Geri itme pimi delikleri", inPart(o.back, rp), -hl, hl);
         o.pins.forEach((c, i) =>
@@ -105,9 +115,16 @@ export function gravity(o) {
         notes: [
           ...GENERAL.slice(0, 2),
           `Biçim 3B modelden işlenir; ölçülere % ${f3(o.sh)} çekme payı eklidir`,
-          `Yolluk, yolluk ağzı ve besleyiciler iki yarımda birlikte 3B modelden işlenir; parçanın yüzeyleri Ra 1,6, eğim en az 2°`,
-          `Biçim yüzeyleri ${f3(o.coat)} mm yalıtkan kaplanır, besleyiciler daha kalın; döküme ${f3(o.Td)} °C'de başlanır`,
-          "Ayırma yüzeyinde boşluktan dışarı, üstte ve son dolan köşelerde 10 mm geniş, 0,2 mm derin hava kanalları",
+          ...(air
+            ? [
+                ...(up ? [`Yolluk Ø${f3(air.dg)} / Ø${f3(air.dm)}, 5° koni; en kalın kaplama burada, 0,5 mm`] : []),
+                `Hava kanalları Ø${AIRWAY.d}, uçlarda ${PIPE[AIRWAY.d][0]} derinlik 12; ortadan x = ${(up ? air.airUp : air.airLow).map(f3).join(" ; ")} mm, ayırma yüzeyinden ${f3(Math.abs(up ? air.zUp : air.zLow))} mm`,
+              ]
+            : [
+                `Yolluk, yolluk ağzı ve besleyiciler iki yarımda birlikte 3B modelden işlenir; parçanın yüzeyleri Ra 1,6, eğim en az 2°`,
+              ]),
+          `Biçim yüzeyleri ${f3(o.coat)} mm yalıtkan kaplanır${air ? "" : ", besleyiciler daha kalın"}; döküme ${f3(o.Td)} °C'de başlanır`,
+          `Ayırma yüzeyinde boşluktan dışarı, ${air ? "" : "üstte ve "}son dolan köşelerde 10 mm geniş, 0,2 mm derin hava kanalları`,
           `Arkada ${o.bolts.length}×M${M}, derinlik ${deep - 2}; kenardan ${f3(leg / 2)} mm`,
           `Kılavuz delikleri kenarlardan 25 mm; biri 3 mm kaçık, yarımlar ters takılamaz`,
         ],
@@ -119,7 +136,7 @@ export function gravity(o) {
   q.add(
     {
       key: "part",
-      name: `${p.name || "Döküm"}, yolluğu ve besleyicisiyle`,
+      name: `${p.name || "Döküm"}, ${air ? "yolluğuyla" : "yolluğu ve besleyicisiyle"}`,
       mat: o.q.mat,
       text: o.q.n,
       std: "Ürün",
@@ -145,6 +162,7 @@ export function gravity(o) {
       z0,
       capH + 1,
     );
+  const bushD = air ? 2 * Math.ceil(air.dm / 2 + BUSH.wall) : 0;
   const slots = "Uzun kenarlardaki 25 mm'lik çıkıntılardan makinenin tablasına pabuçla bağlanır";
   const mid = { x: 0, y: 0, d: 32, text: "Ø32, makinenin itici mili" };
   q.add(
@@ -167,7 +185,7 @@ export function gravity(o) {
       text: "S355",
       P: wide,
       t: Tf,
-      holes: sunk,
+      holes: [...sunk, ...(air ? [{ x: 0, y: 0, d: bushD, fit: "H7", text: `Ø${f3(bushD)}` }] : [])],
       notes: [slots],
       extra: caps(Tf - capH - 1),
     }),
@@ -308,7 +326,44 @@ export function gravity(o) {
     tie.map((c) => downwards([c.x, c.y, neat(z.keep + e1 - 9)])),
   );
 
+  if (air) {
+    q.add(
+      cylPart("spruebush", `Yolluk burcu Ø${f3(air.dm)}/${f3(bushD)}×${Tf + BUSH.out}`, bushD, Tf + BUSH.out, {
+        mat: STEEL,
+        text: "1.2344, 44 HRC",
+        di: air.dm,
+        notes: ["Fırının borusuna oturur; içi 0,5 mm yalıtkan kaplanır, dökümden önce 400 °C'ye ısıtılır"],
+      }),
+      upwards([0, 0, z.front]),
+    );
+    q.add(
+      cylPart("seal", `Conta Ø${f3(bushD)}/${f3(bushD + 24)}×${BUSH.seal}`, bushD + 24, BUSH.seal, {
+        mat: "Kauçuk",
+        text: "Seramik elyaf",
+        di: bushD,
+        std: "Her kalıp bağlamada yenilenir",
+      }),
+      upwards([0, 0, z.end]),
+    );
+    q.add(
+      nipple(AIRWAY.d),
+      ...[
+        [air.airUp, air.zUp],
+        [air.airLow, air.zLow],
+      ].flatMap(([L, h]) =>
+        L.flatMap((x) => [
+          place([x, neat(b / 2 - 10), neat(z.zp + h)], [0, 1, 0], [-1, 0, 0]),
+          place([x, neat(10 - b / 2), neat(z.zp + h)], [0, -1, 0], [1, 0, 0]),
+        ]),
+      ),
+    );
+    // at work the moving half is above and the furnace below
+    const turn = place([0, 0, z.end], [1, 0, 0], [0, -1, 0], [0, 0, -1]);
+    q.places.forEach((c) => (c.m = under(turn, c.m).map((v) => v + 0)));
+  }
+
   const whole = [
+    ...(air ? ["nipple"] : []),
     "post",
     "bush",
     "return",
@@ -320,14 +375,21 @@ export function gravity(o) {
   ];
   q.asm = asmSpec(q, {
     whole,
-    views: [{ ...SECTION, cut: [0, neat(o.pins[0][1]), 0], whole }, { ...LEFT, hidden: false }, { ...ISO }],
+    views: [{ ...SECTION, cut: [0, air ? 0 : neat(o.pins[0][1]), 0], whole }, { ...LEFT, hidden: false }, { ...ISO }],
     dims: [
       { v: "front", k: "h", a: [-a / 2 - over, 0], b: [a / 2 + over, 0], side: -1 },
       { v: "front", k: "v", a: [-a / 2 - over, 0], b: [-a / 2 - over, neat(z.end)], side: -1 },
       { v: "left", k: "h", a: [-b / 2, 0], b: [b / 2, 0], side: -1 },
     ],
     notes: [
-      "Kalıp yatık çizildi; dökümde ayakta durur, yolluk havşası ve besleyiciler üsttedir",
+      air
+        ? "Kalıp çalıştığı gibi çizildi: altında fırın ve boru, üstünde makinenin kalkan tablası"
+        : "Kalıp yatık çizildi; dökümde ayakta durur, yolluk havşası ve besleyiciler üsttedir",
+      ...(air
+        ? [
+            `Basınç: ${f3(Math.round(air.p1))} kPa'ya ${Math.round(air.t1)} s'de yükselt, ${f3(Math.round(air.p2))} kPa'ya ${Math.max(1, Math.round(air.t2))} s'de doldur, ${f3(Math.round(air.p3))} kPa'da ${Math.ceil(air.tg)} s tut, sonra boşalt`,
+          ]
+        : []),
       `Alaşım ${o.q.n}, döküm sıcaklığı ${o.q.Tp} °C, kalıp ${f3(o.Td)} °C, çekme payı % ${f3(o.sh)}`,
       `Bir dökümde ${f3(Math.ceil(o.mass * 100) / 100)} kg metal`,
       `İtme yolu ${o.travel} mm`,
