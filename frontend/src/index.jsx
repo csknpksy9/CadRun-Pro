@@ -8,11 +8,13 @@ import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "@fontsource/ibm-plex-mono/600.css";
 import "@/index.css";
-import App from "@/App";
+import { setLang, startLang, useLang } from "@/i18n";
 
+// The language comes first: names given while the program loads are in it already. Another one draws everything anew.
+const Root = ({ App }) => <App key={useLang()} />;
 const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(
+setLang(startLang()).catch(() => {}).then(() => import("@/App")).then(({ default: App }) => root.render(
   <React.StrictMode>
-    <App />
+    <Root App={App} />
   </React.StrictMode>,
-);
+));

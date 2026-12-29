@@ -1,6 +1,7 @@
 // 2D entities of projected views, and cropping for detail views. Pure functions; the commands are in commandsView.js.
 import { add, sub, mul, dist, polar, ang, segs, segInter, transform, uid, normA, span, TAU, pointInPoly, boxOf } from "./geom";
 import { SCALES, freeAreas, sheetGeom, titleBlock } from "./sheet";
+import { word } from "@/i18n";
 
 // The views seen when one side of the model is taken as the front: n looks out of the paper, x runs to the right.
 const FRONTS = { front: [[0, -1, 0], [1, 0, 0]], back: [[0, 1, 0], [-1, 0, 0]], left: [[-1, 0, 0], [0, -1, 0]], right: [[1, 0, 0], [0, 1, 0]], top: [[0, 0, 1], [1, 0, 0]], bottom: [[0, 0, -1], [1, 0, 0]] };
@@ -164,7 +165,7 @@ export const viewSym = (id, v, o, anno, extra = {}) => { const k = extra.k || 1;
 //   o: { id, name, part (the part of an assembly that it shows), front, turns, sheet: { paper, orient, projection, ... }, scale, hidden, smooth, centers }
 export function drawingSheet(o, projected, base) {
   const third = o.sheet.projection === 3, P = placeViews(Object.fromEntries(projected.map((v) => [v.id, v.bbox])), o.sheet, third, o.scale), k = P.scale;
-  const entities = projected.flatMap((v) => { const id = uid("v"), at = P.at[v.id], own = v.id === "iso" ? P.iso : k; return [...viewEntities(id, v, at, base.layers, 1, own, o.centers), { th: base.settings.dimtxt, layer: base.layers.some((l) => l.name === "Ölçü") ? "Ölçü" : "0", color: "BYLAYER", ...viewSym(id, v, at, 1, { ...(o.part ? { part: o.part } : {}), k: own, ...(own !== k ? { label: VIEW_NAMES.iso, vs: own, of: "sheet" } : {}), role: v.id, hidden: o.hidden && v.id !== "iso", smooth: o.smooth, centers: o.centers }) }]; });
+  const entities = projected.flatMap((v) => { const id = uid("v"), at = P.at[v.id], own = v.id === "iso" ? P.iso : k; return [...viewEntities(id, v, at, base.layers, 1, own, o.centers), { th: base.settings.dimtxt, layer: base.layers.some((l) => l.name === "Ölçü") ? "Ölçü" : "0", color: "BYLAYER", ...viewSym(id, v, at, 1, { ...(o.part ? { part: o.part } : {}), k: own, ...(own !== k ? { label: word(VIEW_NAMES.iso), vs: own, of: "sheet" } : {}), role: v.id, hidden: o.hidden && v.id !== "iso", smooth: o.smooth, centers: o.centers }) }]; });
   return { layout: { id: o.id, name: o.name, ...(o.part ? { part: o.part } : {}), sheet: { ...o.sheet, scale: k }, entities }, scale: k, fits: P.fits };
 }
 

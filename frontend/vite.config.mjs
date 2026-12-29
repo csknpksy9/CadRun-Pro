@@ -8,7 +8,7 @@ process.env.REACT_APP_VERSION = JSON.parse(readFileSync(new URL("package.json", 
 const given = (name) => [`process.env.${name}`, JSON.stringify(process.env[name] || "")];
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react({ jsxImportSource: "@/i18n" })],
   resolve: { alias: { "@": fileURLToPath(new URL("src", import.meta.url)) } },
   envPrefix: "REACT_APP_",
   define: Object.fromEntries(["PUBLIC_URL", "REACT_APP_BACKEND_URL", "REACT_APP_VERSION"].map(given)),

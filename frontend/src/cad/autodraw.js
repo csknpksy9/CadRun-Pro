@@ -8,6 +8,7 @@ import { SCALES, sheetGeom, titleBlock } from "./sheet";
 import { annoGeom } from "./symbols";
 import { textWidth } from "./font";
 import { VIEW_NAMES, viewEntities, viewSym } from "./views";
+import { word, wordsIn } from "@/i18n";
 
 const EMPTY = [Infinity, Infinity, -Infinity, -Infinity], grow = (b, c) => [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[2]), Math.max(b[3], c[3])], shift = (b, o) => [b[0] + o[0], b[1] + o[1], b[2] + o[0], b[3] + o[1]];
 const hit = (a, b, m = 0) => a[0] < b[2] + m && b[0] < a[2] + m && a[1] < b[3] + m && b[1] < a[3] + m, ptsBox = (P) => P.reduce((b, p) => grow(b, [p[0], p[1], p[0], p[1]]), EMPTY);
@@ -124,7 +125,7 @@ function tryOut(o, sheet, k, T, notes) {
   for (const w of spec.views) if (w.at !== "iso") V[w.id] = o.cache[`${w.id}|${k}`] ||= annotate(spec, w, got[w.id], k, T);
   const org = arrangeViews(spec, V), all = Object.entries(org).map(([id, p]) => shift(V[id].box, p)).reduce(grow, EMPTY), w = all[2] - all[0], h = all[3] - all[1], ents = [], free = spec.views.filter((x) => x.at === "free");
   const list = o.list?.length ? { w: 180, h: (o.list.length + 1) * 7 } : null;
-  if (list) { const b = [title[0] + title[2] - title[0] - 180, title[3], title[2], title[3] + list.h]; if (b[3] > area[3]) return null; taken.push(b); ents.push({ id: uid(), type: "table", anno: true, layer: "Ölçü", color: "BYLAYER", p: [b[0], b[3]], rows: o.list.length + 1, cols: 5, cw: 36, cws: [12, 14, 64, 50, 40], rh: 7, h: 2.5, cells: [...[...o.list].reverse(), ["Poz", "Adet", "Tanım", "Parça / standart no", "Malzeme"]] }); }
+  if (list) { const b = [title[0] + title[2] - title[0] - 180, title[3], title[2], title[3] + list.h]; if (b[3] > area[3]) return null; taken.push(b); ents.push({ id: uid(), type: "table", anno: true, layer: "Ölçü", color: "BYLAYER", p: [b[0], b[3]], rows: o.list.length + 1, cols: 5, cw: 36, cws: [12, 14, 64, 50, 40], rh: 7, h: 2.5, cells: [...[...o.list].reverse(), wordsIn(["Poz", "Adet", "Tanım", "Parça / standart no", "Malzeme"])] }); }
   const place = (centre) => {
     const X = centre ? (area[0] + area[2] - w) / 2 : area[0], Y = centre ? (Math.max(title[3], area[1]) + area[3] - h) / 2 : area[3] - h, L = centre ? [[X, Y], [area[0], (title[3] + area[3] - h) / 2], [area[0], area[3] - h]] : [[area[0], area[3] - h]];
     for (const [x, y] of L) { const b = [x, y, x + w, y + h]; if (b[0] >= area[0] - 1e-6 && b[1] >= area[1] - 1e-6 && b[2] <= area[2] + 1e-6 && b[3] <= area[3] + 1e-6 && !taken.some((t) => hit(b, t, 2))) return b; }
@@ -163,7 +164,7 @@ export function compose(o) {
   for (const w of o.spec.views) {
     const at = best.at[w.id]; if (!at) continue;
     const k = best.own[w.id] || best.k, v = o.got[w.id], id = uid("v"), iso = w.at === "iso";
-    entities.push(...viewEntities(id, v, at, o.layers, 1, k, !iso), { th: T, layer: "Ölçü", color: "BYLAYER", ...viewSym(id, v, at, 1, { k, role: VIEW_NAMES[w.id] ? w.id : undefined, ...(w.cut ? { cut: w.cut } : {}), ...(w.slice ? { slice: true } : {}), ...(w.whole ? { whole: w.whole } : {}), ...(w.label ? { label: w.label } : {}), ...(iso && k !== best.k ? { label: "İzometrik", vs: k, of: "sheet" } : {}), hidden: w.hidden !== false, centers: !iso, ...o.src }), ...(w.label ? { q: add(at, best.V[w.id].label) } : {}) });
+    entities.push(...viewEntities(id, v, at, o.layers, 1, k, !iso), { th: T, layer: "Ölçü", color: "BYLAYER", ...viewSym(id, v, at, 1, { k, role: VIEW_NAMES[w.id] ? w.id : undefined, ...(w.cut ? { cut: w.cut } : {}), ...(w.slice ? { slice: true } : {}), ...(w.whole ? { whole: w.whole } : {}), ...(w.label ? { label: w.label } : {}), ...(iso && k !== best.k ? { label: word("İzometrik"), vs: k, of: "sheet" } : {}), hidden: w.hidden !== false, centers: !iso, ...o.src }), ...(w.label ? { q: add(at, best.V[w.id].label) } : {}) });
     if (best.V[w.id]) entities.push(...best.V[w.id].ents.map((e) => transform(e, [1, 0, 0, 1, ...at])));
   }
   return { sheet: { ...best.sheet, ...o.fields }, entities: [...entities, ...best.ents], scale: best.k };

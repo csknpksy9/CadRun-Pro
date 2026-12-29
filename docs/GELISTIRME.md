@@ -60,6 +60,17 @@ cd backend && ../.venv/bin/python -m pytest     # sunucu 8001 portunda açıkken
 
 Kalıp dosyaları (`frontend/src/cad/die*.js`, `mould*.js`) Prettier ile biçimlenir: her satırda tek ifade, en çok 120 karakter. Değiştirdikten sonra `frontend` içinde `npx prettier@3 --write src/cad/die*.js src/cad/mould*.js`.
 
+## Arayüz metinleri ve diller
+
+Kaynak kodda metinler Türkçe yazılır; komutlar ve dosyalar da Türkçe metinleri kullanır. İngilizce ve Almanca, metin ekrana çıkarken `frontend/src/i18n` içindeki `en.json` ve `de.json` sözlüklerinden konur. Yeni bir metin ekledikten sonra:
+
+```bash
+cd frontend && node scripts/texts.mjs            # çevirisi eksik ve artık kullanılmayan metinleri listeler
+cd frontend && node scripts/texts.mjs --prune    # kullanılmayanları siler
+```
+
+Eksik metinleri iki sözlüğe de ekleyin; `{0}` gibi boşluklar çeviride de bulunmalıdır. Eksik kalırsa `src/i18n/i18n.test.js` hata verir. Kullanıcının yazdığı adların çevrilmemesi için öğeye `translate="no"` verin.
+
 ## Klasörler
 
 - `frontend/src/cad`: çizim çekirdeği, komutlar, dosya okuma ve yazma

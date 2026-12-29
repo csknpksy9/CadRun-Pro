@@ -8,6 +8,7 @@ import { layoutsOf, layoutSheet, pack } from "./spaces";
 import { pickLinked, readLinked } from "./files";
 import { download, pickFile, readDrawing } from "./io";
 import { plotPages } from "./plot";
+import { wordsIn } from "@/i18n";
 
 export const emptySet = () => ({ name: "Pafta seti", fields: {}, prefix: "", sheets: [], sources: {} });
 const keep = (set) => { store("readwrite", (o) => o.put(JSON.stringify(set), "sheetset")).catch(() => {}); };
@@ -89,4 +90,4 @@ export async function openSet() {
   putSet({ ...emptySet(), ...s });
 }
 // Rows of the sheet list
-export const listCells = (set) => [["No", "Başlık", "Çizim", "Grup"], ...set.sheets.map((p) => [p.no, p.title, set.sources[p.src]?.name || "", p.group || ""])];
+export const listCells = (set) => [wordsIn(["No", "Başlık", "Çizim", "Grup"]), ...set.sheets.map((p) => [p.no, p.title, set.sources[p.src]?.name || "", p.group || ""])];

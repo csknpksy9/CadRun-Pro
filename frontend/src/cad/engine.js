@@ -2,6 +2,8 @@
 import { getState, setState, log, undo, redo, runtime } from "./store";
 import { add, polar, rad, dist, norm, sub, mul, mid } from "./geom";
 import { calc } from "./calc";
+import { tr } from "@/i18n";
+import { answerOf, optionOf } from "@/i18n/answers";
 
 const registry = {};
 const aliases = {};
@@ -37,7 +39,7 @@ export function run(raw) {
   if (getState().edit3d) setState({ edit3d: null });
   runtime.drawOn?.(name); // a shape drawn with a flat face selected goes onto that face
   runtime.ran?.(name);
-  log(`Komut: ${name}`, "cmd");
+  log(`${tr("Komut")}: ${name}`, "cmd");
   if (cmd.mode && getState().mode !== cmd.mode) setState({ mode: cmd.mode, ribbon: cmd.mode === "3d" ? "3b" : getState().ribbon });
   runtime.before = getState().doc.entities;
   const g = cmd.fn(api);
@@ -160,13 +162,13 @@ export function submitText(raw) {
     if (!t) { if (lastCmd) run(lastCmd); return; }
     return run(t);
   }
-  log(`${pr.msg}: ${t}`, "echo");
-  if (pr.kind === "text") return respond({ type: "text", s: raw });
+  log(`${tr(pr.msg)}: ${t}`, "echo");
+  if (pr.kind === "text") return respond({ type: "text", s: answerOf(pr.msg, raw) });
   if (!t && pr.kind === "select") return respond({ type: "select", ids: getState().selection, win: getState().selWin });
   if (!t && pr.kind === "pick" && getState().pick3d.length) return respond({ type: "pick", picks: getState().pick3d });
   if (!t) return respond({ type: "enter" });
   if (pr.kind === "number" || (pr.kind === "dist" && !pr.base) || (pr.kind === "pick" && pr.acceptNumber)) t = t.replace(/^([-+]?\d*),(\d+)$/, "$1.$2");
-  const opt = (pr.options || []).find((o) => o.key.toUpperCase() === t.toUpperCase() || o.label.toUpperCase() === t.toUpperCase());
+  const opt = (pr.options || []).find((o) => o.key.toUpperCase() === t.toUpperCase() || o.label.toUpperCase() === t.toUpperCase()) || optionOf(pr.options || [], t);
   if (opt) return respond({ type: "keyword", key: opt.key });
   if (/^['_]/.test(t) && resolveName(t) && registry[resolveName(t)].transparent) return run(t);
   if (pr.kind === "select" && selectBy(t.toUpperCase())) return;
@@ -191,7 +193,7 @@ export function submitText(raw) {
   if ((pr.kind === "number" || pr.kind === "dist") && reNum.test(t)) return respond({ type: "number", v: +t });
   if (pr.kind === "dist") { const pt = parsePointText(t, pr.base); if (pt && pr.base) return respond({ type: "number", v: dist(pt.p, pr.base) }); }
   if (pr.kind === "body" || pr.kind === "bodies") {
-    const b = getState().doc.features.find((f) => (f.name || "").toUpperCase() === t.toUpperCase());
+    const b = getState().doc.features.find((f) => [f.name || "", tr(f.name || "")].some((n) => n.toUpperCase() === t.toUpperCase()));
     if (b) return respond({ type: "body", id: b.id });
   }
   if (resolveName(t) && !reNum.test(t)) return run(t);

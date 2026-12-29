@@ -121,7 +121,7 @@ function carried(old, now, lo, hi = lo) {
   return mids ? mids[1] - mids[0] : Math.abs(hi - s.x1) < 0.01 ? q.x1 - s.x1 : q.x0 - s.x0;
 }
 const stepOf = (sh, x) => sh.S.findIndex((s, i) => x < s.x1 - T || i === sh.S.length - 1);
-const isKey = (entry, f) => Object.entries(entry.roles || {}).some(([k, id]) => /^key\d/.test(k) && id === f.id) || /^KamaYuvası(_|\d|$)/.test(f.name);
+const isKey = (entry, f) => Object.entries(entry.roles || {}).some(([k, id]) => /^key\d/.test(k) && id === f.id) || /^(KamaYuvası|Keyway|Passfedernut)(_|\d|$)/.test(f.name);
 const reach = (ents) => { const P = ents.filter((e) => e.type !== "dim" && !isGuide(e) && !e.org).flatMap(samplePts); return P.length ? { x: [Math.min(...P.map((p) => p[0])), Math.max(...P.map((p) => p[0]))], y: [Math.min(...P.map((p) => p[1])), Math.max(...P.map((p) => p[1]))] } : null; };
 const slide = (ents, dx) => { const m = ([x, y]) => [c6(x + dx), y]; return ents.map((e) => ({ ...e, ...(e.p1 ? { p1: m(e.p1), p2: m(e.p2) } : {}), ...(e.c ? { c: m(e.c) } : {}), ...(e.p ? { p: m(e.p) } : {}), ...(e.off ? { off: m(e.off) } : {}), ...(e.pts ? { pts: e.pts.map(m) } : {}) })); };
 const COAX = new Set(["bearing", "key", "gear"]);

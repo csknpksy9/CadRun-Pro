@@ -5,6 +5,7 @@ import { run, toUcs } from "@/cad/engine";
 import { log } from "@/cad/store";
 import { flipGrid } from "@/cad/theme";
 import { Icon } from "./Icon";
+import { lang } from "@/i18n";
 
 const UNIT_LABEL = { 0: "birimsiz", 1: "inç", 2: "ft", 4: "mm", 5: "cm", 6: "m" };
 const Toggle = ({ k, label, fkey, flip }) => {
@@ -63,6 +64,7 @@ export const StatusBar = () => {
         {nSel > 0 && <span className="text-[#5AB0FF]" data-testid="status-selection">{nSel} seçili</span>}
         <span className="text-[#C9D1D9]" data-testid="status-space">{space}</span>
         <button data-testid="status-look" onClick={() => run("SCREENLOOK")} title="Ekran renkleri: arka plan, açık veya koyu menüler" aria-label="Ekran renkleri" className="hover:text-white"><Icon name="Palette" size={13} /></button>
+        <button data-testid="status-lang" onClick={() => run("LANGUAGE")} title="Arayüz dili (Türkçe, English, Deutsch)" aria-label="Arayüz dili" className="hover:text-white" translate="no">{lang().toUpperCase()}</button>
         <button data-testid="status-units" onClick={() => run("UNITS")} className="hover:text-white">{unit}</button>
       </div>
     </div>

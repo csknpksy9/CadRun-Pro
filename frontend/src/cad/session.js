@@ -4,6 +4,7 @@ import { keepWork, dropWork, dropAll, dropLeft, leftWork } from "./autosave";
 import { cancel, isActive, run } from "./engine";
 import { layoutsOf, pack } from "./spaces";
 import { saveCloud, saveOpen, saveProject } from "./io";
+import { foreign, tr } from "@/i18n";
 
 // ---------- something new ----------
 const KINDS = {
@@ -12,6 +13,7 @@ const KINDS = {
   sheet: { name: "Resim", ui: { mode: "2d", ribbon: "teknik" }, tip: "Yeni teknik resim paftası. Antet bilgileri için antete çift tıklayın." },
   flat: { name: "Çizim", ui: { mode: "2d", ribbon: "giris", area: "2d" }, tip: "Yeni 2B çizim" },
 };
+const wordOf = (kind) => tr(kind === "sheet" && foreign() ? "Pafta" : KINDS[kind].name);
 const freshName = (word) => { const used = new Set(getState().tabs.map((t) => tabDoc(t.id)?.name)); let i = 1; while (used.has(`${word}${i}`)) i++; return word + i; };
 // The way a drawing is shown when it opens: as it was started, and older files by what is in them
 export function showAs(doc) {
@@ -21,7 +23,7 @@ export function showAs(doc) {
 }
 export function startNew(kind) {
   if (isActive()) cancel(true);
-  const name = untouched() && getState().doc.name.replace(/\d+$/, "") === KINDS[kind].name ? getState().doc.name : freshName(KINDS[kind].name);
+  const name = untouched() && getState().doc.name.replace(/\d+$/, "") === wordOf(kind) ? getState().doc.name : freshName(wordOf(kind));
   if (!untouched()) newTab();
   resetDoc({ ...newDoc(), name, startAs: kind });
   setState({ dialog: null });

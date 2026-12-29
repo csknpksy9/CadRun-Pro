@@ -12,8 +12,9 @@ import { toolCost } from "@/cad/camcost";
 import { METHODS, RATES, byQty, compared, estimate, ratesOf, toCsv, valuesOf } from "@/cad/costing";
 import { DLG, Head, MAIN, inputCls } from "./DraftDialogs";
 import { Cell } from "./ParamDialog";
+import { locale } from "@/i18n";
 
-const f = (v, d = 2) => v.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const f = (v, d = 2) => v.toLocaleString(locale(), { minimumFractionDigits: d, maximumFractionDigits: d });
 const time = (m) => (m >= 60 ? `${Math.floor(m / 60)} sa ${Math.round(m % 60)} dk` : `${f(m, 1)} dk`);
 const put = (patch) => commit((d) => ({ ...d, cost: { ...d.cost, ...patch } }));
 const num = (s) => { const v = +String(s).replace(",", "."); return s !== "" && Number.isFinite(v) && v >= 0 ? v : null; };

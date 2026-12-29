@@ -27,6 +27,7 @@ import { flipGrid } from "@/cad/theme";
 import { loadSet } from "@/cad/sheetset";
 import { fetchGiven, openFiles } from "@/cad/io";
 import "@/cad/commandsApp";
+import { tr } from "@/i18n";
 
 const HeaderRight = () => (
   <>
@@ -41,7 +42,7 @@ const DocTitle = () => {
   const name = useStore((s) => (s.doc.part ? `${modelName(s.doc)} ‹ ${s.doc.name}` : s.doc.name)); // an open part before its assembly
   const dirty = useStore((s) => s.dirty);
   const cloud = useStore((s) => s.doc.cloudId);
-  return <span className="font-mono text-[11px] text-[#8C97A7]" data-testid="doc-title">{name}{dirty ? "*" : ""}{cloud ? " ☁" : ""}</span>;
+  return <span className="font-mono text-[11px] text-[#8C97A7]" data-testid="doc-title" translate="no">{name}{dirty ? "*" : ""}{cloud ? " ☁" : ""}</span>;
 };
 
 function useGlobalKeys() {
@@ -105,7 +106,7 @@ const DocTabs = () => {
       {tabs.map((t, i) => (
         <div key={t.id} data-testid={`doc-tab-${i}`} onClick={() => switchTab(t.id)}
           className={`group flex h-[23px] cursor-pointer items-center gap-2 rounded-t px-3 text-[11px] ${t.id === active ? "bg-[#0B0D10] text-[#E6EDF3]" : "bg-[#1E222B] text-[#8C97A7] hover:text-white"}`}>
-          <span>{t.id === active ? name : t.name}{tabDirty(t.id) ? "*" : ""}</span>
+          <span translate="no">{t.id === active ? name : t.name}{tabDirty(t.id) ? "*" : ""}</span>
           <button data-testid={`doc-tab-close-${i}`} onClick={(e) => { e.stopPropagation(); closeDoc(t.id); }} title="Kapat" className="text-[#5E6877] hover:text-[#FF6B6B]">×</button>
         </div>
       ))}
@@ -182,7 +183,7 @@ export default function Workspace() {
           </div>
           <div className={`absolute inset-0 ${mode === "3d" || turning ? "" : "invisible"}`}><Viewport3D /></div>
           <div className={`pointer-events-none absolute left-3 top-2 font-mono text-[10.5px] text-[#5E6877] ${mode === "3d" && result ? "invisible" : ""}`} data-testid="viewport-label">
-            [{mode === "2d" ? "Üst" : "Özel"}][{mode === "2d" ? "2B Tel Kafes" : "3B Model"}]
+            {`[${tr(mode === "2d" ? "Üst" : "Özel")}][${tr(mode === "2d" ? "2B Tel Kafes" : "3B Model")}]`}
           </div>
           </div>
           {mode === "2d" && <SpaceTabs />}
