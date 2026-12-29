@@ -162,6 +162,17 @@ Sınırlar: yan maçalar tek eksende çalışır; iki eksende yan deliği ya da 
 
 Sınırlar: yan delikli parça reddedilir. Sıcak kamaralı makinenin pistonu ve memesinin ölçüsü hesaba girmez; makinenin kitabıyla karşılaştırılmalıdır. Soğuk kamaralı kalıpta topuğun karşısında ayrı soğutmalı dağıtıcı ve vakum bağlantısı yoktur; hava kanalları resimde notla verilir. Soğuma katsayısı, büzülme ve pim basıncı ile piston yolu yaygın değerlerdir. Dolum ve gözenek benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
+## Vakumla şekillendirme kalıpları
+
+"Kalıp Araçları" sekmesindeki "Plastik" bölümünde **Vakum Kalıbı** (`VAKUMKALIBI`) açık modeldeki ince duvarlı, bir yanı açık parçayı (tepsi, kap, kapak) okur ve ısıtılmış plastik levhadan şekillendirme kalıbını kurar.
+
+- Dişi ya da erkek kalıp seçilir; dişide parçanın dışı, erkekte içi kalıba değer. 1-4 göz yan yana dizilir
+- Hesap: yüzey büyümesinden levha kalınlığı ve ortalama duvar, derinlik oranı, vakum deliklerinin çapı, yeri ve sayısı, havanın boşalma süresi, ısıtma ve soğuma süresi, soğutma gücü, su ve kanal yüzeyi, kalıptaki sıcaklık farkı, vakumun kuvveti
+- Malzemeler: PS, ABS, PET-G, A-PET, PVC-U, PP, PE-HD, PC, PMMA
+- Kalıp: duvar diplerine açılan, arkadan genişletilen vakum delikleriyle alüminyum kalıp, içinde taşıyıcı sütunlar bulunan vakum kutusu, conta, su kanalları ve rakorlar, vakum ağzı, levha çerçevesi, derin kaplarda itici takoz ve plakası
+
+Az eğimli duvar, fazla derin kap ve yavaş boşalan kalıp söylenir. Sınırlar: girintili ve yan delikli parça reddedilir; çevredeki levhayı kesen kalıp kurulmaz; duvar kalınlığı ortalama olarak hesaplanır, köşelerdeki incelme benzetilmez; ısıtıcı, çerçevenin hareketi ve kıskaçlar makineye aittir; yüksek erkek kalıbın içine su kanalı açılmaz. Kalıptan çıkma sıcaklıkları, ısıl yayılım ve sütun aralığı yaygın değerler ya da kendi seçimimizdir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+
 ## Dövme kalıpları
 
 "Kalıp Araçları" sekmesindeki "Dövme" bölümünde **Dövme Kalıbı** (`DOVMEKALIBI`) açık modeldeki dövme parçayı okur ve sıcak dövme için kapalı kalıbını kurar. Model, eğimleri ve köşe yarıçaplarıyla dövülmüş parçanın kendisi olmalıdır.

@@ -116,6 +116,28 @@ def triangles(body):
 
 def first_hit(O, D, tri, away=1e-6, leaving=None):
     """How far each ray goes until it meets a triangle (inf: never), and which. leaving: only where it goes out of (or into) the solid."""
+    O, D = np.asarray(O, float), np.asarray(D, float)
+    if len(O) < 64 or len(tri) < 500 or not (D == D[0]).all():
+        return _hits(O, D, tri, away, leaving)
+    # rays that run side by side: seen along them, those of a small square can only meet the triangles over it
+    x = np.cross(D[0], np.eye(3)[np.argmin(np.abs(D[0]))])
+    M = np.stack([x, np.cross(D[0], x)], 1)
+    P, T = O @ M, tri @ M
+    low, high = T.min(axis=1), T.max(axis=1)
+    a, wide = P.min(axis=0), np.ptp(P, axis=0).max() / 12 + 1e-12
+    slack = 1e-5 * float(np.ptp(T.reshape(-1, 2), axis=0).max())
+    square = ((P - a) // wide).astype(int) @ [1000, 1]
+    far, hit = np.full(len(O), np.inf), np.full(len(O), -1)
+    for k in np.unique(square):
+        r = np.nonzero(square == k)[0]
+        c = np.nonzero(((low <= P[r].max(axis=0) + slack) & (high >= P[r].min(axis=0) - slack)).all(axis=1))[0]
+        if len(c):
+            t, h = _hits(O[r], D[r], tri[c], away, leaving)
+            far[r], hit[r] = t, np.where(h >= 0, c[h], -1)
+    return far, hit
+
+
+def _hits(O, D, tri, away, leaving):
     a, e1, e2 = tri[:, 0], tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]
     n = np.cross(e1, e2)
     far, hit, step = np.full(len(O), np.inf), np.full(len(O), -1), max(1, int(4e6 // max(1, len(tri))))

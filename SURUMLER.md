@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.41 | 29 Aralık | Vakumla şekillendirme kalıbı: ince duvarlı kaptan dişi ya da erkek kalıp, vakum delikleri, vakum kutusu, soğutma, levha çerçevesi ve itici takoz; parça okuma hızlandı |
 | 0.40 | 29 Aralık | Sıcak dövme için kapalı kalıp: çapak köprüsü ve odası, dövme kuvveti, pres ve takoz hesabı; iki lokma, sütunlu pabuçlar ve itici |
 | 0.39 | 29 Aralık | Çinko (Zamak) parçalar için sıcak kamaralı basınçlı döküm kalıbı: yolluk burcu, suyla soğuyan yolluk konisi; malzeme listesinde Zamak ve magnezyum |
 | 0.38 | 29 Aralık | Alüminyum ve magnezyum için basınçlı döküm kalıbı: dolum süresi, yolluk ağzı, dağıtıcı, taşma cepleri, piston ve makine hesaplanır; gözler, dağıtıcı ve taşma cepleri sıcak iş çeliği lokmalarda, döküm kovanı ve iticilerle kurulur |
