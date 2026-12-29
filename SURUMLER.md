@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.36 | 29 Aralık | Isıyla sertleşen plastikler için sıkıştırma ve transfer kalıbı: toz boşluğu ya da pota, pişme süresi, pres kuvveti ve ısıtma gücü hesaplanır; yükleme plakası, pota, zımba, fişek rezistanslar ve yalıtım levhalarıyla kurulur |
 | 0.35 | 29 Aralık | Sıcak yolluklu plastik enjeksiyon kalıbı: 2 ya da 4 gözde her parçaya ısıtmalı meme girer, yolluk artığı kalmaz; dağıtıcı, memeler, ısıtma gücü, ısıl uzama ve soğuk boşluklar hesaplanıp kurulur |
 | 0.34 | 29 Aralık | Üç plakalı plastik enjeksiyon kalıbı: yolluk 2 ya da 4 gözde parçalara üstten nokta olarak girer ve kendiliğinden kopar; sıyırma plakası, taşıyıcı sütunlar, mesafe cıvataları ve plakaların açılma yolları hesaplanıp kurulur |
 | 0.33 | 29 Aralık | Makine elemanları: konik ve sonsuz vidalı dişlilerde gerçek diş, tamburda helis halat kanalı, DIN 15401 ölçülerinde kanca; vinçlerde baş kirişi, yürütme, döndürme ve kaldırma tahrikleri hesabıyla birlikte |
