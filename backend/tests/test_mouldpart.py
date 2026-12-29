@@ -49,6 +49,40 @@ def test_inserts_of_a_given_size():
     assert "sığmıyor" in r["errors"][0]["message"]
 
 
+HOOK = COVER + [sketch("w", {"std": "XY", "d": 5}, *rect(25, -6, 28.5, 6)), F("g", "extrude", sketch="w", op="add", h=3, target="b")]
+
+
+def test_a_hook_inside_a_wall_asks_for_a_lifter():
+    q = cad_engine.mould_part(HOOK, {"dir": "z"})
+    assert q["side"] == 1 and not q["slides"] and q["gate"]["x"] == pytest.approx(-30, abs=1e-2)
+    assert q["lifts"] == [{"way": 1, "y0": pytest.approx(-9), "y1": pytest.approx(9), "tip": pytest.approx(25), "root": pytest.approx(28), "low": pytest.approx(8), "top": pytest.approx(18)}]
+    size, V, slope = [-50, 50, -40, 40, -26, 47], {}, 0.15
+    for keep in ("up", "low", "part", "lift0"):
+        r = cad_engine.build([F("i", "imported", brep=q["brep"], format="BREP"), F("m", "mold", target="i", size=size, level=0, keep=keep, hide=1, lifts=[[1, -9, 9, 28, 10, slope, 18, -26]])])
+        assert not r["errors"] and len(r["bodies"]) == 1
+        V[keep] = r["bodies"][0]["volume"]
+    assert sum(V.values()) == pytest.approx(100 * 80 * 73, rel=1e-6)  # nothing is lost and nothing overlaps
+    assert 0.9 * 18 * 10 * 44 < V["lift0"] < 18 * 10 * 44  # the bar without the hook and the wall
+    r = cad_engine.build([F("i", "imported", brep=q["brep"], format="BREP"), F("m", "mold", target="i", size=size, level=0, keep="low", lifts=[[1, -9, 9, 28, 2, 0, 18, -26]])])
+    assert "yeniden okuyun" in r["errors"][0]["message"]  # too thin for the hook
+
+
+def test_which_walls_hold_the_hooks():
+    hook = lambda k, *q: [sketch(k, {"std": "XY", "d": 5}, *rect(*q)), F(f"{k}x", "extrude", sketch=k, op="add", h=3, target="b")]  # noqa: E731
+    both = cad_engine.mould_part(COVER + hook("w", 25, -6, 28.5, 6) + hook("v", -28.5, -6, -25, 6), {"dir": "z"})
+    assert sorted(s["way"] for s in both["lifts"]) == [-1, 1]
+    turned = cad_engine.mould_part(COVER + hook("w", -6, 16, 6, 18.5), {"dir": "z"})
+    assert [s["way"] for s in turned["lifts"]] == [1] and turned["box"][3:5] == pytest.approx([20, 30], abs=1e-2)
+    apart = cad_engine.mould_part(COVER + hook("w", 25, -16, 28.5, -13) + hook("v", 25, 13, 28.5, 16), {"dir": "z"})
+    assert len(apart["lifts"]) == 2
+    assert cad_engine.mould_part(COVER + hook("w", 25, -6, 28.5, 6) + hook("v", -6, 16, 6, 18.5), {"dir": "z"})["lifts"] == []  # two axes
+    big = [sketch("s", {"std": "XY"}, *rect(-60, -45, 60, 45)), F("b", "extrude", sketch="s", op="new", h=40), sketch("t", {"std": "XY"}, *rect(-57.5, -42.5, 57.5, 42.5)), F("c", "extrude", sketch="t", op="cut", h=37.5, flip=1, target="b")]
+    behind = cad_engine.mould_part(big + hook("w", 54, -8, 58, 8), {"dir": "z"})
+    assert len(behind["lifts"]) == 1 and not behind["slides"]  # no slide can reach it through the thin wall
+    rib = cad_engine.mould_part(COVER + hook("w", 25, -6, 28.5, 6) + [sketch("r", {"std": "XY", "d": 1}, *rect(23.4, -18.5, 24.6, 18.5)), F("rx", "extrude", sketch="r", op="add", h=17.5, target="b")], {"dir": "z"})
+    assert rib["side"] and rib["lifts"] == []  # the lifter has no room to move
+
+
 def test_which_way_slides_go():
     hole = lambda k, std, flip: [sketch(k, {"std": std}, circle(0, 10, 3)), F(f"{k}x", "extrude", sketch=k, op="cut", h=40, flip=flip, target="b")]  # noqa: E731
     both = cad_engine.mould_part(COVER + hole("w", "YZ", 0) + hole("v", "YZ", 1), {"dir": "z"})
