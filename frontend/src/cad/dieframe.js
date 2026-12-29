@@ -68,7 +68,7 @@ export function seats(x, away, Y, ds, apart) {
 // X, Y: half the room that the blocks take; z: heights of the backing plate, the upper shoe and its top; lower, upper: screws; lowPins, upPins: pins;
 // bx: the backing plate along x, by: half its length (tb = 0: no backing plate); xm, ym: where the shank stands; base: what else the lower
 // shoe has { holes, wells: [{ x, y, d }] sunk by `rec` from above, extra(m, body), notes }; rod: diameter of a knock-out rod through the shank;
-// lid: what else the upper shoe has { holes, extra(m, body), dims, notes }, and then the die brings its own backing plate; guide: the least length of the pillar bushes, which then stand out below the upper shoe
+// shank null: a press that has none (its upper shoe is clamped); lid: what else the upper shoe has { holes, extra(m, body), dims, notes }, and then the die brings its own backing plate; guide: the least length of the pillar bushes, which then stand out below the upper shoe
 export function frame(
   q,
   {
@@ -101,7 +101,7 @@ export function frame(
   const [capD, capH] = CAP;
   const { into, drive } = holding(ds);
   const head = capH + 1;
-  const [sd, , sth, sl1, , sl4] = shank;
+  const [sd, , sth, sl1, , sl4] = shank || [0, 0, "M0", 0, 0, 0];
   const sM = +sth.slice(1).split("×")[0];
   // ---------- shoes ----------
   const [d1, d2] = post;
@@ -171,7 +171,7 @@ export function frame(
     place([0, 0, 0]),
   );
   // ---------- upper half ----------
-  const bore = { x: xm, y: ym, d: neat(sM * 0.94), text: sth };
+  const bore = shank ? [{ x: xm, y: ym, d: neat(sM * 0.94), text: sth }] : [];
   if (tb && !lid)
     q.add(
       platePart({
@@ -197,11 +197,15 @@ export function frame(
       holes: [
         ...clear(upper),
         ...fitted(upPins),
-        bore,
+        ...bore,
         ...(lid?.holes || []),
         ...posts.map((p) => ({ x: p.x, y: p.y, d: D(p.d), fit: "H7" })),
       ],
-      notes: [shankNote, ...(lid?.notes || []), "Pim delikleri zımba ile birlikte delinip raybalanacak"],
+      notes: [
+        ...(shankNote ? [shankNote] : []),
+        ...(lid?.notes || []),
+        "Pim delikleri zımba ile birlikte delinip raybalanacak",
+      ],
       extra: (m, b) => {
         sinkRound(
           m,
@@ -218,30 +222,31 @@ export function frame(
     place([0, 0, z.top]),
   );
   const round = (d) => [circle("c", [0, 0], d / 2), ...(rod ? [circle("i", [0, 0], rod / 2 + 0.25)] : [])];
-  q.add(
-    {
-      key: "shank",
-      name: `Bağlama sapı Ø${sd}${rod ? ", delikli" : ""}`,
-      mat: STEEL,
-      text: "C45",
-      std: `ISO 10242 ${sd}`,
-      build: (m) => {
-        const b = m.add("body", "extrude", "Bağlama sapı", {
-          sketch: m.sketch("sk", "Sap taslağı", { std: "YZ", d: 0 }, round(sd)),
-          op: "new",
-          h: sl1,
-        });
-        m.add("thread", "extrude", "Sap dişi", {
-          sketch: m.sketch("tsk", "Sap dişi taslağı", { std: "YZ", d: 0 }, round(sM * 0.94)),
-          op: "add",
-          h: Math.min(sl4 - sl1, t2),
-          flip: 1,
-          target: b,
-        });
+  if (shank)
+    q.add(
+      {
+        key: "shank",
+        name: `Bağlama sapı Ø${sd}${rod ? ", delikli" : ""}`,
+        mat: STEEL,
+        text: "C45",
+        std: `ISO 10242 ${sd}`,
+        build: (m) => {
+          const b = m.add("body", "extrude", "Bağlama sapı", {
+            sketch: m.sketch("sk", "Sap taslağı", { std: "YZ", d: 0 }, round(sd)),
+            op: "new",
+            h: sl1,
+          });
+          m.add("thread", "extrude", "Sap dişi", {
+            sketch: m.sketch("tsk", "Sap dişi taslağı", { std: "YZ", d: 0 }, round(sM * 0.94)),
+            op: "add",
+            h: Math.min(sl4 - sl1, t2),
+            flip: 1,
+            target: b,
+          });
+        },
       },
-    },
-    upwards([xm, ym, z.end]),
-  );
+      upwards([xm, ym, z.end]),
+    );
   // stop blocks that keep the height when the die is shut
   const Hr = neat(Math.floor((z.top - t1) * 20 + 0.01) / 20);
   q.add(
@@ -293,7 +298,7 @@ export function frame(
       { v: "front", k: "h", a: [-Xs, 0], b: [Xs, 0], side: -1 },
       { v: "front", k: "v", a: [-Xs, 0], b: [-Xs, z.end], side: -1 },
       { v: "left", k: "h", a: [-Ys, 0], b: [Ys, 0], side: -1 },
-      { v: "front", k: "h", a: [0, z.end], b: [xm, z.end + sl1], side: 1 },
+      ...(shank ? [{ v: "front", k: "h", a: [0, z.end], b: [xm, z.end + sl1], side: 1 }] : []),
     ],
   };
 }

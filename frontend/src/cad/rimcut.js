@@ -67,13 +67,13 @@ export function springs(F, way, fits, longest = 100, few = false) {
   return best;
 }
 // n places inside an outline, at least `edge` from it and `gap` from one another, as far apart as they get
-export function spread(P, n, edge, gap) {
+export function spread(P, n, edge, gap, ok = () => true) {
   const b = boxOfPts(P);
   const g = Math.max(1, Math.max(b[2] - b[0], b[3] - b[1]) / 60);
   const C = [];
   for (let x = b[0] + g / 2; x < b[2]; x += g)
     for (let y = b[1] + g / 2; y < b[3]; y += g)
-      if (within([x, y], P) && toEdge([x, y], P) >= edge) C.push([+x.toFixed(2), +y.toFixed(2)]);
+      if (within([x, y], P) && toEdge([x, y], P) >= edge && ok([x, y])) C.push([+x.toFixed(2), +y.toFixed(2)]);
   if (!C.length) return [];
   const m = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
   const far = (p, L) => Math.min(...L.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])));

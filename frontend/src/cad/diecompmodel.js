@@ -56,7 +56,7 @@ export const rubberSpring = (key, { D, d, L0, len }) =>
 const fitting = (from, most) => BOLTS.filter((x) => x <= from + most).at(-1);
 const pins = (room) => PINS.filter((x) => x <= room).at(-1);
 const xy = (L) => L.map((p) => [p.x, p.y]);
-const byKey = (L, key) => {
+export const byKey = (L, key) => {
   const M = new Map();
   L.forEach((p) => M.set(key(p), [...(M.get(key(p)) || []), p]));
   return [...M.values()];
