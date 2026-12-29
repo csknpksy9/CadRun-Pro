@@ -127,6 +127,13 @@ Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir;
 - Çekme boşluğu, halka ve zımba yarıçapları, pot basıncı, çekme işi, pres kuvveti ve stroku
 - Flanşlı kap yalnızca tek çekmede; kare, konik ve kademeli kaplar için değildir
 
+**Flanş Kesme Kalıbı** (`FLANSKESMEKALIBI`) çekilmiş ya da biçimlendirilmiş parçanın düz flanşında kalan düzensiz kenarı ölçüsüne keser. Bitmiş parça modelden okunur; flanşın çevresi yuvarlak, köşeli ya da serbest biçimli, gövdesi eğimli ya da birden çok olabilir:
+
+- Kesme payı, kesme boşluğu, kesme, sıyırma ve itme kuvveti, pres, çakıda gövdenin yanında kalan en ince et
+- Parça gövdesiyle alt çakının yuvasına oturur; dişi halka üstten iner, halkanın içindeki yaylı itici önce flanşı bastırır, sonra parçayı halkadan çıkarır. Pay halkasını lastik yaylı sıyırıcı çakıdan kaldırır
+- Yayların sayısı ve boyu, dayamalı cıvatalar, plaka kalınlıkları, sütunlar ve kapanma takozları hesapla gelir; parçalar ölçülü resimleriyle çıkar
+- Flanş düz olmalıdır. Flanşsız kabın ağzını kesmez, flanştaki delikleri delmez; pay halkası elle ya da kancayla alınır
+
 **Bükmeli Adımlı Kalıp** (`BUKMELIADIMLIKALIP`) L ve U biçimli parçayı banttan tek kalıpta bitirir:
 
 - İstasyonlar sırayla delikleri deler, parçaların arasını çentikle açar, bandı dayar, kolları aşağı büker ve köprüyü keserek parçayı ayırır
