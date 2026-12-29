@@ -15,7 +15,7 @@ import { payload, sketchData } from "./solid";
 import { pack } from "./spaces";
 import { waysHere } from "./dieprog";
 
-const doc = () => getState().doc, CUT = "diecut", BEND = "diebend", COMP = "diecomp", HEM = "diehem", CURL = "diecurl", DRAW = "diedraw", PROG = "dieprog", MOULD = "mould", WARM = "thermoset", BLOWN = "blow", CAST = "diecast", KOKIL = "gravity", FORGE = "forge", VACUUM = "thermoform", BAR = "extrusion", DUST = "powder", TRIM = "trim", RIM = "rimcut", HOLED = "pierce", TUBE = "porthole", FORMS = [MOULD, WARM, CAST, KOKIL, FORGE, VACUUM, TRIM, HOLED], BENT = [BEND, HEM, CURL, DRAW, PROG, ...FORMS, BLOWN, DUST, RIM]; // BENT: dies whose part only a solid can tell
+const doc = () => getState().doc, CUT = "diecut", BEND = "diebend", COMP = "diecomp", HEM = "diehem", CURL = "diecurl", DRAW = "diedraw", PROG = "dieprog", MOULD = "mould", WARM = "thermoset", BLOWN = "blow", CAST = "diecast", KOKIL = "gravity", FORGE = "forge", VACUUM = "thermoform", BAR = "extrusion", DUST = "powder", TRIM = "trim", RIM = "rimcut", FINE = "finecut", HOLED = "pierce", TUBE = "porthole", FORMS = [MOULD, WARM, CAST, KOKIL, FORGE, VACUUM, TRIM, HOLED], BENT = [BEND, HEM, CURL, DRAW, PROG, ...FORMS, BLOWN, DUST, RIM]; // BENT: dies whose part only a solid can tell
 const opened = (kind, id, v, extra) => {
   if (kind === DRAW) { openCalc(kind, id, { v: { ...v, stage: "1" } }); return log(`${v.part.name}: iç çap ${v.d}, iç derinlik ${v.h}, sac ${v.S} mm${v.dfl ? `, flanş çapı ${v.dfl}` : ""} okundu`.replace(/(\d)\.(\d)/g, "$1,$2"), "result"); }
   if (FORMS.includes(kind)) { const { box: b, side, slides = [] } = v.part; if (kind !== MOULD) { v = { ...v, ...extra }; if (kind !== VACUUM || !["ABS", "PP", "HDPE", "PS", "PC", "PMMA"].includes(v.plastic)) delete v.plastic; } openCalc(kind, id, { v: { ...v, s: 0, n: ![CAST, KOKIL, FORGE, VACUUM, TRIM, HOLED].includes(kind) && v.part.gate && slides.length < 2 ? "2" : "1" } }); return log(`${v.part.name}: ${[b[3] - b[0], b[4] - b[1], b[5] - b[2]].map((c) => +c.toFixed(1)).join(" × ")} mm, et ${v.part.s} mm, açılma yönü ${v.part.way.toUpperCase()}${side ? `; ${side} yer kalıptan çıkmıyor` : slides.length ? `; yan delikler için ${slides.length} yan maça` : ""}`.replace(/(\d)\.(\d)/g, "$1,$2"), side ? "warn" : "result"); }
@@ -95,6 +95,7 @@ const start = (kind, extra) => function* () {
 };
 register("DIECUT", start(CUT), { alias: ["KESMEKALIBI", "SACKALIBI"] });
 register("DIESIDE", start(CUT, { stopby: "side" }), { alias: ["YANCAKILIKALIP"] });
+register("DIEFINE", start(FINE), { alias: ["HASSASKESMEKALIBI"] });
 register("DIEBEND", start(BEND), { alias: ["BUKMEKALIBI"] });
 register("DIECOMP", start(COMP), { alias: ["KOMBINEKALIP"] });
 register("DIEBENDL", start(BEND, { one: true }), { alias: ["LBUKMEKALIBI"] });
@@ -127,6 +128,7 @@ export const readInto = (kind, id, dir) => { into = [kind, id || null, dir]; }; 
 register("DIEREAD", function* () { const [kind, id, dir] = into || [CUT, null]; into = null; yield* read(kind, id, null, dir); }, { alias: ["KALIPPARCASI"] });
 const values = (kind) => () => openCalc(kind, listOf().filter((e) => e.kind === kind).at(-1)?.id);
 register("DIEOPEN", values(CUT), { alias: ["KESMEKALIBIHESABI"] });
+register("DIEFINEOPEN", values(FINE), { alias: ["HASSASKESMEKALIBIHESABI"] });
 register("DIECOMPOPEN", values(COMP), { alias: ["KOMBINEKALIPHESABI"] });
 register("DIEHEMOPEN", values(HEM), { alias: ["KIVIRMAKALIBIHESABI"] });
 register("DIECURLOPEN", values(CURL), { alias: ["YUVARLAMAKALIBIHESABI"] });

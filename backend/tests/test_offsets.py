@@ -6,8 +6,8 @@ import pytest
 from test_parametric import F, one, rect, sketch
 
 
-def body(curves, **p):
-    return one([sketch("s", {"std": "XY"}, *curves), F("e", "extrude", sketch="s", op="new", h=10, **p)])
+def body(curves, h=10, **p):
+    return one([sketch("s", {"std": "XY"}, *curves), F("e", "extrude", sketch="s", op="new", h=h, **p)])
 
 
 def ell():
@@ -65,3 +65,14 @@ def test_the_part_of_a_die_is_read_from_its_body():
     assert q["t"] == 2 and len(q["bends"]) == 1 and q["w"] > 125
     with pytest.raises(ValueError, match="sac değil"):
         cad_engine.flat_pattern([sketch("s", {"std": "XY"}, *rect(0, 0, 50, 50)), F("e", "extrude", sketch="s", op="new", h=20), F("c", "extrude", sketch="t", op="cut", h=20)][:2] + [sketch("t", {"std": "XY", "d": 20}, *rect(10, 10, 40, 49)), F("c", "extrude", sketch="t", op="cut", h=15)], {"body": "e", "sheet": 1})
+
+
+def test_a_band_around_an_outline():  # the V ring of a fine blanking die: a ridge with leaning flanks beside the cut
+    ring = body(rect(0, 0, 40, 30), band=[1.5, 2.5])
+    assert ring["volume"] == pytest.approx((45 * 35 - 43 * 33) * 10, rel=1e-6)
+    # leaning by 44° over a height of 0.5 it ends as a narrow edge
+    low = body([{"id": "c", "t": "circle", "c": (0, 0), "r": 30}], band=[1.5, 2.5], h=0.5, taper=44)
+    t = 0.5 * math.tan(math.radians(44))
+    a, b = math.pi * (32.5 ** 2 - 31.5 ** 2), math.pi * ((32.5 - t) ** 2 - (31.5 + t) ** 2)
+    assert b * 0.5 < low["volume"] < a * 0.5
+    assert low["volume"] == pytest.approx(math.pi * 64 * 0.5 * (1 - t), rel=1e-3)

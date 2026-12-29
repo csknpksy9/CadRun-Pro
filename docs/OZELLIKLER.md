@@ -100,6 +100,13 @@ Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir;
 - Altta delik dişilerini de taşıyan alt çakı, üstte kesme plakası ve delme zımbaları; lastik yaylı sıyırıcı, yaylı bant pimleri, presin düşürücü çubuğuyla çalışan itici
 - Alt çakıda en ince et denetimi, lastik yay seçimi, itici pim ve köprü hesabı; et yetmiyorsa adımlı kesme kalıbını önerir
 
+**Hassas Kesme Kalıbı** (`HASSASKESMEKALIBI`) kenarı bütün kalınlıkta düz ve parlak çıkması istenen parçalar içindir (1 ile 8 mm arası sac):
+
+- Kalınlığa göre ringzacke (V dişi) ölçüsü, kesme boşluğu, ringzacke, karşı zımba ve toplam pres kuvveti, ringzackeye göre köprü ve kenar payı
+- Baskı plakası, kesme zımbası, dişi halka, karşı zımba, delme zımbaları, delik pullarını geri iten pimler, baskı ve karşı pimler; 4,5 mm'den kalın sacda ringzacke dişi halkada da yapılır
+- Keskin köşe, dar delik, ince et ve yüksek dayanım için uyarı
+- Üç etkili hassas kesme presi ister; bağlama sapı yoktur. Presin kendi pim yerleşimi ve bağlama ölçüleri bilinmez, pimleri presinize göre kaydırın
+
 **Bükme Kalıbı** (`BUKMEKALIBI`) bükümlü sac parçanın bükümlerini modelden okur:
 
 - Karşılıklı iki 90° büküm için yaylı ya da pres yastığından karşı baskılı U kalıbı, tek büküm için (15° ile 120° arası) V kalıbı
