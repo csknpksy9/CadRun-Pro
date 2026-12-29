@@ -63,6 +63,13 @@ def piece(q):
     raise ValueError("Yolluk parçası anlaşılamadı")
 
 
+def posed(shape, flip, z):
+    """The part turned over and moved up by z"""
+    if flip:
+        shape = shape.moved(cq.Location(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), 180))
+    return shape.moved(cq.Location(cq.Vector(0, 0, z)))
+
+
 def system(L, fid):
     """All pieces as one body, without those marked `cut`: steel that stands in the metal"""
     B = [(Body(piece(q).wrapped, fid=f"{fid}/y{i}"), q.get("cut")) for i, q in enumerate(L)]
