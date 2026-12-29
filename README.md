@@ -4,12 +4,12 @@
 
 **Çizimden tezgaha tek program: açık kaynaklı CAD, CAE ve CAM**
 
-[![test](https://github.com/csknpksy9/CadRunCAD-Pro/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/csknpksy9/CadRunCAD-Pro/actions/workflows/test.yml)
-[![windows](https://github.com/csknpksy9/CadRunCAD-Pro/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/csknpksy9/CadRunCAD-Pro/actions/workflows/windows.yml)
-[![Sürüm](https://img.shields.io/github/v/release/csknpksy9/CadRunCAD-Pro?label=s%C3%BCr%C3%BCm&color=00b8d4)](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest)
+[![test](https://github.com/csknpksy9/CadRun-Pro/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/csknpksy9/CadRun-Pro/actions/workflows/test.yml)
+[![windows](https://github.com/csknpksy9/CadRun-Pro/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/csknpksy9/CadRun-Pro/actions/workflows/windows.yml)
+[![Sürüm](https://img.shields.io/github/v/release/csknpksy9/CadRun-Pro?label=s%C3%BCr%C3%BCm&color=00b8d4)](https://github.com/csknpksy9/CadRun-Pro/releases/latest)
 [![GPL-3.0](https://img.shields.io/badge/lisans-GPL--3.0-blue)](LICENSE)
 
-**[Windows ve Mac için indir](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest)** · [Kullanım kılavuzu](frontend/public/manual/cadrun-tr.pdf) · [Özellikler](docs/OZELLIKLER.md) · [Sürüm geçmişi](SURUMLER.md) · [English](README.en.md)
+**[Windows ve Mac için indir](https://github.com/csknpksy9/CadRun-Pro/releases/latest)** · [Kullanım kılavuzu](frontend/public/manual/cadrun-tr.pdf) · [Özellikler](docs/OZELLIKLER.md) · [Sürüm geçmişi](SURUMLER.md) · [English](README.en.md)
 
 <img src="docs/resimler/freze-simulasyonu.gif" alt="CADRUN'da bir flanşın freze simülasyonu: ham blok adım adım işleniyor" width="880">
 
@@ -76,7 +76,7 @@ Sac parçayı modelden okur, hesabını yapar ve kalıbı bütün elemanlarıyla
 
 ### Windows
 
-1. [Son sürüm](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest) sayfasından `CADRUN-Kurulum-….exe` dosyasını indirin (yaklaşık 300 MB).
+1. [Son sürüm](https://github.com/csknpksy9/CadRun-Pro/releases/latest) sayfasından `CADRUN-Kurulum-….exe` dosyasını indirin (yaklaşık 300 MB).
 2. Çalıştırın. Yönetici izni gerekmez.
 3. Kurulum dosyası henüz imzalı olmadığı için Windows bir uyarı gösterebilir. "Ek bilgi", ardından "Yine de çalıştır" ile devam edebilirsiniz.
 
@@ -84,7 +84,7 @@ Windows 10 veya 11 (64 bit) gerekir.
 
 ### Mac
 
-1. [Son sürüm](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest) sayfasından `CADRUN-Kurulum-…-Mac.dmg` dosyasını indirip açın, CADRUN'u yanındaki Applications klasörüne sürükleyin.
+1. [Son sürüm](https://github.com/csknpksy9/CadRun-Pro/releases/latest) sayfasından `CADRUN-Kurulum-…-Mac.dmg` dosyasını indirip açın, CADRUN'u yanındaki Applications klasörüne sürükleyin.
 2. CADRUN'u açın. Apple'ın ücretli geliştirici imzası olmadığı için macOS ilk seferde programı açmaz. "Bitti" ile kapatın (çöp sepetine taşımayın).
 3. Sistem Ayarları > Gizlilik ve Güvenlik sayfasının altında CADRUN satırındaki "Yine de Aç" düğmesine basın ve parolanızla onaylayın. Bu yalnız bir kez gerekir.
 
@@ -123,7 +123,7 @@ Programda ölçüm, reklam ya da izleme kodu yoktur; çizimleriniz bilgisayarın
 
 ## Katkı
 
-Hata bildirmek, öneri yapmak ya da kod göndermek için [katkı rehberine](CONTRIBUTING.md) bakın. En değerli katkı, programı kendi parçanızla deneyip sonucu yazmanızdır: [hata bildir](https://github.com/csknpksy9/CadRunCAD-Pro/issues/new?template=hata.yml) · [öneri yaz](https://github.com/csknpksy9/CadRunCAD-Pro/issues/new?template=oneri.yml).
+Hata bildirmek, öneri yapmak ya da kod göndermek için [katkı rehberine](CONTRIBUTING.md) bakın. En değerli katkı, programı kendi parçanızla deneyip sonucu yazmanızdır: [hata bildir](https://github.com/csknpksy9/CadRun-Pro/issues/new?template=hata.yml) · [öneri yaz](https://github.com/csknpksy9/CadRun-Pro/issues/new?template=oneri.yml).
 
 Kaynak koddan çalıştırma, testler ve klasör yapısı: [docs/GELISTIRME.md](docs/GELISTIRME.md).
 
