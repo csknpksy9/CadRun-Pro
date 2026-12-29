@@ -7,10 +7,10 @@ import { MOULDSAMPLE, RISERS, farthest } from "./mould";
 import { need, num, roundUp, say, sel } from "./machfields";
 
 const PI = Math.PI;
-const rad = (a) => (a * PI) / 180;
+export const rad = (a) => (a * PI) / 180;
 const f2 = (x) => String(+(+x).toFixed(2)).replace(".", ",");
-const neat = (x) => +x.toFixed(4) + 0;
-const pass = (ok) => ({ ok });
+export const neat = (x) => +x.toFixed(4) + 0;
+export const pass = (ok) => ({ ok });
 const G = 9810; // mm/s²
 
 // rho: density g/cm³, L: heat of solidification kJ/kg, c: heat capacity kJ/(kg·K), Tp: pouring, Ts: middle of solidification, Te: taken out at °C,
@@ -27,9 +27,9 @@ export const GRAVITY = { edge: 66, guide: 25, leg: 40, neck: 8, cup: 35, slip: 4
 export const GATESPEED = 500; // mm/s: aluminium tears its oxide skin when it enters faster
 const EFF = 0.14; // the share of its metal that a round open riser can give
 const PINS = [6, 8, 10, 12, 16];
-const PUSH = 15; // MPa a hot casting bears under a pin
+export const PUSH = 15; // MPa a hot casting bears under a pin
 const GRIP = 5; // MPa with which it holds the core at most: a thin wall yields before, at 40 MPa
-const AIR = 25; // W/(m²K) from the outside of the die to the air, radiation included
+export const AIR = 25; // W/(m²K) from the outside of the die to the air, radiation included
 
 // How long a wall of the modulus M (mm) takes to solidify and to cool to Te. The metal gives its heat through the contact, h = 4459·t^-0,44 W/(m²K)
 // as measured for A356 in a bare steel mould, and through the coating, w mm thick with 0,4 W/(m·K)
@@ -53,13 +53,53 @@ const turned = (a) => {
   const [c, s] = [Math.round(Math.cos(rad(a))), Math.round(Math.sin(rad(a)))];
   return ([x, y, ...r]) => [c * x - s * y, s * x + c * y, ...r];
 };
-const bar = (x0, y0, x1, y1) => [
+export const bar = (x0, y0, x1, y1) => [
   [x0, y0],
   [x1, y0],
   [x1, y1],
   [x0, y1],
 ];
 const flip = (P) => P.map(([x, y]) => [y, x]);
+
+// Pillars, screws, ejector plates and return pins of a die of two halves of the size a × b, seen from the parting plane
+export function frameOf(a, b) {
+  const M = 12;
+  const gx = a / 2 - GRAVITY.guide;
+  const gy = b / 2 - GRAVITY.guide;
+  const dp = a > 420 ? 24 : 20;
+  const posts = [1, -1].flatMap((i) => [1, -1].map((j) => [i * gx, j * gy + (i > 0 && j > 0 ? -3 : 0)]));
+  const ys = b / 2 - 62;
+  const bolts = [1, -1].flatMap((i) =>
+    (b >= 320 ? [-ys, 0, ys] : [-ys, ys]).map((y) => [i * (a / 2 - GRAVITY.leg / 2), y]),
+  );
+  const E = a - 2 * GRAVITY.leg - 4; // width of the ejector plates
+  const rp = 12;
+  const back = [1, -1].flatMap((i) => [1, -1].map((j) => [i * (E / 2 - 10), j * (b / 2 - 35)]));
+  const tie = [1, -1].flatMap((i) => [1, -1].map((j) => [i * (E / 2 - 10), j * (b / 2 - 62)]));
+  return { M, dp, db: dp + 10, posts, bolts, E, rp, back, tie };
+}
+// The pins that push a hot casting off its core. to: how it was turned, lines: its outlines as it stands, span: the narrower side of the core
+export function castPins({ p, k, to, s, lines, rim, span }) {
+  const height = Math.max(0, ...p.cores) * k;
+  const inner = lines.filter((c) => c !== rim).reduce((x, c) => x + round(c), 0) || 0.8 * round(rim);
+  const hug = height * (p.cores.length ? inner : 0) || 0.15 * p.A * k * k;
+  const grip = Math.min(GRIP, (2 * 40 * s) / span); // a ring round the core
+  const Fe = grip * hug * (0.45 * Math.cos(rad(2)) - Math.sin(rad(2)));
+  const least = Math.min(16, Math.max(4, Math.ceil((p.proj * k * k) / 2500)));
+  const press = (g) => Fe / ((g.C.length * PI * g.d ** 2) / 4);
+  let pins = null;
+  for (const d of PINS) {
+    const C = p.pins.map((c) => to(c.map((x) => x * k))).filter((c) => c[3] >= d / 2 + 0.5);
+    for (let i = least; i <= 24; i++) {
+      const g = { d, C: farthest(C, i, d + 10) };
+      if (g.C.length >= 2 && (!pins || press(g) < press(pins))) pins = g;
+      if (g.C.length < i || press(g) <= PUSH) break;
+    }
+    if (pins && press(pins) <= PUSH) break;
+  }
+  need(pins, "İtici pim için yeterince düz ve geniş yer bulunamadı; açılma yönünü değiştirin");
+  return { pins, height, Fe, press };
+}
 
 export const GRAVITIES = {
   gravity: {
@@ -202,38 +242,9 @@ export const GRAVITIES = {
       const hl = roundUp(Math.max(-z0, R.D / 2, rc) + wall, 5);
       need(a <= 900 && b <= 900 && hu <= 300, "Kalıp 900 mm'yi aşıyor; bu tip için parça çok büyük");
       const local = ([x, y, z]) => [neat(x - shift[0]), neat(y - shift[1]), neat(z)];
-      const M = 12;
-      const gx = a / 2 - GRAVITY.guide;
-      const gy = b / 2 - GRAVITY.guide;
-      const dp = a > 420 ? 24 : 20;
-      const posts = [1, -1].flatMap((i) => [1, -1].map((j) => [i * gx, j * gy + (i > 0 && j > 0 ? -3 : 0)]));
-      const ys = b / 2 - 62;
-      const bolts = [1, -1].flatMap((i) =>
-        (b >= 320 ? [-ys, 0, ys] : [-ys, ys]).map((y) => [i * (a / 2 - GRAVITY.leg / 2), y]),
-      );
-      const E = a - 2 * GRAVITY.leg - 4; // width of the ejector plates
-      const rp = 12;
-      const back = [1, -1].flatMap((i) => [1, -1].map((j) => [i * (E / 2 - 10), j * (b / 2 - 35)]));
-      const tie = [1, -1].flatMap((i) => [1, -1].map((j) => [i * (E / 2 - 10), j * (b / 2 - 62)]));
+      const frame = frameOf(a, b);
       // ---------- ejection ----------
-      const height = Math.max(0, ...p.cores) * k;
-      const inner = lines.filter((c) => c !== rim).reduce((x, c) => x + round(c), 0) || 0.8 * round(rim);
-      const hug = height * (p.cores.length ? inner : 0) || 0.15 * p.A * k * k;
-      const grip = Math.min(GRIP, (2 * 40 * s) / Math.min(x1 - x0, h)); // a ring round the core
-      const Fe = grip * hug * (0.45 * Math.cos(rad(2)) - Math.sin(rad(2)));
-      const least = Math.min(16, Math.max(4, Math.ceil((p.proj * k * k) / 2500)));
-      const press = (g) => Fe / ((g.C.length * PI * g.d ** 2) / 4);
-      let pins = null;
-      for (const d of PINS) {
-        const C = p.pins.map((c) => to(c.map((x) => x * k))).filter((c) => c[3] >= d / 2 + 0.5);
-        for (let i = least; i <= 24; i++) {
-          const g = { d, C: farthest(C, i, d + 10) };
-          if (g.C.length >= 2 && (!pins || press(g) < press(pins))) pins = g;
-          if (g.C.length < i || press(g) <= PUSH) break;
-        }
-        if (pins && press(pins) <= PUSH) break;
-      }
-      need(pins, "İtici pim için yeterince düz ve geniş yer bulunamadı; açılma yönünü değiştirin");
+      const { pins, height, Fe, press } = castPins({ p, k, to, s, lines, rim, span: Math.min(x1 - x0, h) });
       const sigma = press(pins);
       if (sigma > PUSH) warn.push("İtici pimler sıcak parçaya fazla basıyor; eğimi artırın ya da düz yerleri büyütün");
       const must = [
@@ -312,7 +323,7 @@ export const GRAVITIES = {
             ...metal.map((c) => [shown(side(c)), "w"]),
             ...lines.map((c) => [shown(c), c === rim ? "s" : "g"]),
             ...every.map((c, i) => [dot(c, pinD[i] / 2), "e"]),
-            ...posts.map((c) => [dot(c, dp / 2), "g"]),
+            ...frame.posts.map((c) => [dot(c, frame.dp / 2), "g"]),
           ],
           key: [
             ["s", "Parça"],
@@ -334,15 +345,7 @@ export const GRAVITIES = {
           hl,
           shift,
           metalwork: metal,
-          posts,
-          dp,
-          db: dp + 10,
-          bolts,
-          M,
-          back,
-          tie,
-          rp,
-          E,
+          ...frame,
           leg: GRAVITY.leg,
           Hr,
           e1: e1p,
