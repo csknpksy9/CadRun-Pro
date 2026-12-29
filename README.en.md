@@ -86,7 +86,7 @@ Windows 10 or 11 (64-bit) is required.
 
 ### Mac
 
-1. Get `CADRUN-Kurulum-…-Mac.dmg` from the [latest release](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest), open it and drag CADRUN onto the Applications folder beside it.
+1. Get `CADRUN-Kurulum-…-Mac.dmg` from the [latest release](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest), open it and drag CADRUN onto the Applications folder beside it. The Mac package joins a new release some time after the Windows one; if it is not there yet, look at the [earlier releases](https://github.com/csknpksy9/CadRunCAD-Pro/releases).
 2. Open CADRUN. It does not carry Apple's paid developer signature, so macOS refuses the first time. Close the message with "Done" (do not move the program to the Bin).
 3. At the bottom of System Settings > Privacy & Security, press "Open Anyway" beside CADRUN and confirm with your password. This is needed only once.
 
