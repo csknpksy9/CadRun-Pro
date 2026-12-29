@@ -49,7 +49,7 @@ def rounded(P, z, tol=0.02):
 
 def piece(q):
     """{t: "prism", P, z, h, taper, round} a drawn outline, h below 0: downwards, round: see rounded; {t: "cyl", c, r, z, h}; {t: "cone", c, r1, r2, z, h}; {t: "loft", A, B} between
-    two outlines in space. `inner`, another piece: what is left out of this one."""
+    two outlines in space; {t: "post", c, r1, r2, y, h} a cone or cylinder that stands upright in a die that is filled standing, along Y from y: c = [x, z]. `inner`, another piece: what is left out of this one."""
     if q.get("inner"):
         return piece({**q, "inner": None}).cut(piece(q["inner"]))
     z = float(q.get("z") or 0)
@@ -59,15 +59,20 @@ def piece(q):
         return cq.Solid.makeCylinder(float(q["r"]), float(q["h"]), cq.Vector(float(q["c"][0]), float(q["c"][1]), z))
     if q["t"] == "cone":
         return cq.Solid.makeCone(float(q["r1"]), float(q["r2"]), float(q["h"]), cq.Vector(float(q["c"][0]), float(q["c"][1]), z))
+    if q["t"] == "post":
+        o, (r1, r2) = cq.Vector(float(q["c"][0]), float(q["y"]), float(q["c"][1])), (float(q["r1"]), float(q["r2"]))
+        return cq.Solid.makeCylinder(r1, float(q["h"]), o, cq.Vector(0, 1, 0)) if abs(r1 - r2) < 1e-6 else cq.Solid.makeCone(r1, r2, float(q["h"]), o, cq.Vector(0, 1, 0))
     if q["t"] == "loft":
         return cq.Solid.makeLoft([cq.Wire.makePolygon([cq.Vector(*map(float, p)) for p in P], close=True) for P in (q["A"], q["B"])], True)
     raise ValueError("Yolluk parçası anlaşılamadı")
 
 
-def posed(shape, flip, z):
-    """The part turned over and moved up by z"""
+def posed(shape, flip, z, turn=0):
+    """The part turned over, turned round by `turn` degrees and moved up by z"""
     if flip:
         shape = shape.moved(cq.Location(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), 180))
+    if turn:
+        shape = shape.moved(cq.Location(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), turn))
     return shape.moved(cq.Location(cq.Vector(0, 0, z)))
 
 

@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.48 | 29 Aralık | Kokil (yerçekimi) döküm kalıbı: alüminyum parçanın nasıl duracağı, yolluğu, yavaş dolan ağzı, besleyicileri, katılaşma süresi ve ısı dengesi hesaplanır; iki yarım, iticiler, kılavuzlar ve plakalar kurulur |
 | 0.47 | 29 Aralık | Basınçlı döküm kalıbında yan maçalar: yan delikli alüminyum, magnezyum ve çinko parçalar için kızak, eğik pim ve kilit takozu hesaplanır ve kurulur; metal bu parçalarda maçaların yoluna çıkmayan yandan gelir |
 | 0.46 | 29 Aralık | Mac masaüstü programı: Apple Silicon için disk görüntüsü, Finder'dan dosya açma, ⌘ kısayolları ve silme tuşu, izleme dörtgeniyle yakınlaştırma ve kaydırma |
 | 0.45 | 29 Aralık | Boru, kutu ve içi boş alüminyum profiller için köprülü ekstrüzyon kalıbı: portlar, köprüler, kaynak odası, maça ve yatak boyları hesaplanır, iki parçalı kalıp kurulur |

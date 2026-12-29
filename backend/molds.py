@@ -350,7 +350,7 @@ def with_stripper(low, deep, size, fid):
 def make_mold(st, fid, p):
     """Parameters of the insert of an injection mould: size [u0, u1, v0, v1, lo, hi], level: where the halves meet, keep: "up", "low",
     "part", "strip" or "slide0", "slide1"; strip: thickness of a stripper plate below z = 0; slides: what is drawn out sideways, see with_slides.
-    pose: {flip, z}: the part is turned over and moved first.
+    pose: {flip, turn, z}: the part is turned over, turned round by degrees and moved first.
     cast: {n, pitch, metal, end} for a pressure die casting die: n parts side by side along Y in one insert, metal: see gating.piece;
     end: by how much the lower insert is longer at both ends."""
     bid = st.real(p.get("target"))
@@ -359,7 +359,7 @@ def make_mold(st, fid, p):
     d = st.axis(p.get("dir") or {"axis": "Z"})[1].normalized() * (-1 if p.get("flip") else 1)
     part, shrink, size = st.bodies[bid], features.num(p, "shrink"), p.get("size")
     if p.get("pose"):
-        part = Body(gating.posed(part.cq(), p["pose"].get("flip"), float(p["pose"].get("z") or 0)).wrapped, fid=fid)
+        part = Body(gating.posed(part.cq(), p["pose"].get("flip"), float(p["pose"].get("z") or 0), float(p["pose"].get("turn") or 0)).wrapped, fid=fid)
     if shrink:
         part = shrunk(part, shrink, cq.Vector(0, 0, 0) if size else part.cq().Center(), fid)
     level = float(p["level"]) if p.get("level") is not None else None

@@ -41,3 +41,19 @@ def test_points_on_an_arc_become_one_arc():
     s = gating.piece({"t": "prism", "P": P, "z": 0, "h": 5, "round": 1})
     assert len(s.Faces()) <= 8  # three sides, one or two arcs, top and bottom
     assert s.Volume() == pytest.approx(5 * (60 * 20 + math.pi * 50), rel=1e-4)
+
+
+def test_a_standing_die_has_its_sprue_and_riser_along_y():
+    r = cad_engine.build([
+        {"id": "s", "type": "sketch", "name": "s", "params": {"plane": {"std": "XY"}, "curves": [{"id": f"l{k}", "t": "line", "p1": a, "p2": b} for k, (a, b) in enumerate(zip(Q, Q[1:] + Q[:1]))]}},
+        {"id": "b", "type": "extrude", "name": "b", "params": {"sketch": "s", "op": "new", "h": 10}},
+        {"id": "m", "type": "mold", "name": "m", "params": {"target": "b", "size": [-60, 60, -60, 80, -40, 40], "level": 0, "keep": "part", "hide": 1, "pose": {"turn": 90}, "cast": {"n": 1, "pitch": 0, "metal": [
+            {"t": "post", "c": [0, 0], "r1": 10, "r2": 10, "y": 29, "h": 51}, {"t": "post", "c": [0, 0], "r1": 10, "r2": 15, "y": 70, "h": 10}]}}},
+    ])
+    assert not r["errors"] and len(r["bodies"]) == 1
+    body = r["bodies"][0]
+    cone = 3.14159265 * 10 / 3 * (100 + 150 + 225)
+    assert body["volume"] == pytest.approx(60 * 20 * 10 + 3.14159265 * 100 * 40 + cone + 3.14159265 * 50, rel=2e-3)
+
+
+Q = [(-30, -10), (30, -10), (30, 10), (-30, 10)]  # 60 along X; turned by 90 degrees it stands up to y = 30
