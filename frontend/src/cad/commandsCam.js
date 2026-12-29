@@ -1,4 +1,5 @@
 // CAM: setups, operations, tool paths, simulation and programs for the machine. What a plan is made of lives in cam.js and tbm.js.
+import { partName } from "./partname";
 import axios from "axios";
 import { register as add, run } from "./engine";
 import { getState, setState, commit, log, subscribe } from "./store";
@@ -319,9 +320,9 @@ register("CAMPOST", async () => {
   await program();
 }, { alias: ["GKOD", "POSTPROCESS", "NCKOD"] });
 export async function program() {
-  const c = cam(), d = doc();
+  const c = cam(), d = doc(), { part, of, ...prog } = c.prog || {}; // the file and its first line carry the name of the part
   try {
-    const { data } = await axios.post(`${API}/cam/program`, { features: payload(d, MESHES), cam: { post: c.post, mat: c.mat, mach: c.mach, prog: { name: d.name, ...c.prog }, tools: c.tools.map((t) => ({ ...sentTool(t), name: toolName(t) })) }, setups: c.setups.filter((s) => c.setups.some((q) => (q.id === s.id || q.on === s.id) && q.ops.some((o) => !o.off))).map((s) => ({ ...sent(s, c), ops: s.ops.map((o) => ({ ...ready(o, c), name: opName(o) })), name: s.name, wcs: s.wcs })) });
+    const { data } = await axios.post(`${API}/cam/program`, { features: payload(d, MESHES), cam: { post: c.post, mat: c.mat, mach: c.mach, prog: { ...prog, name: partName(d) }, tools: c.tools.map((t) => ({ ...sentTool(t), name: toolName(t) })) }, setups: c.setups.filter((s) => c.setups.some((q) => (q.id === s.id || q.on === s.id) && q.ops.some((o) => !o.off))).map((s) => ({ ...sent(s, c), ops: s.ops.map((o) => ({ ...ready(o, c), name: opName(o) })), name: s.name, wcs: s.wcs })) });
     setState({ camCode: { ...data, post: c.post } });
   } catch (e) { setState({ camCode: { error: why(e), post: c.post } }); }
 }

@@ -163,10 +163,11 @@ export function between(A, B) {
   return (x, y, z) => [a0 * x + a1 * y + a2 * z + a3, b0 * x + b1 * y + b2 * z + b3, c0 * x + c1 * y + c2 * z + c3];
 }
 // How far tools beside the axis have cut into the turned shape: the radius left at n + 1 places along it and m + 1 angles, Infinity
-// where nothing was cut. gone: whether a place [x, y, z] of the turned setup was cut away
-export function dents(T, gone, n = T.n, m = 360) {
-  const D = new Float32Array((n + 1) * (m + 1)).fill(Infinity);
-  for (let k = 0; k <= n; k++) {
+// where nothing was cut. gone: whether a place [x, y, z] of the turned setup was cut away. old, k0, k1: only these rows of it anew
+export function dents(T, gone, n = T.n, m = 360, old = null, k0 = 0, k1 = n) {
+  const D = old ? old.D : new Float32Array((n + 1) * (m + 1)).fill(Infinity);
+  if (old) D.fill(Infinity, k0 * (m + 1), (k1 + 1) * (m + 1));
+  for (let k = k0; k <= k1; k++) {
     const z = T.z0 + ((T.z1 - T.z0) * k) / n, i = Math.round((k * T.n) / n), R = T.out[i], r0 = T.in[i], st = Math.max(0.2, R / 60);
     if (R > r0) for (let j = 0; j <= m; j++) {
       const w = (2 * Math.PI * j) / m, at = (r) => gone(r * Math.cos(w), r * Math.sin(w), z);

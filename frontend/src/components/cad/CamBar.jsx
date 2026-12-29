@@ -26,6 +26,7 @@ export const CamBar = () => {
         <B id="cam-last" icon="SkipForward" title="Sona git" onClick={() => { put({ playing: false }); go.end(); }} />
         <label className="ml-1 flex items-center gap-1 text-[10.5px] text-[#8C97A7]">Hız<select data-testid="cam-speed" value={sim.speed} onChange={(e) => put({ speed: +e.target.value })} className="h-[20px] rounded border border-[#2F3746] bg-[#0F1217] text-[11px]">{[1, 5, 20, 60, 200, 1000].map((v) => <option key={v} value={v}>{v}×</option>)}</select></label>
         {!q?.turn && !q?.round && <button data-testid="cam-compare" title="Kesilmiş ham parçayı modelle karşılaştırır" onClick={() => go.compare()} className="ml-1 rounded border border-[#2B3240] px-1.5 py-0.5 hover:border-[#00E5FF]">Modelle karşılaştır</button>}
+        {q?.section && <button data-testid="cam-section" aria-pressed={!!q.open} title="Parçanın içi görünsün diye çeyreğini açar. Yalnızca görüntüdür, işlemeyi değiştirmez." onClick={() => go.section()} className={`ml-1 rounded border px-1.5 py-0.5 hover:border-[#00E5FF] ${q.open ? "border-[#00E5FF] text-[#00E5FF]" : "border-[#2B3240]"}`}>Kesit görünüm</button>}
         <span className="ml-auto truncate font-mono text-[10.5px]" data-testid="cam-time">{q ? `${minutes(q.now)} / ${minutes(q.total)}` : ""}</span>
         <B id="cam-close" icon="X" title="Simülasyonu kapat" onClick={() => setState({ camSim: null, camInfo: null })} />
       </div>

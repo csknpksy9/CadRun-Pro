@@ -879,3 +879,11 @@ def test_a_probe_sets_the_zero_and_checks_sizes():
         assert v[105] == pytest.approx(0) and v[106] == pytest.approx(0) and v[107] == pytest.approx(0.04)
     finally:
         TOOLS.pop()
+
+
+def test_file_names_keep_part_and_clamping():
+    from cam.post import stem
+    cam = {"prog": {"name": "Çok uzun adı olan tahrik mili, soldaki parça 0001"}}
+    a, b = (stem(cam, {"name": f"Bağlama {i}"}) for i in (1, 2))
+    assert a != b and a.endswith("_BAGLAMA_1") and len(a) <= 40
+    assert stem({"prog": {"name": "Mil 7"}}, {"name": "Bağlama 1"}, 28) == "MIL_7_BAGLAMA_1"
