@@ -3,7 +3,7 @@ on: { push: { branches: [claude/project-thread-iukuuu], paths: ["probe/**", ".gi
 permissions: { contents: read, actions: read }
 jobs:
   probe:
-    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, macos-latest] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
     runs-on: "${{ matrix.os }}"
     timeout-minutes: 20
     steps:
@@ -17,9 +17,10 @@ jobs:
       - run: |
           X=/Applications/CADRUN.app/Contents/MacOS/CADRUN
           sw_vers; sysctl hw.memsize hw.ncpu
-          node probe/cae.mjs $X shell; node probe/cae.mjs $X drop
-          VECLIB_MAXIMUM_THREADS=1 node probe/cae.mjs $X shell
-          OMP_NUM_THREADS=1 node probe/cae.mjs $X shell
-          ls -l ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports
-          node probe/cae.mjs $X shell lldb
-          for f in ~/Library/Logs/DiagnosticReports/*.ips; do [ -f "$f" ] && python3 probe/ips.py "$f"; done
+          node probe/cae.mjs $X solid,shell,plastic,drop
+          node probe/cae.mjs $X shell,solid,shell
+          node probe/cae.mjs $X solid,solid,solid
+          VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1 node probe/cae.mjs $X solid,shell,plastic,drop
+          node probe/cae.mjs $X solid,shell,plastic,drop lldb
+          ls -lt ~/Library/Logs/DiagnosticReports | head -5
+          for f in ~/Library/Logs/DiagnosticReports/CAD*.ips; do [ -f "$f" ] && python3 probe/ips.py "$f"; done; true
