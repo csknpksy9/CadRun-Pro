@@ -54,6 +54,12 @@ OWN = (".cadrun", ".kadran", ".ocad")  # drawings of the program itself, saved a
 SAY_WAIT = 4  # seconds the page has to answer that it is asking about unsaved work
 
 
+def composed(path):
+    """macOS may tell "ş" as "s" and a mark: the same file, but another name for the list of recent files"""
+    one = unicodedata.normalize("NFC", path)
+    return one if sys.platform == "darwin" and os.path.exists(one) else path
+
+
 def write_whole(path, data: bytes):
     """Writes beside the old file and then takes its place, so that a failed save never leaves half a drawing."""
     path = Path(path)
@@ -106,6 +112,7 @@ class Api:
         return {"name": unicodedata.normalize("NFC", os.path.basename(path)), "path": path, "url": f"/desktop/file/{token}"}
 
     def _give(self, path, alone=True):
+        path = composed(path)
         self._places.add(path)
         if alone:  # the parts of an assembly would push everything else off the list
             self._remember(path)
@@ -171,6 +178,7 @@ class Api:
                 if sys.platform == "darwin" and ext and not os.path.splitext(path)[1] and not os.path.exists(path + ext):
                     path += ext  # its window lets the ending be deleted; Windows puts it back by itself
             write_whole(path, data)
+            path = composed(path)
             if path.lower().endswith(OWN):
                 self._places.add(path)
                 self._remember(path)
