@@ -1201,7 +1201,14 @@ export function mould(o) {
       ...(strip ? ["Sıyırıcı plaka itme çubuklarına bağlıdır; itici plaka makinenin çubuğuyla geri çekilir"] : []),
       ...(slides
         ? [
-            `Yan maça: kızak yolu ${f3(o.slide.S)} mm, eğik pim ${f3(o.slide.al)}°, takoz ${f3(o.slide.be)}°; kalıp makineye kızaklar yatay çalışacak biçimde bağlanacak`,
+            ...(o.slide.hyd
+              ? [
+                  `Yan maçayı hidrolik silindir çeker, yolu ${f3(o.slide.S)} mm. Sıra: kalıp en az ${f3(o.slide.open)} mm açılır, maça çekilir, parça itilir; itici geri gelir, maça girer, kalıp kapanır. Son konumlar anahtarla denetlenir; maça yerinde değilken kalıp kapanırsa kırılır`,
+                  "Kalıp makineye kızaklar yatay çalışacak biçimde bağlanacak",
+                ]
+              : [
+                  `Yan maça: kızak yolu ${f3(o.slide.S)} mm, eğik pim ${f3(o.slide.al)}°, takoz ${f3(o.slide.be)}°; kalıp makineye kızaklar yatay çalışacak biçimde bağlanacak`,
+                ]),
           ]
         : []),
       ...(three

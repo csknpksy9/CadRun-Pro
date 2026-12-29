@@ -3,7 +3,7 @@
 // z = 0. One insert holds all cavities and the runner. In the machine +X looks up: the shot sleeve, or the sprue of a hot
 // chamber die, lies below the castings.
 import { HEADS, LONG, MOULDSAMPLE, PLATES, RISERS, SAG, UNITS, farthest, stiffen } from "./mould";
-import { HEEL, placeSlides, slideSizes, windows } from "./mouldslide";
+import { HEEL, cylinderRows, cylinderSteps, placeSlides, slideInputs, slideSizes, windows } from "./mouldslide";
 import { need, num, roundUp, say, sel, upTo } from "./machfields";
 import { points } from "./dieshape";
 
@@ -197,7 +197,7 @@ export const CASTS = {
     title: "Metal Döküm Kalıpları",
     icon: "Boxes",
     src: "Dolum süresi, yolluk ağzı, dağıtıcı ve taşma cebi: MM Science Journal 2024 (NADCA ve CSN 22 8601); çinko: zinc.org, IS 1655; ısı yükü: plaka ve gizli ısı bağıntısı; soğuma katsayısı, büzülme basıncı ve pim basıncı yaygın değerler; yan maça: IJERT CONV3IS26021 (takozun açma kuvveti, açılar)",
-    note: "Alüminyum ve magnezyumda soğuk kamaralı makine için: erimiş metal kovana dökülür, piston onu dağıtıcı ve ince yolluk ağzından çok kısa sürede kalıba basar. Yan delikli parçada kalıba eğik pimli yan maçalar eklenir ve metal, maçaların yoluna çıkmayacak yandan gelir. Çinkoda (Zamak) sıcak kamaralı makine için: metal potadan memeyle, yolluk burcu ve suyla soğuyan yolluk konisinden gelir. Taşma cepleri ilk gelen soğuk metali ve havayı alır. Gözler ve dağıtıcı aynı sıcak iş çeliği lokmada işlenir.",
+    note: "Alüminyum ve magnezyumda soğuk kamaralı makine için: erimiş metal kovana dökülür, piston onu dağıtıcı ve ince yolluk ağzından çok kısa sürede kalıba basar. Yan delikli parçada kalıba eğik pimli ya da hidrolik silindirli yan maçalar eklenir ve metal, maçaların yoluna çıkmayacak yandan gelir. Çinkoda (Zamak) sıcak kamaralı makine için: metal potadan memeyle, yolluk burcu ve suyla soğuyan yolluk konisinden gelir. Taşma cepleri ilk gelen soğuk metali ve havayı alır. Gözler ve dağıtıcı aynı sıcak iş çeliği lokmada işlenir.",
     inputs: [
       { k: "part", l: "Döküm parça", t: "part", d: MOULDSAMPLE },
       sel(
@@ -221,7 +221,7 @@ export const CASTS = {
       num("SF", "Kapama emniyeti", "", 1.2),
       num("idle", "Döküm, açma, çıkarma ve yağlama süresi (0: alaşıma göre)", "s", 0),
       num("dT", "Suyun ısınması", "°C", 8),
-      num("al", "Eğik pim açısı", "°", 18, { when: (v) => !!v.part?.slides?.length }),
+      ...slideInputs(18),
       sel("steel", "Lokma çeliği", "2344", [
         ["2344", "1.2344, 46 HRC"],
         ["2343", "1.2343, 46 HRC"],
@@ -322,11 +322,13 @@ export const CASTS = {
       const al1 = rad(1); // draft of the moulding faces
       const loosen = q.mu * Math.cos(al1) - Math.sin(al1);
       const pulls = wins.map((w) => q.grip * 2 * (w.win + w.top) * Math.max(w.out - w.in, 1) * loosen);
-      const gear = aside ? slideSizes(wins, { al: v.al, pull: () => Math.max(...pulls), Pc: P }) : null;
+      const gear = aside
+        ? slideSizes(wins, { al: v.al, pull: () => Math.max(...pulls), Pc: P, drive: v.drive, ph: v.ph })
+        : null;
       const wedge = wins.reduce((g, w) => g + w.win * w.top * P * Math.tan(rad(gear.be)), 0); // the heels push the die open
       const hu = roundUp(Math.max(zu + 1.5 * d, gear ? gear.hb + HEEL.gap : 0), 1);
       const hl = roundUp(-zl + 1.5 * d, 1);
-      const T1 = PLATES.find((t) => t >= Math.max(hu + 20, gear ? gear.hb + HEEL.gap + 38 : 0));
+      const T1 = PLATES.find((t) => t >= Math.max(hu + 20, gear ? gear.hb + HEEL.gap + 38 : 0, gear?.head || 0));
       const slot = gear && gear.tip < 0 ? 4 - gear.tip : 0; // the angle pin reaches into the lower plate
       const T20 = PLATES.find((t) => t >= Math.max(hl + 25, slot + 10, gear ? 51 : 0));
       need(T1 && T20, "Parça bu kalıp tipi için çok yüksek");
@@ -823,11 +825,13 @@ export const CASTS = {
             ? [
                 ["Yan maça", inserts.length, `kızak, ${f2(slide.sw)} mm geniş, ${f2(slide.xb)} mm boyunda`],
                 ["Kızak yolu", slide.S, "mm"],
-                ["Eğik pim", `Ø${slide.d}`, `mm, ${f2(slide.al)}° (gereken Ø${f2(slide.least)})`],
+                ...(slide.hyd
+                  ? cylinderRows(slide)
+                  : [["Eğik pim", `Ø${slide.d}`, `mm, ${f2(slide.al)}° (gereken Ø${f2(slide.least)})`]]),
                 ["Yan maçayı çekme kuvveti", slide.Q / 1000, "kN"],
                 ["Metalin kızağı itmesi", slide.push / 1000, `kN, takoz açısı ${f2(slide.be)}°`],
                 ["Takozda yüzey basıncı", slide.bearing, "MPa (en çok 80)", pass(slide.bearing <= 80)],
-                ["Kızağın çekildiği açılma", slide.open, "mm"],
+                ...(slide.hyd ? [] : [["Kızağın çekildiği açılma", slide.open, "mm"]]),
               ]
             : []),
           [
@@ -889,12 +893,20 @@ export const CASTS = {
                   "Q = p·A·(μ·cos α − sin α) + 100 N",
                   `${q.grip} MPa ; burnun çevresi · derinliği ; ${say(slide.Q)} N`,
                 ],
-                [
-                  "Eğik pim",
-                  "d = ∛(Q·h/(0,1·σ·cos²α))",
-                  `h = ${f2(slide.lever)} mm, σ = 300 MPa ; Ø${f2(slide.least)}`,
-                ],
-                ["Kızağın açılması", "H = S/tan α", `${f2(slide.S)}/tan ${f2(slide.al)}° = ${say(slide.open)} mm`],
+                ...(slide.hyd
+                  ? cylinderSteps(slide)
+                  : [
+                      [
+                        "Eğik pim",
+                        "d = ∛(Q·h/(0,1·σ·cos²α))",
+                        `h = ${f2(slide.lever)} mm, σ = 300 MPa ; Ø${f2(slide.least)}`,
+                      ],
+                      [
+                        "Kızağın açılması",
+                        "H = S/tan α",
+                        `${f2(slide.S)}/tan ${f2(slide.al)}° = ${say(slide.open)} mm`,
+                      ],
+                    ]),
               ]
             : []),
           ["Plaka", "f = 5·F·l³/(384·E·I), cep için I yarıya iner", `${f2(plate.sag * 1000)} µm`],

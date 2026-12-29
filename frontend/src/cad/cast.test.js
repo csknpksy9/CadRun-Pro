@@ -29,6 +29,8 @@ const PAIR = { ...SIDED, slides: [HOLE, { ...HOLE, way: -1, y0: -3, y1: 13 }] };
 const CASES = {
   slide: { part: SIDED },
   slides: { part: PAIR },
+  hydslide: { part: PAIR, drive: "hyd" },
+  zinchydslide: { part: SIDED, metal: "ZP5", drive: "hyd", ph: 160 },
   zincslide: { part: PAIR, metal: "ZP5" },
   one: {},
   two: { n: "2" },
@@ -123,7 +125,8 @@ test("what cannot be cast is said", () => {
   expect(() => run({ part: SIDED, n: "2" })).toThrow(/tek gözlüdür/);
   expect(() => run({ part: { ...SIDED, across: undefined } })).toThrow(/yeniden okuyun/);
   const wide = { ...HOLE, y0: -90, y1: 90, top: 60, in: 0 };
-  expect(() => run({ part: { ...SIDED, slides: [wide] } })).toThrow(/hidrolik/);
+  expect(() => run({ part: { ...SIDED, slides: [wide] } })).toThrow(/Ø80/);
+  expect(() => run({ part: { ...SIDED, slides: [wide] }, drive: "pin" })).toThrow(/hidrolik/);
   expect(() => run({ part: { ...MOULDSAMPLE, gate: null } })).toThrow(/yolluğun gireceği/);
   expect(() => run({ s: 0.3 })).toThrow(/Et kalınlığı/);
   expect(() => run({ Pm: 300 })).toThrow(/Döküm basıncı/);
@@ -146,7 +149,7 @@ test("the die is complete and has no broken number", () => {
     ];
     const zinc = k.startsWith("zin");
     if (k.includes("slide"))
-      for (const what of ["Yan maça", "Eğik pim", "Kilit takozu", "Kılavuz çıta"])
+      for (const what of ["Yan maça", v.drive ? "Blok silindir" : "Eğik pim", "Kilit takozu", "Kılavuz çıta"])
         expect([k, what, names.includes(what)]).toEqual([k, what, true]);
     for (const what of ["Erkek lokma", "Dişi lokma", ...(zinc ? warm : cold), "İtici pim", "dağıtıcısıyla"])
       expect([k, what, names.includes(what)]).toEqual([k, what, true]);

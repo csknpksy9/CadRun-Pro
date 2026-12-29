@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.52 | 29 Aralık | Enjeksiyon ve basınçlı döküm kalıbında yan maçayı hidrolik silindirle çekme: silindir, taşıyıcısı ve cıvataları hesaplanıp kurulur; eğik pimin yetmediği uzun ve geniş maçalarda kendiliğinden seçilir |
 | 0.51 | 29 Aralık | Sac Metal altında hassas kesme kalıbı: kenarı bütün kalınlıkta düz çıkan parçalar için ringzackeli baskı plakası, karşı zımba ve çok küçük boşlukla kesen kalıp |
 | 0.50 | 29 Aralık | Sac Metal altında flanş kesme kalıbı: çekilmiş parçanın flanşındaki düzensiz kenarı ölçüsüne kesen kalıp; yuvarlak, köşeli ve serbest biçimli flanşlar modelden okunur |
 | 0.49 | 29 Aralık | Zar delme kalıbı: dövmede deliklerin içinde kalan zarı bütün deliklerde tek vuruşta çıkaran kalıp. Çapak kesme zımbası yuvarlak parçalarda eğimli duvara değil düz yüzeye basar |
