@@ -61,16 +61,24 @@ def looks(body, n=GRID):
     b, tri = body.cq().BoundingBox(), evaluate.triangles(body)
     step = max(b.xlen, b.ylen) / n
     xs, ys = (np.arange(a + step / 2 + 1e-4 * step, e, step) if e - a > 1.5 * step else np.array([(a + e) / 2 + 1e-4 * (e - a)]) for a, e in ((b.xmin, b.xmax), (b.ymin, b.ymax)))  # a part thinner than a step is looked at along its middle
-    X, Y = np.meshgrid(xs, ys, indexing="ij")
     n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     size = np.linalg.norm(n, axis=1)
-    lean = np.abs(n[:, 2]) / np.where(size > 0, size, 1)
-    out = []
-    for z, s in ((b.zmin - 1, 1), (b.zmax + 1, -1)):
-        O = np.stack([X.ravel(), Y.ravel(), np.full(X.size, z)], 1)
-        t, hit = evaluate.first_hit(O, np.tile([0.0, 0.0, s], (len(O), 1)), tri)
-        out += [np.where(np.isfinite(t), z + s * np.where(np.isfinite(t), t, 0), np.nan).reshape(X.shape), (np.where(hit >= 0, lean[hit], 0) > FLAT).reshape(X.shape)]
-    return xs, ys, out[0], out[2], out[1], out[3], step
+    level = np.abs(n[:, 2]) / np.where(size > 0, size, 1) > FLAT
+    low, high = np.full((len(xs), len(ys)), np.inf), np.full((len(xs), len(ys)), -np.inf)
+    under, over = np.zeros(low.shape, bool), np.zeros(low.shape, bool)
+    # each triangle is laid on the places of the grid that it covers; those that stand along the pull cover none
+    a, c = np.searchsorted(xs, tri[:, :, 0].min(axis=1) - 1e-9), np.searchsorted(xs, tri[:, :, 0].max(axis=1) + 1e-9)
+    e, g = np.searchsorted(ys, tri[:, :, 1].min(axis=1) - 1e-9), np.searchsorted(ys, tri[:, :, 1].max(axis=1) + 1e-9)
+    for k in np.nonzero((c > a) & (g > e) & (np.abs(n[:, 2]) > 1e-9 * np.maximum(size, 1e-12)))[0]:
+        (x0, y0, z0), (x1, y1, z1), (x2, y2, z2) = tri[k]
+        x, y, d = xs[a[k]:c[k], None] - x0, ys[None, e[k]:g[k]] - y0, n[k, 2]
+        u, v = (x * (y2 - y0) - y * (x2 - x0)) / d, (y * (x1 - x0) - x * (y1 - y0)) / d
+        Z = np.where((u >= -1e-9) & (v >= -1e-9) & (u + v <= 1 + 1e-9), z0 + u * (z1 - z0) + v * (z2 - z0), np.nan)
+        at = np.s_[a[k]:c[k], e[k]:g[k]]
+        for best, flat, new in ((low[at], under[at], Z < low[at]), (high[at], over[at], Z > high[at])):
+            best[new], flat[new] = Z[new], level[k]
+    low[~np.isfinite(low)] = high[~np.isfinite(high)] = np.nan
+    return xs, ys, low, high, under, over, step
 
 
 def places(xs, ys, Z, flat, step, least):
@@ -104,12 +112,12 @@ def chained(P):
     return loop
 
 
-def wires(shape, z):
-    """The outlines of the part at a height."""
+def wires(shape, z, fine=13):
+    """The outlines of the part at a height; fine: points on each curve."""
     out = []
     for f in shape.intersect(cq.Face.makePlane(1e5, 1e5, (0, 0, z), (0, 0, 1))).Faces():
         for w in [f.outerWire(), *f.innerWires()]:
-            P = [[q.toTuple()[:2] for q in e.positions(np.linspace(0, 1, 2 if e.geomType() == "LINE" else 13))] for e in w.Edges()]
+            P = [[q.toTuple()[:2] for q in e.positions(np.linspace(0, 1, 2 if e.geomType() == "LINE" else fine))] for e in w.Edges()]
             if P:
                 out.append([[round(c, 3) for c in q] for q in chained(P)])
     return out
