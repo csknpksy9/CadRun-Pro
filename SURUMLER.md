@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.50 | 29 Aralık | Sac Metal altında flanş kesme kalıbı: çekilmiş parçanın flanşındaki düzensiz kenarı ölçüsüne kesen kalıp; yuvarlak, köşeli ve serbest biçimli flanşlar modelden okunur |
 | 0.49 | 29 Aralık | Zar delme kalıbı: dövmede deliklerin içinde kalan zarı bütün deliklerde tek vuruşta çıkaran kalıp. Çapak kesme zımbası yuvarlak parçalarda eğimli duvara değil düz yüzeye basar |
 | 0.48 | 29 Aralık | Kokil (yerçekimi) döküm kalıbı: alüminyum parçanın nasıl duracağı, yolluğu, yavaş dolan ağzı, besleyicileri, katılaşma süresi ve ısı dengesi hesaplanır; iki yarım, iticiler, kılavuzlar ve plakalar kurulur |
 | 0.47 | 29 Aralık | Basınçlı döküm kalıbında yan maçalar: yan delikli alüminyum, magnezyum ve çinko parçalar için kızak, eğik pim ve kilit takozu hesaplanır ve kurulur; metal bu parçalarda maçaların yoluna çıkmayan yandan gelir |
