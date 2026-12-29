@@ -7,7 +7,17 @@ import { PLATE3, edges, threePlates } from "./mould3";
 import { need, num, roundUp, say, sel, upTo } from "./machfields";
 import { points } from "./dieshape";
 import { STRIP, strips } from "./mouldstrip";
-import { HEEL, STOP, placeSlides, slideSizes, windows } from "./mouldslide";
+import {
+  ARM,
+  HEEL,
+  STOP,
+  cylinderRows,
+  cylinderSteps,
+  placeSlides,
+  slideInputs,
+  slideSizes,
+  windows,
+} from "./mouldslide";
 
 const PI = Math.PI;
 const f2 = (v) => String(+v.toFixed(2)).replace(".", ",");
@@ -281,7 +291,7 @@ export const MOULDS = {
     title: "Plastik Kalıpları",
     icon: "Boxes",
     src: "Soğuma: plaka bağıntısı; itme: Menges; yolluk ağzı: w = n·√A/30; akış katsayıları ve ölçü kuralları yayımlanmış tasarım kılavuzlarından; kalıp seti ölçüleri yaygın sıralardan",
-    note: "İki ya da üç plakalı kalıp. Yan delikler için eğik pimli yan maçalar kurulur. Dişi ve erkek lokmalar parçanın çekme payı eklenmiş modelinden kesilir, plakalara gömülür. Parçayı itici pimler ya da sıyırıcı plaka iter. Tek gözde yolluk doğrudan parçaya, çok gözde ayırma yüzeyinden yandan ya da üç plakalı kalıpta üstten nokta yollukla ya da sıcak yollukla girer.",
+    note: "İki ya da üç plakalı kalıp. Yan delikler için eğik pimli ya da hidrolik silindirli yan maçalar kurulur. Dişi ve erkek lokmalar parçanın çekme payı eklenmiş modelinden kesilir, plakalara gömülür. Parçayı itici pimler ya da sıyırıcı plaka iter. Tek gözde yolluk doğrudan parçaya, çok gözde ayırma yüzeyinden yandan ya da üç plakalı kalıpta üstten nokta yollukla ya da sıcak yollukla girer.",
     inputs: [
       { k: "part", l: "Plastik parça", t: "part", d: MOULDSAMPLE },
       sel(
@@ -317,7 +327,7 @@ export const MOULDS = {
       num("mu", "Plastikle çelik arasında sürtünme", "", 0.4),
       num("idle", "Dolum, açma ve itme süresi", "s", 7),
       num("dT", "Suyun ısınması", "°C", 3),
-      num("al", "Eğik pim açısı", "°", 20, { when: (v) => !!v.part?.slides?.length }),
+      ...slideInputs(20),
       sel("steel", "Lokma çeliği", "2343", [
         ["2343", "1.2343, 52 HRC"],
         ["2311", "1.2311, ön sertleştirilmiş"],
@@ -403,7 +413,7 @@ export const MOULDS = {
       const zu = +roundUp(Math.max(z1, 0) + near, 0.5).toFixed(2);
       const Pc = pressed ? deepPressure(v.P1, deep) : moved ? v.P2 / 10 : (v.P1 * q.K) / 10;
       const holds = (h) => pushOff(v.mu, q.E, sh / 100, Math.min(s, p.sm * k * 1.2), Math.max(h, 1));
-      const gear = wins.length ? slideSizes(wins, { al: v.al, pull: holds, Pc }) : null;
+      const gear = wins.length ? slideSizes(wins, { al: v.al, pull: holds, Pc, drive: v.drive, ph: v.ph }) : null;
       const hu = roundUp(Math.max(zu + 1.5 * d, gear ? gear.hb + HEEL.gap : 0), 1);
       // channels three diameters apart, so that pins fit between them; the outer ones keep clear of the screws of the insert
       const inM = Math.min(a, b) >= 70 ? 8 : 6;
@@ -491,7 +501,7 @@ export const MOULDS = {
         const tie = [-rx, rx].flatMap((x) => [-1, 1].map((j) => [x, j * (L / 2 - 46)]));
         const over = gear ? gear.hb + HEEL.gap : 0; // above the slides: the threads of the clamping plate, the seat of the angle pin
         const T1 = upTo(
-          Math.max(hu + (nozzle ? 20 : 14), gear ? over + Math.max(2.2 * M + 3, 1.5 * gear.d, 18) : 0),
+          Math.max(hu + (nozzle ? 20 : 14), gear ? over + Math.max(2.2 * M + 3, 1.5 * gear.d, 18) : 0, gear?.head || 0),
           PLATES,
         );
         return { W, L, E, db, posts, bolts, dowels, back, tie, T1, edge };
@@ -585,7 +595,16 @@ export const MOULDS = {
         : null;
       const Tt = three ? Math.max(Tc, PLATE3.top) : Tc;
       const slot = slide && slide.tip < 0 ? 4 - slide.tip : 0; // the pin reaches into the lower plate
-      const T20 = upTo(Math.max(hl - Ts + 18, slide ? 2.2 * M + 16 : 0, slot + 10, three ? 2 - three.low : 0), PLATES);
+      const T20 = upTo(
+        Math.max(
+          hl - Ts + 18,
+          slide ? 2.2 * M + 16 : 0,
+          slide?.hyd ? ARM.h + 8 : 0,
+          slot + 10,
+          three ? 2 - three.low : 0,
+        ),
+        PLATES,
+      );
       need(hu + 14 <= T1 && hl - Ts + 18 <= T20 && slot + 10 <= T20, "Parça bu kalıp tipi için çok yüksek");
       if (slide) need(slide.hb + HEEL.gap + 18 <= T1, "Yan maça bu kalıp tipi için çok yüksek");
       // ---------- runner, gate, sprue ----------
@@ -788,7 +807,9 @@ export const MOULDS = {
               return [
                 box(0, slide.xb, -slide.sw / 2, slide.sw / 2),
                 ...[-1, 1].map((i) => box(0.5, slide.gl, (i * slide.sw) / 2, i * slide.half)),
-                [dot([f.x + f.u * slide.stop, f.y], STOP / 2), "m"],
+                slide.hyd
+                  ? box(slide.wall, slide.wall + slide.hyd.t, -slide.hyd.half, slide.hyd.half)
+                  : [dot([f.x + f.u * slide.stop, f.y], STOP / 2), "m"],
               ];
             }),
           ],
@@ -999,11 +1020,13 @@ export const MOULDS = {
             ? [
                 ["Yan maça", faces.length, `kızak, ${f2(slide.sw)} mm geniş, ${f2(slide.xb)} mm boyunda`],
                 ["Kızak yolu", slide.S, "mm"],
-                ["Eğik pim", `Ø${slide.d}`, `mm, ${f2(slide.al)}° (gereken Ø${f2(slide.least)})`],
+                ...(slide.hyd
+                  ? cylinderRows(slide)
+                  : [["Eğik pim", `Ø${slide.d}`, `mm, ${f2(slide.al)}° (gereken Ø${f2(slide.least)})`]]),
                 ["Yan maçayı çekme kuvveti", slide.Q, "N"],
                 ["Kilit takozuna gelen kuvvet", slide.push / 1000, `kN, takoz açısı ${f2(slide.be)}°`],
                 ["Takozda yüzey basıncı", slide.bearing, "MPa (en çok 80)", pass(slide.bearing <= 80)],
-                ["Kızağın çekildiği açılma", slide.open, "mm"],
+                ...(slide.hyd ? [] : [["Kızağın çekildiği açılma", slide.open, "mm"]]),
               ]
             : []),
           [
@@ -1094,16 +1117,18 @@ export const MOULDS = {
                     ],
                   ]
                 : [["Yolluk ağzı", "h = oran·s, w = n·√A/30", `${f2(q.g)}·${f2(s)} ; ${f2(q.w)}·√${say(A)}/30`]]),
-          ...(slide
-            ? [
-                [
-                  "Eğik pim",
-                  "d = ³√(Q·h/(0,1·σ·cos²α))",
-                  `Q = ${say(slide.Q)} N, h = ${f2(slide.lever)} mm, σ = 300 MPa ; Ø${f2(slide.least)}`,
-                ],
-                ["Kızağın açılması", "H = S/tan α", `${f2(slide.S)}/tan ${f2(slide.al)}° = ${say(slide.open)} mm`],
-              ]
-            : []),
+          ...(slide?.hyd
+            ? cylinderSteps(slide)
+            : slide
+              ? [
+                  [
+                    "Eğik pim",
+                    "d = ³√(Q·h/(0,1·σ·cos²α))",
+                    `Q = ${say(slide.Q)} N, h = ${f2(slide.lever)} mm, σ = 300 MPa ; Ø${f2(slide.least)}`,
+                  ],
+                  ["Kızağın açılması", "H = S/tan α", `${f2(slide.S)}/tan ${f2(slide.al)}° = ${say(slide.open)} mm`],
+                ]
+              : []),
           ...(set
             ? []
             : [["Soğutma", "P = m·c·(Tm − Te)/t ; su = P/(4,186·ΔT)", `${say(power)} kW ; ${say(water)} l/dk`]]),
