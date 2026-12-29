@@ -66,7 +66,7 @@ export const nipple = (d) => {
   };
 };
 // The part as it was drawn, standing in the mould: from its own shape, or the sample cover
-function drawn(m, p) {
+export function drawn(m, p) {
   if (p.brep) return m.add("src", "imported", "Parça", { brep: p.brep, format: "BREP" });
   const [x0, y0, z0, x1, y1, z1] = p.box;
   const [a, b, h] = p.box2;
