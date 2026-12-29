@@ -18,6 +18,7 @@ from OCP.gp import gp_Vec
 
 import evaluate
 import features
+import gating
 from kernel import Body, Frame, boolean, carry, face_center, listed, solid
 from shapes import divided
 from surfaces import wide_plane
@@ -348,7 +349,8 @@ def with_stripper(low, deep, size, fid):
 
 def make_mold(st, fid, p):
     """Parameters of the insert of an injection mould: size [u0, u1, v0, v1, lo, hi], level: where the halves meet, keep: "up", "low",
-    "part", "strip" or "slide0", "slide1"; strip: thickness of a stripper plate below z = 0; slides: what is drawn out sideways, see with_slides."""
+    "part", "strip" or "slide0", "slide1"; strip: thickness of a stripper plate below z = 0; slides: what is drawn out sideways, see with_slides.
+    cast: {n, pitch, metal} for a pressure die casting die: n parts side by side along Y in one insert, metal: see gating.piece."""
     bid = st.real(p.get("target"))
     if bid not in st.bodies or not st.bodies[bid].cq().Solids():
         raise ValueError("Kalıbı yapılacak katı parça seçilmemiş")
@@ -363,8 +365,11 @@ def make_mold(st, fid, p):
             raise ValueError("Ayırma düzlemi çekme yönüne dik olmalı")
         level = pl.o.dot(d)
     if size:
+        many = p.get("cast") or {"n": 1}
+
         def block(_):
-            return [float(q) for q in size]
+            q = [float(q) for q in size]
+            return [*q[:3], q[2] + float(many["pitch"]), *q[4:]] if many["n"] > 1 else q
     else:
         m, over, under = features.positive(p, "m", 25, "Kenar payı"), features.positive(p, "over", 25, "Üst pay"), features.positive(p, "under", 25, "Alt pay")
 
@@ -372,6 +377,12 @@ def make_mold(st, fid, p):
             return b[0] - m, b[3] + m, b[1] - m, b[4] + m, b[2] - under, b[5] + over
     up, low, side = halves(part, d, fid, block, level)
     noses = []
+    if p.get("cast") and size:
+        c = p["cast"]
+        metal = gating.system(c["metal"], f"{fid}/m")
+        up, low, part = (gating.beside(q, int(c["n"]), float(c.get("pitch") or 0), fid) for q in (up, low, part))
+        up, low = (max(solids(boolean("cut", q, [metal], fid), fid, t), key=lambda s: s.volume()) for q, t in ((up, "u"), (low, "l")))
+        part = boolean("add", part, [metal], fid)
     if p.get("slides"):
         up, noses, side = with_slides(part, up, side, p["slides"], fid)
     keep, ring = str(p.get("keep") or ""), None

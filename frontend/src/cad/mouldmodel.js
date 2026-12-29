@@ -1,4 +1,4 @@
-// The parts of an injection mould or of a mould for thermosets and where they stand, from the answer of mould.js. Shown closed; z = 0 is the underside of the
+// The parts of an injection mould, of a mould for thermosets or of a pressure die casting die and where they stand, from the answer of mould.js. Shown closed; z = 0 is the underside of the
 // clamping plate of the moving side. The inserts keep the drawing of the part: their shape comes from the part itself (feature "mold").
 import { asmSpec, place, set } from "./machasm";
 import { arc, axis, circle, line, outline } from "./machmodel";
@@ -12,6 +12,7 @@ import { BOARD } from "./mouldset";
 import { INLET, hotModel } from "./mouldhotmodel";
 import { threeModel } from "./mould3model";
 import { slideModel } from "./mouldslidemodel";
+import { castModel } from "./castmodel";
 
 const STEEL = "Çelik";
 const PI = Math.PI;
@@ -172,7 +173,9 @@ const corners = (m, b, [x0, y0, x1, y1], z, h) =>
   });
 
 export function mould(o) {
-  const q = set(`${o.load ? "Sıkıştırma" : o.pot ? "Transfer" : "Enjeksiyon"} kalıbı, ${o.n} gözlü`);
+  const q = set(
+    `${o.cast ? "Basınçlı döküm" : o.load ? "Sıkıştırma" : o.pot ? "Transfer" : "Enjeksiyon"} kalıbı, ${o.cast?.n || o.n} gözlü`,
+  );
   const {
     part: p,
     n,
@@ -232,6 +235,10 @@ export function mould(o) {
   if (pot) z.end = pot.end;
   const wet = o.set ? "Isıtıcı delikleri" : "Soğutma kanalları";
   if (three || hot) z.end = (three || hot).end;
+  const cast = o.cast ? castModel(o, z) : null; // pressure die casting: the metal comes through a shot sleeve
+  const holder = cast ? "1.2312" : "1.1730";
+  const wideOf = (i) => o.pinD?.[i] ?? dpin; // pins of one mould may differ
+  const capOf = (w) => ({ hd: w === dpin ? o.pinHead : w + 5, hk: w <= 5 ? 3 : 5 });
   const side = n > 1 && !three && !hot && !load; // the runner lies in the parting plane
   const plate = box4(-X, -Y, X, Y);
   const wide = box4(-X - over, -Y, X + over, Y);
@@ -246,7 +253,7 @@ export function mould(o) {
   const sup = o.sup.map(at);
   const spread = (P) => cav.flatMap(([cx, cy, t]) => P.map(([x, y]) => at([cx + t * x, cy + t * y])));
   const fixes = spread(o.hold);
-  const pinsAll = spread(o.pins);
+  const pinsAll = spread(o.pins).map((c, i) => ({ ...c, d: wideOf(i % o.pins.length) }));
   const cols = n === 1 ? [0] : [Xc, -Xc];
   const lines = cols.flatMap((c) => o.cool.map((x) => neat(c + x)));
   const rows = n === 4 ? [-Yc, Yc] : [0];
@@ -331,7 +338,7 @@ export function mould(o) {
   const rim = [size[0], size[2], size[1], size[3]];
   const local = (P) => P.map(([x, y]) => ({ x: neat(x + sx), y: neat(y + sy) }));
   const hold = local(o.hold);
-  const eject = o.pins.map((c) => ({ x: neat(c[0] + sx), y: neat(c[1] + sy), z: neat(c[2]) }));
+  const eject = o.pins.map((c, i) => ({ x: neat(c[0] + sx), y: neat(c[1] + sy), z: neat(c[2]), d: wideOf(i) }));
   const od = d + 2 * ORING + 1;
   const inDeep = 2.2 * inM;
   const gate = [o.gx - o.landG - 0.3, -o.wg / 2, o.gx + 0.3, o.wg / 2];
@@ -359,6 +366,7 @@ export function mould(o) {
           level: 0,
           keep: up ? "up" : "low",
           ...(strip && !up ? { strip: Ts } : {}),
+          ...(cast?.feature || {}),
           ...(up && o.slide ? { slides: o.slide.wins.map((c) => c.cut) } : {}),
           hide: 1,
         });
@@ -402,12 +410,12 @@ export function mould(o) {
           );
         }
         if (load && !up) load.force(m, body, rim);
-        if (up) (three || hot)?.cavity(m, body, shift);
+        if (up) (three || hot || cast)?.cavity(m, body, shift);
         if (side && (up || !Ts)) {
           across(m, body, "runner", "Dağıtıcı kanal", [{ y: 0, z: 0, d: Dr }], size[0], o.gx - o.landG);
           if (o.gateSide > 0 === up) pocket(m, body, "gate", "Yolluk ağzı", [gate], up ? 0 : -o.hg, o.hg);
         }
-        if (n === 1 && up && !load) {
+        if (n === 1 && up && !load && !cast) {
           const x0 = o.spotZ;
           sinkRound(
             m,
@@ -427,7 +435,7 @@ export function mould(o) {
               body,
               `eject${i}`,
               "İtici delikleri",
-              eject.filter((c) => c.z === h).map((c) => ({ ...c, d: dpin })),
+              eject.filter((c) => c.z === h),
               -hl,
               neat(h + hl + 0.2),
             );
@@ -462,13 +470,17 @@ export function mould(o) {
           },
           ...(up
             ? located(hold.map(seen), c0, () => inM * 0.85, "", { text: `M${inM}, arkadan derinlik ${f3(inDeep - 2)}` })
-            : located(eject.map(seen), c0, () => dpin, "H7", { text: `Ø${f3(dpin)}` })),
+            : [...new Set(eject.map((c) => c.d))].flatMap((w) =>
+                located(eject.filter((c) => c.d === w).map(seen), c0, () => w, "H7", { text: `Ø${f3(w)}` }),
+              )),
         ],
         notes: [
           ...GENERAL.slice(0, 2),
           `Biçim 3B modelden işlenir; ölçülere % ${f3(o.sh)} çekme payı eklidir`,
           `${o.plastic}: biçim yüzeyleri açılma yönünde parlatılacak, Ra 0,2`,
-          `Ayırma yüzeyinde hava kanalları: derinlik ${f3(o.vent)} mm, boy 1,5 mm, sonra 0,3 mm`,
+          ...(cast
+            ? cast.notesIn(up)
+            : [`Ayırma yüzeyinde hava kanalları: derinlik ${f3(o.vent)} mm, boy 1,5 mm, sonra 0,3 mm`]),
           `${wet} Ø${d}: ortadan x = ${o.cool.map(f3).join(" ; ")} mm, ayırma yüzeyinden ${f3(Math.abs(zc))} mm${o.set ? "" : `; ağızlarda O-ring yuvası Ø${f3(od)}, derinlik ${f3(SQUEEZE)}`}`,
           ...(up ? [] : [`Arkada ${hold.length}×M${inM}, derinlik ${f3(inDeep - 2)}, köşelerden ${f3(1.5 * inM)} mm`]),
           ...(load && !up
@@ -494,8 +506,8 @@ export function mould(o) {
   q.add(
     {
       key: "part",
-      name: p.name || "Plastik parça",
-      mat: bodyOf(o.plastic),
+      name: cast ? `${p.name || "Döküm"}, dağıtıcısıyla` : p.name || "Plastik parça",
+      mat: cast ? o.metal : bodyOf(o.plastic),
       text: o.plastic,
       std: "Ürün",
       build: (m) => {
@@ -506,6 +518,7 @@ export function mould(o) {
           size,
           level: 0,
           keep: "part",
+          ...(cast?.feature || {}),
           hide: 1,
         });
       },
@@ -522,7 +535,7 @@ export function mould(o) {
       key: "aplate",
       name: "Dişi plaka",
       mat: STEEL,
-      text: "1.1730",
+      text: holder,
       t: T1,
       tolT: "±0,02",
       P: plate,
@@ -534,7 +547,7 @@ export function mould(o) {
           ? []
           : posts.map((c) => ({ ...c, d: dp, fit: "H7", text: `Ø${dp}, üstten havşa Ø${dp + 5} derinlik 6` }))),
         ...inCap(fixes),
-        ...(three || hot || load ? [] : [{ x: 0, y: 0, d: o.shankD, fit: "H7" }]),
+        ...(cast ? [cast.hole] : three || hot || load ? [] : [{ x: 0, y: 0, d: o.shankD, fit: "H7" }]),
       ],
       notes: [
         `Lokma yuvaları derinlik ${f3(hu)} mm, köşeler R${RC}`,
@@ -593,7 +606,7 @@ export function mould(o) {
       key: "bplate",
       name: "Erkek plaka",
       mat: STEEL,
-      text: "1.1730",
+      text: holder,
       t: T2,
       tolT: "±0,02",
       P: plate,
@@ -607,7 +620,7 @@ export function mould(o) {
             : { ...c, d: db, fit: "H7", text: Lb < T2 ? `Ø${db}, üstten derinlik ${Lb}` : undefined },
         ),
         ...inCap(fixes),
-        ...pinsAll.map((c) => ({ ...c, d: dpin + 1 })),
+        ...pinsAll.map((c) => ({ ...c, d: c.d + 1 })),
         ...back.map((c) => ({ ...c, d: rp, fit: "H7" })),
         ...(slug ? [{ x: 0, y: 0, d: slug.d, fit: "H7" }] : []),
       ].filter((c) => c.d !== db || Lb === T2),
@@ -677,7 +690,7 @@ export function mould(o) {
       key: "riser",
       name: "Ayak",
       mat: STEEL,
-      text: "1.1730",
+      text: holder,
       t: H,
       tolT: "±0,02",
       P: box4(-R / 2, -Y, R / 2, Y),
@@ -698,7 +711,7 @@ export function mould(o) {
     place([X - R / 2, 0, z.riser], [-1, 0, 0], [0, -1, 0]),
   );
   const pushers = [
-    ...pinsAll.map((c) => ({ ...c, d: dpin, hd: o.pinHead, hk: dpin <= 5 ? 3 : 5 })),
+    ...pinsAll.map((c) => ({ ...c, ...capOf(c.d) })),
     ...back.map((c) => ({ ...c, d: rp, hd: rp + 4, hk: 5 })),
     ...(slug && !strip ? [{ x: 0, y: 0, d: slug.d, hd: slug.d + 4, hk: 5 }] : []),
   ];
@@ -710,7 +723,7 @@ export function mould(o) {
       key: "ejector1",
       name: "İtici tutucu plaka",
       mat: STEEL,
-      text: "1.1730",
+      text: holder,
       t: e1,
       P: ejBox,
       holes: [
@@ -743,7 +756,7 @@ export function mould(o) {
       key: "ejector2",
       name: "İtici plaka",
       mat: STEEL,
-      text: "1.1730",
+      text: holder,
       t: e2,
       P: ejBox,
       holes: [
@@ -770,7 +783,7 @@ export function mould(o) {
       key,
       name,
       mat: STEEL,
-      text: "1.1730",
+      text: holder,
       t: Tc,
       tolT: "±0,02",
       P: wide,
@@ -778,22 +791,24 @@ export function mould(o) {
         ...cap(bolts),
         ...(closed(up)
           ? []
-          : up
-            ? [
-                {
-                  x: 0,
-                  y: 0,
-                  d: hot ? INLET.d + 6 : o.shankD + 1,
-                  text: hot
-                    ? `Ø${INLET.d + 6}, üstten havşa Ø${ring} derinlik 5`
-                    : `Ø${o.shankD + 1}, üstten havşa Ø28 derinlik 15, Ø${ring} derinlik 5`,
-                },
-              ]
-            : [{ x: 0, y: 0, d: 36 }, ...sup.map((c) => ({ ...c, d: 9, text: "Ø9, alttan havşa Ø15 derinlik 9" }))]),
+          : up && cast
+            ? [cast.front]
+            : up
+              ? [
+                  {
+                    x: 0,
+                    y: 0,
+                    d: hot ? INLET.d + 6 : o.shankD + 1,
+                    text: hot
+                      ? `Ø${INLET.d + 6}, üstten havşa Ø${ring} derinlik 5`
+                      : `Ø${o.shankD + 1}, üstten havşa Ø28 derinlik 15, Ø${ring} derinlik 5`,
+                  },
+                ]
+              : [{ x: 0, y: 0, d: 36 }, ...sup.map((c) => ({ ...c, d: 9, text: "Ø9, alttan havşa Ø15 derinlik 9" }))]),
       ],
       notes: [
         `İki merkezleme pimi deliği Ø${dw} H7, derinlik 13`,
-        ...(up && !load
+        ...(up && !load && !cast
           ? [`Merkezleme bileziği yuvası Ø${ring} H7; dibinde 2×M6, derinlik 10, eksenden ${ring / 2 - 10} mm`]
           : []),
       ],
@@ -809,7 +824,8 @@ export function mould(o) {
         );
         sinkRound(m, body, "dowels", "Pim delikleri", dowel(dowels), up ? 0 : Tc - 13, 13);
         if (closed(up)) return;
-        if (up) {
+        if (up && cast) cast.seat(m, body);
+        else if (up) {
           sinkRound(m, body, "seat", "Bilezik yuvası", [{ x: 0, y: 0, d: ring }], Tc - 5, 5);
           if (!hot) sinkRound(m, body, "head", "Burç başı yuvası", [{ x: 0, y: 0, d: 28 }], Tc - 15, 10);
           sinkRound(
@@ -840,7 +856,8 @@ export function mould(o) {
   const bushEnd = n === 1 ? z.zp + o.spotZ + 4 : z.zp;
   const bushL = neat(z.end - 5 - bushEnd);
   const wideAt = (x) => o.d0 + 2 * x * Math.tan((1.25 * PI) / 180);
-  if (!load && !pot && (side || n === 1))
+  cast?.add(q);
+  if (!load && !pot && !cast && (side || n === 1))
     q.add(
       {
         key: "sprue",
@@ -880,7 +897,7 @@ export function mould(o) {
       },
       place([0, 0, z.end - 5], [0, 0, -1], [0, 1, 0], [1, 0, 0]),
     );
-  if (!o.set)
+  if (!o.set && !cast)
     q.add(
       {
         key: "ring",
@@ -948,11 +965,12 @@ export function mould(o) {
       }),
       ...posts.map((c) => downwards([c.x, c.y, neat(z.zp - under2)])),
     );
-  const hk = dpin <= 5 ? 3 : 5;
-  [...new Set(o.pins.map((c) => c[2]))].forEach((zt, i) => {
+  [...new Set(pinsAll.map((c, i) => `${o.pins[i % o.pins.length][2]}|${c.d}`))].forEach((key, i) => {
+    const [zt, w] = key.split("|").map(Number);
+    const { hd, hk } = capOf(w);
     const len = neat(z.zp + zt - z.keep - hk);
-    const C = spread(o.pins.filter((c) => c[2] === zt));
-    head(`pin${i + 1}`, `İtici pim Ø${f3(dpin)}×${f3(len + hk)}`, dpin, o.pinHead, hk, len, {
+    const C = pinsAll.filter((c, g) => o.pins[g % o.pins.length][2] === zt && c.d === w);
+    head(`pin${i + 1}`, `İtici pim Ø${f3(w)}×${f3(len + hk)}`, w, hd, hk, len, {
       std: "ISO 6751",
       text: "Nitrürlenmiş çelik",
       at: C.map((c) => upwards([c.x, c.y, z.keep + hk])),
@@ -1106,7 +1124,7 @@ export function mould(o) {
     HEADS[6],
     tie.map((c) => upwards([c.x, c.y, z.base + 7])),
   );
-  if (!o.set)
+  if (!o.set && !cast)
     screw(
       "boltr",
       6,
@@ -1153,6 +1171,7 @@ export function mould(o) {
     ...(three?.whole || []),
     ...(hot?.whole || []),
     ...((load || pot)?.whole || []),
+    ...(cast?.whole || []),
     ...(o.set ? ["heater"] : []),
     ...q.parts.map((x) => x.key).filter((x) => /^pin\d/.test(x)),
   ];
@@ -1171,7 +1190,8 @@ export function mould(o) {
       ...(o.set
         ? [`Kalıp sıcaklığı fişek rezistanslarla tutulur, toplam ${f3(o.heat.power)} kW; her plakaya bir ısıl çift`]
         : []),
-      `${o.set ? "Reçine" : "Plastik"} ${o.plastic}, çekme payı % ${f3(o.sh)}`,
+      ...(cast ? ["Makinede sağ yan yukarı gelir: metal kovandan yukarı, gözlere doğru akar"] : []),
+      `${cast ? "Alaşım" : o.set ? "Reçine" : "Plastik"} ${o.plastic}, çekme payı % ${f3(o.sh)}`,
       `İtme yolu ${o.travel} mm`,
       ...(strip ? ["Sıyırıcı plaka itme çubuklarına bağlıdır; itici plaka makinenin çubuğuyla geri çekilir"] : []),
       ...(slides
@@ -1193,7 +1213,7 @@ export function mould(o) {
       ...GENERAL.slice(0, 1),
     ],
     table: [
-      ["Göz sayısı", `${n}`],
+      ["Göz sayısı", `${o.cast?.n || n}`],
       ["Makine", `${o.press} kN`],
       ["Kalıp yüksekliği", `${f3(z.end + (o.set ? 2 * BOARD : 0))} mm`],
       ["Çevrim", `${f3(Math.round(o.cycle * 10) / 10)} s`],
