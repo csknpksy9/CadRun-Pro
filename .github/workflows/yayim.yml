@@ -90,5 +90,8 @@ jobs:
             gh release upload "v$v" "${up[@]}" --clobber
             gh release edit "v$v" --title "CADRUN $v" --notes-file notes.md --draft=false
           else
-            gh release create "v$v" "${up[@]}" --target "$sha" --title "CADRUN $v" --notes-file notes.md
+            # A run that GitHub started late must not make an older version the newest one
+            top=$({ gh release list --exclude-drafts --limit 100 --json tagName --jq '.[].tagName'; echo "v$v"; } | sort -V | tail -1)
+            latest=true; [ "$top" = "v$v" ] || latest=false
+            gh release create "v$v" "${up[@]}" "--latest=$latest" --target "$sha" --title "CADRUN $v" --notes-file notes.md
           fi

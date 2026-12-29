@@ -5,6 +5,7 @@ import { PLATE3, pointGate } from "./mould3";
 import { fresh, passes, solve } from "./machcalc";
 import { MOULDSAMPLE, PLASTICS, coolingTime, farthest, pushOff } from "./mould";
 import { angleD } from "./mouldslide";
+import { faces, plan } from "./mouldlift";
 import { projectFor, withProject } from "./machproj";
 import { material } from "./materials";
 import { newDoc } from "./store";
@@ -62,6 +63,13 @@ const SLIDES = {
   slide4: { part: SIDED, n: "4" },
   slides: { part: { ...MOULDSAMPLE, slides: [HOLE, { ...HOLE, way: -1, y0: -3, y1: 13 }] }, n: "1" },
   deep: { part: { ...tray(120, 120, 40, 3), slides: [{ way: 1, y0: -51, y1: 51, top: 36, in: 36, out: 60 }] } },
+};
+const HOOK = { way: 1, y0: -9, y1: 9, tip: 25, root: 28, low: 8, top: 18 };
+const HOOKED = {
+  hook1: { part: { ...MOULDSAMPLE, side: 1, lifts: [HOOK] }, n: "1" },
+  hook2: { part: { ...MOULDSAMPLE, side: 1, lifts: [HOOK] } },
+  hook4: { part: { ...MOULDSAMPLE, side: 1, lifts: [HOOK] }, n: "4" },
+  hooks: { part: { ...MOULDSAMPLE, side: 2, lifts: [HOOK, { ...HOOK, way: -1 }] }, n: "1" },
 };
 const DRAWN = Object.fromEntries(Object.entries(SLIDES).map(([k, v]) => [`hyd${k}`, { ...v, drive: "hyd" }]));
 const STRIPPED = {
@@ -194,6 +202,38 @@ test("a cylinder draws the slide where it is chosen", () => {
   expect(slide.hyd.ph).toBe(200);
   expect(() => run({ ...SLIDES.slide1, drive: "hyd", ph: 5 })).toThrow(/20 ile 250 bar/);
   expect(run(SLIDES.slide1).out.slide.hyd).toBeUndefined();
+});
+test("lifters leave the hooks behind and stand clear of everything else", () => {
+  for (const [k, v] of Object.entries(HOOKED)) {
+    const o = run(v).out;
+    const g = o.lift;
+    const ok = (what, x) => expect([k, what, x]).toEqual([k, what, true]);
+    expect(g.go).toBeCloseTo(g.travel * Math.tan((g.al * Math.PI) / 180), 9);
+    ok("beyond the hook, but not farther than was looked at", g.go > g.hook + 1.2 && g.go < g.hook + 1.6);
+    ok("angle", g.al <= 12);
+    expect(o.travel).toBe(g.travel);
+    expect(g.D).toBe(o.T2 + o.H - o.rest - o.e2);
+    ok("upper channels as before", o.coolUp.length >= 2 && o.cool.length >= 2);
+    for (const c of g.L) {
+      const [low, high] = [faces(g, c, c.low), faces(g, c, c.top)];
+      ok("the hook is inside", low[0] <= c.tip - c.off - 2.9 && high[1] >= c.root - c.off);
+      ok("inside the insert", faces(g, c, -o.hl)[1] < o.a / 2 - 2);
+      ok("foot inside the ejector plate", o.Xc + faces(g, c, -g.D)[1] < o.E / 2);
+      for (const h of [0, g.travel]) {
+        const [x0, x1] = [plan(g, c, -g.D, c.top + h)].map((r) => [r[0], r[2]])[0];
+        for (const p of o.pins)
+          ok("pin", p[0] < x0 - o.dpin / 2 || p[0] > x1 + o.dpin / 2 || Math.abs(p[1] - c.y) > c.w / 2 + o.dpin / 2);
+      }
+      const [x0, , x1] = plan(g, c, o.zl - o.d / 2, o.zl + o.d / 2);
+      for (const x of o.cool) ok("channel", x + o.d / 2 < x0 || x - o.d / 2 > x1);
+    }
+  }
+  expect(run(HOOKED.hook1).out.lift.L).toHaveLength(1);
+  const deep = { ...HOOK, tip: 18 }; // 10 mm: the ejector plate has to go farther
+  expect(run({ part: { ...MOULDSAMPLE, side: 1, lifts: [deep] }, n: "1" }).out.travel).toBeGreaterThan(50);
+  expect(() => run({ ...HOOKED.hooks, n: "2" })).toThrow(/tek göz/);
+  expect(() => run({ ...HOOKED.hook1, eject: "plate" })).toThrow(/sıyırıcı/);
+  expect(() => run({ part: { ...SIDED, side: 1, lifts: [HOOK] }, n: "1" })).toThrow(/Hem yan maça/);
 });
 test("slides fit into the mould and move away from the sprue", () => {
   for (const [k, v] of Object.entries(SLIDES)) {
@@ -377,7 +417,16 @@ test("the compression mould stands with its chamber below the force", () => {
   expect(at(WARM.pot1, "pplate")[0]).toBeGreaterThan(at(WARM.pot1, "clampb")[0]);
 });
 test("the mould is complete and has no broken number", () => {
-  for (const [k, v] of Object.entries({ ...CASES, ...SLIDES, ...DRAWN, ...STRIPPED, ...THREE, ...HEATED, ...WARM })) {
+  for (const [k, v] of Object.entries({
+    ...CASES,
+    ...SLIDES,
+    ...DRAWN,
+    ...HOOKED,
+    ...STRIPPED,
+    ...THREE,
+    ...HEATED,
+    ...WARM,
+  })) {
     const kind = k in WARM ? "thermoset" : "mould";
     let n = 0;
     const e = { id: "h", kind, name: "K", v: { ...fresh(kind), ...v }, at: [0, 0, 0] };
@@ -421,6 +470,7 @@ test("the mould is complete and has no broken number", () => {
       ...(k in STRIPPED ? ["Sıyırıcı plaka", "Sıyırıcı lokma", "İtme çubuğu"] : ["İtici pim", "Geri itme pimi"]),
       "Cıvata",
       ...(k in SLIDES ? ["Yan maça", "Eğik pim", "Kilit takozu", "Kılavuz çıta", "Yaylı bilyalı pim"] : []),
+      ...(k in HOOKED ? ["Eğik itici", "Eğik itici kılavuzu"] : []),
       ...(k in DRAWN ? ["Yan maça", "Blok silindir", "Silindir taşıyıcısı", "Çekme mili", "Kilit takozu"] : []),
       ...(k in THREE
         ? ["Yolluk sıyırma plakası", "Taşıyıcı sütun", "Mesafe cıvatası", "Yolluk çekici pim", "Kilit burcu"]

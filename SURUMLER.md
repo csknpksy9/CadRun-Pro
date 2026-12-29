@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.53 | 29 Aralık | Plastik enjeksiyon kalıbında eğik itici: içe bakan tırnaklar modelde bulunur, parçayı iterken yana çekilen eğik iticiler ve bronz kılavuzları hesaplanıp kurulur |
 | 0.52 | 29 Aralık | Enjeksiyon ve basınçlı döküm kalıbında yan maçayı hidrolik silindirle çekme: silindir, taşıyıcısı ve cıvataları hesaplanıp kurulur; eğik pimin yetmediği uzun ve geniş maçalarda kendiliğinden seçilir |
 | 0.51 | 29 Aralık | Sac Metal altında hassas kesme kalıbı: kenarı bütün kalınlıkta düz çıkan parçalar için ringzackeli baskı plakası, karşı zımba ve çok küçük boşlukla kesen kalıp |
 | 0.50 | 29 Aralık | Sac Metal altında flanş kesme kalıbı: çekilmiş parçanın flanşındaki düzensiz kenarı ölçüsüne kesen kalıp; yuvarlak, köşeli ve serbest biçimli flanşlar modelden okunur |
