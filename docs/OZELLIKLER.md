@@ -161,3 +161,13 @@ Sınırlar: yan maçalar tek eksende çalışır; iki eksende yan deliği ya da 
 - Çinko (Zamak 3 ve 5) seçilince ya da `ZAMAKKALIBI` ile kalıp sıcak kamaralı makineye göre kurulur: kovan ve piston yerine makinenin memesine oturan konik yolluk burcu ile hareketli yarımda yolluk konisi. Koninin içinden, su perdesiyle ucuna kadar çıkan su geçer. Burç ile koni arasındaki kesit her yükseklikte dağıtıcıdan büyük tutulur; dolum süresi, yolluk ağzı, basınç ve çevrim çinkonun değerleriyle hesaplanır
 
 Sınırlar: yan delikli parça reddedilir. Sıcak kamaralı makinenin pistonu ve memesinin ölçüsü hesaba girmez; makinenin kitabıyla karşılaştırılmalıdır. Soğuk kamaralı kalıpta topuğun karşısında ayrı soğutmalı dağıtıcı ve vakum bağlantısı yoktur; hava kanalları resimde notla verilir. Soğuma katsayısı, büzülme ve pim basıncı ile piston yolu yaygın değerlerdir. Dolum ve gözenek benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+
+## Dövme kalıpları
+
+"Kalıp Araçları" sekmesindeki "Dövme" bölümünde **Dövme Kalıbı** (`DOVMEKALIBI`) açık modeldeki dövme parçayı okur ve sıcak dövme için kapalı kalıbını kurar. Model, eğimleri ve köşe yarıçaplarıyla dövülmüş parçanın kendisi olmalıdır.
+
+- Hesap: çapak köprüsünün kalınlığı ve eni, çapak odası, çapak ve tufal kaybı, parçanın karmaşıklığı, dövme basıncı ve kuvveti, pres, takozun çapı ve boyu, uzun parçada kesit değişimi, kalıp duvarı ve lokma yüksekliği, lokmanın pabuca basıncı
+- Malzemeler: C45, 42CrMo4, 16MnCr5, 1.4301, EN AW-6082, CuZn39Pb3
+- Kalıp: çekme payı eklenmiş biçimiyle alt ve üst lokma, sütunlu pabuçlar, burçlar, cıvatalar ve alt itici. Parça çapağıyla gösterilir; delikler çapak kalınlığında bir zarla kapalı kalır
+
+Eğimsiz yüzeyler, fazla uzun takoz ve önce haddelenmesi ya da çekilmesi gereken parça söylenir. Sınırlar: tek boşluk; ön kalıp, çapak kesme kalıbı ve şahmerdan kalıbı kurulmaz, yan delikli parça reddedilir, eğim kendiliğinden eklenmez. Paslanmaz, alüminyum ve pirincin çeliğe göre kuvvet oranları ile çekme payları yaygın değerlerdir. Metal akışı benzetilmez. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
