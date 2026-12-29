@@ -163,6 +163,17 @@ Sınırlar: yan maçalar tek eksende çalışır; iki eksende yan deliği ya da 
 
 Sınırlar: yan maçalı kalıp tek gözlüdür, maçalar tek eksende çalışır; Ø30 eğik pimin çekemeyeceği geniş ya da derin girintiler hidrolik silindir ister ve reddedilir; maçanın içinde su kanalı yoktur. Eğik pimin 300 MPa eğilme gerilmesi ve 3 mm fazla kızak yolu yaygın değerlerdir. Sıcak kamaralı makinenin pistonu ve memesinin ölçüsü hesaba girmez; makinenin kitabıyla karşılaştırılmalıdır. Soğuk kamaralı kalıpta topuğun karşısında ayrı soğutmalı dağıtıcı ve vakum bağlantısı yoktur; hava kanalları resimde notla verilir. Soğuma katsayısı, büzülme ve pim basıncı ile piston yolu yaygın değerlerdir. Dolum ve gözenek benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
+### Kokil (yerçekimi) döküm
+
+**Kokil Döküm Kalıbı** (`KOKILKALIBI`) alüminyum parçayı okur ve metalin kendi ağırlığıyla dolduğu, ayakta duran iki parçalı kalıbı kurar:
+
+- Parçanın hangi yanının yukarı bakacağı kendiliğinden ya da elle seçilir
+- Hesap: dolum süresi, düşey yolluğun alt ve üst çapı, en çok 0,5 m/s hızla dolduran yolluk ağzı, besleyicilerin sayısı ve ölçüsü (ısı ve hacim kuralı), duvarın ve besleyicinin katılaşma süresi, kalıbın havaya verebildiği ısıya göre çevrim, itme kuvveti ve pim basıncı
+- Kalıp: döküm havşası, yolluk ve açık besleyiciler iki yarımda modelle birlikte kesilir; itici pimler ve plakaları, geri itme pimleri, kılavuz sütun ve burçlar, ayaklar ve bağlama plakaları ayrı parçalardır
+- Malzemeler: AlSi7Mg, AlSi9Mg, AlSi12, AlSi8Cu3, AlCu4Ti
+
+Donmadan dolmayacak ince duvar, hızlı ağız, yetmeyen besleme ve geç soğuyan kalıp söylenir. Sınırlar: tek göz; yan delikli parça reddedilir, kum maça ve devirmeli döküm yoktur; hava kanalları ve kaplama resimde notla verilir; yolluğun alt çapı Ø10'dan küçük yapılmaz, küçük parçada hızı döken kişi belirler. Kaplamanın ısı iletimi, büzülme, besleyici verimi (% 14) ve havaya ısı geçişi yaygın değerlerdir; dolum ve gözenek benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+
 ## Vakumla şekillendirme kalıpları
 
 "Kalıp Araçları" sekmesindeki "Plastik" bölümünde **Vakum Kalıbı** (`VAKUMKALIBI`) açık modeldeki ince duvarlı, bir yanı açık parçayı (tepsi, kap, kapak) okur ve ısıtılmış plastik levhadan şekillendirme kalıbını kurar.
