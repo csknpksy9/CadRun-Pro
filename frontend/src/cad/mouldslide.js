@@ -11,7 +11,7 @@ export const GIB = { w: 19, h: 16, lip: 5, foot: 8, screw: 12 }; // the guide st
 export const HEEL = { t: 16, z: 10, gap: 2, screw: 8, deep: 16 }; // the heel block: thickness at its lower end, where it starts, room over the slide, its screws
 export const STOP = 8; // diameter and height of the stop pin
 // Hydraulic block cylinders (usual sizes): bore, rod, width and height of the body, its length without the stroke, thread in the rod, screws in its face
-const CYL = [
+export const CYL = [
   [25, 16, 65, 45, 60, 10, 8],
   [32, 20, 75, 55, 65, 12, 8],
   [40, 25, 85, 63, 75, 16, 10],

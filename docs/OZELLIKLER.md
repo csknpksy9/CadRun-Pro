@@ -186,9 +186,10 @@ Sınırlar: yan maçalı kalıp tek gözlüdür, maçalar tek eksende çalışı
 - Parçanın hangi yanının yukarı bakacağı kendiliğinden ya da elle seçilir
 - Hesap: dolum süresi, düşey yolluğun alt ve üst çapı, en çok 0,5 m/s hızla dolduran yolluk ağzı, besleyicilerin sayısı ve ölçüsü (ısı ve hacim kuralı), duvarın ve besleyicinin katılaşma süresi, kalıbın havaya verebildiği ısıya göre çevrim, itme kuvveti ve pim basıncı
 - Kalıp: döküm havşası, yolluk ve açık besleyiciler iki yarımda modelle birlikte kesilir; itici pimler ve plakaları, geri itme pimleri, kılavuz sütun ve burçlar, ayaklar ve bağlama plakaları ayrı parçalardır
+- Bir yanında delik olan parçada yan maça: sabit yarımda kayan maçayı, kalıp açılmadan önce yandaki hidrolik silindir çeker; çekme kuvveti, silindir, ayakları ve plakası hesaplanır, besleyiciler ve kılavuzlar maçaya yer açacak biçimde yerleşir
 - Malzemeler: AlSi7Mg, AlSi9Mg, AlSi12, AlSi8Cu3, AlCu4Ti
 
-Donmadan dolmayacak ince duvar, hızlı ağız, yetmeyen besleme ve geç soğuyan kalıp söylenir. Sınırlar: tek göz; yan delikli parça reddedilir, kum maça ve devirmeli döküm yoktur; hava kanalları ve kaplama resimde notla verilir; yolluğun alt çapı Ø10'dan küçük yapılmaz, küçük parçada hızı döken kişi belirler. Kaplamanın ısı iletimi, büzülme, besleyici verimi (% 14) ve havaya ısı geçişi yaygın değerlerdir; dolum ve gözenek benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+Donmadan dolmayacak ince duvar, hızlı ağız, yetmeyen besleme ve geç soğuyan kalıp söylenir. Sınırlar: tek göz; yan delik yalnız bir yanda ve tek maçayla çıkarılır, silindirler yaygın ölçülerdedir ve hidrolik devresi çizilmez, maçayı metalin yüksekliği ittiği için ayrı kilit kaması yoktur; kum maça ve devirmeli döküm yoktur; hava kanalları ve kaplama resimde notla verilir; yolluğun alt çapı Ø10'dan küçük yapılmaz, küçük parçada hızı döken kişi belirler. Kaplamanın ısı iletimi, büzülme, besleyici verimi (% 14) ve havaya ısı geçişi yaygın değerlerdir; dolum ve gözenek benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ### Alçak basınçlı döküm
 
@@ -196,9 +197,10 @@ Donmadan dolmayacak ince duvar, hızlı ağız, yetmeyen besleme ve geç soğuya
 
 - Hesap: metali kalıba yükselten, kalıbı dolduran ve katılaşırken sıkıştıran basınçlar ile süreleri, en çok 0,5 m/s hızla dolduran ve en son donan yolluğun çapı, duvarın ve yolluğun katılaşma süresi, çevrim, kapama kuvveti, itme kuvveti, gereken soğutma havası
 - Kalıp: alttaki sabit yarımda koni yolluk ve boruya oturan yolluk burcu, contası; üstteki hareketli yarımda erkek, itici pimler ve plakaları; iki yarımda hava kanalları ve rakorları; kılavuzlar, ayaklar ve bağlama plakaları. Montaj çalıştığı gibi, fırın altta kalacak biçimde çizilir
+- Bir yanında delik olan parçada, kokil kalıptaki gibi, sabit yarımda silindirle çekilen yan maça
 - Malzemeler kokil kalıptakilerle aynıdır
 
-Sınırlar: tek göz ve tek yolluk; yan delikli parça reddedilir, kum maça yoktur; fırın, boru ve hava devresi çizilmez. Basınç payı (1,2), yolluk modülü (duvarınkinin 1,2 katı), 5° koni, kaplama ve havanın 120 °C ısınması yaygın ya da seçilmiş değerlerdir; yolluktaki hız, parçanın ortalama kesitiyle bulunur; dolum ve gözenek benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+Sınırlar: tek göz ve tek yolluk; yan delik yalnız bir yanda ve tek maçayla çıkarılır, kum maça yoktur; fırın, boru ve hava devresi çizilmez. Basınç payı (1,2), yolluk modülü (duvarınkinin 1,2 katı), 5° koni, kaplama ve havanın 120 °C ısınması yaygın ya da seçilmiş değerlerdir; yolluktaki hız, parçanın ortalama kesitiyle bulunur; dolum ve gözenek benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ## Vakumla şekillendirme kalıpları
 

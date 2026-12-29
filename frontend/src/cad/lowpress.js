@@ -2,9 +2,24 @@
 // fixed half with the sprue lies on the furnace, the moving half with the core takes the casting along and pushes it off above. Pressures,
 // sprue, solidification, cycle and halves are found here; gravitymodel.js builds the parts, which are nearly those of a gravity casting die.
 // As in the other dies z is the way it opens, z = 0 the parting plane, and the core stands below it: the die is drawn upside down at the end.
-import { AIR, GATESPEED, GRAVITY, GRAVITYMETALS, PUSH, bar, castPins, frameOf, neat, pass, solidTime } from "./gravity";
+import {
+  AIR,
+  GATESPEED,
+  GRAVITY,
+  GRAVITYMETALS,
+  PUSH,
+  bar,
+  castPins,
+  frameOf,
+  GRIP,
+  neat,
+  pass,
+  solidTime,
+  turned,
+} from "./gravity";
 import { areaOf } from "./forge";
 import { MOULDSAMPLE, RISERS } from "./mould";
+import { oneSide, sideCore, sideRows, sideStep } from "./sidecore";
 import { need, num, roundUp, say, sel } from "./machfields";
 
 const PI = Math.PI;
@@ -20,6 +35,7 @@ const WARM = 120; // °C by which the cooling air gets warmer
 // kPa for a column of metal
 export const pressureOf = (h) => ((LIQUID * 9.81 * h) / 1000) * LOSS;
 
+const MU = 0.45 * Math.cos(Math.PI / 90) - Math.sin(Math.PI / 90); // friction on a 2° draft
 export const LOWPRESSURES = {
   lowpress: {
     label: "Alçak Basınçlı Döküm Kalıbı",
@@ -45,6 +61,7 @@ export const LOWPRESSURES = {
       num("Td", "Kalıp sıcaklığı", "°C", 340),
       num("w", "Kaplama kalınlığı", "mm", 0.2),
       num("wall", "Kalıp duvarı (0: ete göre)", "mm", 0),
+      num("ph", "Maça silindirinin basıncı", "bar", 100, { when: (v) => !!v.part?.slides?.length }),
       num("idle", "Açma, çıkarma, kapama süresi", "s", 25),
       sel("steel", "Kalıp malzemesi", "2344", [
         ["2344", "1.2344, 44 HRC"],
@@ -56,8 +73,8 @@ export const LOWPRESSURES = {
       const warn = [];
       need(p?.box && p.outline?.length, "Önce parçayı modelden okuyun");
       need(
-        !p.side && !p.slides?.length,
-        "Yan delikli ya da girintili parçada bu kalıp kurulmaz; delikleri modelden kaldırıp sonradan delin ya da açılma yönünü değiştirin",
+        !p.side && !p.lifts?.length && (!p.slides?.length || oneSide(p)),
+        "Bu kalıpta yan delikler yalnız bir yanda, tek maçayla çıkarılır; öteki delikleri ve girintileri modelden kaldırın ya da açılma yönünü değiştirin",
       );
       need(p.top, "Yolluğun gireceği düz bir yer bulunamadı; açılma yönünü değiştirin");
       need(v.sh >= 0 && v.sh <= 3, "Çekme payı % 0 ile 3 arasında olmalı");
@@ -77,14 +94,23 @@ export const LOWPRESSURES = {
       if (s < 3) warn.push(`Et ${f2(s)} mm; alçak basınçlı dökümde en az 3 mm olmalı, ince duvar dolmadan donar`);
       if (v.u < 10 || v.u > 40)
         warn.push("Yükselme hızı 10 ile 40 mm/s dışında; yavaşta soğuk birleşme, hızlıda oksit ve gaz kalır");
-      const [x0, y0, z0, x1, y1, z1] = p.box.map((c) => c * k);
+      const aside = p.slides?.[0];
+      const turn = aside?.way < 0 ? 180 : 0; // a side core leaves to the right
+      const to = turned(turn);
+      const B = p.box.map((c) => c * k);
+      const [[x0, y0, z0], [x1, y1, z1]] = turn
+        ? [
+            [-B[3], -B[4], B[2]],
+            [-B[0], -B[1], B[5]],
+          ]
+        : [B.slice(0, 3), B.slice(3)];
       const h = z1 - z0;
       const V = p.V * k ** 3;
       const proj = p.proj * k * k;
-      const lines = p.outline.map((P) => P.map((c) => c.map((x) => x * k)));
-      const rim = lines.reduce((g, P) => (areaOf(P) > areaOf(g) ? P : g));
+      const lines = p.outline.map((P) => P.map((c) => to(c.map((x) => x * k))));
+      const rim = lines.reduce((g, P) => (Math.abs(areaOf(P)) > Math.abs(areaOf(g)) ? P : g));
       // ---------- sprue: it freezes last and fills slowly ----------
-      const [gx, gy, gz, flat] = p.top.map((c) => c * k);
+      const [gx, gy, gz, flat] = to(p.top.map((c) => c * k));
       const Q = (V * v.u) / h; // mm³/s on average; a floor fills more slowly than the walls, as metal has to spread in it
       const Ag = Q / GATESPEED;
       const dg = roundUp(Math.max(2.4 * s, Math.sqrt((4 * Ag) / PI), 12), 1);
@@ -105,12 +131,31 @@ export const LOWPRESSURES = {
       const wall = v.wall || Math.min(60, Math.max(40, roundUp(3 * s, 5)));
       const shift = [neat(gx), neat(gy)];
       const reach = [Math.max(x1 - gx, gx - x0), Math.max(y1 - gy, gy - y0)];
-      const a = Math.max(200, roundUp(2 * (reach[0] + GRAVITY.edge), 10));
-      const b = Math.max(200, roundUp(2 * (reach[1] + 45), 10));
-      const hu = roundUp(Math.max(z1, 0) + wall, 5);
+      let core = null;
+      if (aside) {
+        const [w0, w1] = [aside.y0, aside.y1].map((y) => y * k * aside.way).sort((c, g) => c - g);
+        const top = aside.top * k;
+        core = sideCore(
+          { y0: w0, y1: w1, top, in: aside.in * k, out: aside.out * k },
+          {
+            grip: Math.min(GRIP, (2 * 40 * s) / Math.min(w1 - w0, top)),
+            mu: MU,
+            ph: v.ph,
+            x: neat(x1 + 8),
+            dies: 1000 * (pressureOf(v.H0 + BUSH.out + 30 + wall + h) + v.dp),
+          },
+        );
+        core.tip = neat(aside.in * k);
+        core.cut = [1, neat(w0), neat(w1), neat(top)];
+        core.clear = Math.max(core.half + GRAVITY.guide + 17, core.off + 10); // to the pillars
+      }
+      const half = Math.max(reach[0] + GRAVITY.edge, core ? core.x + core.long - gx : 0);
+      const a = Math.max(200, roundUp(2 * half, 10));
+      const b = Math.max(200, roundUp(2 * Math.max(reach[1] + 45, core ? Math.abs(core.y - gy) + core.clear : 0), 10));
+      const hu = roundUp(Math.max(Math.max(z1, 0) + wall, core?.need || 0), 5);
       const hl = roundUp(Math.max(-z0, 0) + wall, 5);
       need(a <= 1000 && b <= 1000 && hu <= 400, "Kalıp 1000 mm'yi aşıyor; bu tip için parça çok büyük");
-      const frame = frameOf(a, b);
+      const frame = frameOf(a, b, core?.into || 0);
       const Tf = 30;
       const Ls = hu - gz;
       const wide = (l) => neat(dg + 2 * l * Math.tan((TAPER * PI) / 180));
@@ -120,7 +165,7 @@ export const LOWPRESSURES = {
       const { pins, height, Fe, press } = castPins({
         p,
         k,
-        to: (c) => c,
+        to,
         s,
         lines,
         rim,
@@ -200,6 +245,12 @@ export const LOWPRESSURES = {
             [dot([0, 0], dg / 2), "w"],
             ...every.map((c) => [dot(c, pins.d / 2), "e"]),
             ...frame.posts.map((c) => [dot(c, frame.dp / 2), "g"]),
+            ...(core
+              ? [
+                  [bar(core.x - gx, core.y - gy - core.sw / 2, a / 2, core.y - gy + core.sw / 2), "m"],
+                  [bar(core.tip - gx, core.cut[1] - gy, core.x - gx, core.cut[2] - gy), "m"],
+                ]
+              : []),
           ],
           key: [
             ["s", "Parça"],
@@ -208,11 +259,13 @@ export const LOWPRESSURES = {
             ["w", "Yolluk (karşı yarımda)"],
             ["e", "İtici pim"],
             ["g", "Kılavuz sütun"],
+            ...(core ? [["m", "Yan maça (karşı yarımda)"]] : []),
           ],
         },
         out: {
           part: p,
-          turn: 0,
+          turn,
+          side: core,
           k,
           sh,
           s,
@@ -284,6 +337,7 @@ export const LOWPRESSURES = {
           ["İtici pimler", `${pins.C.length}×Ø${pins.d}`, "üst yarımda"],
           ["Pimin sıcak parçaya basıncı", sigma, `MPa (en çok ${PUSH})`, pass(sigma <= PUSH)],
           ["İtme yolu", travel, "mm"],
+          ...(core ? sideRows(core) : []),
         ],
         steps: [
           [
@@ -310,6 +364,7 @@ export const LOWPRESSURES = {
             "q = (E/t − α·A·ΔT)/(ρ·c·ΔTh)",
             `${say(heat / cycle, 3)} − ${say(loses, 3)} kW, hava ${WARM} °C ısınır ; ${rest1 > 0 ? `${say(flow, 3)} m³/dk` : "hava gerekmez"}`,
           ],
+          ...(core ? [sideStep(core)] : []),
         ],
       };
     },
