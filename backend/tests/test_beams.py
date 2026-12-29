@@ -139,3 +139,24 @@ def test_what_can_not_be_a_beam():
         run(one(), {"fixtures": [hold(FOOT, kind="hinge", axis={"axis": "X"}, slide=1)], "loads": [load("force", TIP, v=1)]})
     with pytest.raises(ValueError, match="statik"):
         run(one(), {"type": "fatigue"})
+
+
+def test_the_mesher_outlives_the_thread_that_used_it():
+    """Every analysis has a thread of its own. On macOS the second one brought the program down inside gmsh."""
+    import threading
+    import cadquery as cq
+    import beams
+    import meshing
+    on, got = set(), []
+
+    @meshing.meshes
+    def look():
+        on.add(threading.get_ident())
+
+    for size in (10, 20):
+        t = threading.Thread(target=lambda: (look(), got.append(len(beams._mesh(cq.Face.makePlane(size, size))[1]))))
+        t.start()
+        t.join()
+    assert len(got) == 2 and min(got) > 0 and len(on) == 1
+    with pytest.raises(ZeroDivisionError):
+        meshing.meshes(lambda: 1 / 0)()

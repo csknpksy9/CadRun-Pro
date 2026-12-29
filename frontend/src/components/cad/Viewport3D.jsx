@@ -708,7 +708,7 @@ export const Viewport3D = () => {
       if (pr?.kind === "body") { if (id) respond({ type: "body", id }); return; }
       if (pr) return;
       endEdit();
-      const q = pickAt(ev, IDLE), more = ev.ctrlKey || ev.shiftKey;
+      const q = pickAt(ev, IDLE), more = ev.ctrlKey || ev.metaKey || ev.shiftKey;
       if (!q) return setState(id ? { selectedBody: id, selectedFeature: id, pick3d: [] } : { selectedBody: null, selectedFeature: null, pick3d: [] });
       const own = q.ref.sketch || q.ref.plane || q.ref.f?.split("/")[0] || null, known = s.doc.features.some((f) => f.id === own);
       setState({ pick3d: more ? toggle(s.pick3d, q) : [q], selectedBody: null, selectedFeature: known ? own : more ? s.selectedFeature : null });

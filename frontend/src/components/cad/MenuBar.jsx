@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { MENUS } from "@/cad/menus";
 import { AREAS, itemsOf, menusOf } from "@/cad/areas";
 import { goArea } from "@/cad/tabs";
+import { keysOf } from "@/cad/mac";
 import { useStore } from "@/cad/store";
 import { onMenu } from "@/cad/theme";
 import { run } from "@/cad/engine";
@@ -66,7 +67,7 @@ export const MenuBar = ({ right }) => {
                     className={`flex w-full items-center justify-between gap-6 px-3 py-[5px] text-left transition-colors hover:bg-[#00E5FF]/15 hover:text-white ${it.strong ? "font-semibold text-[#00E5FF]" : ""}`}
                   >
                     <span>{it.l}</span>
-                    {it.k && <span className="font-mono text-[10px] text-[#5E6877]">{it.k}</span>}
+                    {it.k && <span className="font-mono text-[10px] text-[#5E6877]">{keysOf(it.k)}</span>}
                   </button>
                 ),
               )}

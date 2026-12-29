@@ -23,16 +23,18 @@ Arayüzü geliştirirken sunucuyu açık bırakıp `frontend` klasöründe `yarn
 
 Aynı arayüz ve 3B motoru tek bir pencerede, internetsiz çalışır (`desktop/main.py`). Windows kurulum dosyasını GitHub Actions'taki `windows` işi üretir ve kurup dener. Windows 10/11 ve WebView2 gerekir; WebView2, Windows 11 ile birlikte gelir.
 
+Mac paketini `macos` işi Apple Silicon üzerinde üretir, disk görüntüsünden kurar ve macOS 15 ile 26'da dener. macOS'a özgü kod `desktop/mac.py` ve `frontend/src/cad/mac.js` içindedir. macOS penceresinde uzaktan denetim kapısı olmadığından deneme, yalnız `CADRUN_DEBUG_PORT` verildiğinde açılan `desktop/mac_trial.py` üzerinden yürür.
+
 Sürüm numaralarının anlamı ve her sürümün getirdikleri: [SURUMLER.md](../SURUMLER.md).
 
 Kendiniz derlemek için, `frontend` klasöründe `yarn build` çalıştırdıktan sonra:
 
 ```bash
 pip install -r desktop/requirements.txt
-pyinstaller desktop/cadrun.spec      # sonuç: dist/CADRUN
+pyinstaller desktop/cadrun.spec      # sonuç: dist/CADRUN, Mac'te dist/CADRUN.app
 ```
 
-Kurulumu herkese açık sürüm olarak yayımlamak için Actions sayfasındaki `yayim` işi, denemelerden geçmiş bir `windows` çalışmasının numarasıyla elle başlatılır.
+Kurulumu herkese açık sürüm olarak yayımlamak için Actions sayfasındaki `yayim` işi, denemelerden geçmiş bir `windows` çalışmasının numarasıyla elle başlatılır. Aynı değişikliğin `macos` çalışması da geçmişse Mac paketi sürüme eklenir.
 
 ## İsteğe bağlı bulut kaydı
 
