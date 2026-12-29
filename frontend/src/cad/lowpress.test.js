@@ -62,8 +62,22 @@ test("nothing in the halves meets", () => {
     expect(-o.low.zLow + 5).toBeLessThan(o.hl - 5);
   }
 });
+test("a side hole gets a core that a cylinder draws out of the fixed half", () => {
+  const x = MOULDSAMPLE.box[3];
+  for (const way of [1, -1]) {
+    const slides = [{ way, y0: -7, y1: 9, top: 14, in: x - MOULDSAMPLE.s, out: x }];
+    const { out: o } = run({ part: { ...MOULDSAMPLE, slides } });
+    const c = o.side;
+    expect(o.turn).toBe(way > 0 ? 0 : 180);
+    expect(c.pulls).toBeGreaterThanOrEqual(1.5 * c.Q);
+    expect(c.push).toBeLessThan(0.2 * c.pulls); // of the metal at its highest pressure
+    expect(o.hu).toBeGreaterThanOrEqual(c.need);
+    expect(o.a / 2).toBeGreaterThanOrEqual(c.x + c.long - o.shift[0] - 1e-6);
+    o.posts.forEach((q) => expect(Math.abs(q[1] - (c.y - o.shift[1]))).toBeGreaterThan(c.half + o.db / 2));
+  }
+});
 test("what this die cannot do is said", () => {
-  expect(() => run({ part: { ...MOULDSAMPLE, side: 1 } })).toThrow(/Yan delikli/);
+  expect(() => run({ part: { ...MOULDSAMPLE, side: 1 } })).toThrow(/yan delikler yalnız bir yanda/);
   expect(() => run({ part: { ...MOULDSAMPLE, top: null } })).toThrow(/düz bir yer/);
   expect(() => run({ s: 14 })).toThrow(/sığmıyor/);
   expect(() => run({ Td: 600 })).toThrow(/Kalıp sıcaklığı/);

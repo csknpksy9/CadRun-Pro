@@ -197,9 +197,10 @@ Donmadan dolmayacak ince duvar, hızlı ağız, yetmeyen besleme ve geç soğuya
 
 - Hesap: metali kalıba yükselten, kalıbı dolduran ve katılaşırken sıkıştıran basınçlar ile süreleri, en çok 0,5 m/s hızla dolduran ve en son donan yolluğun çapı, duvarın ve yolluğun katılaşma süresi, çevrim, kapama kuvveti, itme kuvveti, gereken soğutma havası
 - Kalıp: alttaki sabit yarımda koni yolluk ve boruya oturan yolluk burcu, contası; üstteki hareketli yarımda erkek, itici pimler ve plakaları; iki yarımda hava kanalları ve rakorları; kılavuzlar, ayaklar ve bağlama plakaları. Montaj çalıştığı gibi, fırın altta kalacak biçimde çizilir
+- Bir yanında delik olan parçada, kokil kalıptaki gibi, sabit yarımda silindirle çekilen yan maça
 - Malzemeler kokil kalıptakilerle aynıdır
 
-Sınırlar: tek göz ve tek yolluk; yan delikli parça reddedilir, kum maça yoktur; fırın, boru ve hava devresi çizilmez. Basınç payı (1,2), yolluk modülü (duvarınkinin 1,2 katı), 5° koni, kaplama ve havanın 120 °C ısınması yaygın ya da seçilmiş değerlerdir; yolluktaki hız, parçanın ortalama kesitiyle bulunur; dolum ve gözenek benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+Sınırlar: tek göz ve tek yolluk; yan delik yalnız bir yanda ve tek maçayla çıkarılır, kum maça yoktur; fırın, boru ve hava devresi çizilmez. Basınç payı (1,2), yolluk modülü (duvarınkinin 1,2 katı), 5° koni, kaplama ve havanın 120 °C ısınması yaygın ya da seçilmiş değerlerdir; yolluktaki hız, parçanın ortalama kesitiyle bulunur; dolum ve gözenek benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ## Vakumla şekillendirme kalıpları
 

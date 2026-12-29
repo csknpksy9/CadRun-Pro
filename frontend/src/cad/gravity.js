@@ -29,7 +29,7 @@ export const GATESPEED = 500; // mm/s: aluminium tears its oxide skin when it en
 const EFF = 0.14; // the share of its metal that a round open riser can give
 const PINS = [6, 8, 10, 12, 16];
 export const PUSH = 15; // MPa a hot casting bears under a pin
-const GRIP = 5; // MPa with which it holds the core at most: a thin wall yields before, at 40 MPa
+export const GRIP = 5; // MPa with which it holds the core at most: a thin wall yields before, at 40 MPa
 export const AIR = 25; // W/(m²K) from the outside of the die to the air, radiation included
 
 // How long a wall of the modulus M (mm) takes to solidify and to cool to Te. The metal gives its heat through the contact, h = 4459·t^-0,44 W/(m²K)
@@ -50,7 +50,7 @@ export function solidTime(q, M, Td, w, Te = q.Ts) {
 export const riserM = (D, H = 1.5 * D) => (D * H) / (4 * H + D);
 
 const TURNS = { y: 0, x: 90, "-y": 180, "-x": -90 };
-const turned = (a) => {
+export const turned = (a) => {
   const [c, s] = [Math.round(Math.cos(rad(a))), Math.round(Math.sin(rad(a)))];
   return ([x, y, ...r]) => [c * x - s * y, s * x + c * y, ...r];
 };
