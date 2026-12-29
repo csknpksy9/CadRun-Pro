@@ -201,7 +201,16 @@ Sınırlar: delikleri kapatan zar kesilmez, ayrı bir delme işlemi gerekir; kad
 - Alaşımlar: EN AW-6063/6060, 6005A, 6061, 6082, 7075
 - Kalıp: besleme cebi, yataklar ve arkasındaki basamaklı boşluk, destek plakası, yastık, kalıp bileziği, kama, pim ve cıvatalar; yatak boyları kalıbın teknik resminde yazılıdır
 
-Sınırlar: içinde kapalı boşluk olan boru ve kutu profiller köprülü (porthole) kalıp ister, bu kalıp onları reddeder. Akma sabitleri yalnız 6063 için kaynaklıdır; öteki alaşımların dayanım oranları, pres ve takım ölçüleri, dilin izin verilen gerilmesi ve yatağın merkeze göre artışı yaygın değer ya da kendi seçimimizdir. Metal akışı ve sıcaklık benzetilmez; yataklar gerçekte ilk denemeden sonra düzeltilir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+Sınırlar: içinde kapalı boşluk olan boru ve kutu profiller için aşağıdaki köprülü kalıp açılır. Akma sabitleri yalnız 6063 için kaynaklıdır; öteki alaşımların dayanım oranları, pres ve takım ölçüleri, dilin izin verilen gerilmesi ve yatağın merkeze göre artışı yaygın değer ya da kendi seçimimizdir. Metal akışı ve sıcaklık benzetilmez; yataklar gerçekte ilk denemeden sonra düzeltilir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+
+### Köprülü (porthole) kalıp
+
+**Köprülü Kalıp** (`KOPRULUKALIP`) boru, kutu ve en çok 8 boşluklu alüminyum profiller içindir. Takoz üst kalıbın köprülerinde bölünür, alt kalıbın kaynak odasında yeniden birleşir ve maça ile açıklık arasından çıkar.
+
+- Hesap: pres ve kovan, port oranı, köprü sayısı, eni ve yüksekliği, köprülerin eğilme ve kesme gerilmesi, kaynak odası, maçanın boy/en oranı, portlardaki sürtünmeyle birlikte ekstrüzyon kuvveti, köprü altında ve port altında ayrı yatak boyları, takoz, profil boyu, çıkış hızı
+- Kalıp: köprüleri ve maçasıyla üst kalıp, kaynak odası ve yataklarıyla alt kalıp, destek plakası, yastık, bilezik, kama, pim ve cıvatalar
+
+Sınırlar: tek açıklık; metal akışı, kaynak yerinin dayanımı ve maçanın yana kaçması benzetilmez, bunlar için yalnız oranlar denetlenir. Kaynak odasının kovana göre derinliği, köprü eni ve 650 MPa'lık sınır yaygın değerlerdir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ## Toz metal kalıpları
 

@@ -30,8 +30,8 @@ export const PRESSES = [
   [55, 315, 305, 390, 540, 70, 105, 160],
 ];
 const COUNTS = [1, 2, 3, 4, 6];
-const REACH = 0.85; // of the container that the openings may use
-const HOTDIE = 650; // MPa that hot die steel may carry at 450-500 °C
+export const REACH = 0.85; // of the container that the openings may use
+export const HOTDIE = 650; // MPa that hot die steel may carry at 450-500 °C
 
 // Flow stress of 6063 in MPa: T in °C, rate in 1/s
 export function flowStress(T, rate) {
@@ -151,6 +151,18 @@ export function tongueOf({ P }) {
     return { A: c.A, w: c.w, q: c.q, e: Math.abs(e) / c.A, mouth: [a, b] };
   }
   return null;
+}
+// Stress in a tongue under the pressure p, MPa: die of the height h and backer HB carry it together, each cut back by its own play
+export function heldTongue(t, p, h, HB, off, offB) {
+  const [wd, wb] = [t.w - 2 * off, t.w - 2 * offB];
+  const [Id, Ib] = [(wd * h ** 3) / 12, (wb * HB ** 3) / 12];
+  const part = Id / (Id + Ib);
+  const Q = p * t.A;
+  return {
+    s: (Q * t.e * part * h) / 2 / Id,
+    tau: (1.5 * Q * part) / (wd * h),
+    sb: (Q * t.e * (1 - part) * HB) / 2 / Ib,
+  };
 }
 // Neighbouring pieces with the same bearing: [{ b, i: first piece, n: how many, l: length }]. Runs under `least` mm join their longer neighbour
 export function runsOf(B, S, least) {
@@ -277,7 +289,7 @@ export function plainer(P) {
     Q = Q.map((q, i) => (i === best.i ? best.p.map(neat) : q)).filter((_, i) => i !== j);
   }
 }
-const middle = (P) => {
+export const middle = (P) => {
   let [A, x, y] = [0, 0, 0];
   P.forEach((p, i) => {
     const q = P[(i + 1) % P.length];
@@ -318,7 +330,7 @@ export function arranged(H, n, web) {
   }
   return best;
 }
-const scaled = (loop, k, o) => {
+export const scaled = (loop, k, o) => {
   const f = ([x, y]) => [(x - o[0]) * k, (y - o[1]) * k];
   return loop.map((c) => ({
     ...c,
@@ -407,7 +419,7 @@ export const EXTRUSIONS = {
       need(part?.loops?.length, "Önce profili modelden okuyun");
       need(
         part.loops.length === 1,
-        "Profilin içinde kapalı boşluk var. Boru ve kutu profiller köprülü (porthole) kalıp ister; bu hesap dolu ve açık profiller içindir",
+        "Profilin içinde kapalı boşluk var. Boru ve kutu profiller köprülü (porthole) kalıp ister; KOPRULUKALIP komutunu kullanın",
       );
       need(v.LD >= 1 && v.LD <= 6, "Takozun boy/çap oranı 1 ile 6 arasında olmalı");
       need(v.Kw >= 0.5 && v.Kw <= 5, "Yatak boyu / et kalınlığı 0,5 ile 5 arasında olmalı");
@@ -523,18 +535,7 @@ export const EXTRUSIONS = {
       // ---------- die, tongue ----------
       const tongue = tongueOf(out);
       const pt = c.pd;
-      const strain = (h) => {
-        if (!tongue) return null;
-        const [wd, wb] = [tongue.w - 2 * off[2], tongue.w - 2 * offB];
-        const [Id, Ib] = [(wd * h ** 3) / 12, (wb * HB ** 3) / 12];
-        const part1 = Id / (Id + Ib);
-        const Q = pt * tongue.A;
-        return {
-          s: (Q * tongue.e * part1 * h) / 2 / Id,
-          tau: (1.5 * Q * part1) / (wd * h),
-          sb: (Q * tongue.e * (1 - part1) * HB) / 2 / Ib,
-        };
-      };
+      const strain = (h) => (tongue ? heldTongue(tongue, pt, h, HB, off[2], offB) : null);
       const least = roundUp(v.hp + bmax + 12, 5);
       let h = Math.max(H0, least);
       const top = Math.max(h, 5 * Math.floor((0.4 * D) / 5));

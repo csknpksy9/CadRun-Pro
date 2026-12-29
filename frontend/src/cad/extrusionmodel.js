@@ -7,8 +7,8 @@ import { entities, moved } from "./dieshape";
 import { HEADS } from "./mould";
 import { longest } from "./mouldmodel";
 
-const HOT = "1.2344 sıcak iş çeliği";
-const KEY = { b: 14, h: 9, in: 5.5 }; // DIN 6885
+export const HOT = "1.2344 sıcak iş çeliği";
+export const KEY = { b: 14, h: 9, in: 5.5 }; // DIN 6885
 const PLAY = 0.4; // between die and ring, on the diameter
 const f3 = (v) => String(+v.toFixed(3)).replace(".", ",");
 const neat = (v) => +v.toFixed(4);
@@ -25,7 +25,7 @@ export function disk({ d, tol, dims = [], ...q }) {
   spec.notes = spec.notes.filter((n) => !n.startsWith("Köşe yarıçapları"));
   return p;
 }
-const slot = (m, body, y0, y1, t) =>
+export const slot = (m, body, y0, y1, t) =>
   sink(
     m,
     body,
@@ -42,6 +42,95 @@ const slot = (m, body, y0, y1, t) =>
     0,
     t,
   );
+
+// What stands behind and round a die of the height h: backer, bolster, ring and key
+export function support(q, o, h, loops, hulls) {
+  const { D, DR, HB, HS, offB, M } = o;
+  const [capD, capH] = HEADS[M];
+  const dp = M;
+  const zb = HS;
+  const at = (d) => (c) => ({ x: c[0], y: c[1], d });
+  const cutKey = (m, body, t) => slot(m, body, D / 2 - KEY.in, D / 2 + 5, t);
+
+  // ---------- backer and bolster ----------
+  q.add(
+    disk({
+      key: "backer",
+      name: "Destek plakası",
+      mat: HOT,
+      text: "1.2344, 44 HRC",
+      d: D,
+      tol: "h8",
+      t: HB,
+      tolT: "±0,05",
+      notes: [
+        `Açıklık kalıptaki profilden her yandan ${f3(offB)} mm büyüktür, 3B modelden kesilir`,
+        `2×Ø${M + 1}, alttan havşa Ø${capD + 2} derinlik ${capH + 1}; 2×Ø${dp} H7 pim deliği kalıpla birlikte işlenir`,
+        `Kama yuvası ${KEY.b} P9, derinlik ${f3(KEY.in)}`,
+      ],
+      extra: (m, body) => {
+        sink(m, body, "open", "Çıkış açıklığı", loops, 0, HB, offB);
+        sinkRound(m, body, "bolts", "Cıvata delikleri", o.screws.map(at(M + 1)), 0, HB);
+        sinkRound(m, body, "caps", "Cıvata havşaları", o.screws.map(at(capD + 2)), 0, capH + 1);
+        sinkRound(m, body, "pins", "Pim delikleri", o.pins.map(at(dp)), 0, HB);
+        cutKey(m, body, HB);
+      },
+    }),
+    place([0, 0, zb]),
+  );
+  q.add(
+    disk({
+      key: "bolster",
+      name: "Yastık",
+      mat: HOT,
+      text: "1.2714, 42 HRC",
+      d: DR,
+      tol: "h9",
+      t: HS,
+      tolT: "±0,1",
+      notes: [`Açıklık profilin çevresini saran çokgenden ${f3(offB + 2)} mm büyüktür, 3B modelden kesilir`],
+      extra: (m, body) => sink(m, body, "open", "Çıkış açıklığı", hulls, 0, HS, offB + 2),
+    }),
+    place([0, 0, 0]),
+  );
+
+  // ---------- ring ----------
+  const H = h + HB;
+  q.add(
+    disk({
+      key: "ring",
+      name: "Kalıp bileziği",
+      mat: HOT,
+      text: "1.2714, 42 HRC",
+      d: DR,
+      tol: "h9",
+      t: neat(H - 0.5),
+      tolT: "-0,1",
+      holes: [{ x: 0, y: 0, d: neat(D + PLAY), fit: "H8", main: 1 }],
+      notes: [
+        "Bilezik kalıp yüzünden 0,5 mm geridedir; kovan yalnız kalıba basar",
+        `Kama yuvası ${KEY.b} P9, delikten derinlik ${f3(KEY.h - KEY.in)}`,
+      ],
+      extra: (m, body) => slot(m, body, D / 2 - 8, D / 2 + KEY.h - KEY.in + 0.2, neat(H - 0.5)),
+    }),
+    place([0, 0, zb]),
+  );
+  const lk = 10 * Math.floor((H - 8) / 10);
+  q.add(
+    {
+      ...platePart({
+        key: "key",
+        name: `Kama ${KEY.b}×${KEY.h}×${lk}`,
+        t: lk,
+        P: box4(-KEY.b / 2, 0, KEY.b / 2, KEY.h),
+      }),
+      spec: undefined,
+      text: "C45",
+      std: "DIN 6885 B",
+    },
+    place([0, neat(D / 2 - KEY.in), zb + 2]),
+  );
+}
 
 export function extrusion(o) {
   const q = set("Ekstrüzyon kalıbı");
@@ -130,84 +219,7 @@ export function extrusion(o) {
     }));
   q.add(die, place([0, 0, zd]));
 
-  // ---------- backer and bolster ----------
-  q.add(
-    disk({
-      key: "backer",
-      name: "Destek plakası",
-      mat: HOT,
-      text: "1.2344, 44 HRC",
-      d: D,
-      tol: "h8",
-      t: HB,
-      tolT: "±0,05",
-      notes: [
-        `Açıklık kalıptaki profilden her yandan ${f3(offB)} mm büyüktür, 3B modelden kesilir`,
-        `2×Ø${M + 1}, alttan havşa Ø${capD + 2} derinlik ${capH + 1}; 2×Ø${dp} H7 pim deliği kalıpla birlikte işlenir`,
-        `Kama yuvası ${KEY.b} P9, derinlik ${f3(KEY.in)}`,
-      ],
-      extra: (m, body) => {
-        sink(m, body, "open", "Çıkış açıklığı", loops, 0, HB, offB);
-        sinkRound(m, body, "bolts", "Cıvata delikleri", o.screws.map(at(M + 1)), 0, HB);
-        sinkRound(m, body, "caps", "Cıvata havşaları", o.screws.map(at(capD + 2)), 0, capH + 1);
-        sinkRound(m, body, "pins", "Pim delikleri", o.pins.map(at(dp)), 0, HB);
-        cutKey(m, body, HB);
-      },
-    }),
-    place([0, 0, zb]),
-  );
-  q.add(
-    disk({
-      key: "bolster",
-      name: "Yastık",
-      mat: HOT,
-      text: "1.2714, 42 HRC",
-      d: DR,
-      tol: "h9",
-      t: HS,
-      tolT: "±0,1",
-      notes: [`Açıklık profilin çevresini saran çokgenden ${f3(offB + 2)} mm büyüktür, 3B modelden kesilir`],
-      extra: (m, body) => sink(m, body, "open", "Çıkış açıklığı", hulls, 0, HS, offB + 2),
-    }),
-    place([0, 0, 0]),
-  );
-
-  // ---------- ring ----------
-  const H = h + HB;
-  q.add(
-    disk({
-      key: "ring",
-      name: "Kalıp bileziği",
-      mat: HOT,
-      text: "1.2714, 42 HRC",
-      d: DR,
-      tol: "h9",
-      t: neat(H - 0.5),
-      tolT: "-0,1",
-      holes: [{ x: 0, y: 0, d: neat(D + PLAY), fit: "H8", main: 1 }],
-      notes: [
-        "Bilezik kalıp yüzünden 0,5 mm geridedir; kovan yalnız kalıba basar",
-        `Kama yuvası ${KEY.b} P9, delikten derinlik ${f3(KEY.h - KEY.in)}`,
-      ],
-      extra: (m, body) => slot(m, body, D / 2 - 8, D / 2 + KEY.h - KEY.in + 0.2, neat(H - 0.5)),
-    }),
-    place([0, 0, zb]),
-  );
-  const lk = 10 * Math.floor((H - 8) / 10);
-  q.add(
-    {
-      ...platePart({
-        key: "key",
-        name: `Kama ${KEY.b}×${KEY.h}×${lk}`,
-        t: lk,
-        P: box4(-KEY.b / 2, 0, KEY.b / 2, KEY.h),
-      }),
-      spec: undefined,
-      text: "C45",
-      std: "DIN 6885 B",
-    },
-    place([0, neat(D / 2 - KEY.in), zb + 2]),
-  );
+  support(q, o, h, loops, hulls);
 
   // ---------- screws, pins ----------
   q.add(capScrew("bolt", M, len, HEADS[M]), ...o.screws.map((c) => upwards([c[0], c[1], zb + capH + 1])));
