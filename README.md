@@ -94,7 +94,7 @@ Apple Silicon işlemcili (M1 ve sonrası) bir Mac ve macOS 14 veya sonrası gere
 
 Hazır paketi yoktur; program [kaynak koddan](docs/GELISTIRME.md) tarayıcıda çalıştırılır.
 
-Arayüz Türkçedir. Kılavuz dört dildedir: [Türkçe](frontend/public/manual/cadrun-tr.pdf), [English](frontend/public/manual/cadrun-en.pdf), [Deutsch](frontend/public/manual/cadrun-de.pdf), [Español](frontend/public/manual/cadrun-es.pdf).
+Arayüz Türkçe, İngilizce ve Almancadır. Kılavuz dört dildedir: [Türkçe](frontend/public/manual/cadrun-tr.pdf), [English](frontend/public/manual/cadrun-en.pdf), [Deutsch](frontend/public/manual/cadrun-de.pdf), [Español](frontend/public/manual/cadrun-es.pdf).
 
 ## Dosya türleri
 
