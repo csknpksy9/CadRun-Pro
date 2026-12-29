@@ -16,10 +16,47 @@ const STEEL = "Çelik";
 const HEAD = 5;
 const LIFT = 1.5; // LIFT: how far a strip pin stands above the strip
 export const PITCH = { 6: 11, 8: 13, 10: 16, 12: 18, 16: 22 }; // thread length of a shoulder screw
+// Hexagon socket shoulder screw along X, its head at x < 0: [shoulder, thread, head, its height], length of the shoulder
+export const shoulderScrew = (key, [sd, st, sh, sk], sL) => ({
+  key,
+  name: `Dayamalı cıvata Ø${sd}×${f3(sL)}, M${st}`,
+  mat: STEEL,
+  text: "Çelik 12.9",
+  std: "ISO 7379",
+  build: (m) => {
+    const b = m.add("body", "extrude", "Dayama boyu", {
+      sketch: m.sketch("sk", "Gövde taslağı", YZ, [circle("c", [0, 0], sd / 2)]),
+      op: "new",
+      h: sL,
+    });
+    m.add("head", "extrude", "Cıvata başı", {
+      sketch: m.sketch("hsk", "Baş taslağı", YZ, [circle("c", [0, 0], sh / 2)]),
+      op: "add",
+      h: sk,
+      flip: 1,
+      target: b,
+    });
+    m.add("thread", "extrude", "Diş", {
+      sketch: m.sketch("tsk", "Diş taslağı", { std: "YZ", d: sL }, [circle("c", [0, 0], st / 2)]),
+      op: "add",
+      h: PITCH[st],
+      target: b,
+    });
+  },
+});
+// A rubber spring of a free length, as it stands pressed to `len`: it grows wider
+export const rubberSpring = (key, { D, d, L0, len }) =>
+  cylPart(
+    key,
+    `Lastik yay Ø${D}/${d}×${L0}`,
+    +(D * Math.sqrt(1 + ((1 - d ** 2 / D ** 2) * (L0 - len)) / len)).toFixed(2),
+    len,
+    { di: d, mat: "Kauçuk", text: "Poliüretan, 90 Shore A", std: "ISO 10069-1" },
+  );
 const fitting = (from, most) => BOLTS.filter((x) => x <= from + most).at(-1);
 const pins = (room) => PINS.filter((x) => x <= room).at(-1);
 const xy = (L) => L.map((p) => [p.x, p.y]);
-const byKey = (L, key) => {
+export const byKey = (L, key) => {
   const M = new Map();
   L.forEach((p) => M.set(key(p), [...(M.get(key(p)) || []), p]));
   return [...M.values()];
@@ -196,7 +233,7 @@ export function dieComp(o) {
   const bush = (d) => ({ D: D(d), L: roundUp(1.6 * d, 5) });
 
   // ---------- lower half ----------
-  const [sd, st, sh, sk] = pad.screw;
+  const [sd, st, sh] = pad.screw;
   const [sL, seat] = o.sl;
   const spots = pad.spots;
   q.add(
@@ -366,46 +403,8 @@ export function dieComp(o) {
     }),
     place([0, 0, z.strip]),
   );
-  q.add(
-    cylPart(
-      "rubber",
-      `Lastik yay Ø${pad.D}/${pad.d}×${pad.L0}`,
-      +(pad.D * Math.sqrt(1 + ((1 - pad.d ** 2 / pad.D ** 2) * (pad.L0 - pad.len)) / pad.len)).toFixed(2),
-      pad.len,
-      { di: pad.d, mat: "Kauçuk", text: "Poliüretan, 90 Shore A", std: "ISO 10069-1" },
-    ),
-    ...xy(spots).map(([x, y]) => upwards([x, y, z.rubber])),
-  );
-  q.add(
-    {
-      key: "shoulder",
-      name: `Dayamalı cıvata Ø${sd}×${f3(sL)}, M${st}`,
-      mat: STEEL,
-      text: "Çelik 12.9",
-      std: "ISO 7379",
-      build: (m) => {
-        const b = m.add("body", "extrude", "Dayama boyu", {
-          sketch: m.sketch("sk", "Gövde taslağı", YZ, [circle("c", [0, 0], sd / 2)]),
-          op: "new",
-          h: sL,
-        });
-        m.add("head", "extrude", "Cıvata başı", {
-          sketch: m.sketch("hsk", "Baş taslağı", YZ, [circle("c", [0, 0], sh / 2)]),
-          op: "add",
-          h: sk,
-          flip: 1,
-          target: b,
-        });
-        m.add("thread", "extrude", "Diş", {
-          sketch: m.sketch("tsk", "Diş taslağı", { std: "YZ", d: sL }, [circle("c", [0, 0], st / 2)]),
-          op: "add",
-          h: PITCH[st],
-          target: b,
-        });
-      },
-    },
-    ...xy(spots).map(([x, y]) => upwards([x, y, z.strip - sL])),
-  );
+  q.add(rubberSpring("rubber", pad), ...xy(spots).map(([x, y]) => upwards([x, y, z.rubber])));
+  q.add(shoulderScrew("shoulder", pad.screw, sL), ...xy(spots).map(([x, y]) => upwards([x, y, z.strip - sL])));
   for (const { key, name, L } of pinsOf) {
     const p = L[0];
     const wire = Math.max(0.4, Math.min(0.8, 0.2 * p.r));

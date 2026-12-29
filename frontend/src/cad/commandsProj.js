@@ -17,6 +17,7 @@ import { enter, layoutsOf, outOfSpace, pack } from "./spaces";
 import { scaleLabel } from "./sheet";
 import { keep, modelled, putModel, settle } from "./commandsMach";
 import { projectOne, shownBy, stampOf } from "./commandsView";
+import { locale, word, wordsIn } from "@/i18n";
 
 const doc = () => getState().doc;
 export const canDraw = (kind) => isProject(kind) || isSolo(kind);
@@ -36,10 +37,11 @@ export function putProject(entry, where) {
 export const build3d = (entry, where) => (isProject(entry.kind) ? putProject(entry, where) : putModel(entry, where));
 
 // ---------- what is to be drawn ----------
-const code = (s) => s.toLocaleUpperCase("tr").replace(/[^A-ZÇĞİÖŞÜ]/g, "").slice(0, 3);
+const code = (s) => s.toLocaleUpperCase(locale()).replace(/[^A-ZÄÇĞİÖŞÜ]/g, "").slice(0, 3);
 // [{ key, name, spec, src, fields, parts? }]: the assembly first, then every part that is made
-export function jobsOf(d, e) {
-  const at = (e.at || [0, 0, 0]).map(Number), num = d.sheet?.number || code(e.name || MACH[e.kind].label), no = (i) => `${num}-${String(i).padStart(2, "0")}`;
+export const jobsOf = (d, e) => ownJobs(d, e).map((j) => ({ ...j, name: word(j.name), fields: { ...j.fields, title: word(j.fields.title), docType: word(j.fields.docType), material: word(j.fields.material) } }));
+function ownJobs(d, e) {
+  const at = (e.at || [0, 0, 0]).map(Number), num = d.sheet?.number || code(word(e.name || MACH[e.kind].label)), no = (i) => `${num}-${String(i).padStart(2, "0")}`;
   if (isProject(e.kind)) {
     const q = projectFor(d, e), L = drawnParts(q);
     return [
@@ -57,9 +59,11 @@ async function projectAll(d, jobs, tell) {
   await Promise.all([0, 1, 2].map(work));
   return out;
 }
+const TEXTS = new Set(["text", "label", "name", "on", "pre", "post", "notes", "table"]);
+const said = (o, k) => (typeof o === "string" ? (TEXTS.has(k) ? word(o) : o) : Array.isArray(o) ? o.map((x) => said(x, k)) : o && typeof o === "object" ? Object.fromEntries(Object.entries(o).map(([q, v]) => [q, said(v, q)])) : o); // what the drawing says, in the language of the interface
 const composed = (d, j, { got, bodies }, o = {}) => {
   const asm = j.parts && withBalloons(j.spec, j.parts, j.ids, got), mass = facts(d, bodies).mass;
-  return { mass, ...compose({ spec: asm?.spec || j.spec, list: asm?.list, got, T: d.settings.dimtxt, sheet: {}, fields: { ...j.fields, ...(mass ? { mass } : {}) }, layers: d.layers, src: j.src, ...o }) };
+  return { mass, ...compose({ spec: said(asm?.spec || j.spec), list: wordsIn(asm?.list), got, T: d.settings.dimtxt, sheet: {}, fields: { ...j.fields, ...(mass ? { mass } : {}) }, layers: d.layers, src: j.src, ...o }) };
 };
 // The model as it should be: made when it is missing, or when the values were changed in the dialog
 function ensured(entry, where) {
@@ -123,7 +127,7 @@ export const makeFlat = (entry, where) => drawn(entry, where, (e, d, jobs, got) 
 });
 
 // ---------- the gallery ----------
-export const GALLERY = [["Projeler", ["vise", "bridge", "mono", "jib", "tower", "tackle", "winch", "elevator"]], ["Tahrikler", ["bevel", "worm", "flat", "vbelt", "steppulley"]], ["Kaplin, yatak ve volan", ["flange", "pinbush", "sleeve", "disc", "plain", "flywheel"]], ["Sac metal kalıpları", ["diecut", "diecomp", "diebend", "diehem", "diecurl", "diedraw", "dieprog"]], ["Plastik kalıpları", ["mould", "thermoset", "blow", "thermoform"]], ["Metal döküm kalıpları", ["diecast", "gravity"]], ["Dövme kalıpları", ["forge", "trim"]], ["Ekstrüzyon kalıpları", ["extrusion", "porthole"]], ["Toz metal kalıpları", ["powder"]]];
+export const GALLERY = [["Projeler", ["vise", "bridge", "mono", "jib", "tower", "tackle", "winch", "elevator"]], ["Tahrikler", ["bevel", "worm", "flat", "vbelt", "steppulley"]], ["Kaplin, yatak ve volan", ["flange", "pinbush", "sleeve", "disc", "plain", "flywheel"]], ["Sac metal kalıpları", ["diecut", "diecomp", "finecut", "diebend", "diehem", "diecurl", "diedraw", "rimcut", "dieprog"]], ["Plastik kalıpları", ["mould", "thermoset", "blow", "thermoform"]], ["Metal döküm kalıpları", ["diecast", "gravity", "lowpress"]], ["Dövme kalıpları", ["forge", "trim", "pierce"]], ["Ekstrüzyon kalıpları", ["extrusion", "porthole"]], ["Toz metal kalıpları", ["powder"]]];
 register("MACHPROJECTS", () => setState({ dialog: "gallery" }), { alias: ["MAKINEPROJELERI"] });
 const last = () => { const L = (doc().mech || []).filter((e) => canDraw(e.kind)); return L.at(-1); };
 register("MACHDRAWING", () => { const e = last(); if (!e) { log("Önce bir hesap yapıp kaydedin ya da Projelerim'den bir proje seçin", "warn"); return setState({ dialog: "gallery" }); } makeSheets(e); }, { alias: ["OTOMATIKRESIM"] });

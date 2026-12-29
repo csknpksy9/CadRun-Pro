@@ -4,6 +4,7 @@ import { evalFormula, namesOf, refName } from "./solid";
 import { PROPS, RUBBER, material, sourceOf } from "./materials";
 import { LEVELS, OPTS, boltsFit, PAIR, TYPES, defOf, heldBy, loadFits } from "./studies";
 import { FIELDS, LOW_IS_BAD, at, frameName, ramp, scaleOf, show, shown } from "./results";
+import { locale } from "@/i18n";
 
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const table = (head, rows) => `<table><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
@@ -58,7 +59,7 @@ export function reportHtml({ doc, bodies, study, r, shots, stale }) {
 body{font:14px/1.5 system-ui,"Segoe UI",sans-serif;color:#1b2230;max-width:960px;margin:32px auto;padding:0 20px}h1{font-size:24px;margin:0}h2{font-size:17px;margin:28px 0 8px;border-bottom:1px solid #d5dae2;padding-bottom:4px}
 table{border-collapse:collapse;width:100%;font-size:13px;margin:6px 0}th,td{border-bottom:1px solid #e3e7ed;padding:5px 8px;text-align:left}th{color:#5a6474;font-weight:600}.key{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0}.key div{border:1px solid #d5dae2;border-radius:6px;padding:8px 14px}.key span{display:block;font-size:12px;color:#5a6474}.key b{font-size:20px}
 figure{margin:14px 0;display:flex;gap:14px;align-items:center;break-inside:avoid;flex-wrap:wrap}figure img{width:720px;max-width:100%;border-radius:4px}figcaption{width:100%;font-weight:600}.legend{font-size:12px}.legend i{display:inline-block;width:20px;height:14px;margin-right:6px;vertical-align:-2px}.legend b{display:block;max-width:180px;margin-bottom:4px}.note{background:#fff6e0;border-left:3px solid #e0a000;padding:6px 10px;margin:6px 0}@media print{body{margin:0}}
-</style></head><body><h1>${esc(study.name)}</h1><p>${esc(modelName(doc))} · ${esc(TYPES[study.type].label)} · ${new Date().toLocaleString("tr")}</p>
+</style></head><body><h1>${esc(study.name)}</h1><p>${esc(modelName(doc))} · ${esc(TYPES[study.type].label)} · ${new Date().toLocaleString(locale())}</p>
 ${stale ? '<p class="note">Model veya analiz bu sonuçtan sonra değişti. Rapordaki sayılar eski duruma aittir.</p>' : ""}
 <div class="key">${headline(r).map(([l, v, u]) => `<div><span>${esc(l)}</span><b>${esc(v)}</b> ${esc(u)}</div>`).join("")}</div>
 ${(r.notes || []).map((n) => `<p class="note">${esc(n)}</p>`).join("")}
@@ -75,6 +76,6 @@ ${heldBy(study.type) && items("fixtures").length ? `<h2>Mesnetler</h2>${table(["
 ${items("loads").length ? `<h2>Yükler</h2>${table(["Ad", "Tür", "Ayrıntı"], items("loads").map((q) => [q.name, defOf("loads", q).label, itemText(doc, "loads", q)]))}` : ""}
 ${bolts.length ? `<h2>Cıvata bağlantıları</h2>${table(["Ad", "Ayrıntı"], bolts.map((q) => [q.name, itemText(doc, "bolts", q)]))}` : ""}
 ${meet ? `<h2>Parçalar arası</h2>${table(["Ad", "Ayrıntı"], [["Değen yüzler", `${PAIR.params[1].o.find(([k]) => k === study.contact)?.[1]}${touch && study.contact === "contact" ? `, sürtünme katsayısı ${show(evalFormula(study.mu ?? 0, namesOf(doc)))}` : ""}`], ...items("pairs").map((q) => [q.name, itemText(doc, "pairs", q)])])}` : ""}
-<h2>Ağ ve hesap</h2>${table(["", ""], [["Eleman", `${s.elements.toLocaleString("tr")} ${s.beam ? "iki düğümlü kiriş" : s.thick ? "üç düğümlü kabuk üçgeni" : "on düğümlü dörtyüzlü"}`], ["Düğüm", s.nodes.toLocaleString("tr")], ["Sıklık", `${s.beam ? "" : `${size}, `}ortalama boy ${show(s.size, 3)} mm`], ["Hacim / kütle", `${show(s.volume, 5)} mm³ / ${show(s.mass)} kg`], ...(s.error != null && !s.beam ? [["Tahmini gerilme hatası", `%${show(s.error * 100, 2)}`]] : []), ...opts])}
+<h2>Ağ ve hesap</h2>${table(["", ""], [["Eleman", `${s.elements.toLocaleString(locale())} ${s.beam ? "iki düğümlü kiriş" : s.thick ? "üç düğümlü kabuk üçgeni" : "on düğümlü dörtyüzlü"}`], ["Düğüm", s.nodes.toLocaleString(locale())], ["Sıklık", `${s.beam ? "" : `${size}, `}ortalama boy ${show(s.size, 3)} mm`], ["Hacim / kütle", `${show(s.volume, 5)} mm³ / ${show(s.mass)} kg`], ...(s.error != null && !s.beam ? [["Tahmini gerilme hatası", `%${show(s.error * 100, 2)}`]] : []), ...opts])}
 <p>${how} sonlu eleman hesabı. Hazır malzeme değerleri kaynaklarındaki tipik ya da en az değerlerdir; elinizdeki malzemenin sertifikası varsa onu kullanın. Can güvenliğini ilgilendiren tasarımlarda sonuç, yetkili bir mühendis tarafından ve deneyle doğrulanmalıdır.</p></body></html>`;
 }

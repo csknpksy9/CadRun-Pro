@@ -11,6 +11,7 @@ import { LeftOut } from "./CamPanel";
 import { DLG, Head, MAIN, inputCls } from "./DraftDialogs";
 import { MAKES } from "@/cad/camtools";
 import { Tools } from "./CamTools";
+import { trHtml } from "@/i18n";
 
 const PLAIN = "h-8 rounded border border-[#3E485C] px-3 text-[12px] text-[#C9D1D9] hover:border-[#00E5FF]";
 const num = (v) => { const t = String(v).trim().replace(",", "."); return t === "" ? undefined : Number.isFinite(+t) ? +t : null; };
@@ -102,7 +103,7 @@ const Code = () => {
       {q.busy && <p className="py-10 text-center text-[12px] text-[#8C97A7]">Program yazılıyor…</p>}
       {q.error && <p className="rounded bg-[#3A1518] px-2 py-2 text-[12px] text-[#FFB4B4]" data-testid="camcode-error">{q.error}</p>}
       {q.error && cam.post === "pbq" && <button data-testid="camcode-machine" className={`${PLAIN} self-start`} onClick={() => setState({ dialog: "cammachine" })}>Tezgah penceresini aç</button>}
-      {f && <pre data-testid="camcode-text" className="h-[380px] select-text overflow-auto rounded border border-[#2F3746] bg-[#0B0E13] p-2 font-mono text-[11.5px] leading-[1.45] text-[#B8E0C8]">{f.text.length > 400000 ? `${f.text.slice(0, 400000)}\n… (dosyada tamamı var)` : f.text}</pre>}
+      {f && <pre data-testid="camcode-text" translate="no" className="h-[380px] select-text overflow-auto rounded border border-[#2F3746] bg-[#0B0E13] p-2 font-mono text-[11.5px] leading-[1.45] text-[#B8E0C8]">{f.text.length > 400000 ? `${f.text.slice(0, 400000)}\n… (dosyada tamamı var)` : f.text}</pre>}
       {q.notes?.filter((n) => q.shown || !n.includes("frezeleme Mazatrol")).map((n) => <p key={n} className="rounded bg-[#33290F] px-2 py-1 text-[11px] text-[#FFD27A]">{n}</p>)}
       {f && <div className="flex gap-2"><button data-testid="camcode-save" className={MAIN} onClick={() => savePart(f)}>{q.shown ? "Metin olarak indir" : "Dosyayı indir"}</button>{q.files.length > 1 && <button className={PLAIN} onClick={async () => { for (const x of q.files) await savePart(x); }}>Hepsini indir</button>}<button className={PLAIN} onClick={() => navigator.clipboard?.writeText(f.text)}>Kopyala</button></div>}
     </DialogContent>
@@ -122,7 +123,7 @@ export function sheetHTML(doc, cam, RES) {
   return `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>${esc(doc.name)} ayar sayfası</title><style>body{font:13px sans-serif;margin:24px;color:#111}h1{font-size:18px}h2{font-size:14px;margin-top:22px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:3px 6px;text-align:left}th{background:#eee}</style></head><body><h1>${esc(doc.name)}: ayar sayfası</h1><p>Kumanda: ${esc(postName(cam.post))}. Malzeme: ${esc(cam.mat)}. ${new Date().toLocaleDateString("tr-TR")}</p><h2>Takımlar</h2><table>${tr(["No", "Takım", "Çap", "Kesme boyu", "Kesici"], "th")}${tools}</table>${setups}</body></html>`;
 }
 const Sheet = () => {
-  const doc = useStore((s) => s.doc), html = sheetHTML(doc, camOf(doc), useStore((s) => s.camRes));
+  const doc = useStore((s) => s.doc), html = trHtml(sheetHTML(doc, camOf(doc), useStore((s) => s.camRes)));
   return (
     <DialogContent className={`${DLG} max-w-[860px]`} data-testid="camsheet-modal">
       <Head title="Ayar sayfası">Tezgahın başında gerekenler: takımlar, ham parça, sıfır noktası ve işlem sırası.</Head>

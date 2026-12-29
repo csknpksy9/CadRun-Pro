@@ -9,6 +9,7 @@ import { colName, colNow, columnsFor, sameCol } from "@/cad/varpat";
 import { cellsOf, checkRows, csvOf } from "@/cad/grids";
 import { DLG, Head, MAIN, inputCls } from "./DraftDialogs";
 import { Icon } from "./Icon";
+import { tr } from "@/i18n";
 
 const SOFT = "flex items-center gap-1 rounded border border-[#3E485C] px-2 py-1 text-[11.5px] text-[#C9D1D9] hover:bg-[#2B3240] hover:text-white";
 const nice = (v) => (typeof v === "number" ? String(+v.toFixed(6)).replace(".", ",") : String(v ?? ""));
@@ -19,12 +20,12 @@ const Table = ({ id, def, cols, rows, put, onDrop, bad }) => {
   // Cells that come together go in from the cell where they are put; rows are added as needed
   const fill = (n, at, block) => {
     const next = [...rows];
-    block.forEach((cells, j) => { let r = next[n + j] ?? make(); r = Array.isArray(r) ? [...r] : { ...r }; cells.forEach((v, i) => { const c = cols[at + i]; if (!c) return; const own = c.o ? c.o.find(([k, l]) => k === v || l.toLocaleLowerCase("tr") === v.toLocaleLowerCase("tr"))?.[0] ?? c.d : v; if (Array.isArray(r)) r[at + i] = own; else r[c.k] = own; }); next[n + j] = r; });
+    block.forEach((cells, j) => { let r = next[n + j] ?? make(); r = Array.isArray(r) ? [...r] : { ...r }; cells.forEach((v, i) => { const c = cols[at + i]; if (!c) return; const own = c.o ? c.o.find(([k, l]) => k === v || [l, tr(l)].some((x) => x.toLocaleLowerCase("tr") === v.toLocaleLowerCase("tr")))?.[0] ?? c.d : v; if (Array.isArray(r)) r[at + i] = own; else r[c.k] = own; }); next[n + j] = r; });
     put(next);
   };
   const paste = (e, n, i) => { const t = e.clipboardData.getData("text"); if (!/[\t\n]/.test(t.trim())) return; e.preventDefault(); fill(n, i, cellsOf(t)); };
-  const load = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; const L = cellsOf(await f.text(), cols); put(L.map((cells) => { const row = make(); cells.forEach((v, i) => { const c = cols[i]; if (!c) return; const own = c.o ? c.o.find(([k, l]) => k === v || l.toLocaleLowerCase("tr") === v.toLocaleLowerCase("tr"))?.[0] ?? c.d : v; if (Array.isArray(row)) row[i] = own; else row[c.k] = own; }); return row; })); };
-  const save = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff", csvOf(cols.map((c) => c.l), rows.map((r) => cols.map((c, i) => nice(get(r, c, i)))))], { type: "text/csv" })); a.download = `${def.l}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+  const load = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; const L = cellsOf(await f.text(), cols); put(L.map((cells) => { const row = make(); cells.forEach((v, i) => { const c = cols[i]; if (!c) return; const own = c.o ? c.o.find(([k, l]) => k === v || [l, tr(l)].some((x) => x.toLocaleLowerCase("tr") === v.toLocaleLowerCase("tr")))?.[0] ?? c.d : v; if (Array.isArray(row)) row[i] = own; else row[c.k] = own; }); return row; })); };
+  const save = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff", csvOf(cols.map((c) => tr(c.l)), rows.map((r) => cols.map((c, i) => nice(get(r, c, i)))))], { type: "text/csv" })); a.download = `${tr(def.l)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   return (
     <div className="space-y-1.5" data-testid={`grid-${id}`}>
       <div className="flex items-center gap-2"><b className="text-[12px] text-white">{def.l}</b><span className="flex-1" />

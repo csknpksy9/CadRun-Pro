@@ -11,6 +11,7 @@ import { CURVES, SOLID, screwed } from "./featuredefs";
 import { CONSTRUCTION, areasOf, mended, extEntity, fromFrame, sketchLines, pointIn, isGuide, needs, payload, sameRef, sketchData, STD_FRAMES, toFrame } from "./solid";
 import { sketchOf } from "./spaces";
 import { API } from "./io";
+import { word } from "@/i18n";
 
 const doc = () => getState().doc;
 const inSketch = () => (doc().space?.kind === "sketch" ? doc().space.id : null);
@@ -229,7 +230,7 @@ const extrude = (op) => function* () {
 };
 // Name with the next free number
 export const freeName = (base) => name(base);
-const name = (base) => { let n = 1; while (doc().features.some((f) => f.name === `${base}${n}`)) n++; return `${base}${n}`; };
+const name = (own) => { const base = word(own); let n = 1; while (doc().features.some((f) => f.name === `${base}${n}`)) n++; return `${base}${n}`; };
 register("EXTRUDE", extrude("add"), { alias: ["EXT", "UZATMA", "PRESSPULL", "BOSS"] });
 register("EXTRUDECUT", extrude("cut"), { alias: ["CUT3D", "KES3B", "POCKET"] });
 // What to turn around: undefined when the sketch has one axis line of its own, null when nothing was picked

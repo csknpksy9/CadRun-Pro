@@ -7,7 +7,32 @@ import { PLATE3, edges, threePlates } from "./mould3";
 import { need, num, roundUp, say, sel, upTo } from "./machfields";
 import { points } from "./dieshape";
 import { STRIP, strips } from "./mouldstrip";
-import { HEEL, STOP, placeSlides, slideSizes, windows } from "./mouldslide";
+import {
+  ARM,
+  HEEL,
+  STOP,
+  cylinderRows,
+  cylinderSteps,
+  placeSlides,
+  slideInputs,
+  slideSizes,
+  windows,
+} from "./mouldslide";
+
+import {
+  GUIDE,
+  channelsBeside,
+  liftForce,
+  liftRows,
+  liftSizes,
+  liftSteps,
+  liftsAsked,
+  liftDiscs,
+  liftsFit,
+  moved as laid,
+  pinClear,
+  plan,
+} from "./mouldlift";
 
 const PI = Math.PI;
 const f2 = (v) => String(+v.toFixed(2)).replace(".", ",");
@@ -271,7 +296,7 @@ export function stiffen({ T0, F, W, R, L, beside, blocked }) {
   }
   const free = sup.length ? span / 2 : span;
   const T = PLATES.find((t) => t >= T0 && bend(t, free) <= SAG) || PLATES.at(-1);
-  return { T, sag: bend(T, free), sup, dsup, bend, free };
+  return { T, T0, sag: bend(T, free), sup, dsup, bend, free };
 }
 
 export const MOULDS = {
@@ -281,7 +306,7 @@ export const MOULDS = {
     title: "Plastik Kalıpları",
     icon: "Boxes",
     src: "Soğuma: plaka bağıntısı; itme: Menges; yolluk ağzı: w = n·√A/30; akış katsayıları ve ölçü kuralları yayımlanmış tasarım kılavuzlarından; kalıp seti ölçüleri yaygın sıralardan",
-    note: "İki ya da üç plakalı kalıp. Yan delikler için eğik pimli yan maçalar kurulur. Dişi ve erkek lokmalar parçanın çekme payı eklenmiş modelinden kesilir, plakalara gömülür. Parçayı itici pimler ya da sıyırıcı plaka iter. Tek gözde yolluk doğrudan parçaya, çok gözde ayırma yüzeyinden yandan ya da üç plakalı kalıpta üstten nokta yollukla ya da sıcak yollukla girer.",
+    note: "İki ya da üç plakalı kalıp. Yan delikler için eğik pimli ya da hidrolik silindirli yan maçalar, içe bakan tırnaklar için eğik iticiler kurulur. Dişi ve erkek lokmalar parçanın çekme payı eklenmiş modelinden kesilir, plakalara gömülür. Parçayı itici pimler ya da sıyırıcı plaka iter. Tek gözde yolluk doğrudan parçaya, çok gözde ayırma yüzeyinden yandan ya da üç plakalı kalıpta üstten nokta yollukla ya da sıcak yollukla girer.",
     inputs: [
       { k: "part", l: "Plastik parça", t: "part", d: MOULDSAMPLE },
       sel(
@@ -317,7 +342,7 @@ export const MOULDS = {
       num("mu", "Plastikle çelik arasında sürtünme", "", 0.4),
       num("idle", "Dolum, açma ve itme süresi", "s", 7),
       num("dT", "Suyun ısınması", "°C", 3),
-      num("al", "Eğik pim açısı", "°", 20, { when: (v) => !!v.part?.slides?.length }),
+      ...slideInputs(20),
       sel("steel", "Lokma çeliği", "2343", [
         ["2343", "1.2343, 52 HRC"],
         ["2311", "1.2311, ön sertleştirilmiş"],
@@ -337,9 +362,10 @@ export const MOULDS = {
       const above = third || heated;
       const warn = [];
       need(p?.box, "Önce parçayı modelden okuyun");
+      const hooks = !!p.lifts?.length;
       need(
-        !p.side,
-        `Parçada tek eksende çalışan yan maçalarla çıkmayan ${p.side} yer var (içe bakan tırnak, iç kaburgada delik, iki eksende yan delik gibi); o yerleri değiştirin ya da açılma yönünü elle seçin`,
+        !p.side || hooks,
+        `Parçada tek eksende çalışan yan maça ve eğik iticilerle çıkmayan ${p.side} yer var (iç kaburgada delik, iki eksende yan delik ya da tırnak gibi); o yerleri değiştirin ya da açılma yönünü elle seçin`,
       );
       need(n === 1 || !(p.slides?.length > 1), "Parçanın karşılıklı iki yanında maça var; tek gözlü kalıp seçin");
       need(v.sh >= 0 && v.sh <= 5, "Çekme payı % 0 ile 5 arasında olmalı");
@@ -379,10 +405,25 @@ export const MOULDS = {
       const nozzle = heated ? nozzleFor((V * q.rho) / 1000, q.K) : null;
       const apart = d / 2 + (nozzle ? nozzle.wide / 2 + 2 : 6); // from the axis of a drop to the axis of a channel
       const beside = above && p.top ? Math.abs(p.top[0] * k) + apart + d / 2 + 18 : 0; // a channel fits between the drop and the screws
-      const a = 2 * roundUp(Math.max(half[0] + m, beside), 1);
       const shift = [spot[0], spot[1]];
+      const way0 = roundUp(Math.max(...p.cores.map((h) => h * k), z1 > 0 ? 5 : 0, 5) + 8, 1); // of the ejector plate
+      if (hooks) liftsAsked(p, { plated: v.eject === "plate", set, n, above });
+      const lift = hooks ? liftSizes(p.lifts, { k, shift, travel: way0 }) : null;
+      const under = roundUp(roundUp(Math.max(-z0, 0) + near, 0.5) + 1.5 * d, 1); // height of the core insert below the parting plane
+      const lean = (lift?.L || []).map((c) => plan(lift, c, -under, c.top)).flatMap((c) => [-c[0], c[2]]);
+      const inM0 = 8;
+      const a = 2 * roundUp(Math.max(half[0] + m, beside, ...lean.map((x) => x + 4)), 1);
       const wins = windows(p.slides || [], k, shift);
-      const b = 2 * roundUp(Math.max(half[1] + m, ...wins.map((c) => Math.abs(c.y) + c.win / 2 + 20)), 1);
+      const b =
+        2 *
+        roundUp(
+          Math.max(
+            half[1] + m,
+            ...wins.map((c) => Math.abs(c.y) + c.win / 2 + 20),
+            ...(lift?.L || []).map((c) => Math.abs(c.y) + c.w / 2 + GUIDE.side + 2 + HEADS[inM0][0] / 2 + 1.5 * inM0),
+          ),
+          1,
+        );
       const plated = v.eject === "plate";
       need(
         !set || !wins.length,
@@ -403,7 +444,7 @@ export const MOULDS = {
       const zu = +roundUp(Math.max(z1, 0) + near, 0.5).toFixed(2);
       const Pc = pressed ? deepPressure(v.P1, deep) : moved ? v.P2 / 10 : (v.P1 * q.K) / 10;
       const holds = (h) => pushOff(v.mu, q.E, sh / 100, Math.min(s, p.sm * k * 1.2), Math.max(h, 1));
-      const gear = wins.length ? slideSizes(wins, { al: v.al, pull: holds, Pc }) : null;
+      const gear = wins.length ? slideSizes(wins, { al: v.al, pull: holds, Pc, drive: v.drive, ph: v.ph }) : null;
       const hu = roundUp(Math.max(zu + 1.5 * d, gear ? gear.hb + HEEL.gap : 0), 1);
       // channels three diameters apart, so that pins fit between them; the outer ones keep clear of the screws of the insert
       const inM = Math.min(a, b) >= 70 ? 8 : 6;
@@ -425,6 +466,16 @@ export const MOULDS = {
       need(
         side[0] >= d / 2 + 2 && (n > 1 || side[0] >= shankD / 2 + d / 2 + 2),
         "Parça soğutma kanalları için çok dar; et kalınlığını elle girin ya da göz sayısını değiştirin",
+      );
+      // the lifters cross the core, so that its channels lie beside them
+      const coolLow = lift
+        ? channelsBeside(lift, { z: -roundUp(Math.max(-z0, 0) + near, 0.5), d, least: d / 2 + 2, last }).flatMap(
+            (x) => [-x, x],
+          )
+        : cool;
+      need(
+        coolLow.length,
+        "Eğik iticilerin arasında erkek lokmayı soğutacak kanala yer kalmıyor; parçayı büyütün ya da tırnakları daraltın",
       );
       // ---------- places in the mould ----------
       const webX = 34;
@@ -491,7 +542,7 @@ export const MOULDS = {
         const tie = [-rx, rx].flatMap((x) => [-1, 1].map((j) => [x, j * (L / 2 - 46)]));
         const over = gear ? gear.hb + HEEL.gap : 0; // above the slides: the threads of the clamping plate, the seat of the angle pin
         const T1 = upTo(
-          Math.max(hu + (nozzle ? 20 : 14), gear ? over + Math.max(2.2 * M + 3, 1.5 * gear.d, 18) : 0),
+          Math.max(hu + (nozzle ? 20 : 14), gear ? over + Math.max(2.2 * M + 3, 1.5 * gear.d, 18) : 0, gear?.head || 0),
           PLATES,
         );
         return { W, L, E, db, posts, bolts, dowels, back, tie, T1, edge };
@@ -519,19 +570,54 @@ export const MOULDS = {
         q2 / 2 >= reach + 10 &&
         (!form || q2 / 2 >= form.y + form.h + HOT.side + 15) &&
         q2 / 2 >= potD / 2 + 30;
+      // how deep the feet of the lifters stand in a unit whose core plate has the thickness T
+      const depth = ([, , , , , e1, e2], T) => T + upTo(e1 + e2 + lift.travel + 3, RISERS) - 3 - e2;
+      const liftsIn = (u, q2, T) => {
+        const f = frame(u, q2);
+        return liftsFit(
+          { ...lift, under: T },
+          {
+            cav,
+            D: depth(u, T),
+            E: f.E,
+            hl: under,
+            a,
+            b,
+            inM,
+            inD: HEADS[inM][0],
+            hold,
+            points: [
+              ...f.posts.map((c) => [...c, f.db / 2]),
+              ...f.back.map((c) => [...c, u[4] / 2 + 2]),
+              ...f.tie.map((c) => [...c, 6]),
+            ],
+            centre: n > 1 && !above ? 10 : 0,
+          },
+        );
+      };
+      const T0 = upTo(under + GUIDE.t + 14, PLATES);
+      const likely = PLATES.filter((T) => T >= T0).slice(0, 3); // the core plate may have to be thicker, see stiffen
       let unit = units[0];
       let L = null;
       let slide = null;
-      for (const u of gear ? units : [unit]) {
+      for (const u of gear || lift ? units : [unit]) {
         unit = u;
-        L = LONG.find((q2) => fits(u, q2) && (!third || frame(u, q2).edge) && (!gear || (slide = slidesIn(u, q2))));
+        L = LONG.find(
+          (q2) =>
+            fits(u, q2) &&
+            (!third || frame(u, q2).edge) &&
+            (!gear || (slide = slidesIn(u, q2))) &&
+            (!lift || likely.every((T) => liftsIn(u, q2, T))),
+        );
         if (L) break;
       }
       need(
         L,
-        gear
-          ? "Lokmalar ve kızaklar 596×696 mm'ye kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın"
-          : "Lokmalar 696 mm boya kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın",
+        lift
+          ? "Lokmalar ve eğik iticiler 596×696 mm'ye kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın"
+          : gear
+            ? "Lokmalar ve kızaklar 596×696 mm'ye kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın"
+            : "Lokmalar 696 mm boya kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın",
       );
       const [W, R, dp, M, rp, e1, e2, Tc, over, ring] = unit;
       const { E, db, posts, bolts, dowels, back, tie, T1, edge } = frame(unit, L);
@@ -585,7 +671,17 @@ export const MOULDS = {
         : null;
       const Tt = three ? Math.max(Tc, PLATE3.top) : Tc;
       const slot = slide && slide.tip < 0 ? 4 - slide.tip : 0; // the pin reaches into the lower plate
-      const T20 = upTo(Math.max(hl - Ts + 18, slide ? 2.2 * M + 16 : 0, slot + 10, three ? 2 - three.low : 0), PLATES);
+      const T20 = upTo(
+        Math.max(
+          hl - Ts + 18,
+          slide ? 2.2 * M + 16 : 0,
+          slide?.hyd ? ARM.h + 8 : 0,
+          slot + 10,
+          three ? 2 - three.low : 0,
+          lift ? T0 : 0,
+        ),
+        PLATES,
+      );
       need(hu + 14 <= T1 && hl - Ts + 18 <= T20 && slot + 10 <= T20, "Parça bu kalıp tipi için çok yüksek");
       if (slide) need(slide.hb + HEEL.gap + 18 <= T1, "Yan maça bu kalıp tipi için çok yüksek");
       // ---------- runner, gate, sprue ----------
@@ -633,61 +729,74 @@ export const MOULDS = {
       const all = p.pins.map((c) => [c[0] * k - shift[0], c[1] * k - shift[1], c[2] * k, c[3] * k]);
       const underNose = (c, r) =>
         wins.some((h) => h.way * (c[0] + shift[0]) > h.in - r && Math.abs(c[1] - h.y) < h.win / 2 + r);
-      const clearOf = (dpin) =>
+      const clearOf = (dpin, T) =>
         all.filter(
           (c) =>
             !underNose(c, dpin / 2 + 1) &&
+            (!lift || pinClear({ ...lift, under: T }, depth(unit, T), c, dpin, dpin + 5)) &&
             c[3] >= dpin / 2 + 0.3 &&
-            cool.every((x) => Math.abs(c[0] - x) >= dpin / 2 + d / 2 + 2.5) &&
+            coolLow.every((x) => Math.abs(c[0] - x) >= dpin / 2 + d / 2 + 2.5) &&
             hold.every((h) => Math.hypot(c[0] - h[0], c[1] - h[1]) >= dpin / 2 + inM / 2 + 3),
         );
       const want = Math.min(12, Math.max(4, Math.ceil(proj / 900)));
       const limit = set ? 30 : 15; // cured thermosets are stiff when they leave the mould
       const aim = Math.min(10, Math.max(3, Math.sqrt(proj) / 10));
       const press1 = (e) => Fe / ((e.C.length * PI * e.d ** 2) / 4);
-      const sets = [];
-      for (const dpin of PINS) {
-        const C = clearOf(dpin);
-        let e = null;
-        for (let i = want; i <= 16 && (!e || (press1(e) > limit && e.C.length === i - 1)); i++)
-          e = { d: dpin, C: farthest(C, i, 2 * dpin + 2) };
-        if (e.C.length >= 3) sets.push(e);
-      }
-      if (plated) sets.splice(0, sets.length, { d: 6, C: [] });
-      const good = sets.filter((e) => press1(e) <= limit);
-      const pins =
-        good.filter((e) => e.d <= aim + 1e-9).at(-1) ||
-        good[0] ||
-        sets.reduce((e, x) => (!e || press1(x) < press1(e) ? x : e), null);
-      need(pins, "İtici pim için yeterince düz ve geniş yer bulunamadı; parçayı iten olarak sıyırıcı plakayı seçin");
-      const sigma = strip ? strip.sigma : Fe / (pins.C.length * PI * pins.d ** 2 * 0.25);
-      const pinHead = pins.d + (pins.d <= 5 ? 4 : 5);
+      const pinsFor = (T) => {
+        const sets = [];
+        for (const dpin of PINS) {
+          const C = clearOf(dpin, T);
+          let e = null;
+          for (let i = want; i <= 16 && (!e || (press1(e) > limit && e.C.length === i - 1)); i++)
+            e = { d: dpin, C: farthest(C, i, 2 * dpin + 2) };
+          if (e.C.length >= 3) sets.push(e);
+        }
+        if (plated) sets.splice(0, sets.length, { d: 6, C: [] });
+        const good = sets.filter((e) => press1(e) <= limit);
+        const best =
+          good.filter((e) => e.d <= aim + 1e-9).at(-1) ||
+          good[0] ||
+          sets.reduce((e, x) => (!e || press1(x) < press1(e) ? x : e), null);
+        need(best, "İtici pim için yeterince düz ve geniş yer bulunamadı; parçayı iten olarak sıyırıcı plakayı seçin");
+        return { ...best, head: best.d + (best.d <= 5 ? 4 : 5) };
+      };
       // ---------- ejector travel, risers, support ----------
-      const travel = roundUp(Math.max(...p.cores.map((h) => h * k), z1 > 0 ? 5 : 0, 5) + 8, 1);
+      const travel = lift ? lift.travel : way0;
       const rest = 3;
       const H = upTo(e1 + e2 + travel + rest, RISERS);
       need(e1 + e2 + travel + rest <= H, "İtme yolu bu kalıp setleri için çok uzun");
-      const {
-        T: T2,
-        sag,
-        sup,
-        dsup,
-        bend,
-        free,
-      } = stiffen({
-        T0: T20,
-        F,
-        W,
-        R,
-        L,
-        beside: Yi,
-        blocked: [
-          ...cav.flatMap(([cx, cy, t]) => pins.C.map((c) => [cx + t * c[0], cy + t * c[1], pinHead / 2 + 2])),
-          [0, 0, 24],
-          ...back.map((c) => [...c, rp / 2 + 5]),
-          ...tie.map((c) => [...c, 8]),
-        ],
-      });
+      const held = (pins, T) =>
+        stiffen({
+          T0: T,
+          F,
+          W,
+          R,
+          L,
+          beside: Yi,
+          blocked: [
+            ...cav.flatMap(([cx, cy, t]) => pins.C.map((c) => [cx + t * c[0], cy + t * c[1], pins.head / 2 + 2])),
+            [0, 0, 24],
+            ...back.map((c) => [...c, rp / 2 + 5]),
+            ...tie.map((c) => [...c, 8]),
+            ...(lift ? liftDiscs(lift, { cav, T, D: depth(unit, T) }) : []),
+          ],
+        });
+      let pins = pinsFor(T20);
+      let stiff = held(pins, T20);
+      while (lift && stiff.T > stiff.T0) {
+        // a thicker plate moves the feet of the lifters farther out
+        pins = pinsFor(stiff.T);
+        stiff = held(pins, stiff.T);
+      }
+      const { T: T2, sag, sup, dsup, bend, free } = stiff;
+      if (lift) {
+        lift.under = T2;
+        lift.D = depth(unit, T2);
+        lift.force = liftForce(lift, Fe, lift.D);
+        need(liftsIn(unit, L, T2), "Eğik iticiler bu kalıp setine sığmıyor; göz sayısını değiştirin");
+      }
+      const pinHead = pins.head;
+      const sigma = strip ? strip.sigma : Fe / (pins.C.length * PI * pins.d ** 2 * 0.25);
       const most = SAG;
       const hotSag = hot ? bend(T1, hot.width) : 0;
       if (sag > most)
@@ -699,7 +808,7 @@ export const MOULDS = {
       const heat = (mass / 1000) * q.cp * (q.Tm - q.Te);
       const power = heat / cycle;
       const water = (power / (4.186 * v.dT)) * 60;
-      const tubes = 2 * cool.length * (n === 1 ? 1 : 2);
+      const tubes = (cool.length + coolLow.length) * (n === 1 ? 1 : 2);
       const nu = 0.8;
       const need1 = ((10000 * PI * d * nu) / 4 / 1000 / 1000) * 60;
       const each = Math.max(need1, water / tubes);
@@ -766,7 +875,7 @@ export const MOULDS = {
             [bar(-W / 2, -L / 2, W / 2, L / 2), "g"],
             ...cav.map(([cx, cy]) => [bar(cx - a / 2, cy - b / 2, cx + a / 2, cy + b / 2), "a"]),
             ...(n === 1 ? [1] : [1, -1]).flatMap((i) =>
-              cool.map((x) => [bar(i * Xc + x - d / 2, -L / 2, i * Xc + x + d / 2, L / 2), "p"]),
+              coolLow.map((x) => [bar(i * Xc + x - d / 2, -L / 2, i * Xc + x + d / 2, L / 2), "p"]),
             ),
             ...cav.flatMap((c) => p.outline.map((P, i) => [at(P, c), i ? "g" : "s"])),
             ...runner.map((P) => [P, "w"]),
@@ -780,6 +889,14 @@ export const MOULDS = {
             ...(pressed || potted ? [] : hot ? [[manifoldLine(form), "m"]] : [[dot([0, 0], dE / 2), "w"]]),
             ...cav.flatMap(([cx, cy, t]) => pins.C.map((c) => [dot([cx + t * c[0], cy + t * c[1]], pins.d / 2), "e"])),
             ...posts.map((c) => [dot(c, dp / 2), "g"]),
+            ...(lift
+              ? cav.flatMap((c) =>
+                  lift.L.map((q) => {
+                    const [X0, Y0, X1, Y1] = laid(plan(lift, q, q.low, q.top), c);
+                    return [bar(X0, Y0, X1, Y1), "m"];
+                  }),
+                )
+              : []),
             ...(slide?.faces || []).flatMap((f) => {
               const box = (x0, x1, y0, y1) => [
                 bar(f.x + f.u * x0, f.y + f.u * y0, f.x + f.u * x1, f.y + f.u * y1),
@@ -788,7 +905,9 @@ export const MOULDS = {
               return [
                 box(0, slide.xb, -slide.sw / 2, slide.sw / 2),
                 ...[-1, 1].map((i) => box(0.5, slide.gl, (i * slide.sw) / 2, i * slide.half)),
-                [dot([f.x + f.u * slide.stop, f.y], STOP / 2), "m"],
+                slide.hyd
+                  ? box(slide.wall, slide.wall + slide.hyd.t, -slide.hyd.half, slide.hyd.half)
+                  : [dot([f.x + f.u * slide.stop, f.y], STOP / 2), "m"],
               ];
             }),
           ],
@@ -801,6 +920,7 @@ export const MOULDS = {
             ...(strip ? [] : [["e", "İtici pim"]]),
             ["g", "Plaka ve sütun"],
             ...(hot ? [["m", "Sıcak yolluk dağıtıcısı"]] : []),
+            ...(lift ? [["m", "Eğik itici"]] : []),
             ...(slide ? [["m", "Kızak ve kılavuzları"]] : []),
           ],
         },
@@ -822,7 +942,9 @@ export const MOULDS = {
           hl,
           T1,
           T2,
-          cool,
+          cool: coolLow,
+          coolUp: lift ? cool : undefined,
+          lift,
           Xc,
           Yc,
           cav,
@@ -995,15 +1117,18 @@ export const MOULDS = {
             pass(sag <= most),
           ],
           ["Hava kanalı derinliği", q.v, "mm"],
+          ...(lift ? liftRows(lift, n * lift.L.length) : []),
           ...(slide
             ? [
                 ["Yan maça", faces.length, `kızak, ${f2(slide.sw)} mm geniş, ${f2(slide.xb)} mm boyunda`],
                 ["Kızak yolu", slide.S, "mm"],
-                ["Eğik pim", `Ø${slide.d}`, `mm, ${f2(slide.al)}° (gereken Ø${f2(slide.least)})`],
+                ...(slide.hyd
+                  ? cylinderRows(slide)
+                  : [["Eğik pim", `Ø${slide.d}`, `mm, ${f2(slide.al)}° (gereken Ø${f2(slide.least)})`]]),
                 ["Yan maçayı çekme kuvveti", slide.Q, "N"],
                 ["Kilit takozuna gelen kuvvet", slide.push / 1000, `kN, takoz açısı ${f2(slide.be)}°`],
                 ["Takozda yüzey basıncı", slide.bearing, "MPa (en çok 80)", pass(slide.bearing <= 80)],
-                ["Kızağın çekildiği açılma", slide.open, "mm"],
+                ...(slide.hyd ? [] : [["Kızağın çekildiği açılma", slide.open, "mm"]]),
               ]
             : []),
           [
@@ -1094,16 +1219,19 @@ export const MOULDS = {
                     ],
                   ]
                 : [["Yolluk ağzı", "h = oran·s, w = n·√A/30", `${f2(q.g)}·${f2(s)} ; ${f2(q.w)}·√${say(A)}/30`]]),
-          ...(slide
-            ? [
-                [
-                  "Eğik pim",
-                  "d = ³√(Q·h/(0,1·σ·cos²α))",
-                  `Q = ${say(slide.Q)} N, h = ${f2(slide.lever)} mm, σ = 300 MPa ; Ø${f2(slide.least)}`,
-                ],
-                ["Kızağın açılması", "H = S/tan α", `${f2(slide.S)}/tan ${f2(slide.al)}° = ${say(slide.open)} mm`],
-              ]
-            : []),
+          ...(lift ? liftSteps(lift) : []),
+          ...(slide?.hyd
+            ? cylinderSteps(slide)
+            : slide
+              ? [
+                  [
+                    "Eğik pim",
+                    "d = ³√(Q·h/(0,1·σ·cos²α))",
+                    `Q = ${say(slide.Q)} N, h = ${f2(slide.lever)} mm, σ = 300 MPa ; Ø${f2(slide.least)}`,
+                  ],
+                  ["Kızağın açılması", "H = S/tan α", `${f2(slide.S)}/tan ${f2(slide.al)}° = ${say(slide.open)} mm`],
+                ]
+              : []),
           ...(set
             ? []
             : [["Soğutma", "P = m·c·(Tm − Te)/t ; su = P/(4,186·ΔT)", `${say(power)} kW ; ${say(water)} l/dk`]]),

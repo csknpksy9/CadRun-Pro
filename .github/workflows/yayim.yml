@@ -1,23 +1,53 @@
 # Publishes the installer of a finished "windows" run as a release, with the disk image of the "macos" run of the same commit if that passed too. Started by hand; nothing is built again.
+# Macs are scarce at GitHub and finish later: when a "macos" run passes, its disk image is added by itself to the release of the same commit, if there is one.
 name: yayim
 on:
   workflow_dispatch:
     inputs:
       run: { description: "windows çalışmasının numarası (adresindeki sayı)", required: true }
+  workflow_run:
+    workflows: [macos]
+    types: [completed]
+    branches: [main]
 permissions:
   contents: write
   actions: read
 jobs:
+  # A job that got no machine is "cancelled" without a single step; a job that really failed is left as it is
+  again:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 8
+    runs-on: ubuntu-latest
+    permissions: { actions: write }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", RUN: "${{ github.event.workflow_run.id }}" }
+    steps:
+      - name: Ask again for a Mac
+        run: |
+          gh api "repos/$GH_REPO/actions/runs/$RUN/jobs?filter=latest" > jobs.json
+          jq -r '.jobs[] | "\(.name) \(.conclusion) \(.steps | length)"' jobs.json
+          if jq -e '(any(.jobs[]; .conclusion == "failure") | not) and any(.jobs[]; .conclusion == "cancelled" and (.steps | length) == 0)' jobs.json; then
+            gh api -X POST "repos/$GH_REPO/actions/runs/$RUN/rerun-failed-jobs"
+          fi
   release:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", RUN: "${{ inputs.run }}" }
     steps:
+      - name: The released installer of the same commit
+        if: github.event_name == 'workflow_run'
+        env: { SHA: "${{ github.event.workflow_run.head_sha }}" }
+        run: |
+          tag=$(gh api "repos/$GH_REPO/releases?per_page=100" | jq -r --arg sha "$SHA" '[.[] | select(.target_commitish == $sha)][0].tag_name // empty')
+          run=$(gh api "repos/$GH_REPO/actions/workflows/windows.yml/runs?head_sha=$SHA&event=push&branch=main&status=success" --jq '.workflow_runs[0].id // empty')
+          if [ -n "$tag" ] && [ -n "$run" ]; then echo "RUN=$run" >> "$GITHUB_ENV"; else echo "SKIP=1" >> "$GITHUB_ENV"; echo "Bu değişiklik yayımlanmamış, eklenecek sürüm yok"; fi
       - name: Only an installer from main that passed its trial
+        if: env.SKIP != '1'
         run: |
           gh api "repos/$GH_REPO/actions/runs/$RUN" > run.json
           jq -e '.name == "windows" and .head_branch == "main" and .event == "push" and .conclusion == "success"' run.json
       - run: gh run download "$RUN" --name CADRUN-Windows --dir paket
+        if: env.SKIP != '1'
       - name: Release
+        if: env.SKIP != '1'
         run: |
           shopt -s nullglob
           files=(paket/CADRUN-Kurulum-*.exe)
@@ -60,5 +90,8 @@ jobs:
             gh release upload "v$v" "${up[@]}" --clobber
             gh release edit "v$v" --title "CADRUN $v" --notes-file notes.md --draft=false
           else
-            gh release create "v$v" "${up[@]}" --target "$sha" --title "CADRUN $v" --notes-file notes.md
+            # A run that GitHub started late must not make an older version the newest one
+            top=$({ gh release list --exclude-drafts --limit 100 --json tagName --jq '.[].tagName'; echo "v$v"; } | sort -V | tail -1)
+            latest=true; [ "$top" = "v$v" ] || latest=false
+            gh release create "v$v" "${up[@]}" "--latest=$latest" --target "$sha" --title "CADRUN $v" --notes-file notes.md
           fi

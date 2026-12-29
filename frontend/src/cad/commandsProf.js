@@ -8,6 +8,7 @@ import { isGuide, sketchData } from "./solid";
 import { sketchOf } from "./spaces";
 import { areaOf, asShapes, centred, curvesOfProf, keepProfile, library, linesOf, mirrored, profName } from "./profiles";
 import { closeSketch, curvesIn, freeName, number, pick } from "./commandsSketch";
+import { word, wordsIn } from "@/i18n";
 
 const doc = () => getState().doc;
 
@@ -158,7 +159,7 @@ register("CUTLIST", function* () {
   const r = yield { kind: "text", msg: "Çizime tablo olarak konsun mu? [Evet/Hayır] <Hayır>" };
   if (r.type === "cancel" || !/^e/i.test(r.s || "")) return;
   setState({ mode: "2d", ribbon: "giris", area: "2d" });
-  const cells = [["Poz", "Adet", "Profil", "Boy (mm)", "Uç açıları", "Kütle (kg)"], ...L.map((q, i) => [String(i + 1), String(q.n), q.name, fmt(q.l, 1), ends(q), q.mass == null ? "" : fmt(q.mass / 1000, 2)])], h = doc().settings.textH;
+  const cells = [wordsIn(["Poz", "Adet", "Profil", "Boy (mm)", "Uç açıları", "Kütle (kg)"]), ...L.map((q, i) => [String(i + 1), String(q.n), q.name, fmt(q.l, 1), word(ends(q)), q.mass == null ? "" : fmt(q.mass / 1000, 2)])], h = doc().settings.textH;
   const make = (p) => ({ id: uid(), type: "table", anno: true, p, rows: cells.length, cols: 6, cw: 30, cws: [12, 14, 48, 28, 32, 26], rh: h * 2.8, h, cells, layer: doc().currentLayer, color: "BYLAYER" });
   const at = yield { kind: "point", msg: "Tablonun sol üst köşesi", preview: (c) => [make(c)] };
   if (at.type === "point") setEntities((l) => [...l, make(at.p)]);

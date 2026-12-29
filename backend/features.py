@@ -501,6 +501,26 @@ def swept(builder, face, edges, shape, fid):
     return carry(builder, [], solid(shape), fid, extra)
 
 
+def banded(faces, near, far):
+    """The band around each area of a sketch, from near to far outside its outline; holes do not count. The inner edges are named <curve>i."""
+    out = []
+    for face, edges in faces:
+        w, old = cq.Shape.cast(face), [(cq.Shape.cast(e), cid) for e, cid in edges]
+        plane = cq.Plane(w.Center(), normal=w.normalAt())
+
+        def name(e):
+            return next((cid for q, cid in old if q.wrapped.IsSame(e.wrapped)), None)
+        W = [offsets.grown(w.outerWire(), d, plane, name) for d in (far, near)]
+        f = cq.Face.makeFromWires(W[0][0], [W[1][0]])
+        if not f.isValid():
+            raise ValueError("Kenardan pay ile çizgiler birbirini kesiyor; değeri küçültün")
+        if f.normalAt().dot(plane.zDir) < 0:
+            f = cq.Face(f.wrapped.Reversed())
+        mid = [(q.positionAt(0.5), f"{cid}{end}") for (_, L), end in zip(W, ("", "i")) for q, cid in L]
+        out.append((f.wrapped, [(e.wrapped, min(mid, key=lambda x: (x[0] - e.positionAt(0.5)).Length)[1]) for e in f.Edges()]))
+    return out
+
+
 def widened(faces, off):
     """The areas of a sketch grown by off on every side, or made smaller when it is negative; each edge keeps the name of its curve."""
     out = []
@@ -632,6 +652,8 @@ def make_extrude(st, fid, p):
 
     def areas():
         R = regions(sk, start, only)
+        if p.get("band"):
+            return banded(R, *map(float, p["band"]))
         return widened(R, num(p, "off")) if num(p, "off") else R
     if num(p, "twist"):
         if taper:

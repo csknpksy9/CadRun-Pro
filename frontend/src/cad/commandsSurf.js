@@ -9,6 +9,7 @@ import { addRow, confOf, applyRow } from "./configs";
 import { areasOf, extEntity, payload, toFrame } from "./solid";
 import { sketchOf } from "./spaces";
 import { choose, chooseSketch, closeSketch, curvesIn, freeName, number, oneBody, pick, pickAxis, shutGaps } from "./commandsSketch";
+import { word, wordsIn } from "@/i18n";
 
 const doc = () => getState().doc;
 const isSheet = (id) => { const b = getState().bodies.find((q) => q.id === id); return !!b && !b.solid; };
@@ -253,10 +254,10 @@ export async function drawFlat(params, features, table = false) {
   for (const b of q.bends) {
     const p1 = at(b.p1), p2 = at(b.p2), a = Math.atan2(p2[1] - p1[1], p2[0] - p1[0]), rot = a > Math.PI / 2 + 1e-6 ? a - Math.PI : a <= -Math.PI / 2 + 1e-6 ? a + Math.PI : a, h = doc().settings.dimtxt;
     out.push({ id: uid(), type: "line", layer: L, color: "BYLAYER", group: g, p1, p2 });
-    out.push({ id: uid(), type: "text", anno: true, layer: L, color: "BYLAYER", group: g, h: h * 0.8, rot, align: "center", p: add([(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2], [-Math.sin(rot) * h * 0.4 * gctx.anno, Math.cos(rot) * h * 0.4 * gctx.anno]), text: `${table ? `${bendNo(rows, b)}: ` : ""}${b.up ? "YUKARI" : "AŞAĞI"} ${fmt(b.angle, 1)}° R${fmt(b.r, 2)}` });
+    out.push({ id: uid(), type: "text", anno: true, layer: L, color: "BYLAYER", group: g, h: h * 0.8, rot, align: "center", p: add([(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2], [-Math.sin(rot) * h * 0.4 * gctx.anno, Math.cos(rot) * h * 0.4 * gctx.anno]), text: `${table ? `${bendNo(rows, b)}: ` : ""}${word(b.up ? "YUKARI" : "AŞAĞI")} ${fmt(b.angle, 1)}° R${fmt(b.r, 2)}` });
   }
   if (table && rows.length) {
-    const h = doc().settings.textH, cells = [["No", "Yön", "Açı", "İç yarıçap", "Boy (mm)"], ...rows.map((b, i) => [String(i + 1), `${b.up ? "Yukarı" : "Aşağı"}${b.cross ? " (çapraz kırma)" : ""}`, `${fmt(b.angle, 1)}°`, fmt(b.r, 2), fmt(b.l, 1)])];
+    const h = doc().settings.textH, cells = [wordsIn(["No", "Yön", "Açı", "İç yarıçap", "Boy (mm)"]), ...rows.map((b, i) => [String(i + 1), word(`${b.up ? "Yukarı" : "Aşağı"}${b.cross ? " (çapraz kırma)" : ""}`), `${fmt(b.angle, 1)}°`, fmt(b.r, 2), fmt(b.l, 1)])];
     out.push({ id: uid(), type: "table", anno: true, p: [Math.min(...all.map((p) => p[0])) + o[0], -12 * gctx.anno], rows: cells.length, cols: 5, cw: 24, cws: [12, 48, 18, 26, 24], rh: h * 2.8, h, cells, layer: "0", color: "BYLAYER" });
   }
   out.push(...(q.forms || []).map((c) => extEntity(move(c), { id: uid(), layer: M, color: "BYLAYER", group: g })));

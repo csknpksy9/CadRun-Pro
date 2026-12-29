@@ -20,6 +20,7 @@ from OCP.IFSelect import IFSelect_RetDone
 import assembly
 import costing
 import cups
+import flanges
 import forgings
 import thermoforms
 import mouldpart
@@ -508,9 +509,9 @@ def cup(feats, p):
 
 
 def mould_part(feats, p):
-    """What an injection mould needs to know about its part; with `forge` in p: a forging die, with `form`: a vacuum forming tool."""
+    """What an injection mould needs to know about its part; with `forge` in p: a forging die, with `form`: a vacuum forming tool, with `flange`: a die that trims the rim of a drawn part."""
     with _lock:
-        q, shape = (forgings if p.get("forge") else thermoforms if p.get("form") else mouldpart).read(build_state(feats), p)
+        q, shape = (forgings if p.get("forge") else flanges if p.get("flange") else thermoforms if p.get("form") else mouldpart).read(build_state(feats), p)
         return {**q, "brep": _brep_text(shape)}
 
 

@@ -2,11 +2,19 @@
 
 Bu sayfa her bölümün ne yaptığını, neyle denendiğini ve neyi yapmadığını ayrıntılı anlatır. Kısa tanıtım için [ana sayfaya](../README.md), adım adım kullanım için [kılavuza](../frontend/public/manual/cadrun-tr.pdf) bakın.
 
+- [Arayüz dili](#arayüz-dili)
 - [Dosya türleri](#dosya-türleri)
 - [Ölçülendirme](#ölçülendirme)
 - [Analiz](#analiz)
 - [Makine elemanları](#makine-elemanları)
 - [Sac metal kalıpları](#sac-metal-kalıpları)
+
+## Arayüz dili
+
+- Türkçe, İngilizce ve Almanca. Dil başlangıç ekranından, Görünüm > Dil menüsünden, alttaki dil düğmesinden ya da `DIL` (`LANGUAGE`) komutuyla seçilir; hemen uygulanır ve hatırlanır
+- Menüler, komut soruları, iletiler, hesap ve analiz raporları seçilen dildedir. Yeni kurulan otomatik teknik resimlerin yazıları ve parça listeleri de o dilde yazılır; önceden kurulmuş resimlerin yazıları olduğu gibi kalır, antet etiketleri dile uyar
+- Komutların Türkçe ve İngilizce adları her dilde çalışır. İngilizcede sayılar ekranda noktayla gösterilir, kutulara nokta ya da virgülle yazılabilir
+- Hazır metinli G-kodu açıklamaları, hesaptan kurulan gövdelerin STEP dosyasına yazılan adları, kurulum programının ve masaüstü pencerelerinin birkaç iletisi Türkçedir
 
 ## Dosya türleri
 
@@ -100,6 +108,13 @@ Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir;
 - Altta delik dişilerini de taşıyan alt çakı, üstte kesme plakası ve delme zımbaları; lastik yaylı sıyırıcı, yaylı bant pimleri, presin düşürücü çubuğuyla çalışan itici
 - Alt çakıda en ince et denetimi, lastik yay seçimi, itici pim ve köprü hesabı; et yetmiyorsa adımlı kesme kalıbını önerir
 
+**Hassas Kesme Kalıbı** (`HASSASKESMEKALIBI`) kenarı bütün kalınlıkta düz ve parlak çıkması istenen parçalar içindir (1 ile 8 mm arası sac):
+
+- Kalınlığa göre ringzacke (V dişi) ölçüsü, kesme boşluğu, ringzacke, karşı zımba ve toplam pres kuvveti, ringzackeye göre köprü ve kenar payı
+- Baskı plakası, kesme zımbası, dişi halka, karşı zımba, delme zımbaları, delik pullarını geri iten pimler, baskı ve karşı pimler; 4,5 mm'den kalın sacda ringzacke dişi halkada da yapılır
+- Keskin köşe, dar delik, ince et ve yüksek dayanım için uyarı
+- Üç etkili hassas kesme presi ister; bağlama sapı yoktur. Presin kendi pim yerleşimi ve bağlama ölçüleri bilinmez, pimleri presinize göre kaydırın
+
 **Bükme Kalıbı** (`BUKMEKALIBI`) bükümlü sac parçanın bükümlerini modelden okur:
 
 - Karşılıklı iki 90° büküm için yaylı ya da pres yastığından karşı baskılı U kalıbı, tek büküm için (15° ile 120° arası) V kalıbı
@@ -125,7 +140,15 @@ Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir;
 - Sacın orta yüzeyinden açınım çapı, kesme payı, S/D oranına göre çekme sayısı ve her çekmenin çapı, derinliği, yarıçapları ve kuvveti
 - Ters kalıp: zımba altta, pot çemberi pres yastığının pimleri üstünde, çekme halkası ve itici üst kalıpta. Sonraki çekmelerde pot çemberi, önceki kabın geçtiği bir kovandır; kaçıncı çekmenin kalıbı kurulacağı seçilir
 - Çekme boşluğu, halka ve zımba yarıçapları, pot basıncı, çekme işi, pres kuvveti ve stroku
+- Flanşsız kabın ağzı istenirse aynı vuruşta kesilir: zımbadaki omuz vuruşun sonunda halkanın deliğine girer ve fazlayı kıstırarak keser. Açınım, kesme kuvveti ve kesilen halka buna göre bulunur. Birden çok çekmeli kapta kesen, son çekmenin kalıbıdır; çapına göre kalın saclı kapta kesecek halkaya yer kalmaz ve program bunu söyler. Ağız incelir ve keskin çapaklı çıkar, tamburlanması gerekir, kesen köşeler çabuk aşınır
 - Flanşlı kap yalnızca tek çekmede; kare, konik ve kademeli kaplar için değildir
+
+**Flanş Kesme Kalıbı** (`FLANSKESMEKALIBI`) çekilmiş ya da biçimlendirilmiş parçanın düz flanşında kalan düzensiz kenarı ölçüsüne keser. Bitmiş parça modelden okunur; flanşın çevresi yuvarlak, köşeli ya da serbest biçimli, gövdesi eğimli ya da birden çok olabilir:
+
+- Kesme payı, kesme boşluğu, kesme, sıyırma ve itme kuvveti, pres, çakıda gövdenin yanında kalan en ince et
+- Parça gövdesiyle alt çakının yuvasına oturur; dişi halka üstten iner, halkanın içindeki yaylı itici önce flanşı bastırır, sonra parçayı halkadan çıkarır. Pay halkasını lastik yaylı sıyırıcı çakıdan kaldırır
+- Yayların sayısı ve boyu, dayamalı cıvatalar, plaka kalınlıkları, sütunlar ve kapanma takozları hesapla gelir; parçalar ölçülü resimleriyle çıkar
+- Flanş düz olmalıdır. Flanşsız kabın ağzını kesmez (bunun için Çekme Kalıbı), flanştaki delikleri delmez; pay halkası elle ya da kancayla alınır
 
 **Bükmeli Adımlı Kalıp** (`BUKMELIADIMLIKALIP`) L ve U biçimli parçayı banttan tek kalıpta bitirir:
 
@@ -143,14 +166,15 @@ Sınırlar: adımlı kalıp bir büküm ya da bir büküm çifti yapar, bir vuru
 - Modelden okunanlar: açılma yönü (elle de seçilir), ayırma düzeyi, et kalınlığı, hacim, izdüşüm alanı, erkeğe sarılan yükseklik, yolluğun ve itici pimlerin girebileceği yerler. Çekme payı ve soğuma değerleri 10 plastik için hazırdır
 - Hesap: kapama kuvveti ve makine, akış yolunun et kalınlığına oranı, soğuma ve çevrim süresi, soğutma gücü ve suyu, yolluk, dağıtıcı ve yolluk ağzı ölçüleri, itme kuvveti, pim sayısı ve çapı, erkek plakanın esnemesi ve destek kolonları
 - 1, 2 ya da 4 göz; parçadan kesilen dişi ve erkek lokmalar, kalıp seti plakaları, ayaklar, itici grubu, kılavuz sütun ve burçlar, geri itme pimleri, yolluk burcu, merkezleme bileziği, soğutma kanalları, O-ring ve rakorlar, cıvata ve pimler ayrı parçalar olarak; montaj ve parça resimleri "Teknik resim" düğmesiyle
-- Yan maça: açılma yönünde çıkmayan yan delikler ve dışa bakan girintiler bulunur, bunları kapatan burunlar dişi lokmadan ayrılır. Kızak yolu, çekme kuvveti, eğik pimin çapı ve açısı, kilit takozuna gelen kuvvet hesaplanır; kızak, eğik pim, kilit takozu, kılavuz çıtalar, bilyalı pimler ve dayama pimi plakalardaki yuvalarıyla kurulur. Parçanın bir yanında 1, 2 ya da 4 gözle, karşılıklı iki yanında tek gözle çalışır
+- Yan maça: açılma yönünde çıkmayan yan delikler ve dışa bakan girintiler bulunur, bunları kapatan burunlar dişi lokmadan ayrılır. Kızak yolu, çekme kuvveti, eğik pimin çapı ve açısı, kilit takozuna gelen kuvvet hesaplanır; kızak, eğik pim, kilit takozu, kılavuz çıtalar, bilyalı pimler ve dayama pimi plakalardaki yuvalarıyla kurulur. Parçanın bir yanında 1, 2 ya da 4 gözle, karşılıklı iki yanında tek gözle çalışır. "Yan maçayı çeken" seçeneğiyle kızağı hidrolik silindir de çeker: silindirin çapı çekme kuvvetinden, taşıyıcısı ve cıvataları silindirin kuvvetinden hesaplanır, kilit takozu maçayı yine tutar; eğik pim yetmediğinde silindire kendiliğinden geçilir.
+- Eğik itici: parçanın iç duvarındaki, içe bakan tırnaklar modelde bulunur. İtme yolundan ve tırnağın derinliğinden eğim açısı, tırnağın altındaki dar yerden kalınlık, itme kuvvetinden eğilme hesaplanır; açı 12°yi aşacaksa itme yolu uzatılır. Eğik iticiler, bronz kılavuzları ve itici plakada ayaklarının yürüdüğü kanallar kurulur; su kanalları ve itici pimler onların yanına kaydırılır. Tırnaklar tek eksende, bir ya da karşılıklı iki duvarda olabilir
 - Sıyırıcı plaka: "Parçayı iten" seçeneğiyle itici pimlerin yerine geçer. Plakanın kalınlığı esnemesinden, parça kenarına basıncı itme kuvvetinden hesaplanır; sıyırıcı lokma erkeğe 0,2 mm boşluk ve 5° koniyle oturur, plaka dört çubukla itilir ve hareketli taraftaki sütunlarda kayar. Parçanın kenarı ayırma düzleminde bitmelidir; yan maçayla birlikte kurulmaz
 - Üç plakalı kalıp: 2 ve 4 gözde "Yolluk" seçeneğiyle parçalara üstten nokta yolluk girer, dağıtıcı dişi plakanın üstünde kalır ve kendiliğinden kopar. Yolluk ağzının çapı, yolluğun düşeceği açılma ve sıyırma yolu, makinede gereken açılma hesaplanır; yolluk sıyırma plakası, taşıyıcı sütunlar, mesafe cıvataları, yolluk çekici pimler, kilit burçları ve uzun memeye uygun yolluk burcu kurulur. Yolluk bir soğutma kanalına denk gelirse kanallar kaydırılır. Yan maça ve sıyırıcı plakayla birlikte kurulmaz
 - Sıcak yolluk: 2 ve 4 gözde her parçaya kendi ısıtmalı memesi üstten girer, yolluk artığı kalmaz. Meme boyu parçanın ağırlığına ve plastiğin akışına göre seçilir; dağıtıcının ısıtma gücü, ısıl uzaması, basınç pullarındaki soğuk boşluk ve dağıtıcı boşluğu üstünde dişi plakanın esnemesi hesaplanır. Dağıtıcı (4 gözde H biçiminde, dengeli kollu), rezistanslar, kanal tapaları, memeler, basınç ve merkezleme pulları, giriş burcu, çerçeve plakası ve bağlantı prizi kurulur; dağıtıcının resmi soğuk ölçüleri verir. Yan maça ve sıyırıcı plakayla birlikte kurulmaz
 - **Sıkıştırma ve transfer kalıbı** (`SIKISTIRMAKALIBI`, `TRANSFERKALIBI`): fenolik, üre, melamin, epoksi, DAP ve BMC gibi ısıyla sertleşen plastikler için aynı parçadan kurulur. Sıkıştırmada tozun hacminden toz boşluğunun derinliği, parça derinliğine göre basınç ve pres kuvveti; transferde pota çapı, bir baskılık toz, pota alanının göz alanına oranı hesaplanır. İkisinde de pişme süresi, ısıtma gücü ve rezistansların yüzey yükü bulunur. Su kanallarının yerini fişek rezistanslar alır; yükleme plakası ya da pota plakası, pota gömleği, pota zımbası ve ters yolluk burcu, iki uçta yalıtım levhalarıyla eklenir
 - **Şişirme kalıbı** (`SISIRMEKALIBI`): şişe ve bidon gibi içi boş parçalar için ekstrüzyon şişirme kalıbı. Modelden ağzın yönü ve çapı, iç hacim, et kalınlığı, dış çevre ve iki yarımın açılacağı yön okunur. Altı plastik için hortumun çapı ve eti, şişirme oranı, kafa ölçüleri, dipte hortumu sıkma kuvveti ile hava kuvvetinin büyüğünden kapama, soğuma ve çevrim süresi, soğutma suyu hesaplanır. 1 ya da 2 göz; her yarımda dip, gövde ve boyun bloğu, 45° kesme kenarı ve çapak yuvası, soğutma kanalları, arka plakalar, kılavuzlar, çakı plakaları ve üfleme pimi kurulur
 
-Sınırlar: yan maçalar tek eksende çalışır; iki eksende yan deliği ya da içe bakan tırnağı olan parça reddedilir (eğik itici ve hidrolik yan maça yoktur). Yan maça içinde soğutma kanalı yoktur, eğik pimin 300 MPa eğilme gerilmesi tipik değerdir. Sıyırıcı plakada soğutma kanalı yoktur. Sıcak yolluk memeleri genel ölçülerdedir; siparişte seçilen üreticinin ölçüleriyle değiştirilmelidir, iğneli (valf) meme ve memelerin kendi ısıtma gücü yoktur. Üç plakalı kalıpta her parçaya tek noktadan girilir; kilit burçlarının tutma kuvveti hesaplanmaz, koni açısı, sıyırma yolu ve düşme payı yaygın değerlerdir. Yan yüzeylere çıkma eğimi kendiliğinden verilmez. Plastiklerin sıcakken esneklik modülü, sürtünme ve hava kanalı derinlikleri tipik değerlerdir, malzeme üreticisinin verisiyle değiştirin. Sıkıştırma ve transfer kalıbında yan delikli parça ve sıyırıcı plaka yoktur, sıkıştırma kalıbında parça üstteki zımbadan itilir; reçinelerin pişme süresi, toz hacim oranı ve pim basıncı sınırı (30 MPa) yaygın ya da seçilmiş değerlerdir. Şişirme kalıbı iki yarımdan oluşur: iki yarımın bırakmayacağı kulp ya da derin girinti taşıyan parça reddedilir, dip çukuru ve vida dişi gibi sığ tersliklerde uyarı verilir; boyun ile dip arasında en az 64 mm gövde gerekir, duvarın her yerdeki kalınlığı benzetilmez, hortumun kafadan çıkınca şişme oranları yaygın değerlerdir. Dolum, katılaşma ve çarpılma benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+Sınırlar: yan maçalar tek eksende çalışır; iki eksende yan deliği ya da tırnağı olan ve hem yan maça hem eğik itici isteyen parça reddedilir. Eğik iticinin 12° sınırı, 1,3 mm fazla yolu ve 150 MPa eğilme sınırı yaygın ya da seçilmiş değerlerdir. Yan maça içinde soğutma kanalı yoktur, eğik pimin 300 MPa eğilme gerilmesi tipik değerdir. Maça silindirleri yaygın blok silindir ölçülerindedir, siparişte seçilen üreticininkiyle karşılaştırılmalıdır; hidrolik devre ve konum anahtarlarının bağlantısı çizilmez. Sıyırıcı plakada soğutma kanalı yoktur. Sıcak yolluk memeleri genel ölçülerdedir; siparişte seçilen üreticinin ölçüleriyle değiştirilmelidir, iğneli (valf) meme ve memelerin kendi ısıtma gücü yoktur. Üç plakalı kalıpta her parçaya tek noktadan girilir; kilit burçlarının tutma kuvveti hesaplanmaz, koni açısı, sıyırma yolu ve düşme payı yaygın değerlerdir. Yan yüzeylere çıkma eğimi kendiliğinden verilmez. Plastiklerin sıcakken esneklik modülü, sürtünme ve hava kanalı derinlikleri tipik değerlerdir, malzeme üreticisinin verisiyle değiştirin. Sıkıştırma ve transfer kalıbında yan delikli parça ve sıyırıcı plaka yoktur, sıkıştırma kalıbında parça üstteki zımbadan itilir; reçinelerin pişme süresi, toz hacim oranı ve pim basıncı sınırı (30 MPa) yaygın ya da seçilmiş değerlerdir. Şişirme kalıbı iki yarımdan oluşur: iki yarımın bırakmayacağı kulp ya da derin girinti taşıyan parça reddedilir, dip çukuru ve vida dişi gibi sığ tersliklerde uyarı verilir; boyun ile dip arasında en az 64 mm gövde gerekir, duvarın her yerdeki kalınlığı benzetilmez, hortumun kafadan çıkınca şişme oranları yaygın değerlerdir. Dolum, katılaşma ve çarpılma benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ## Metal döküm kalıpları
 
@@ -159,9 +183,9 @@ Sınırlar: yan maçalar tek eksende çalışır; iki eksende yan deliği ya da 
 - Hesap: et kalınlığına ve alaşıma göre dolum süresi, yolluk ağzının alanı ve metalin hızı, dağıtıcı kesiti, taşma ceplerinin hacmi, dağıtıcı ve topukla birlikte açma kuvveti, makine, piston çapı, kovanın doluluğu ve piston hızı, katılaşma ve çevrim süresi, ısı yükü ve su, parçayı itme kuvveti ve pim basıncı, hareketli plakanın esnemesi
 - 1 ya da 2 göz. Gözler, yelpaze yolluk, dağıtıcı ve taşma cepleri çekme payı eklenmiş modelle birlikte aynı lokmadan kesilir; döküm kovanı, piston ucu, itici pimler (topuk, dağıtıcı ve ceplerin altında da), soğutma, kılavuzlar ve plakalar ayrı parçalardır. Montajda döküm, dağıtıcısı ve topuğuyla görünür
 - Çinko (Zamak 3 ve 5) seçilince ya da `ZAMAKKALIBI` ile kalıp sıcak kamaralı makineye göre kurulur: kovan ve piston yerine makinenin memesine oturan konik yolluk burcu ile hareketli yarımda yolluk konisi. Koninin içinden, su perdesiyle ucuna kadar çıkan su geçer. Burç ile koni arasındaki kesit her yükseklikte dağıtıcıdan büyük tutulur; dolum süresi, yolluk ağzı, basınç ve çevrim çinkonun değerleriyle hesaplanır
-- Yan maça: yan delikler ve dışa bakan girintiler modelde bulunur, bunları kapatan burunlar lokmadan ayrılır. Kızak yolu, metalin burnu sıkması ve çekme kuvveti, eğik pimin çapı, metalin kilit takozunu itmesi ve bunun açma kuvvetine payı hesaplanır; kızak, burun, eğik pim, takoz, çıtalar, dayama ve bilyalı pim kurulur. Metal maçalara dik yandan girer; dişi lokmanın kovanın iki yanında kendi su kanalları olur
+- Yan maça: yan delikler ve dışa bakan girintiler modelde bulunur, bunları kapatan burunlar lokmadan ayrılır. Kızak yolu, metalin burnu sıkması ve çekme kuvveti, eğik pimin çapı, metalin kilit takozunu itmesi ve bunun açma kuvvetine payı hesaplanır; kızak, burun, eğik pim, takoz, çıtalar, dayama ve bilyalı pim kurulur. Metal maçalara dik yandan girer; dişi lokmanın kovanın iki yanında kendi su kanalları olur. "Yan maçayı çeken" seçeneğiyle kızağı hidrolik silindir de çeker: silindirin çapı çekme kuvvetinden, taşıyıcısı ve cıvataları silindirin kuvvetinden hesaplanır, kilit takozu maçayı yine tutar; eğik pim yetmediğinde silindire kendiliğinden geçilir.
 
-Sınırlar: yan maçalı kalıp tek gözlüdür, maçalar tek eksende çalışır; Ø30 eğik pimin çekemeyeceği geniş ya da derin girintiler hidrolik silindir ister ve reddedilir; maçanın içinde su kanalı yoktur. Eğik pimin 300 MPa eğilme gerilmesi ve 3 mm fazla kızak yolu yaygın değerlerdir. Sıcak kamaralı makinenin pistonu ve memesinin ölçüsü hesaba girmez; makinenin kitabıyla karşılaştırılmalıdır. Soğuk kamaralı kalıpta topuğun karşısında ayrı soğutmalı dağıtıcı ve vakum bağlantısı yoktur; hava kanalları resimde notla verilir. Soğuma katsayısı, büzülme ve pim basıncı ile piston yolu yaygın değerlerdir. Dolum ve gözenek benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+Sınırlar: yan maçalı kalıp tek gözlüdür, maçalar tek eksende çalışır; Ø80 silindirin de çekemeyeceği geniş ya da derin girintiler reddedilir; silindirler yaygın ölçülerdedir, siparişte üreticininkiyle karşılaştırılmalıdır, hidrolik devresi çizilmez; maçanın içinde su kanalı yoktur. Eğik pimin 300 MPa eğilme gerilmesi ve 3 mm fazla kızak yolu yaygın değerlerdir. Sıcak kamaralı makinenin pistonu ve memesinin ölçüsü hesaba girmez; makinenin kitabıyla karşılaştırılmalıdır. Soğuk kamaralı kalıpta topuğun karşısında ayrı soğutmalı dağıtıcı ve vakum bağlantısı yoktur; hava kanalları resimde notla verilir. Soğuma katsayısı, büzülme ve pim basıncı ile piston yolu yaygın değerlerdir. Dolum ve gözenek benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ### Kokil (yerçekimi) döküm
 
@@ -170,9 +194,21 @@ Sınırlar: yan maçalı kalıp tek gözlüdür, maçalar tek eksende çalışı
 - Parçanın hangi yanının yukarı bakacağı kendiliğinden ya da elle seçilir
 - Hesap: dolum süresi, düşey yolluğun alt ve üst çapı, en çok 0,5 m/s hızla dolduran yolluk ağzı, besleyicilerin sayısı ve ölçüsü (ısı ve hacim kuralı), duvarın ve besleyicinin katılaşma süresi, kalıbın havaya verebildiği ısıya göre çevrim, itme kuvveti ve pim basıncı
 - Kalıp: döküm havşası, yolluk ve açık besleyiciler iki yarımda modelle birlikte kesilir; itici pimler ve plakaları, geri itme pimleri, kılavuz sütun ve burçlar, ayaklar ve bağlama plakaları ayrı parçalardır
+- Bir yanında delik olan parçada yan maça: sabit yarımda kayan maçayı, kalıp açılmadan önce yandaki hidrolik silindir çeker; çekme kuvveti, silindir, ayakları ve plakası hesaplanır, besleyiciler ve kılavuzlar maçaya yer açacak biçimde yerleşir
 - Malzemeler: AlSi7Mg, AlSi9Mg, AlSi12, AlSi8Cu3, AlCu4Ti
 
-Donmadan dolmayacak ince duvar, hızlı ağız, yetmeyen besleme ve geç soğuyan kalıp söylenir. Sınırlar: tek göz; yan delikli parça reddedilir, kum maça ve devirmeli döküm yoktur; hava kanalları ve kaplama resimde notla verilir; yolluğun alt çapı Ø10'dan küçük yapılmaz, küçük parçada hızı döken kişi belirler. Kaplamanın ısı iletimi, büzülme, besleyici verimi (% 14) ve havaya ısı geçişi yaygın değerlerdir; dolum ve gözenek benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+Donmadan dolmayacak ince duvar, hızlı ağız, yetmeyen besleme ve geç soğuyan kalıp söylenir. Sınırlar: tek göz; yan delik yalnız bir yanda ve tek maçayla çıkarılır, silindirler yaygın ölçülerdedir ve hidrolik devresi çizilmez, maçayı metalin yüksekliği ittiği için ayrı kilit kaması yoktur; kum maça ve devirmeli döküm yoktur; hava kanalları ve kaplama resimde notla verilir; yolluğun alt çapı Ø10'dan küçük yapılmaz, küçük parçada hızı döken kişi belirler. Kaplamanın ısı iletimi, büzülme, besleyici verimi (% 14) ve havaya ısı geçişi yaygın değerlerdir; dolum ve gözenek benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+
+### Alçak basınçlı döküm
+
+**Alçak Basınçlı Döküm Kalıbı** (`ALCAKBASINCKALIBI`) alüminyum parçayı okur ve kapalı fırındaki metalin hava basıncıyla alttan yükselip doldurduğu kalıbı kurar:
+
+- Hesap: metali kalıba yükselten, kalıbı dolduran ve katılaşırken sıkıştıran basınçlar ile süreleri, en çok 0,5 m/s hızla dolduran ve en son donan yolluğun çapı, duvarın ve yolluğun katılaşma süresi, çevrim, kapama kuvveti, itme kuvveti, gereken soğutma havası
+- Kalıp: alttaki sabit yarımda koni yolluk ve boruya oturan yolluk burcu, contası; üstteki hareketli yarımda erkek, itici pimler ve plakaları; iki yarımda hava kanalları ve rakorları; kılavuzlar, ayaklar ve bağlama plakaları. Montaj çalıştığı gibi, fırın altta kalacak biçimde çizilir
+- Bir yanında delik olan parçada, kokil kalıptaki gibi, sabit yarımda silindirle çekilen yan maça
+- Malzemeler kokil kalıptakilerle aynıdır
+
+Sınırlar: tek göz ve tek yolluk; yan delik yalnız bir yanda ve tek maçayla çıkarılır, kum maça yoktur; fırın, boru ve hava devresi çizilmez. Basınç payı (1,2), yolluk modülü (duvarınkinin 1,2 katı), 5° koni, kaplama ve havanın 120 °C ısınması yaygın ya da seçilmiş değerlerdir; yolluktaki hız, parçanın ortalama kesitiyle bulunur; dolum ve gözenek benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ## Vakumla şekillendirme kalıpları
 
@@ -203,7 +239,17 @@ Eğimsiz yüzeyler, fazla uzun takoz ve önce haddelenmesi ya da çekilmesi gere
 - Kalıp: üst yüzü parçanın biçiminde olan zımba, altı genişleyen kesme plakası, ayaklar üstünde sabit sıyırıcı, sütunlu pabuçlar. Parça alttan düşer, çapak plakanın üstünde kalır
 - Parçanın sıcakken büyük olan ölçüsü kesme ağzına ve zımbaya eklenir
 
-Sınırlar: delikleri kapatan zar kesilmez, ayrı bir delme işlemi gerekir; kademeli ayırma çizgisi desteklenmez. Boşluğun derinliğe göre dağılımı ve 900 °C'deki çelik dışındaki dayanımlar yaygın değerlerdir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+Sınırlar: delikleri kapatan zar bu kalıpta kesilmez, bunun için zar delme kalıbı kurulur; kademeli ayırma çizgisi desteklenmez. Boşluğun derinliğe göre dağılımı ve 900 °C'deki çelik dışındaki dayanımlar yaygın değerlerdir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+
+### Zar delme kalıbı
+
+**Zar Delme** (`ZARDELMEKALIBI`) dövmede deliklerin içinde kalan ince zarı çıkaran kalıbı kurar. Çapağı alınmış parça için yapılır; dosyada dövme kalıbı varsa parça, malzeme ve zar kalınlığı ondan alınır.
+
+- Hesap: sıcak ya da soğuk delme seçimi, kesilen çevre ve kalınlık, delme kuvveti, pres, her zımbadaki basınç, zımbanın burkulması, parçanın plakaya basıncı, en az pres kursu, zar hurdası
+- Kalıp: parçanın alt biçimine göre işlenmiş taşıyıcı plaka, her delik için başlı bir zımba, zımba plakası, sertleştirilmiş basınç plakası, ayaklar üstünde sabit sıyırıcı, sütunlu pabuçlar. Bütün delikler tek vuruşta açılır
+- Zımba deliğin zardaki ölçüsünden her yanda 0,2 mm küçüktür; parça, deliğin eğimli duvarının dışında kalan düz yüzeye oturur
+
+Sınırlar: deliğin çevresinde oturacak yer kalmayan, birbirine çok yakın olan ya da zımbanın taşıyamayacağı kadar dar delikler gerekçesiyle reddedilir; çapak kesme ile birleşik kalıp kurulmaz. Zımba çeliğinin taşıdığı basınç ve 900 °C'deki çelik dışındaki dayanımlar yaygın değerlerdir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ## Ekstrüzyon kalıpları
 

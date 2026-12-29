@@ -165,7 +165,13 @@ export function dieDraw(o) {
       datum: { v: "front", p: [0, df * 0.4], dir: [-1, 0], letter: "A" },
       dims: [
         diam(Lp, dp, 1, { tol: { t: "dev", up: 0, lo: -0.02 }, text: f3(dp) }),
-        diam(0, df, -1, { tol: "g6" }),
+        ...(o.pinch && !o.fh ? [] : [diam(0, df, -1, { tol: "g6" })]),
+        ...(o.pinch
+          ? [
+              diam(Lp - o.pinch.h, o.pinch.d, 1, { tol: { t: "dev", up: 0, lo: -0.005 }, text: f3(o.pinch.d) }),
+              long(Lp - o.pinch.h, Lp, df / 2, 1, { tol: "±0,05" }),
+            ]
+          : []),
         diam(Lp * 0.5, o.vent, 0),
         long(0, Lp, -df / 2, -1, { tol: "±0,05" }),
         ...(o.fh ? [long(0, o.fh, df / 2, 1)] : []),
@@ -176,6 +182,7 @@ export function dieDraw(o) {
         `Uç yarıçapı R${f3(r)}, parlatılacak`,
         `Sertleştirme: ${hard}, sonra taşlama`,
         `Hava deliği Ø${o.vent} boydan boya`,
+        ...(o.pinch ? [`Omzun Ø${f3(o.pinch.d)} köşesi keser: pahsız ve keskin, Ra 0,2`] : []),
       ],
     }),
     upwards([0, 0, t1 - rec]),
@@ -270,6 +277,9 @@ export function dieDraw(o) {
       notes: [
         `Ağız yarıçapı R${f3(rd)}, çekme yönünde parlatılacak (Ra 0,2)`,
         `Çekme boşluğu bir yanda ${f3(o.Sp)} mm`,
+        ...(o.pinch
+          ? [`Deliği zımbanın omzuna alıştırılır, boşluk bir yanda ${f3(o.pinch.c)} mm; zımbayla birlikte taşlanır`]
+          : []),
         "Dişler eksenlere 45°, pim delikleri dikey eksene 22,5°",
         `Sertleştirme: ${hard}, sonra taşlama`,
       ],
@@ -378,11 +388,28 @@ export function dieDraw(o) {
       notes: [
         `Açınım Ø${f3(o.D)} × ${f3(S)} mm`,
         `Taban iç yarıçapı R${f3(r)}`,
-        ...(o.stage === o.n ? ["Kenar çekmeden sonra ölçüsüne kesilecek"] : []),
+        ...(o.pinch
+          ? ["Ağzı kalıpta kesildi; çapağı alınacak"]
+          : o.stage === o.n
+            ? ["Kenar çekmeden sonra ölçüsüne kesilecek"]
+            : []),
       ],
     }),
     upwards([0, 0, zp - o.hs]),
   );
+  if (o.pinch)
+    q.add(
+      turnedPart({
+        key: "scrap",
+        name: "Kesilen halka",
+        text: `Sac ${f3(S)} mm`,
+        prof: PROFILES.scrap(o),
+        datum: { v: "front", p: [0, o.pinch.dfl * 0.48], dir: [-1, 0], letter: "A" },
+        dims: [diam(0, o.pinch.dfl, -1)],
+        notes: ["Hurda; yastık çıkarken pot çemberi zımbadan sıyırır, her vuruştan sonra alınır"],
+      }),
+      upwards([0, 0, o.zh - o.pinch.tail]),
+    );
 
   const whole = [...WHOLE, "locate", "cushion", "boltr1", "pinr", "rod"];
   q.asm = asmSpec(q, {
@@ -396,11 +423,17 @@ export function dieDraw(o) {
         : `Açınım Ø${f3(o.D)} × ${f3(S)} mm, üç pimin arasına konur`,
       `Pres yastığı ${f3(Math.round(o.Pn / 100) / 10)} kN'a ayarlanır; yastık pimlerinin boyu pres tablasına göre uzatılır`,
       `Presin düşürücüsü çubuğu ${f3(Math.ceil(lift))} mm aşağı itecek biçimde ayarlanır`,
+      ...(o.pinch
+        ? [
+            `Ağız vuruşun son 1 mm'sinde kesilir; presin alt ölü noktası ±0,1 mm ayarlanır, kesilen halka her vuruşta alınır`,
+          ]
+        : []),
       "Sacın iki yüzü çekme yağıyla yağlanacak",
       "Sütun çapları farklıdır; üstlük ters takılamaz",
     ],
     table: [
       ["Çekme kuvveti", `${f3(Math.round(o.P / 100) / 10)} kN`],
+      ...(o.pinch ? [["Kesme kuvveti", `${f3(Math.round(o.Pc / 100) / 10)} kN`]] : []),
       ["Pres", `${o.press} kN`],
       ["Kapalı yükseklik", `${f3(z.end)} mm`],
       ["Tabla", `${f3(2 * Xs)} × ${f3(2 * Ys)} mm`],

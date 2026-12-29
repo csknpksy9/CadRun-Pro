@@ -10,6 +10,15 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.57 | 29 Aralık | Arayüz Türkçe, İngilizce ve Almanca: menüler, komut soruları, hesaplar, raporlar ve otomatik teknik resimler seçilen dilde. Dil başlangıç ekranından, Görünüm menüsünden ya da `DIL` komutuyla değişir; başlangıçta Türkçedir |
+| 0.56 | 29 Aralık | Kokil ve alçak basınçlı döküm kalıbında yan delikli parça: maçayı, kalıp açılmadan önce yandaki hidrolik silindir çeker; silindir, ayakları ve kızağı hesaplanıp kurulur |
+| 0.55 | 29 Aralık | Çekme kalıbında flanşsız kabın ağzı aynı vuruşta kesilebilir: zımbadaki omuz ile çekme halkası fazlayı kıstırarak keser |
+| 0.54 | 29 Aralık | Alçak basınçlı döküm kalıbı: alüminyum parçanın yükseltme, doldurma ve sıkıştırma basınçları, alttan giren yolluğu, katılaşması ve çevrimi hesaplanır; fırının üstünde çalışan kalıp hava kanallarıyla kurulur |
+| 0.53 | 29 Aralık | Plastik enjeksiyon kalıbında eğik itici: içe bakan tırnaklar modelde bulunur, parçayı iterken yana çekilen eğik iticiler ve bronz kılavuzları hesaplanıp kurulur |
+| 0.52 | 29 Aralık | Enjeksiyon ve basınçlı döküm kalıbında yan maçayı hidrolik silindirle çekme: silindir, taşıyıcısı ve cıvataları hesaplanıp kurulur; eğik pimin yetmediği uzun ve geniş maçalarda kendiliğinden seçilir |
+| 0.51 | 29 Aralık | Sac Metal altında hassas kesme kalıbı: kenarı bütün kalınlıkta düz çıkan parçalar için ringzackeli baskı plakası, karşı zımba ve çok küçük boşlukla kesen kalıp |
+| 0.50 | 29 Aralık | Sac Metal altında flanş kesme kalıbı: çekilmiş parçanın flanşındaki düzensiz kenarı ölçüsüne kesen kalıp; yuvarlak, köşeli ve serbest biçimli flanşlar modelden okunur |
+| 0.49 | 29 Aralık | Zar delme kalıbı: dövmede deliklerin içinde kalan zarı bütün deliklerde tek vuruşta çıkaran kalıp. Çapak kesme zımbası yuvarlak parçalarda eğimli duvara değil düz yüzeye basar |
 | 0.48 | 29 Aralık | Kokil (yerçekimi) döküm kalıbı: alüminyum parçanın nasıl duracağı, yolluğu, yavaş dolan ağzı, besleyicileri, katılaşma süresi ve ısı dengesi hesaplanır; iki yarım, iticiler, kılavuzlar ve plakalar kurulur |
 | 0.47 | 29 Aralık | Basınçlı döküm kalıbında yan maçalar: yan delikli alüminyum, magnezyum ve çinko parçalar için kızak, eğik pim ve kilit takozu hesaplanır ve kurulur; metal bu parçalarda maçaların yoluna çıkmayan yandan gelir |
 | 0.46 | 29 Aralık | Mac masaüstü programı: Apple Silicon için disk görüntüsü, Finder'dan dosya açma, ⌘ kısayolları ve silme tuşu, izleme dörtgeniyle yakınlaştırma ve kaydırma |

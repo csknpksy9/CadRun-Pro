@@ -166,6 +166,58 @@ def slides_of(part, up, core, side, b):
     return slides, len(stay)
 
 
+INWARD = {"+x": (-1, 0, 0), "-x": (1, 0, 0), "+y": (0, -1, 0), "-y": (0, 1, 0)}  # the wall that a hook stands on: the way its lifter moves
+SPARE = 1.5  # how far a lifter goes beyond the hook
+
+
+def hooked(side, part):
+    """The walls that hold the pieces with inward hooks: ({wall: pieces}, all of them found)."""
+    out = {}
+    for q in side:
+        c = molds.bounds(q)
+        for k in ("+x", "-x", "+y", "-y"):
+            i = "xy".index(k[1])
+            d, far = cq.Vector(*INWARD[k]), c[i + 3] - c[i] + SPARE
+            if not molds.leaves(q, (part,), d * -1, far) and molds.leaves(q, (part,), d, far):  # it leans on the wall and is free inwards
+                out.setdefault(k, []).append(q)
+                break
+        else:
+            return {}
+    return out
+
+
+def lifts_of(part, core, side, b):
+    """The lifters along X that free inward hooks: [{way, y0, y1, tip, root, low, top}], or none if one place cannot be freed that way.
+    tip and root: how far out the hook ends and the wall begins; low, top: heights of what the hook holds."""
+    found, lifts = hooked(side, part), []
+    if not found or not set(found) <= {"+x", "-x"}:
+        return []
+    for k, L in found.items():
+        way, rows = (1 if k[0] == "+" else -1), []
+        for q in sorted(L, key=lambda q: molds.bounds(q)[1]):  # hooks close to one another share a lifter
+            c = molds.bounds(q)
+            if rows and c[1] - rows[-1][1] < 24:
+                rows[-1][1] = max(rows[-1][1], c[4])
+                rows[-1][2].append(q)
+            else:
+                rows.append([c[1], c[4], [q]])
+        for y0, y1, own in rows:
+            c = [molds.bounds(q) for q in own]
+            tip, root = min(a[0] if way > 0 else -a[3] for a in c), max(a[3] if way > 0 else -a[0] for a in c)
+            if tip < 1:  # a hook that reaches over the middle
+                return []
+            for over in (3, 0.5):
+                ends = sorted((way * (tip - 4), way * (max(b.xmax, -b.xmin) + 1)))
+                room = cq.Solid.makeBox(ends[1] - ends[0], y1 - y0 + 2 * over, b.zmax + 1, cq.Vector(ends[0], y0 - over, -1))
+                bar = kernel.boolean("common", molds.join([core, *own], "p"), [Body(room.wrapped, fid="p")], "p")
+                if bar and molds.leaves(bar, (part,), cq.Vector(-way, 0, 0), root - tip + SPARE):
+                    break
+            else:
+                return []
+            lifts.append({"way": way, "y0": round(y0 - over, 4), "y1": round(y1 + over, 4), "tip": round(tip, 4), "root": round(root, 4), "low": round(min(a[2] for a in c), 4), "top": round(max(a[5] for a in c), 4)})
+    return lifts
+
+
 def rim(part, core, b):
     """What a stripper plate needs to know: how long the rim on the parting plane is, how many cores there are and how far apart. None: the
     part does not end on that plane, so nothing can push it there."""
@@ -213,13 +265,14 @@ def read(st, p):
 
     up, core, side = cut()
     if side:  # slides move along X, and a single one away from the sprue: the part is turned until that fits
-        ways = set(drawn(side, part, core, b)[0])
+        ways = set(drawn(side, part, core, b)[0]) or set(hooked(side, part))
         turn = 180 if ways == {"-x"} else -90 if ways and ways <= {"+y", "-y"} and ways != {"-y"} else 90 if ways == {"-y"} else 0
         if turn:
             shape = shape.moved(cq.Location(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), turn))
             part, b = Body(shape.wrapped, fid="p"), box_of(shape)
             up, core, side = cut()
     slides, stuck_left = slides_of(part, up, core, side, b) if side else ([], 0)
+    lifts = lifts_of(part, core, side, b) if side and not slides else []  # `side` still counts these places: only an injection mould has lifters
     slab = cq.Solid.makeBox(b.xlen + 4 * m, b.ylen + 4 * m, b.zlen + 2 * m, cq.Vector(b.xmin - 2 * m, b.ymin - 2 * m, 1e-3))
     heights = [round(box_of(s).zmax, 3) for s in core.cq().intersect(slab).Solids()]
     xs, ys, zl, zh, fl, fh, step = looks(part)
@@ -252,6 +305,6 @@ def read(st, p):
     outline = wires(shape, (gate or across or {"s": 1})["s"] * 1e-3)
     return {
         "box": [round(v, 4) for v in (b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax)], "V": round(vol, 3), "A": round(area, 3), "proj": round(float(seen.sum()) * cell, 2),
-        "s": round(wall(part) or 2 * vol / area, 3), "sm": round(2 * vol / area, 3), "side": stuck_left, "slides": slides, "cores": heights, "rim": rim(part, core, b), "gate": gate, "across": across, "top": tops[0] if tops else None,
+        "s": round(wall(part) or 2 * vol / area, 3), "sm": round(2 * vol / area, 3), "side": stuck_left, "slides": slides, "lifts": lifts, "cores": heights, "rim": rim(part, core, b), "gate": gate, "across": across, "top": tops[0] if tops else None,
         "pins": pins[:: max(1, len(pins) // 400)], "outline": outline, "way": ("-" if str(p.get("dir") or "").startswith("-") else "") + way,
     }, shape

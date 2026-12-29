@@ -12,6 +12,7 @@ import { BOARD } from "./mouldset";
 import { INLET, hotModel } from "./mouldhotmodel";
 import { threeModel } from "./mould3model";
 import { slideModel } from "./mouldslidemodel";
+import { liftModel } from "./mouldliftmodel";
 import { castModel } from "./castmodel";
 
 const STEEL = "Çelik";
@@ -226,6 +227,7 @@ export function mould(o) {
   const X = W / 2;
   const Y = L / 2;
   const slides = o.slide && slideModel(o, z, drawn);
+  const lifts = o.lift && liftModel(o, z, { drawn, pocket });
   const strip = o.strip ? stripModel(o, z, { drawn, across, along, pocket, corners }) : null;
   const three = o.three ? threeModel(o, z) : null;
   const turnedPosts = strip || three; // the columns stand on the moving side
@@ -256,7 +258,7 @@ export function mould(o) {
   const pinsAll = spread(o.pins).map((c, i) => ({ ...c, d: wideOf(i % o.pins.length) }));
   const cols = n === 1 ? [0] : [Xc, -Xc];
   const lines = cols.flatMap((c) => o.cool.map((x) => neat(c + x)));
-  const linesUp = o.coolUp || lines; // the cover half of a die casting die with slides has channels of its own
+  const linesUp = o.coolUp ? cols.flatMap((c) => o.coolUp.map((x) => neat(c + x))) : lines; // the cover half of a die casting die with slides has channels of its own
   const rows = n === 4 ? [-Yc, Yc] : [0];
   const area = cav.map(([cx, cy]) => [cx - a / 2, cy - b / 2, cx + a / 2, cy + b / 2, RC]);
   const fine = { loc: "±0,01", pos: "0,02" };
@@ -369,6 +371,7 @@ export function mould(o) {
           keep: up ? "up" : "low",
           ...(strip && !up ? { strip: Ts } : {}),
           ...(cast?.feature || {}),
+          ...(!up && lifts ? { lifts: lifts.cuts } : {}),
           ...(up && o.slide ? { slides: o.slide.wins.map((c) => c.cut) } : {}),
           hide: 1,
         });
@@ -485,6 +488,7 @@ export function mould(o) {
             ? cast.notesIn(up)
             : [`Ayırma yüzeyinde hava kanalları: derinlik ${f3(o.vent)} mm, boy 1,5 mm, sonra 0,3 mm`]),
           `${wet} Ø${d}: ortadan x = ${wetAt.map(f3).join(" ; ")} mm, ayırma yüzeyinden ${f3(Math.abs(zc))} mm${o.set ? "" : `; ağızlarda O-ring yuvası Ø${f3(od)}, derinlik ${f3(SQUEEZE)}`}`,
+          ...(!up && lifts ? lifts.notesIn : []),
           ...(up ? [] : [`Arkada ${hold.length}×M${inM}, derinlik ${f3(inDeep - 2)}, köşelerden ${f3(1.5 * inM)} mm`]),
           ...(load && !up
             ? [`Zımba çevresi ${f3(Ts)} mm inik; zımba ${o.load.size.map(f3).join(" × ")} mm, her yanda 0,05 mm küçük`]
@@ -636,6 +640,7 @@ export function mould(o) {
           : []),
         ...water(zl),
         ...(slides?.notesLow || []),
+        ...(lifts?.notesLow || []),
         ...((three || cast)?.notesLow || []),
         `Altta 2 merkezleme pimi deliği Ø${dw} H7, derinlik 13`,
       ],
@@ -684,6 +689,7 @@ export function mould(o) {
         channels(m, body, neat(T2 + Ts + zl));
         if (!strip) runner(m, body, T2);
         slides?.lower(m, body, pocket);
+        lifts?.lower(m, body);
         cast?.lower?.(m, body, dn);
       },
     }),
@@ -740,7 +746,7 @@ export function mould(o) {
         ...tie.map((c) => ({ ...c, d: eM * 0.85, text: `M${eM}` })),
         ...stand,
       ],
-      extra: (m, body) =>
+      extra: (m, body) => {
         [3, 5].forEach((h) =>
           sinkRound(
             m,
@@ -751,7 +757,10 @@ export function mould(o) {
             0,
             h,
           ),
-        ),
+        );
+        lifts?.keeper(m, body);
+      },
+      notes: lifts?.notesKeep,
     }),
     place([0, 0, z.keep]),
   );
@@ -1035,7 +1044,7 @@ export function mould(o) {
       ...cav
         .flatMap(([, cy]) =>
           [zu, zl].flatMap((zc) =>
-            (n === 1 ? (zc === zu && o.coolUp) || o.cool : lines.slice(0))
+            (zc === zu ? linesUp : lines)
               .filter((x) => cy === rows[0] || n === 4)
               .flatMap((x) => [cy + b / 2 - SQUEEZE, cy - b / 2].map((y) => [x, y, zc])),
           ),
@@ -1066,6 +1075,11 @@ export function mould(o) {
       HEADS[6],
       strip.screws.map((c) => downwards([c.x, c.y, z.zp - 7])),
     );
+  lifts?.add(q, {
+    size,
+    spots,
+    screw: (key, dia, len, C) => screw(key, dia, longest(len), HEADS[dia], C),
+  });
   slides?.add(q, {
     cast,
     size,
@@ -1172,6 +1186,7 @@ export function mould(o) {
     "rest",
     "nipple",
     ...(slides?.whole || []),
+    ...(lifts?.whole || []),
     ...(strip?.whole || []),
     ...(three?.whole || []),
     ...(hot?.whole || []),
@@ -1198,10 +1213,18 @@ export function mould(o) {
       ...(cast ? [cast.says] : []),
       `${cast ? "Alaşım" : o.set ? "Reçine" : "Plastik"} ${o.plastic}, çekme payı % ${f3(o.sh)}`,
       `İtme yolu ${o.travel} mm`,
+      ...(lifts ? [lifts.says] : []),
       ...(strip ? ["Sıyırıcı plaka itme çubuklarına bağlıdır; itici plaka makinenin çubuğuyla geri çekilir"] : []),
       ...(slides
         ? [
-            `Yan maça: kızak yolu ${f3(o.slide.S)} mm, eğik pim ${f3(o.slide.al)}°, takoz ${f3(o.slide.be)}°; kalıp makineye kızaklar yatay çalışacak biçimde bağlanacak`,
+            ...(o.slide.hyd
+              ? [
+                  `Yan maçayı hidrolik silindir çeker, yolu ${f3(o.slide.S)} mm. Sıra: kalıp en az ${f3(o.slide.open)} mm açılır, maça çekilir, parça itilir; itici geri gelir, maça girer, kalıp kapanır. Son konumlar anahtarla denetlenir; maça yerinde değilken kalıp kapanırsa kırılır`,
+                  "Kalıp makineye kızaklar yatay çalışacak biçimde bağlanacak",
+                ]
+              : [
+                  `Yan maça: kızak yolu ${f3(o.slide.S)} mm, eğik pim ${f3(o.slide.al)}°, takoz ${f3(o.slide.be)}°; kalıp makineye kızaklar yatay çalışacak biçimde bağlanacak`,
+                ]),
           ]
         : []),
       ...(three

@@ -292,8 +292,8 @@ def bounds(b):
 def leaves(piece, others, move, far):
     """Whether a piece can be drawn out along a direction without touching the part or the core inside it."""
     least = 1e-4 * piece.volume() + 1e-3
-    for t in (0.05, 0.2, 0.5, 1):  # shares of the way out
-        hit = boolean("common", Body(piece.cq().moved(cq.Location(move * (far * t))).wrapped, fid="q"), list(others), "q")
+    for go in sorted({min(1, far), min(4, far), *(far * t for t in (0.05, 0.2, 0.5, 1))}):  # the short ways find a thin wall right beside it
+        hit = boolean("common", Body(piece.cq().moved(cq.Location(move * go)).wrapped, fid="q"), list(others), "q")
         if hit and hit.volume() > least:
             return False
     return True
@@ -317,6 +317,36 @@ def with_slides(part, up, side, slides, fid):
         up = max(solids(boolean("cut", up, [window], fid), fid, "u"), key=lambda q: q.volume())
         noses.append(nose)
     return up, noses, left
+
+
+PROUD = 0.5  # how far a lifter reaches into the wall that its hook stands on, before the part is taken away from it
+
+
+def with_lifters(part, up, low, side, lifts, fid):
+    """The lower half with slanted ways for its lifters, and the lifters.
+
+    lifts: [way, v0, v1, root, thick, slope, top, foot] each; way 1 or -1: the wall with the hook stands at +X or -X, root: how far out its
+    inner face is, thick: thickness along X, slope: how much it leans per unit of height, top and foot: heights of its ends. It moves up
+    along its slope and thereby away from the wall."""
+    made, left = [], list(side)
+    for i, (way, v0, v1, root, thick, slope, top, foot) in enumerate(lifts):
+        name = f"{fid}/t{i}"
+        out = lambda z: root + PROUD + (top - z) * slope  # noqa: E731
+        P = [(way * (out(z) - q), v0, z) for z, q in ((foot, 0), (top + 1, 0), (top + 1, thick), (foot, thick))]
+        f = cq.Face.makeFromWires(cq.Wire.makePolygon([cq.Vector(*q) for q in P], close=True))
+        b = BRepPrimAPI_MakePrism(f.wrapped, gp_Vec(0, v1 - v0, 0))
+        bar = carry(b, [], solid(b.Shape()), name, [(b.FirstShape(), f"{name}/low"), (b.LastShape(), f"{name}/high")])
+        own = [q for q in left if (lambda c: c[1] > v0 - 1e-3 and c[4] < v1 + 1e-3 and (c[0] + c[3]) * way > 0)(bounds(q))]
+        rest = boolean("cut", join(own, name), [bar], name) if own else None
+        if not own or (rest and rest.volume() > 1e-2):
+            raise ValueError("Eğik iticinin yeri parçada bulunamadı; parçayı modelden yeniden okuyun")
+        left = [q for q in left if q not in own]
+        made.append(max(solids(boolean("cut", bar, [part, up], name), name, "l"), key=lambda q: q.volume()))
+        whole = boolean("cut", low, [bar], fid)
+        low = max(solids(whole, fid, "l"), key=lambda q: q.volume())
+        if whole.volume() - low.volume() > 1:
+            raise ValueError("Eğik itici erkek lokmayı bölüyor; daha küçük bir açı seçin")
+    return low, made, left
 
 
 CLEAR = 0.2  # the stripper stays this far off the moulding face of the core, so that it cannot score it
@@ -349,7 +379,7 @@ def with_stripper(low, deep, size, fid):
 
 def make_mold(st, fid, p):
     """Parameters of the insert of an injection mould: size [u0, u1, v0, v1, lo, hi], level: where the halves meet, keep: "up", "low",
-    "part", "strip" or "slide0", "slide1"; strip: thickness of a stripper plate below z = 0; slides: what is drawn out sideways, see with_slides.
+    "part", "strip" or "slide0", "slide1", "lift0"...; strip: thickness of a stripper plate below z = 0; slides: what is drawn out sideways, see with_slides; lifts: see with_lifters.
     pose: {flip, turn, z}: the part is turned over, turned round by degrees and moved first.
     cast: {n, pitch, metal, end} for a pressure die casting die: n parts side by side along Y in one insert, metal: see gating.piece;
     end: by how much the lower insert is longer at both ends."""
@@ -394,12 +424,17 @@ def make_mold(st, fid, p):
             low = boolean("add", low, [box(Frame((0, 0, 0), (0, 0, 1), (1, 0, 0)), q[0], q[1], y, y + float(c["end"]), q[4], level or 0, f"{fid}/e{i}") for i, y in enumerate((q[2] - float(c["end"]), back))], fid)
     if p.get("slides"):
         up, noses, side = with_slides(part, up, side, p["slides"], fid)
+    bars = []
+    if p.get("lifts"):
+        low, bars, side = with_lifters(part, up, low, side, p["lifts"], fid)
     keep, ring = str(p.get("keep") or ""), None
     if features.num(p, "strip") and size:
         low, ring = with_stripper(low, features.num(p, "strip"), block(None), fid)
     if keep.startswith("slide") and int(keep[5:]) >= len(noses):
         raise ValueError("Yan maça bulunamadı")
-    made = [noses[int(keep[5:])]] if keep.startswith("slide") else [part] if keep == "part" else [ring] if keep == "strip" and ring else [up] if p.get("keep") == "up" else [low] if p.get("keep") == "low" else [up, low, *noses, *side]
+    if keep.startswith("lift") and int(keep[4:]) >= len(bars):
+        raise ValueError("Eğik itici bulunamadı")
+    made = [bars[int(keep[4:])]] if keep.startswith("lift") else [noses[int(keep[5:])]] if keep.startswith("slide") else [part] if keep == "part" else [ring] if keep == "strip" and ring else [up] if p.get("keep") == "up" else [low] if p.get("keep") == "low" else [up, low, *noses, *bars, *side]
     for i, b in enumerate(made):
         st.bodies[fid if i == 0 else f"{fid}.{i}"] = b
     st.tools[fid] = (made, "new", None)

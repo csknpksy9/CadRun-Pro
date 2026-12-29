@@ -3,6 +3,7 @@ import { KINDS, isPar, marksOf } from "./constrain";
 import { dimGeom } from "./dims";
 import { idMap } from "./lookup";
 import { regular } from "./regular";
+import { tr } from "@/i18n";
 
 const TAU = Math.PI * 2;
 // Strokes inside a box of 14 pixels, as [x, y, x, y, ...] lines or { c, r, a0, a1 } arcs
@@ -48,7 +49,7 @@ export function drawCons(ctx, v, doc, { W, H, paper, sel, mouse, shown }) {
     ctx.strokeStyle = on ? "#0A84FF" : "#5E6877"; ctx.lineWidth = 1; ctx.strokeRect(q.x + 0.5, q.y + 0.5, B - 1, B - 1);
     mark(ctx, q.k, q.x, q.y, on ? "#ffffff" : paper ? "#0A5BB5" : "#64D2FF");
   }
-  if (hot) { ctx.font = '11px "IBM Plex Sans", sans-serif'; const t = `${KINDS[hot.k].l} (tıklayıp Delete ile silinir)`, w = ctx.measureText(t).width + 10; ctx.fillStyle = "rgba(30,34,43,0.95)"; ctx.fillRect(hot.x, hot.y + 18, w, 18); ctx.fillStyle = "#E6EDF3"; ctx.fillText(t, hot.x + 5, hot.y + 31); }
+  if (hot) { ctx.font = '11px "IBM Plex Sans", sans-serif'; const t = tr(`${KINDS[hot.k].l} (tıklayıp Delete ile silinir)`), w = ctx.measureText(t).width + 10; ctx.fillStyle = "rgba(30,34,43,0.95)"; ctx.fillRect(hot.x, hot.y + 18, w, 18); ctx.fillStyle = "#E6EDF3"; ctx.fillText(t, hot.x + 5, hot.y + 31); }
   ctx.font = '10.5px "IBM Plex Mono", monospace';
   let n = 0;
   for (const d of doc.entities) if (isPar(d) && shown(d) && n++ < 300) {
