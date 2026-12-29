@@ -63,6 +63,7 @@ const SLIDES = {
   slides: { part: { ...MOULDSAMPLE, slides: [HOLE, { ...HOLE, way: -1, y0: -3, y1: 13 }] }, n: "1" },
   deep: { part: { ...tray(120, 120, 40, 3), slides: [{ way: 1, y0: -51, y1: 51, top: 36, in: 36, out: 60 }] } },
 };
+const DRAWN = Object.fromEntries(Object.entries(SLIDES).map(([k, v]) => [`hyd${k}`, { ...v, drive: "hyd" }]));
 const STRIPPED = {
   strip1: { eject: "plate", n: "1" },
   strip2: { eject: "plate" },
@@ -172,6 +173,27 @@ test("the angle pin bears its load and lets go when the slide has gone its way",
     g.wins.forEach((w) => expect(g.S).toBeGreaterThanOrEqual(w.out - w.in + 3 - 1e-9));
   }
   expect(() => run({ ...SLIDES.slide1, al: 40 })).toThrow(/10° ile 25°/);
+});
+test("a cylinder draws the slide where it is chosen", () => {
+  for (const [k, v] of Object.entries(SLIDES)) {
+    const o = run({ ...v, drive: "hyd" }).out;
+    const g = o.slide;
+    const h = g.hyd;
+    const ok = (what, x) => expect([k, what, x]).toEqual([k, what, true]);
+    expect(h.pulls).toBeCloseTo((Math.PI / 4) * (h.B ** 2 - h.R ** 2) * 10, 6); // 100 bar = 10 MPa
+    ok("pull", h.pulls >= 1.5 * g.Q);
+    ok("no angle pin", g.eta.length === 0 && g.d === 0);
+    ok("one slide for each window of each cavity", g.faces.length === o.n * g.wins.length);
+    ok("below the clamping plate", o.T1 >= h.zr + h.h / 2 + 5);
+    ok("the bracket hangs on the lower plate alone", o.T2 >= 46);
+    ok("the drawn slide stays in the mould", g.xb + g.S < g.wall);
+    ok("thread in the slide", h.deep + 8 < g.xb);
+    for (const f of g.faces) ok("goes outwards", Math.abs(Math.abs(f.x) + g.wall - o.W / 2) < 1e-6);
+  }
+  const { slide } = run({ ...SLIDES.slide1, drive: "hyd", ph: 200 }).out;
+  expect(slide.hyd.ph).toBe(200);
+  expect(() => run({ ...SLIDES.slide1, drive: "hyd", ph: 5 })).toThrow(/20 ile 250 bar/);
+  expect(run(SLIDES.slide1).out.slide.hyd).toBeUndefined();
 });
 test("slides fit into the mould and move away from the sprue", () => {
   for (const [k, v] of Object.entries(SLIDES)) {
@@ -355,7 +377,7 @@ test("the compression mould stands with its chamber below the force", () => {
   expect(at(WARM.pot1, "pplate")[0]).toBeGreaterThan(at(WARM.pot1, "clampb")[0]);
 });
 test("the mould is complete and has no broken number", () => {
-  for (const [k, v] of Object.entries({ ...CASES, ...SLIDES, ...STRIPPED, ...THREE, ...HEATED, ...WARM })) {
+  for (const [k, v] of Object.entries({ ...CASES, ...SLIDES, ...DRAWN, ...STRIPPED, ...THREE, ...HEATED, ...WARM })) {
     const kind = k in WARM ? "thermoset" : "mould";
     let n = 0;
     const e = { id: "h", kind, name: "K", v: { ...fresh(kind), ...v }, at: [0, 0, 0] };
@@ -399,6 +421,7 @@ test("the mould is complete and has no broken number", () => {
       ...(k in STRIPPED ? ["Sıyırıcı plaka", "Sıyırıcı lokma", "İtme çubuğu"] : ["İtici pim", "Geri itme pimi"]),
       "Cıvata",
       ...(k in SLIDES ? ["Yan maça", "Eğik pim", "Kilit takozu", "Kılavuz çıta", "Yaylı bilyalı pim"] : []),
+      ...(k in DRAWN ? ["Yan maça", "Blok silindir", "Silindir taşıyıcısı", "Çekme mili", "Kilit takozu"] : []),
       ...(k in THREE
         ? ["Yolluk sıyırma plakası", "Taşıyıcı sütun", "Mesafe cıvatası", "Yolluk çekici pim", "Kilit burcu"]
         : []),
