@@ -149,7 +149,7 @@ export const PartList = () => {
         return (
           <div key={id} data-testid={`part-${p.name}`} onDoubleClick={() => enterPart(id)} className={`group flex items-center gap-2 px-3 py-[3px] text-[11.5px] ${doc.part === id ? "text-[#00E5FF]" : "text-[#C9D1D9] hover:bg-[#232936]"}`}>
             <span className="h-3 w-3 rounded-sm border border-[#3E485C]" style={{ background: partColor(doc, id) }} />
-            <span className="flex-1 truncate">{p.name}</span>
+            <span translate="no" className="flex-1 truncate">{p.name}</span>
             <span className="font-mono text-[10px] text-[#5E6877]">{n}×</span>
             <button title="Montaja bir tane ekle" data-testid={`part-add-${p.name}`} onClick={() => insertPart(id)} className="text-[#8C97A7] hover:text-[#00E5FF]"><Icon name="Plus" size={13} /></button>
             <button title="Parçayı aç" onClick={() => enterPart(id)} className="text-[#8C97A7] hover:text-[#00E5FF]"><Icon name="PencilLine" size={13} /></button>
@@ -195,7 +195,7 @@ export const ModelTree = () => {
   const small = "opacity-0 transition-opacity group-hover:opacity-100";
   return (
     <div className="py-1" data-testid="model-tree">
-      {part && <div className="mx-3 mb-1 flex items-center justify-between gap-2 rounded border border-[#30D158]/40 bg-[#30D158]/10 px-2 py-1 text-[11px] text-[#30D158]" data-testid="open-part"><span className="truncate">Parça: {part}</span><button data-testid="part-close" onClick={leavePart} className="shrink-0 rounded border border-[#30D158]/60 px-2 hover:bg-[#30D158]/20">Montaja dön</button></div>}
+      {part && <div className="mx-3 mb-1 flex items-center justify-between gap-2 rounded border border-[#30D158]/40 bg-[#30D158]/10 px-2 py-1 text-[11px] text-[#30D158]" data-testid="open-part"><span className="truncate">Parça: <span translate="no">{part}</span></span><button data-testid="part-close" onClick={leavePart} className="shrink-0 rounded border border-[#30D158]/60 px-2 hover:bg-[#30D158]/20">Montaja dön</button></div>}
       {Object.entries(PLANES).map(([k, n]) => (
         <div key={k} data-testid={`tree-plane-${k}`} onClick={() => (prompt?.kind === "pick" ? answer({ ref: { std: k }, flat: true }) : setState({ pick3d: [{ ref: { std: k }, flat: true }], selectedFeature: null, selectedBody: null, mode: "3d", ribbon: tab3d() }))}
           className={`flex cursor-pointer items-center gap-2 px-3 py-[2px] text-[11px] ${chosen({ std: k }) ? "bg-[#00E5FF]/15 text-white" : "text-[#8C97A7] hover:bg-[#232936]"}`}>
@@ -210,7 +210,7 @@ export const ModelTree = () => {
             className={`group flex cursor-pointer items-center gap-2 px-3 py-[3px] text-[11.5px] transition-colors ${sel === f.id || picks.some((q) => q.ref.feature === f.id || q.ref.sketch === f.id || q.ref.plane === f.id || q.ref.ax === f.id || q.ref.pt === f.id) ? "bg-[#00E5FF]/15 text-white" : "text-[#C9D1D9] hover:bg-[#232936]"} ${f.suppressed || after ? "opacity-45" : ""}`}>
             <span className="w-4 font-mono text-[10px] text-[#5E6877]">{i + 1}</span>
             <Icon name={(isSolid(f) && SOLID[f.type].icon) || ICON[f.type] || (FEATURES[f.type]?.modifier ? "Wrench" : "Box")} size={13} className={err ? (err.warn ? "text-[#FFB300]" : "text-[#FF6B6B]") : used ? "text-[#5E6877]" : "text-[#64D2FF]"} />
-            <span className="flex-1 truncate">{f.name}{isComponent(f) && <span className="pl-1 text-[10px] text-[#8C97A7]" data-testid={`tree-free-${i}`} title={f.params.fixed ? "Yerinde sabit" : free?.get(f.id) ? "Hâlâ oynayabilir" : "Tam yerleşmiş"}>{f.params.fixed ? "(s)" : free?.get(f.id) ? "(−)" : ""}</span>}</span>
+            <span className="flex-1 truncate"><span translate="no">{f.name}</span>{isComponent(f) && <span className="pl-1 text-[10px] text-[#8C97A7]" data-testid={`tree-free-${i}`} title={f.params.fixed ? "Yerinde sabit" : free?.get(f.id) ? "Hâlâ oynayabilir" : "Tam yerleşmiş"}>{f.params.fixed ? "(s)" : free?.get(f.id) ? "(−)" : ""}</span>}</span>
             <button title={rollback === f.id ? "Listenin sonuna dön" : "Modeli buraya kadar geri sar"} data-testid={`tree-roll-${i}`} onClick={(e) => { e.stopPropagation(); roll(rollback === f.id ? null : f.id); }} className={`${rollback === f.id ? "text-[#FFB300]" : `${small} hover:text-[#FFB300]`}`}><Icon name="ListEnd" size={13} /></button>
             <button title="Bastır / etkinleştir" data-testid={`tree-suppress-${i}`} onClick={(e) => { e.stopPropagation(); setFeatures((l) => l.map((x) => (x.id === f.id ? { ...x, suppressed: !x.suppressed } : x))); }} className={`${small} hover:text-[#FFB300]`}><Icon name={f.suppressed ? "EyeOff" : "Eye"} size={13} /></button>
             <button title="Sil" data-testid={`tree-delete-${i}`} onClick={(e) => { e.stopPropagation(); dropFeature(f.id); }} className={`${small} hover:text-[#FF6B6B]`}><Icon name="Trash2" size={13} /></button>

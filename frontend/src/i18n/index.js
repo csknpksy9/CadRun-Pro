@@ -18,7 +18,7 @@ export const startLang = () => (LOAD[kept()] ? kept() : "tr");
 const cut = (k) => k.split(/\{\d+\}/);
 export function speak(code, dict) {
   now = code; words = dict ? new Map(Object.entries(dict)) : null; seen = new Map();
-  patterns = [...(words || [])].filter(([k]) => /\{\d+\}/.test(k)).map(([k, v]) => {
+  patterns = [...(words || [])].filter(([k, v]) => k !== v && /\{\d+\}/.test(k)).map(([k, v]) => {
     const lit = cut(k), size = lit.reduce((n, l) => n + l.trim().length, 0);
     return { lit, v, size, probe: lit.reduce((a, b) => (b.length > a.length ? b : a)) };
   }).sort((a, b) => b.size - a.size);

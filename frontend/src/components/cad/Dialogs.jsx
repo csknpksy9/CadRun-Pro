@@ -72,7 +72,7 @@ const LayerDialog = () => {
   const setS = (k, v) => setDoc({ settings: { ...S, [k]: +v || S[k] } });
   return (
     <DialogContent className={`${DLG} max-h-[92vh] max-w-[940px] overflow-y-auto`} data-testid="katman-yoneticisi-modal">
-      <DialogHeader><DialogTitle className="text-[14px] text-white">Katman Özellikleri Yöneticisi</DialogTitle><DialogDescription className="text-[11px] text-[#8C97A7]">Geçerli katman: {doc.currentLayer}</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle className="text-[14px] text-white">Katman Özellikleri Yöneticisi</DialogTitle><DialogDescription className="text-[11px] text-[#8C97A7]">Geçerli katman: <span translate="no">{doc.currentLayer}</span></DialogDescription></DialogHeader>
       <div className="overflow-hidden rounded border border-[#2F3746]">
         <table className="w-full text-[11.5px]">
           <thead className="bg-[#151820] text-[10.5px] uppercase tracking-wider text-[#6B7585]">
@@ -361,7 +361,7 @@ const ManualDialog = () => (
     <div className="grid grid-cols-2 gap-2">
       {[...MANUALS].sort((a, b) => (b[0] === lang()) - (a[0] === lang())).map(([k, l, about]) => (
         <button key={k} data-testid={`manual-${k}`} lang={k} translate="no" onClick={async () => { if (await openManual(k)) setState({ dialog: null }); }} className="rounded border border-[#2D3440] bg-[#151A21] px-3 py-2.5 text-left hover:border-[#00E5FF] focus-visible:border-[#00E5FF] focus-visible:outline-none">
-          <span className="block text-[13px] text-white">{l}</span><span className="block text-[11px] text-[#8C97A7]">{about}</span>
+          <span translate="no" className="block text-[13px] text-white">{l}</span><span translate="no" className="block text-[11px] text-[#8C97A7]">{about}</span>
         </button>
       ))}
     </div>

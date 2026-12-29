@@ -18,7 +18,7 @@ const LayerSelect = () => {
       onChange={(e) => setState((s) => ({ doc: { ...s.doc, currentLayer: e.target.value } }))}
       className="h-6 w-[150px] rounded border border-[#3E485C] bg-[#1A1E27] px-1 text-[11px] text-[#E6EDF3] outline-none focus:border-[#00E5FF]"
     >
-      {doc.layers.map((l) => <option key={l.name} value={l.name}>{l.name}</option>)}
+      {doc.layers.map((l) => <option key={l.name} value={l.name} translate="no">{l.name}</option>)}
     </select>
   );
 };

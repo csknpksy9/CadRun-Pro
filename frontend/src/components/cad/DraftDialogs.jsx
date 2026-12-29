@@ -221,7 +221,7 @@ export const SettingsDialog = () => {
   );
 };
 
-const TYPES = [["", "Tüm türler"], ["line", "Çizgi"], ["polyline", "Çoklu çizgi"], ["circle", "Daire"], ["arc", "Yay"], ["ellipse", "Elips"], ["spline", "Spline"], ["text", "Metin"], ["dim", "Ölçü"], ["leader", "Kılavuz"], ["hatch", "Tarama"], ["insert", "Blok"], ["table", "Tablo"], ["point", "Nokta"], ["sym", "Teknik resim sembolü"], ["image", "Resim"]];
+const TYPES = [["", "Tüm türler"], ["line", "Çizgi"], ["polyline", "Çoklu çizgi"], ["circle", "Daire"], ["arc", "Daire yayı"], ["ellipse", "Elips"], ["spline", "Spline"], ["text", "Metin"], ["dim", "Ölçü"], ["leader", "Kılavuz"], ["hatch", "Tarama"], ["insert", "Blok"], ["table", "Tablo"], ["point", "Nokta"], ["sym", "Teknik resim sembolü"], ["image", "Resim"]];
 export const QSelectDialog = () => {
   const doc = useStore((s) => s.doc), [f, setF] = useState({ type: "", prop: "layer", op: "=", v: doc.currentLayer, add: false }), set = (p) => setF((x) => ({ ...x, ...p }));
   const color = (e) => (e.color && e.color !== "BYLAYER" ? e.color : "BYLAYER");

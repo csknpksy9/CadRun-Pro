@@ -24,8 +24,15 @@ def is_text(n):
     return isinstance(n, ast.JoinedStr) or (isinstance(n, ast.Constant) and isinstance(n.value, str))
 
 
+def is_log(n):
+    if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("debug", "info", "warning", "error", "exception")):
+        return False
+    v = n.func.value
+    return (isinstance(v, ast.Name) and v.id == "logging") or (isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute) and v.func.attr == "getLogger")
+
+
 def go(n, name, why):
-    if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant):
+    if (isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)) or is_log(n):
         return
     if is_text(n):
         found.append([glue(n), name, why])

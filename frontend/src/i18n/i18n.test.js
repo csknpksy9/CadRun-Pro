@@ -19,7 +19,7 @@ test("every text of the interface and the server has an English and a German tra
 test("the translations have the gaps of the Turkish texts and nothing is empty", () => {
   for (const [l, d] of Object.entries(D)) for (const [k, v] of Object.entries(d)) {
     if (!v.trim() || holes(v) !== holes(k)) throw new Error(`${l}: "${k}" → "${v}"`);
-    if (/[ğışĞİŞ]/.test(v.replace(/"[^"]*"/g, "")) && !/Türkçe|AaBb|Ataşimşek|Kalıp|Kullanım/.test(v)) throw new Error(`${l}: still Turkish: "${v}"`);
+    if (/[ğışĞİŞ]/.test(v.replace(/"[^"]*"/g, "")) && !/Türkçe|AaBb|Ataşimşek|Kalıp/.test(v)) throw new Error(`${l}: still Turkish: "${v}"`);
   }
 });
 
@@ -44,8 +44,29 @@ test("elements show the language, their values stay as they are", () => {
   expect(jsx("option", { children: "Parça" }).props).toMatchObject({ children: "Part", value: "Parça" });
   expect(jsx("b", { children: "Parça", title: "Montaj" }).props).toEqual({ children: "Part", title: "Assembly" });
   expect(jsx("b", { children: "Parça", translate: "no" }).props.children).toBe("Parça");
+  expect(jsx("span", { children: "Mil", translate: "no" }).props.children).toBe("Mil");
+  expect(jsx("span", { children: "Kutu", translate: "no" }).props.children).toBe("Kutu");
   expect(jsxs("b", { children: ["Parça", React.createElement("i"), 3] }).props.children[0]).toBe("Part");
   expect(jsx(() => null, { title: "Montaj" }).props.title).toBe("Montaj"); // a component gives it to its own elements
+});
+
+test("homonyms are disambiguated across English and German", () => {
+  speak("en", D.en);
+  expect(tr("Dil")).toBe("Language");
+  expect(tr("Kalıp dili")).toBe("Die tongue");
+  expect(tr("Daire yayı")).toBe("Arc");
+  expect(tr("Yay")).toBe("Spring");
+  expect(tr("Yüzeyleri Dik")).toBe("Knit Surfaces");
+  expect(tr("Dik")).toBe("Perpendicular");
+  expect(tr("Kullanım kılavuzu")).toBe("User manual");
+  speak("de", D.de);
+  expect(tr("Dil")).toBe("Sprache");
+  expect(tr("Kalıp dili")).toBe("Werkzeugzunge");
+  expect(tr("Daire yayı")).toBe("Bogen");
+  expect(tr("Yay")).toBe("Feder");
+  expect(tr("Yüzeyleri Dik")).toBe("Flächen zusammenfügen");
+  expect(tr("Dik")).toBe("Senkrecht");
+  expect(tr("Kullanım kılavuzu")).toBe("Benutzerhandbuch");
 });
 
 test("answers in the language of the interface reach the command in its own", () => {

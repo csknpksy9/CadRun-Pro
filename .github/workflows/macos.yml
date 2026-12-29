@@ -11,13 +11,20 @@ permissions:
 jobs:
   engine:
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: { python-version: "3.13", cache: pip, cache-dependency-path: "*/requirements.txt" }
       - uses: actions/cache/restore@v6
+        id: cadmpeg
         with: { path: backend/bin, key: "cadmpeg-${{ runner.os }}-${{ hashFiles('backend/cadmpeg.sh') }}" }
+      - name: Reader for SolidWorks, CATIA and NX files
+        if: steps.cadmpeg.outputs.cache-hit != 'true'
+        run: sh backend/cadmpeg.sh
+      - uses: actions/cache/save@v6
+        if: steps.cadmpeg.outputs.cache-hit != 'true'
+        with: { path: backend/bin, key: "${{ steps.cadmpeg.outputs.cache-primary-key }}" }
       - run: pip install -r backend/requirements.txt usd-core==26.11
       - name: Backend tests
         working-directory: backend
@@ -72,7 +79,10 @@ jobs:
         with: { name: CADRUN-Mac, path: dist/CADRUN-Kurulum-*-Mac.dmg, compression-level: 0 }
       - name: Install as a user does
         run: |
-          dmg=$(ls dist/*.dmg)
+          shopt -s nullglob
+          dmgs=(dist/*.dmg)
+          [ ${#dmgs[@]} -eq 1 ] || { echo "::error::Tek .dmg bekleniyordu, ${#dmgs[@]} tane var"; exit 1; }
+          dmg=${dmgs[0]}
           hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/image" "$dmg"
           cp -R "$RUNNER_TEMP/image/CADRUN.app" /Applications/
           hdiutil detach "$RUNNER_TEMP/image"
@@ -114,7 +124,10 @@ jobs:
         with: { name: CADRUN-Mac, path: dist }
       - name: Install as a user does
         run: |
-          dmg=$(ls dist/*.dmg)
+          shopt -s nullglob
+          dmgs=(dist/*.dmg)
+          [ ${#dmgs[@]} -eq 1 ] || { echo "::error::Tek .dmg bekleniyordu, ${#dmgs[@]} tane var"; exit 1; }
+          dmg=${dmgs[0]}
           hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/image" "$dmg"
           cp -R "$RUNNER_TEMP/image/CADRUN.app" /Applications/
           hdiutil detach "$RUNNER_TEMP/image"

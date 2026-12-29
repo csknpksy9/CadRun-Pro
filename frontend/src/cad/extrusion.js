@@ -691,7 +691,7 @@ export const EXTRUSIONS = {
           ...(st
             ? [
                 [
-                  "Dil",
+                  "Kalıp dili",
                   "σ = M·(h/2)/I, yük kalıp ile destek arasında paylaşılır",
                   `ağız ${f2(tongue.w)} mm, alan ${say(tongue.A)} mm² ; ${say(st.s, 3)} MPa`,
                 ],
