@@ -167,7 +167,7 @@ export const PLASTICS = {
   },
 };
 // Mould units: width, risers, pillar, screw, return pin, the two ejector plates, clamping plate, how far it stands out, locating ring
-const UNITS = [
+export const UNITS = [
   [156, 31, 14, 8, 10, 10, 12, 20, 20, 90],
   [196, 31, 14, 8, 10, 10, 12, 20, 25, 90],
   [246, 36, 18, 10, 12, 12, 16, 26, 25, 100],
@@ -179,9 +179,9 @@ const UNITS = [
   [546, 56, 32, 16, 20, 20, 26, 36, 25, 160],
   [596, 56, 32, 16, 20, 20, 26, 36, 25, 160],
 ];
-const LONG = [156, 196, 246, 296, 346, 396, 446, 496, 546, 596, 646, 696];
-const PLATES = [26, 36, 46, 56, 66, 76, 86, 96, 116, 136, 156, 196];
-const RISERS = [46, 56, 66, 76, 86, 96, 106, 126, 146, 166, 196];
+export const LONG = [156, 196, 246, 296, 346, 396, 446, 496, 546, 596, 646, 696];
+export const PLATES = [26, 36, 46, 56, 66, 76, 86, 96, 116, 136, 156, 196];
+export const RISERS = [46, 56, 66, 76, 86, 96, 106, 126, 146, 166, 196];
 const PRESSES = [250, 350, 500, 800, 1000, 1200, 1500, 1800, 2000, 2500, 3000, 3500, 4000, 5000, 6500, 8000, 10000];
 const PINS = [2, 2.5, 3, 4, 5, 6, 8, 10, 12];
 export const HEADS = { 6: [10, 6], 8: [13, 8], 10: [16, 10], 12: [18, 12], 16: [24, 16] };
@@ -238,6 +238,39 @@ export function farthest(L, n, apart) {
     out.push(best);
   }
   return out;
+}
+
+// The plate under the core bends between the risers under the force F: support columns where nothing is in the way, then a thicker plate.
+// beside: half length of the inserts, blocked: [x, y, r] of what the columns must not meet
+export const SAG = 0.02;
+export function stiffen({ T0, F, W, R, L, beside, blocked }) {
+  const span = W - 2 * R;
+  const bend = (T, ln) => (5 * F * ln ** 3) / (384 * 210000 * ((L * T ** 3) / 12) * 0.5);
+  const dsup = W >= 296 ? 40 : 30;
+  const sup = [];
+  if (bend(T0, span) > SAG) {
+    const C = [];
+    for (let x = 0; x <= span / 6; x += 2)
+      for (let y = 0; y <= L / 2 - dsup / 2 - 8; y += 2)
+        if (
+          [1, -1].every((i) =>
+            [1, -1].every((j) => blocked.every((c) => Math.hypot(c[0] - i * x, c[1] - j * y) >= c[2] + dsup / 2)),
+          )
+        )
+          C.push([x, y]);
+    C.sort((g, h) => g[0] - h[0] || Math.abs(g[1] - beside / 2) - Math.abs(h[1] - beside / 2));
+    if (C.length) {
+      const [x, y] = C[0];
+      [1, -1].forEach((j) =>
+        (x ? [1, -1] : [0]).forEach((i) => {
+          if (!sup.some((c) => c[0] === i * x && c[1] === j * y)) sup.push([i * x, j * y]);
+        }),
+      );
+    }
+  }
+  const free = sup.length ? span / 2 : span;
+  const T = PLATES.find((t) => t >= T0 && bend(t, free) <= SAG) || PLATES.at(-1);
+  return { T, sag: bend(T, free), sup, dsup, bend, free };
 }
 
 export const MOULDS = {
@@ -633,41 +666,29 @@ export const MOULDS = {
       const rest = 3;
       const H = upTo(e1 + e2 + travel + rest, RISERS);
       need(e1 + e2 + travel + rest <= H, "İtme yolu bu kalıp setleri için çok uzun");
-      const span = W - 2 * R;
-      const bend = (T, ln) => (5 * F * ln ** 3) / (384 * 210000 * ((L * T ** 3) / 12) * 0.5);
-      const most = 0.02;
-      const dsup = W >= 296 ? 40 : 30;
-      const sup = [];
-      const blocked = [
-        ...cav.flatMap(([cx, cy, t]) => pins.C.map((c) => [cx + t * c[0], cy + t * c[1], pinHead / 2 + 2])),
-        [0, 0, 24],
-        ...back.map((c) => [...c, rp / 2 + 5]),
-        ...tie.map((c) => [...c, 8]),
-      ];
-      if (bend(T20, span) > most) {
-        const C = [];
-        for (let x = 0; x <= span / 6; x += 2)
-          for (let y = 0; y <= L / 2 - dsup / 2 - 8; y += 2)
-            if (
-              [1, -1].every((i) =>
-                [1, -1].every((j) => blocked.every((c) => Math.hypot(c[0] - i * x, c[1] - j * y) >= c[2] + dsup / 2)),
-              )
-            )
-              C.push([x, y]);
-        C.sort((g, h) => g[0] - h[0] || Math.abs(g[1] - Yi / 2) - Math.abs(h[1] - Yi / 2));
-        if (C.length) {
-          const [x, y] = C[0];
-          [1, -1].forEach((j) =>
-            (x ? [1, -1] : [0]).forEach((i) => {
-              if (!sup.some((c) => c[0] === i * x && c[1] === j * y)) sup.push([i * x, j * y]);
-            }),
-          );
-        }
-      }
+      const {
+        T: T2,
+        sag,
+        sup,
+        dsup,
+        bend,
+        free,
+      } = stiffen({
+        T0: T20,
+        F,
+        W,
+        R,
+        L,
+        beside: Yi,
+        blocked: [
+          ...cav.flatMap(([cx, cy, t]) => pins.C.map((c) => [cx + t * c[0], cy + t * c[1], pinHead / 2 + 2])),
+          [0, 0, 24],
+          ...back.map((c) => [...c, rp / 2 + 5]),
+          ...tie.map((c) => [...c, 8]),
+        ],
+      });
+      const most = SAG;
       const hotSag = hot ? bend(T1, hot.width) : 0;
-      const free = sup.length ? span / 2 : span;
-      const T2 = PLATES.find((t) => t >= T20 && bend(t, free) <= most) || PLATES.at(-1);
-      const sag = bend(T2, free);
       if (sag > most)
         warn.push(`Erkek plaka ${f2(sag * 1000)} µm esniyor; parçada çapak kalabilir. Göz sayısını azaltın`);
       // ---------- time and water ----------
@@ -1085,11 +1106,7 @@ export const MOULDS = {
           ...(set
             ? []
             : [["Soğutma", "P = m·c·(Tm − Te)/t ; su = P/(4,186·ΔT)", `${say(power)} kW ; ${say(water)} l/dk`]]),
-          [
-            "Plaka",
-            "f = 5·F·l³/(384·E·I), cep için I yarıya iner",
-            `l = ${f2(sup.length ? span / 2 : span)} mm ; ${f2(sag * 1000)} µm`,
-          ],
+          ["Plaka", "f = 5·F·l³/(384·E·I), cep için I yarıya iner", `l = ${f2(free)} mm ; ${f2(sag * 1000)} µm`],
         ],
       };
     },
