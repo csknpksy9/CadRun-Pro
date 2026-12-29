@@ -22,6 +22,7 @@ import { BLOWS } from "./blow";
 import { CASTS } from "./cast";
 import { FORGES } from "./forge";
 import { FORMERS } from "./thermoform";
+import { EXTRUSIONS } from "./extrusion";
 import { MOULDS } from "./mould";
 
 export { say, toothForm };
@@ -339,7 +340,7 @@ export const MACH = {
   },
 };
 const segAt = (seg, x) => { let s = 0; for (const q of seg) { s += q.L; if (x < s - 1e-9) return q; } return seg[seg.length - 1]; };
-Object.assign(MACH, MORE, DRIVES, LIFTS, VISE, DIES, BENDDIES, COMPDIES, HEMDIES, CURLDIES, DRAWDIES, PROGDIES, MOULDS, BLOWS, CASTS, FORGES, FORMERS);
+Object.assign(MACH, MORE, DRIVES, LIFTS, VISE, DIES, BENDDIES, COMPDIES, HEMDIES, CURLDIES, DRAWDIES, PROGDIES, MOULDS, BLOWS, CASTS, FORGES, FORMERS, EXTRUSIONS);
 export const GROUPS = { mil: "Mil ve Yatak", gecme: "Geçme", baglanti: "Bağlantı", aktarma: "Güç Aktarma", kaplin: "Kaplin ve Kavrama", fren: "Fren ve Volan", yay: "Yay", mukavemet: "Mukavemet", vinc: "Vinç ve Halat", proje: "Projelerim", kalip: "Sac Metal Kalıpları" };
 
 // ---------- filling in ----------

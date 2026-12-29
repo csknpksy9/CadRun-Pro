@@ -23,6 +23,7 @@ import cups
 import forgings
 import thermoforms
 import mouldpart
+import extrusions
 import evaluate
 import exchange
 import features
@@ -494,7 +495,7 @@ def _speeds(feats):
 
 def flat_pattern(feats, p):
     with _lock:
-        return sheet.drawing(build_state(feats), p)
+        return extrusions.read(build_state(feats), p) if p.get("bar") else sheet.drawing(build_state(feats), p)
 
 
 def cup(feats, p):
