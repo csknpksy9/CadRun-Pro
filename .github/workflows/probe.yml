@@ -3,7 +3,8 @@ on: { push: { branches: [claude/project-thread-iukuuu], paths: ["probe/**", ".gi
 permissions: { contents: read, actions: read }
 jobs:
   probe:
-    runs-on: macos-26
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, macos-latest] } }
+    runs-on: "${{ matrix.os }}"
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
