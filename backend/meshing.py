@@ -3,7 +3,8 @@ import math
 import os
 import tempfile
 import threading
-from functools import cached_property
+from concurrent.futures import ThreadPoolExecutor
+from functools import cached_property, wraps
 
 import cadquery as cq
 import numpy as np
@@ -23,7 +24,18 @@ from kernel import face_map, find_edge, find_face, listed
 
 COUNT = {"coarse": 7000, "medium": 25000, "fine": 80000}  # elements aimed at
 MOST = 150000  # more than this does not fit an ordinary computer
-_gmsh = threading.Lock()  # the mesher keeps one model for the whole program
+_mesher = ThreadPoolExecutor(1, "mesher")
+
+
+def meshes(work):
+    """For functions that use gmsh. They run one after the other, as it keeps one model for the whole program, and always on the
+    same thread: on macOS it brings the program down when a second thread uses it after the first one has ended."""
+    @wraps(work)
+    def there(*a, **k):
+        if threading.current_thread().name.startswith("mesher"):
+            return work(*a, **k)
+        return _mesher.submit(work, *a, **k).result()
+    return there
 
 
 def solids_of(shape):
@@ -234,6 +246,7 @@ class Mesh:
         return np.array(on, int), got
 
 
+@meshes
 def build(model, mesh, tell=lambda m: None, sizes=None):
     """mesh: {size | level, refine: [{refs, size}]}; sizes: (points of old elements (e, 4, 3), wanted size at them (e, 4))"""
     import gmsh
@@ -241,7 +254,7 @@ def build(model, mesh, tell=lambda m: None, sizes=None):
     if expected(model, h) > MOST * 1.5:
         raise ValueError(f"Bu eleman boyuyla ağ çok büyük olur. {size_for(model, MOST):.3g} mm veya daha büyük bir boy verin")
     tell("Ağ örülüyor")
-    with _gmsh, tempfile.TemporaryDirectory() as d:
+    with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, "m.brep")
         BRepTools.Clean_s(model.shape, True)  # the pictures of faces only slow the file down
         BRepTools.Write_s(model.shape, path)
@@ -343,6 +356,7 @@ def build(model, mesh, tell=lambda m: None, sizes=None):
 SHEET = {"coarse": 2000, "medium": 8000, "fine": 30000}  # triangles aimed at
 
 
+@meshes
 def surface(model, mesh, area, tell=lambda m: None):
     """The faces of the model as flat triangles. area: of the faces that will be used. → X, T (seen from outside on solids),
     face of each triangle, pieces of the edges (k, 2), size"""
@@ -351,7 +365,7 @@ def surface(model, mesh, area, tell=lambda m: None):
     if 2.3 * area / h ** 2 > 100000:
         raise ValueError(f"Bu eleman boyuyla ağ çok büyük olur. {math.sqrt(2.3 * area / 100000):.3g} mm veya daha büyük bir boy verin")
     tell("Ağ örülüyor")
-    with _gmsh, tempfile.TemporaryDirectory() as d:
+    with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, "m.brep")
         BRepTools.Clean_s(model.shape, True)
         BRepTools.Write_s(model.shape, path)
