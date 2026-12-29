@@ -14,7 +14,7 @@ from pathlib import Path
 exe, out, mode, seconds, *extra = sys.argv[1:]
 out = Path(out).resolve()
 out.mkdir(parents=True, exist_ok=True)
-HERE, ARGS = Path(__file__).resolve().parent, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"
+HERE, ARGS = Path(__file__).resolve().parent, "CADRUN_TEST_WEBVIEW"
 LOG = "Microsoft-Windows-Sysmon/Operational"
 CRASH = """
 const t = (await (await fetch("http://127.0.0.1:9222/json")).json()).find((x) => x.url.startsWith("http://127.0.0.1"));
@@ -25,7 +25,7 @@ def run(n, wait):
     env = {**os.environ, ARGS: " ".join([*extra, f'--log-net-log="{out / f"net-{n}.json"}"', "--net-log-capture-mode=Everything"])}
     if mode == "crash":
         env["CADRUN_DEBUG_PORT"] = "9222"
-    p = subprocess.Popen([exe], env=env)
+    p = subprocess.Popen(exe.split("|"), env=env)
     if mode == "crash":
         time.sleep(60)
         subprocess.run(["node", "--input-type=module", "-e", CRASH], check=False)
@@ -48,6 +48,10 @@ else:
     run(1, int(seconds))
     run(2, 60)  # a second start, with the settings of the first
 time.sleep(5)
+web = Path(os.environ["LOCALAPPDATA"]) / "CADRUN" / "web"
+for d in (web, Path(os.environ["ProgramData"]) / "Microsoft" / "Windows" / "WER", Path(os.environ["LOCALAPPDATA"]) / "Microsoft" / "Windows" / "WER"):
+    print(*[f"{f.stat().st_size:9} {f}" for f in d.rglob("*") if f.is_file() and f.suffix.lower() in (".dmp", ".wer", ".mdmp")], sep="\n")
+print(subprocess.run(["wevtutil", "qe", "Application", "/q:*[System[Provider[@Name='Windows Error Reporting']]]", "/f:text", "/rd:true", "/c:4"], capture_output=True, text=True).stdout)
 
 raw = subprocess.run(["wevtutil", "qe", LOG, "/f:xml", "/e:Events"], capture_output=True, check=True).stdout.decode("utf-8", "replace")
 ns, seen, started = "{http://schemas.microsoft.com/win/2004/08/events/event}", collections.Counter(), {}
@@ -56,7 +60,7 @@ for e in ET.fromstring(re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", raw)):
     d = {x.get("Name"): x.text or "" for x in e.iter(f"{ns}Data")}
     who = os.path.basename(d.get("Image", ""))
     if kind == 1:
-        if who.lower() in ("msedgewebview2.exe", "cadrun.exe"):
+        if who.lower() in ("msedgewebview2.exe", "cadrun.exe", "werfault.exe", "wermgr.exe"):
             started.setdefault(re.sub(r"\d{3,}", "#", d["CommandLine"]), d["CommandLine"])
     elif kind == 22:
         seen[who, "DNS", d["QueryName"]] += 1

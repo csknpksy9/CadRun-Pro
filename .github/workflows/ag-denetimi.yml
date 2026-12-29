@@ -13,12 +13,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: a-idle, mode: idle, args: "" }
-          - { name: a-used, mode: used, args: "" }
-          - { name: a-crash, mode: crash, args: "" }
-          - { name: b-smartscreen, mode: idle, args: "--disable-features=ElasticOverscroll,msSmartScreenProtection" }
-          - { name: c-all, mode: idle, args: "--disable-background-networking --disable-component-update --no-proxy-server --disable-features=ElasticOverscroll,msSmartScreenProtection,msOneAuthWAM" }
-          - { name: c-crash, mode: crash, args: "--disable-breakpad --disable-background-networking --disable-component-update --no-proxy-server --disable-features=ElasticOverscroll,msSmartScreenProtection,msOneAuthWAM" }
+          - { name: base, set: '{"args": ["--disable-features=ElasticOverscroll"], "own_crashes": false, "reputation": true}' }
+          - { name: settings, set: '{"args": ["--disable-features=ElasticOverscroll"]}' }
+          - { name: all, set: '{}' }
+          - { name: no-oneauth, set: '{"args": ["--disable-background-networking", "--disable-component-update", "--no-proxy-server", "--disable-features=ElasticOverscroll,msSmartScreenProtection"]}' }
+          - { name: no-feature, set: '{"args": ["--disable-background-networking", "--disable-component-update", "--no-proxy-server", "--disable-features=ElasticOverscroll"]}' }
+          - { name: net-only, set: '{"args": ["--disable-background-networking", "--disable-features=ElasticOverscroll"]}' }
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v7
@@ -30,20 +30,19 @@ jobs:
           '<Sysmon schemaversion="4.50"><EventFiltering><ProcessCreate onmatch="exclude"/><NetworkConnect onmatch="exclude"/><DnsQuery onmatch="exclude"/></EventFiltering></Sysmon>' | Set-Content $env:RUNNER_TEMP\s.xml
           & $env:RUNNER_TEMP\sysmon\Sysmon64.exe -accepteula -i $env:RUNNER_TEMP\s.xml
           wevtutil sl Microsoft-Windows-Sysmon/Operational /ms:268435456
-      - name: Install the newest public version
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - name: Like a computer at home (GitHub's machines have diagnostic data turned off by policy)
         shell: pwsh
-        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release download --repo $env:GITHUB_REPOSITORY --pattern "CADRUN-Kurulum-*.exe" --dir $env:RUNNER_TEMP
-          $setup = (Get-ChildItem $env:RUNNER_TEMP\CADRUN-Kurulum-*.exe).FullName; $setup
-          Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/DIR=$env:RUNNER_TEMP\app" -Wait
-          (Get-ItemProperty "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}").pv
-          Get-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection -ErrorAction SilentlyContinue
-          Push-Location desktop; npm install --no-save --no-package-lock puppeteer-core@24
+          Remove-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection -Name AllowTelemetry -ErrorAction SilentlyContinue
+          Set-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection -Name AllowTelemetry -Value 3 -Type DWord
+          Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting","HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Error Reporting","HKCU:\SOFTWARE\Microsoft\Windows\Windows Error Reporting" -ErrorAction SilentlyContinue
+          pip install pywebview==6.2.1
       - name: Measure
         shell: pwsh
-        env: { PYTHONUTF8: "1" }
-        run: python desktop\net_audit.py "$env:RUNNER_TEMP\app\CADRUN.exe" olcum ${{ matrix.mode }} 480 "${{ matrix.args }}"
+        env: { PYTHONUTF8: "1", AUDIT: "${{ matrix.set }}" }
+        run: python desktop\net_audit.py "python|desktop\net_audit_app.py" olcum crash 300
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "${{ matrix.name }}", path: olcum }
