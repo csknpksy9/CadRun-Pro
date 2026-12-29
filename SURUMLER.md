@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.42 | 29 Aralık | Alüminyum profiller için ekstrüzyon kalıbı: dolu ve açık profilin kesiti okunur; pres, açıklık sayısı, oran, basınç, kuvvet ve bölge bölge yatak boyları hesaplanır; kalıp, destek, yastık, bilezik ve teknik resimler kurulur |
 | 0.41 | 29 Aralık | Vakumla şekillendirme kalıbı: ince duvarlı kaptan dişi ya da erkek kalıp, vakum delikleri, vakum kutusu, soğutma, levha çerçevesi ve itici takoz; parça okuma hızlandı |
 | 0.40 | 29 Aralık | Sıcak dövme için kapalı kalıp: çapak köprüsü ve odası, dövme kuvveti, pres ve takoz hesabı; iki lokma, sütunlu pabuçlar ve itici |
 | 0.39 | 29 Aralık | Çinko (Zamak) parçalar için sıcak kamaralı basınçlı döküm kalıbı: yolluk burcu, suyla soğuyan yolluk konisi; malzeme listesinde Zamak ve magnezyum |

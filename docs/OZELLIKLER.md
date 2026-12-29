@@ -182,3 +182,13 @@ Az eğimli duvar, fazla derin kap ve yavaş boşalan kalıp söylenir. Sınırla
 - Kalıp: çekme payı eklenmiş biçimiyle alt ve üst lokma, sütunlu pabuçlar, burçlar, cıvatalar ve alt itici. Parça çapağıyla gösterilir; delikler çapak kalınlığında bir zarla kapalı kalır
 
 Eğimsiz yüzeyler, fazla uzun takoz ve önce haddelenmesi ya da çekilmesi gereken parça söylenir. Sınırlar: tek boşluk; ön kalıp, çapak kesme kalıbı ve şahmerdan kalıbı kurulmaz, yan delikli parça reddedilir, eğim kendiliğinden eklenmez. Paslanmaz, alüminyum ve pirincin çeliğe göre kuvvet oranları ile çekme payları yaygın değerlerdir. Metal akışı benzetilmez. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+
+## Ekstrüzyon kalıpları
+
+"Kalıp Araçları" sekmesindeki "Ekstrüzyon" bölümünde **Ekstrüzyon Kalıbı** (`EKSTRUZYONKALIBI`) alüminyum profilin kesitini açık modelden ya da 2B çizimde seçili kapalı çizgilerden okur ve düz (solid) kalıbını kurar. Model, boyunca aynı kesitli, delinmemiş profil olmalıdır.
+
+- Hesap: pres ve kovan, açıklık sayısı ve yerleri, ekstrüzyon oranı, akma gerilmesi, kalıp basıncı, kovan sürtünmesi ve kuvvet, çekme payı, et kalınlığına ve merkeze uzaklığa göre bölge bölge yatak boyları, kalıpta kalan dilin gerilmesi ve kalıp kalınlığı, takoz, çıkış hızı
+- Alaşımlar: EN AW-6063/6060, 6005A, 6061, 6082, 7075
+- Kalıp: besleme cebi, yataklar ve arkasındaki basamaklı boşluk, destek plakası, yastık, kalıp bileziği, kama, pim ve cıvatalar; yatak boyları kalıbın teknik resminde yazılıdır
+
+Sınırlar: içinde kapalı boşluk olan boru ve kutu profiller köprülü (porthole) kalıp ister, bu kalıp onları reddeder. Akma sabitleri yalnız 6063 için kaynaklıdır; öteki alaşımların dayanım oranları, pres ve takım ölçüleri, dilin izin verilen gerilmesi ve yatağın merkeze göre artışı yaygın değer ya da kendi seçimimizdir. Metal akışı ve sıcaklık benzetilmez; yataklar gerçekte ilk denemeden sonra düzeltilir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
