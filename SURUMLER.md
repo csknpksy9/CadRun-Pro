@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.55 | 29 Aralık | Çekme kalıbında flanşsız kabın ağzı aynı vuruşta kesilebilir: zımbadaki omuz ile çekme halkası fazlayı kıstırarak keser |
 | 0.54 | 29 Aralık | Alçak basınçlı döküm kalıbı: alüminyum parçanın yükseltme, doldurma ve sıkıştırma basınçları, alttan giren yolluğu, katılaşması ve çevrimi hesaplanır; fırının üstünde çalışan kalıp hava kanallarıyla kurulur |
 | 0.53 | 29 Aralık | Plastik enjeksiyon kalıbında eğik itici: içe bakan tırnaklar modelde bulunur, parçayı iterken yana çekilen eğik iticiler ve bronz kılavuzları hesaplanıp kurulur |
 | 0.52 | 29 Aralık | Enjeksiyon ve basınçlı döküm kalıbında yan maçayı hidrolik silindirle çekme: silindir, taşıyıcısı ve cıvataları hesaplanıp kurulur; eğik pimin yetmediği uzun ve geniş maçalarda kendiliğinden seçilir |

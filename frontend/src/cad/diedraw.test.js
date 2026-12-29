@@ -16,6 +16,9 @@ const CASES = {
   second: { ...deep, stage: "2" },
   third: { d: 60, h: 130, S: 1.2, r: 6, stage: "3" },
   big: { d: 220, h: 110, S: 2, r: 15 },
+  pinch: { rim: "pinch", h: 25 },
+  thick: { rim: "pinch", d: 120, h: 40, S: 2, r: 10 },
+  slim: { rim: "pinch", d: 26, h: 6, S: 0.5, r: 2 },
 };
 
 test("the blank has the area of the cup, and the cup that comes out of a blank has its height", () => {
@@ -52,6 +55,22 @@ test("what this die cannot make is refused", () => {
   expect(() => run({ d: 30, h: 400, r: 4 })).toThrow(/beşten çok/);
   expect(run({ stage: "9" }).out.stage).toBe(1);
   expect(run({ part: { name: "K", cup: true, holes: 2 } }).warn.join()).toMatch(/2 delik/);
+});
+test("a cup can be cut to its height at the end of the draw", () => {
+  const plain = run({ h: 25 });
+  const r = run(CASES.pinch);
+  const o = r.out;
+  expect(o.hs).toBe(25); // the cup has its own depth, the flange is the scrap
+  expect(o.D).toBeGreaterThan(plain.out.D); // which costs sheet
+  expect(o.zp - 25).toBeCloseTo(o.zr + o.rd + 1, 9); // the shoulder stands 1 mm inside the straight bore of the ring
+  expect(o.bore - o.pinch.d).toBeCloseTo(2 * o.pinch.c, 9);
+  expect(o.pinch.d).toBeGreaterThanOrEqual(o.dp + 2 * o.S);
+  expect(o.hole).toBeGreaterThan(o.pinch.d); // the holder strips the scrap over the shoulder
+  expect(o.pinch.dfl / 2).toBeGreaterThan(o.bore / 2 + o.rd + 3);
+  expect(o.Pc).toBeCloseTo(Math.PI * 82 * 0.8 * 360, 6);
+  expect(plain.out.pinch).toBe(false);
+  expect(() => run({ rim: "pinch", h: 60 })).toThrow(/tek çekmelik/);
+  expect(run({ rim: "pinch", dfl: 120, rf: 5, h: 25 }).out.pinch).toBe(false); // a flanged cup keeps its flange
 });
 test("the parts of the die fit into one another", () => {
   for (const [k, v] of Object.entries(CASES)) {
