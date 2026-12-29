@@ -82,7 +82,7 @@ export const LOWPRESSURES = {
       const V = p.V * k ** 3;
       const proj = p.proj * k * k;
       const lines = p.outline.map((P) => P.map((c) => c.map((x) => x * k)));
-      const rim = lines.reduce((g, P) => (areaOf(P) > areaOf(g) ? P : g));
+      const rim = lines.reduce((g, P) => (Math.abs(areaOf(P)) > Math.abs(areaOf(g)) ? P : g));
       // ---------- sprue: it freezes last and fills slowly ----------
       const [gx, gy, gz, flat] = p.top.map((c) => c * k);
       const Q = (V * v.u) / h; // mm³/s on average; a floor fills more slowly than the walls, as metal has to spread in it

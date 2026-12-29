@@ -6,6 +6,7 @@ import { capScrew, downwards, headed, sinkRound, upwards } from "./diemodel";
 import { HEADS } from "./mould";
 import { PIPE, along, drawn, longest, nipple } from "./mouldmodel";
 import { AIRWAY, BUSH } from "./lowpress";
+import { placeAt, sideCuts, sideNote, sideParts } from "./sidecoremodel";
 
 const STEEL = "Çelik";
 const f3 = (v) => String(+v.toFixed(3)).replace(".", ",");
@@ -30,6 +31,7 @@ export function gravity(o) {
     size,
     level: 0,
     cast: { n: 1, pitch: 0, metal: o.metalwork },
+    ...(o.side ? { slides: [o.side.cut] } : {}),
   };
   const inPart = (C, d) => C.map((c) => ({ x: neat(c[0] + sx), y: neat(c[1] + sy), d }));
   const deep = 24; // threads in the halves
@@ -73,6 +75,7 @@ export function gravity(o) {
           along(m, body, "port1", "Rakor dişleri", dia(tap), size[3] - 12, size[3]);
           along(m, body, "port2", "Rakor dişleri", dia(tap), size[2], size[2] + 12);
         }
+        if (up && o.side) sideCuts(m, body, o.side, size[1]);
         if (up) return;
         sinkRound(m, body, "returns", "Geri itme pimi delikleri", inPart(o.back, rp), -hl, hl);
         o.pins.forEach((c, i) =>
@@ -125,6 +128,7 @@ export function gravity(o) {
               ]),
           `Biçim yüzeyleri ${f3(o.coat)} mm yalıtkan kaplanır${air ? "" : ", besleyiciler daha kalın"}; döküme ${f3(o.Td)} °C'de başlanır`,
           `Ayırma yüzeyinde boşluktan dışarı, ${air ? "" : "üstte ve "}son dolan köşelerde 10 mm geniş, 0,2 mm derin hava kanalları`,
+          ...(up && o.side ? [sideNote(o.side)] : []),
           `Arkada ${o.bolts.length}×M${M}, derinlik ${deep - 2}; kenardan ${f3(leg / 2)} mm`,
           `Kılavuz delikleri kenarlardan 25 mm; biri 3 mm kaçık, yarımlar ters takılamaz`,
         ],
@@ -326,6 +330,16 @@ export function gravity(o) {
     tie.map((c) => downwards([c.x, c.y, neat(z.keep + e1 - 9)])),
   );
 
+  const beside = o.side
+    ? sideParts(q, o, {
+        drawn,
+        part: p,
+        feature,
+        spot,
+        face: size[1],
+        at: placeAt([a / 2, neat(o.side.y - sy), z.zp]),
+      })
+    : [];
   if (air) {
     q.add(
       cylPart("spruebush", `Yolluk burcu Ø${f3(air.dm)}/${f3(bushD)}×${Tf + BUSH.out}`, bushD, Tf + BUSH.out, {
@@ -364,6 +378,7 @@ export function gravity(o) {
 
   const whole = [
     ...(air ? ["nipple"] : []),
+    ...beside,
     "post",
     "bush",
     "return",
@@ -375,7 +390,11 @@ export function gravity(o) {
   ];
   q.asm = asmSpec(q, {
     whole,
-    views: [{ ...SECTION, cut: [0, air ? 0 : neat(o.pins[0][1]), 0], whole }, { ...LEFT, hidden: false }, { ...ISO }],
+    views: [
+      { ...SECTION, cut: [0, air ? 0 : neat(o.side ? o.side.y - o.shift[1] : o.pins[0][1]), 0], whole },
+      { ...LEFT, hidden: false },
+      { ...ISO },
+    ],
     dims: [
       { v: "front", k: "h", a: [-a / 2 - over, 0], b: [a / 2 + over, 0], side: -1 },
       { v: "front", k: "v", a: [-a / 2 - over, 0], b: [-a / 2 - over, neat(z.end)], side: -1 },
@@ -392,6 +411,11 @@ export function gravity(o) {
         : []),
       `Alaşım ${o.q.n}, döküm sıcaklığı ${o.q.Tp} °C, kalıp ${f3(o.Td)} °C, çekme payı % ${f3(o.sh)}`,
       `Bir dökümde ${f3(Math.ceil(o.mass * 100) / 100)} kg metal`,
+      ...(o.side
+        ? [
+            `Yan maça, metal katılaşınca ve kalıp açılmadan önce ${f3(o.side.S)} mm çekilir; dökümden önce yerine sürülür`,
+          ]
+        : []),
       `İtme yolu ${o.travel} mm`,
       ...GENERAL.slice(0, 1),
     ],

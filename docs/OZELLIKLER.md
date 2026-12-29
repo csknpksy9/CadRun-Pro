@@ -186,9 +186,10 @@ Sınırlar: yan maçalı kalıp tek gözlüdür, maçalar tek eksende çalışı
 - Parçanın hangi yanının yukarı bakacağı kendiliğinden ya da elle seçilir
 - Hesap: dolum süresi, düşey yolluğun alt ve üst çapı, en çok 0,5 m/s hızla dolduran yolluk ağzı, besleyicilerin sayısı ve ölçüsü (ısı ve hacim kuralı), duvarın ve besleyicinin katılaşma süresi, kalıbın havaya verebildiği ısıya göre çevrim, itme kuvveti ve pim basıncı
 - Kalıp: döküm havşası, yolluk ve açık besleyiciler iki yarımda modelle birlikte kesilir; itici pimler ve plakaları, geri itme pimleri, kılavuz sütun ve burçlar, ayaklar ve bağlama plakaları ayrı parçalardır
+- Bir yanında delik olan parçada yan maça: sabit yarımda kayan maçayı, kalıp açılmadan önce yandaki hidrolik silindir çeker; çekme kuvveti, silindir, ayakları ve plakası hesaplanır, besleyiciler ve kılavuzlar maçaya yer açacak biçimde yerleşir
 - Malzemeler: AlSi7Mg, AlSi9Mg, AlSi12, AlSi8Cu3, AlCu4Ti
 
-Donmadan dolmayacak ince duvar, hızlı ağız, yetmeyen besleme ve geç soğuyan kalıp söylenir. Sınırlar: tek göz; yan delikli parça reddedilir, kum maça ve devirmeli döküm yoktur; hava kanalları ve kaplama resimde notla verilir; yolluğun alt çapı Ø10'dan küçük yapılmaz, küçük parçada hızı döken kişi belirler. Kaplamanın ısı iletimi, büzülme, besleyici verimi (% 14) ve havaya ısı geçişi yaygın değerlerdir; dolum ve gözenek benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+Donmadan dolmayacak ince duvar, hızlı ağız, yetmeyen besleme ve geç soğuyan kalıp söylenir. Sınırlar: tek göz; yan delik yalnız bir yanda ve tek maçayla çıkarılır, silindirler yaygın ölçülerdedir ve hidrolik devresi çizilmez, maçayı metalin yüksekliği ittiği için ayrı kilit kaması yoktur; kum maça ve devirmeli döküm yoktur; hava kanalları ve kaplama resimde notla verilir; yolluğun alt çapı Ø10'dan küçük yapılmaz, küçük parçada hızı döken kişi belirler. Kaplamanın ısı iletimi, büzülme, besleyici verimi (% 14) ve havaya ısı geçişi yaygın değerlerdir; dolum ve gözenek benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ### Alçak basınçlı döküm
 

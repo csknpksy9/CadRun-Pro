@@ -7,7 +7,20 @@ import { newDoc } from "./store";
 
 const run = (v = {}) => solve("gravity", { ...fresh("gravity"), ...v }, (q) => material(newDoc(), q));
 const row = (r, name) => r.rows.find((c) => c[0] === name);
-const CASES = { one: {}, side: { up: "x" }, down: { up: "-y" }, other: { up: "-x", metal: "44200" }, thick: { s: 5 } };
+// the sample with one side hole through its right wall
+const HOLED = (way) => {
+  const x = Math.max(...MOULDSAMPLE.outline[0].map((c) => c[0]));
+  return { ...MOULDSAMPLE, slides: [{ way, y0: -7, y1: 9, top: 14, in: x - MOULDSAMPLE.s, out: x }] };
+};
+const CASES = {
+  holed: { part: HOLED(1) },
+  turned: { part: HOLED(-1) },
+  one: {},
+  side: { up: "x" },
+  down: { up: "-y" },
+  other: { up: "-x", metal: "44200" },
+  thick: { s: 5 },
+};
 
 test("solidification follows wall, coating and die temperature", () => {
   const q = GRAVITYMETALS[42100];
@@ -60,8 +73,22 @@ test("nothing in the halves meets, however the part stands", () => {
     expect(Math.max(...tops)).toBeCloseTo(o.b / 2, 3);
   }
 });
+test("a side hole gets a core that the cylinder draws before the die opens", () => {
+  expect(run().out.side).toBeFalsy();
+  for (const way of [1, -1]) {
+    const c = run({ part: HOLED(way) }).out.side;
+    expect(c.pulls).toBeCloseTo(((Math.PI * (c.B ** 2 - c.R ** 2)) / 4) * 10, 3); // 100 bar
+    expect(c.pulls).toBeGreaterThanOrEqual(1.5 * c.Q);
+    expect(c.S).toBeGreaterThanOrEqual(MOULDSAMPLE.s + 5);
+    expect(c.long).toBeGreaterThanOrEqual(c.S + 20);
+    expect(c.push).toBeLessThan(0.1 * c.pulls); // the metal does not move it
+  }
+  expect(run({ part: HOLED(1), ph: 40 }).out.side.B).toBeGreaterThanOrEqual(run({ part: HOLED(1) }).out.side.B);
+});
 test("what this die cannot do is said", () => {
-  expect(() => run({ part: { ...MOULDSAMPLE, side: 1 } })).toThrow(/Yan delikli/);
+  expect(() => run({ part: { ...MOULDSAMPLE, side: 1 } })).toThrow(/yan delikler yalnız bir yanda/);
+  expect(() => run({ part: HOLED(1), up: "x" })).toThrow(/Yan delikli parça bu kalıpta/);
+  expect(() => run({ part: HOLED(1), ph: 5 })).toThrow(/20 ile 250 bar/);
   expect(() => run({ s: 1 })).toThrow(/Et kalınlığı/);
   expect(() => run({ Td: 600 })).toThrow(/Kalıp sıcaklığı/);
   expect(() => run({ wall: 5 })).toThrow(/Kalıp duvarı/);
@@ -85,6 +112,7 @@ test("the die is complete and has no broken number", () => {
       "Kılavuz sütun",
       "Ayak",
       "besleyicisiyle",
+      ...(v.part ? ["Yan maça", "silindir"] : []),
     ])
       expect([k, what, names.includes(what)]).toEqual([k, what, true]);
   }
