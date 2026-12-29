@@ -1,4 +1,4 @@
-import { CASTS, METALS, channel, edgeAt, fillTime, overflowShare } from "./cast";
+import { CASTS, METALS, channel, edgeAt, fillTime, overflowShare, sprue } from "./cast";
 import { fresh, solve } from "./machcalc";
 import { projectFor, withProject } from "./machproj";
 import { material } from "./materials";
@@ -28,6 +28,9 @@ const CASES = {
   two: { n: "2" },
   cup: { part: CUP },
   cup2: { part: CUP, n: "2" },
+  zinc: { metal: "ZP5" },
+  zinc2: { metal: "ZP3", n: "2" },
+  zincup: { part: CUP, metal: "ZP5", n: "2" },
   high: { face: "high", metal: "43400" },
 };
 
@@ -101,8 +104,48 @@ test("the die is complete and has no broken number", () => {
     expect([k, /NaN|undefined|:null/.test(JSON.stringify(w.doc.features))]).toEqual([k, false]);
     for (const p of spec.parts)
       if (p.spec) expect([k, p.key, /null|NaN/.test(JSON.stringify(p.spec))]).toEqual([k, p.key, false]);
-    for (const what of ["Erkek lokma", "Dişi lokma", "Döküm kovanı", "Piston ucu", "İtici pim", "dağıtıcısıyla"])
+    const [cold, warm] = [
+      ["Döküm kovanı", "Piston ucu"],
+      ["Yolluk konisi", "Yolluk burcu", "Su perdesi"],
+    ];
+    const zinc = k.startsWith("zin");
+    for (const what of ["Erkek lokma", "Dişi lokma", ...(zinc ? warm : cold), "İtici pim", "dağıtıcısıyla"])
       expect([k, what, names.includes(what)]).toEqual([k, what, true]);
-    for (const not of ["Yolluk burcu", "Merkezleme bileziği"]) expect([k, names.includes(not)]).toEqual([k, false]);
+    for (const not of [...(zinc ? cold : warm), "Merkezleme bileziği"])
+      expect([k, names.includes(not)]).toEqual([k, false]);
+  }
+});
+
+test("the sprue for zinc leaves the metal enough room at every height", () => {
+  for (const [A, L] of [
+    [20, 60],
+    [60, 53],
+    [150, 110],
+  ]) {
+    const h = sprue(A, L);
+    for (let x = 0; x <= h.hs; x++) {
+      const [R, r] = [h.Rb - ((h.Rb - h.r0) * x) / L, h.rb - ((h.rb - h.rt) * x) / h.hs];
+      expect([A, x, Math.PI * (R * R - r * r) >= 1.05 * A]).toEqual([A, x, true]);
+    }
+    expect(h.rb - h.db / 2).toBeGreaterThanOrEqual(3.4); // steel round the water
+    expect(h.rb).toBeGreaterThan(h.rt + 1);
+  }
+});
+test("zinc is cast from a hot chamber: no plunger, thin gates, short cycle", () => {
+  const [r, al] = [run({ metal: "ZP5" }), run()];
+  const h = r.out.cast.hot;
+  expect(row(r, "Piston ve kovan")).toBeUndefined();
+  expect(row(al, "Yolluk burcu")).toBeUndefined();
+  expect(row(r, "Çevrim")[1]).toBeLessThan(row(al, "Çevrim")[1]);
+  expect(row(r, "Bir parça")[1] / row(al, "Bir parça")[1]).toBeCloseTo(6.76 / 2.65, 1);
+  expect(row(r, "Dolum süresi")[1]).toBeGreaterThan(5);
+  expect(row(r, "Dolum süresi")[1]).toBeLessThan(50); // the range of the source for zinc
+  expect(r.out.travel).toBeGreaterThan(h.hs);
+  expect(r.out.metal).toBe("Zamak (çinko)");
+  // the water under the spreader misses the pins and the return pins
+  for (const v of [{ metal: "ZP5" }, { metal: "ZP3", n: "2" }]) {
+    const { out: o } = run(v);
+    o.pins.forEach(([x], i) => expect(Math.abs(x - o.cast.x) > o.pinD[i] / 2 + o.d / 2).toBe(true));
+    o.back.forEach(([x]) => expect(Math.abs(x - o.cast.x) > o.rp / 2 + o.d / 2).toBe(true));
   }
 });

@@ -88,6 +88,7 @@ register("MOULDPRESS", start(WARM, { process: "press" }), { alias: ["SIKISTIRMAK
 register("MOULDTRANSFER", start(WARM, { process: "transfer" }), { alias: ["TRANSFERKALIBI"] });
 register("MOULDBLOW", start(BLOWN), { alias: ["SISIRMEKALIBI"] });
 register("DIECAST", start(CAST), { alias: ["BASINCLIDOKUMKALIBI", "METALENJEKSIYONKALIBI"] });
+register("DIECASTHOT", start(CAST, { metal: "ZP5" }), { alias: ["SICAKKAMARAKALIBI", "ZAMAKKALIBI"] });
 let into = null;
 export const readInto = (kind, id, dir) => { into = [kind, id || null, dir]; }; // dir: the opening direction of a mould, when it is chosen by hand
 register("DIEREAD", function* () { const [kind, id, dir] = into || [CUT, null]; into = null; yield* read(kind, id, null, dir); }, { alias: ["KALIPPARCASI"] });

@@ -12,7 +12,7 @@ export const METHODS = { mill: "Frezeleme", turn: "Tornalama", sheet: "Lazer kes
 const M = (price, co2, mrr, fin) => ({ price, co2, mrr, fin });
 export const MATS = {
   "Çelik": M(1.2, 2.3, 40, 1), "S355 çelik": M(1.3, 2.3, 40, 1), "C45 çelik": M(1.5, 2.3, 35, 0.9), "42CrMo4 (ıslah)": M(2.2, 2.6, 25, 0.7), "Paslanmaz çelik": M(4, 5, 20, 0.6), "Dökme demir": M(1.8, 2, 45, 1.1),
-  "Alüminyum": M(4.5, 10.1, 150, 3), "Alüminyum 7075-T6": M(8, 10.5, 150, 3), "Pirinç": M(8, 2.8, 90, 2.5), "Bakır": M(11, 4, 60, 1.8), "Titanyum": M(30, 36, 15, 0.4), "Ti-6Al-4V": M(45, 38, 8, 0.3),
+  "Alüminyum": M(4.5, 10.1, 150, 3), "Alüminyum 7075-T6": M(8, 10.5, 150, 3), "Magnezyum AZ91D": M(5, 25, 150, 3), "Zamak (çinko)": M(3.5, 3.5, 90, 2.5), "Pirinç": M(8, 2.8, 90, 2.5), "Bakır": M(11, 4, 60, 1.8), "Titanyum": M(30, 36, 15, 0.4), "Ti-6Al-4V": M(45, 38, 8, 0.3),
   "POM": M(5, 3.2, 200, 4), "Naylon (PA)": M(6, 7.5, 180, 3.5), "ABS": M(4, 3.8, 200, 4), "PLA": M(18, 4.5, 200, 4), "Beton": M(0.1, 0.13, 40, 1),
 };
 // [key, label, start value, unit, methods it matters to]
