@@ -9,7 +9,7 @@
 [![Release](https://img.shields.io/github/v/release/csknpksy9/CadRunCAD-Pro?label=release&color=00b8d4)](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-**[Download for Windows](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest)** · [User manual](frontend/public/manual/cadrun-en.pdf) · [Türkçe](README.md)
+**[Download for Windows and Mac](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest)** · [User manual](frontend/public/manual/cadrun-en.pdf) · [Türkçe](README.md)
 
 <img src="docs/resimler/freze-simulasyonu.gif" alt="Milling simulation of a flange in CADRUN: the stock is machined step by step" width="880">
 
@@ -76,11 +76,25 @@ Reads the sheet part from the model, does the calculation and builds the die wit
 
 ## Download
 
+### Windows
+
 1. Get `CADRUN-Kurulum-….exe` from the [latest release](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest) (about 300 MB).
 2. Run it. No administrator rights are needed; the installer has an English option.
 3. The installer is not signed yet, so Windows may show a warning. Choose "More info", then "Run anyway".
 
-Windows 10 or 11 (64-bit) is required. On Linux and macOS the program runs in the browser [from source](#run-from-source); there is no ready package, and macOS has not been tried.
+Windows 10 or 11 (64-bit) is required.
+
+### Mac
+
+1. Get `CADRUN-Kurulum-…-Mac.dmg` from the [latest release](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest), open it and drag CADRUN onto the Applications folder beside it.
+2. Open CADRUN. It does not carry Apple's paid developer signature, so macOS refuses the first time. Close the message with "Done" (do not move the program to the Bin).
+3. At the bottom of System Settings > Privacy & Security, press "Open Anyway" beside CADRUN and confirm with your password. This is needed only once.
+
+A Mac with Apple silicon (M1 or later) and macOS 14 or later is required. There is no package for Intel Macs. Shortcuts use ⌘ in place of Ctrl. On a trackpad, scrolling or pinching zooms; in 2D, Shift with two fingers moves the view.
+
+### Linux
+
+There is no ready package; the program runs in the browser [from source](#run-from-source).
 
 ## File types
 

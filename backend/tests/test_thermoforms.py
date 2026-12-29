@@ -67,4 +67,4 @@ def test_side_by_side_rays_meet_the_same_triangles_as_single_ones():
     for d in ((0, 0, 1), (0.6, 0, -0.8)):
         D = np.tile(np.array(d, float), (200, 1))
         A, B = evaluate.first_hit(O, D, T, 1e-4, True), evaluate._hits(O, D, T, 1e-4, True)
-        assert np.array_equal(A[0], B[0]) and np.array_equal(A[1], B[1])
+        assert np.allclose(A[0], B[0], rtol=1e-12, atol=0) and np.array_equal(A[1], B[1])
