@@ -132,7 +132,7 @@ Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir;
 - Sacın orta yüzeyinden açınım çapı, kesme payı, S/D oranına göre çekme sayısı ve her çekmenin çapı, derinliği, yarıçapları ve kuvveti
 - Ters kalıp: zımba altta, pot çemberi pres yastığının pimleri üstünde, çekme halkası ve itici üst kalıpta. Sonraki çekmelerde pot çemberi, önceki kabın geçtiği bir kovandır; kaçıncı çekmenin kalıbı kurulacağı seçilir
 - Çekme boşluğu, halka ve zımba yarıçapları, pot basıncı, çekme işi, pres kuvveti ve stroku
-- Flanşsız kabın ağzı istenirse aynı vuruşta kesilir: zımbadaki omuz vuruşun sonunda halkanın deliğine girer ve fazlayı kıstırarak keser. Açınım, kesme kuvveti ve kesilen halka buna göre bulunur. Yalnız tek çekmelik kaplarda; ağız incelir ve keskin çapaklı çıkar, tamburlanması gerekir, kesen köşeler çabuk aşınır
+- Flanşsız kabın ağzı istenirse aynı vuruşta kesilir: zımbadaki omuz vuruşun sonunda halkanın deliğine girer ve fazlayı kıstırarak keser. Açınım, kesme kuvveti ve kesilen halka buna göre bulunur. Birden çok çekmeli kapta kesen, son çekmenin kalıbıdır; çapına göre kalın saclı kapta kesecek halkaya yer kalmaz ve program bunu söyler. Ağız incelir ve keskin çapaklı çıkar, tamburlanması gerekir, kesen köşeler çabuk aşınır
 - Flanşlı kap yalnızca tek çekmede; kare, konik ve kademeli kaplar için değildir
 
 **Flanş Kesme Kalıbı** (`FLANSKESMEKALIBI`) çekilmiş ya da biçimlendirilmiş parçanın düz flanşında kalan düzensiz kenarı ölçüsüne keser. Bitmiş parça modelden okunur; flanşın çevresi yuvarlak, köşeli ya da serbest biçimli, gövdesi eğimli ya da birden çok olabilir:
