@@ -20,6 +20,7 @@ import { forge } from "./forgemodel";
 import { extrusion } from "./extrusionmodel";
 import { powder } from "./powdermodel";
 import { trim } from "./trimmodel";
+import { porthole } from "./portholemodel";
 import { thermoform } from "./thermoformmodel";
 import { FRONT, GENERAL, ISO, LEFT, SECTION, TOP, beamPart, bearingPart, bearingRow, boltPart, boreUnder, box4, cylPart, discPart, geoTol, place, platePart, ropePart, ropeRim, shaftPart, veeRim } from "./machparts";
 
@@ -335,6 +336,6 @@ function vise(v, o) {
   return q;
 }
 
-const MAKE = { ...DRIVE, trim: (v, o) => trim(o), diecut: (v, o) => dieCut(o), diebend: (v, o) => dieBend(o), diecomp: (v, o) => dieComp(o), diehem: (v, o) => dieHem(o), diecurl: (v, o) => dieCurl(o), diedraw: (v, o) => dieDraw(o), dieprog: (v, o) => dieProg(o), mould: (v, o) => mould(o), thermoset: (v, o) => mould(o), diecast: (v, o) => mould(o), blow: (v, o) => blow(o), forge: (v, o) => forge(o), thermoform: (v, o) => thermoform(o), extrusion: (v, o) => extrusion(o), powder: (v, o) => powder(o), vise, jib, bridge: (v, o) => bridge(v, o, false), mono: (v, o) => bridge(v, o, true), tackle, elevator, tower: (v, o) => hoistOf("Kule vinç kaldırma takımı", v, o), winch: (v, o) => hoistOf("Çekme vinci", v, o) };
+const MAKE = { ...DRIVE, trim: (v, o) => trim(o), porthole: (v, o) => porthole(o), diecut: (v, o) => dieCut(o), diebend: (v, o) => dieBend(o), diecomp: (v, o) => dieComp(o), diehem: (v, o) => dieHem(o), diecurl: (v, o) => dieCurl(o), diedraw: (v, o) => dieDraw(o), dieprog: (v, o) => dieProg(o), mould: (v, o) => mould(o), thermoset: (v, o) => mould(o), diecast: (v, o) => mould(o), blow: (v, o) => blow(o), forge: (v, o) => forge(o), thermoform: (v, o) => thermoform(o), extrusion: (v, o) => extrusion(o), powder: (v, o) => powder(o), vise, jib, bridge: (v, o) => bridge(v, o, false), mono: (v, o) => bridge(v, o, true), tackle, elevator, tower: (v, o) => hoistOf("Kule vinç kaldırma takımı", v, o), winch: (v, o) => hoistOf("Çekme vinci", v, o) };
 export const isProject = (kind) => kind in MAKE;
 export function projectOf(kind, v, r) { const q = MAKE[kind]?.(v, r.out); return q || null; }
