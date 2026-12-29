@@ -277,19 +277,21 @@ try {
   check(await app.page.evaluate(() => !!document.querySelector("meta[name=smoke]")), "after an update the new program is on screen");
   if (MAC) {
     const { page } = app, keys = async (k) => { await page.keyboard.down("Control"); await page.keyboard.press(k); await page.keyboard.up("Control"); await sleep(400); };
-    const drawn = async () => (await text(page)).match(/(\d+) nesne/)?.[1];
+    const drawn = async () => (await page.$eval("[data-testid=status-counts]", (e) => e.textContent)).split(" ")[0];
+    const wrong = [], look = (ok, what) => { if (!ok) wrong.push(what); console.log(`${ok ? "ok  " : "FAILED"} ${what}`); }; // each trial on a Mac takes long to get: say all that is wrong at once
     await page.click("[data-testid=start-flat]"); await sleep(300);
     for (const l of ["LINE", "0,0", "33,44", "", "ZOOM", "E"]) { await page.click("[data-testid=cmd-input]"); await page.keyboard.type(l); await page.keyboard.press("Enter"); await sleep(250); }
     const one = await drawn();
     await page.evaluate(() => document.querySelector("[data-testid=cad-canvas-2d]").focus()); await keys("a"); await page.keyboard.press("Backspace"); await sleep(500);
-    check((await drawn()) !== one, `the delete key of a Mac erases (${one}, then ${await drawn()})`);
-    await keys("z"); check((await drawn()) === one, "Cmd+Z brings it back");
+    await page.screenshot({ path: path.join(out, "mac.png") });
+    look((await drawn()) !== one, `the delete key of a Mac erases (${one}, then ${await drawn()})`);
+    await keys("z"); look((await drawn()) === one, "Cmd+Z brings it back");
     await keys("a"); await keys("c"); await sleep(300);
-    check(/COPYCLIP|kopyalandı/i.test(await text(page)), "Cmd+C copies objects");
+    look(/COPYCLIP|kopyalandı/i.test(await text(page)), "Cmd+C copies objects");
     // a file from Finder, into the program that is open
     execFileSync("open", ["-a", path.resolve(exe, "../../.."), path.join(out, "Şase ığİ.cadrun")]);
-    await until(async () => (await text(page)).includes("Şase ığİ.cadrun açıldı"), "file from Finder", 20000);
-    check(true, "a file from Finder opens in the program that is open");
+    const came = await until(async () => (await text(page)).includes("Şase ığİ.cadrun açıldı"), "file from Finder", 20000).catch(() => false);
+    look(came, "a file from Finder opens in the program that is open");
     await page.screenshot({ path: path.join(out, "finder.png") });
     const done = new Promise((r) => app.proc.once("exit", (code) => r(code)));
     await keys("q");
@@ -301,6 +303,7 @@ try {
     const end = new Promise((r) => app.proc.once("exit", (code) => r(code)));
     await keys("q").catch(() => {});
     check((await Promise.race([end, sleep(20000).then(() => "still open")])) === 0, "Cmd+Q ends the program");
+    check(!wrong.length, wrong.join("; "));
   }
 } finally {
   app.proc.kill();
