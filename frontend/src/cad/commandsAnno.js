@@ -8,6 +8,10 @@ import { uid, add, sub, mul, dist, ang, polar, norm, perp, dot, fmt, deg, rad, s
 import { openValue } from "./commandsValue";
 import { pairDim } from "./pairdim";
 import { chamferDim, chamferNear, quickDims } from "./quickdim";
+import { spineOf } from "./features2d";
+import { diameters, onPaper, placeDiameters, roundIn, turnedAlong, viewOf } from "./pmiview";
+import { saysOf } from "./commandsView";
+import { layoutSheet, layoutsOf } from "./spaces";
 import { word, wordsIn } from "@/i18n";
 
 const doc = () => getState().doc;
@@ -79,14 +83,22 @@ register("QDIM", function* () {
   const o = yield { kind: "point", msg: "Ölçü yönü [Yatay (H) / Dikey (V)] <H>", options: opts("H:Yatay V:Dikey") };
   const vert = o.type === "keyword" && o.key === "V";
   // round faces of the model make the sizes across an axis diameters
-  const faces = getState().bodies.flatMap((x) => x.faces || []).filter((f) => f.t === "cylinder").map((f) => 2 * f.r), round = (v) => faces.some((d) => Math.abs(d - v) < 1e-2);
+  const { bodies } = getState(), views = [...new Set(E.map((e) => e.view).filter(Boolean))], V = views.length === 1 ? viewOf(doc().entities, views[0]) : null, faces = bodies.flatMap((x) => x.faces || []).filter((f) => f.t === "cylinder").map((f) => 2 * f.r), round = V ? roundIn(bodies, V, V.ents, vert ? 0 : 1) : (v) => faces.some((d) => Math.abs(d - v) < 1e-2);
+  // the tolerances that the model has for its diameters
+  const M = doc().space?.kind === "layout" ? saysOf(doc(), layoutsOf(doc()).find((l) => l.id === doc().space.id)?.part) : {}, tols = (M.pmi || []).filter((p) => p.k === "dia" && p.v);
   const there = doc().entities.filter((e) => e.type === "dim"), make = (c) => quickDims(E, vert, c, { mk: mkDim, gap: th() * 3 * gctx.anno, there, round });
   if (!make([0, 0]).length) return log("Yeterli nokta yok", "err");
   const off = yield* pt("Ölçü çizgisi konumu", { preview: make });
   if (!off) return;
-  const D = make(off);
+  let D = make(off);
+  if (tols.length) D = D.map((d) => { const T = d.pre === "Ø" && !d.tol ? tols.filter((p) => p.tol && Math.abs(p.v - Math.abs(d.p2[vert ? 1 : 0] - d.p1[vert ? 1 : 0]) / (d.vs || V?.k || 1)) < 1e-3) : []; return T.length && new Set(T.map((t) => JSON.stringify(t.tol))).size === 1 ? { ...d, tol: T[0].tol } : d; });
+  // along the axis of a turned part its diameters come too, each inside its step
+  if (V && turnedAlong(V.ents) === (vert ? 1 : 0)) {
+    const i = vert ? 0 : 1, had = there.filter((d) => /Ø/.test(d.pre || "") && d.kind === "linear" && Math.abs((d.p1[i] + d.p2[i]) / 2 - spineOf(V.ents, vert ? 1 : 0)) < 1e-2).map((d) => Math.abs(d.p2[i] - d.p1[i]) / V.k), els = diameters(V, V.ents, bodies, had, tols.filter((p) => p.tol));
+    if (els.length) D = [...D, ...onPaper(() => placeDiameters(els, V, th(), [...doc().entities, ...D], layoutSheet(doc()))).map((e) => mkDim({ ...e, id: uid() }))];
+  }
   addEnts(...D);
-  const across = D.some((d) => d.pre === "Ø"), ch = D.filter((d) => d.ch).length, r = D.filter((d) => d.kind === "radius").length;
+  const across = D.every((d) => d.pre === "Ø" || d.kind === "radius"), ch = D.filter((d) => d.ch).length, r = D.filter((d) => d.kind === "radius").length;
   log(`${D.length} ölçü oluşturuldu${ch || r ? ` (${[ch && `${ch} pah`, r && `${r} kavis`].filter(Boolean).join(", ")} dahil)` : ""}.${across ? " Pah, kavis ve kama yuvası boyu, parça ekseni boyunca ölçülünce gelir" : ""}`, "result");
 }, { alias: ["HIZLIOLCU"] });
 

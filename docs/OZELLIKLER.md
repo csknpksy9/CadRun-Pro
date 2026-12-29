@@ -42,6 +42,16 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 - Milde eksene dik ölçülünce çaplar gelir. Kama yuvasının boyu, en yakın kademeye uzaklığı, genişliği ve tabanından karşı yüze ölçüsü de yazılır. Uçları açık kama yuvaları tanınmaz.
 - Pahlar yatay ya da dikey bir kenarla ona dik bir kenar arasındaysa tanınır; eğik duran pahlar için **Pah Ölçüsü** (`DIMCHAMFER`) kullanılır.
 
+### 3B modelin ölçü ve toleransları teknik resimde
+
+3B modele verilen ölçü, boyut toleransı, geometrik tolerans, referans, yüzey pürüzlülüğü, kaynak sembolü ve notlar yeni teknik resme kendiliğinden gelir; her biri kendisini gösteren görünüşe yerleşir.
+
+- Model değişince pafta açıldığında bunlar da yenilenir. Elle taşınan ya da toleransı elle değiştirilen ölçü öyle kalır, silinen geri gelmez. **Modelden Al** (`MODELITEMS`) hepsini, silinenleri de yeniden getirir.
+- Parça Bilgileri'ndeki notlar "Notlar" listesi olarak paftaya yazılır. Dosyadan okunan notlar da buna girer.
+- **Yere Göre Tolerans** seçilen yüze uyan geometrik toleransları referanslarıyla önerir: 3B'de `PMIGTOLAUTO`, modelden yapılmış paftada `TOLERANCEAUTO`. Değerler ölçünün tolerans derecesinden hesaplanan öneridir, işe göre denetlenmelidir.
+- **Yüzeye Not** (`PMINOTE`) ve **Kaynak** (`PMIWELD`) modele işaret koyar, **Parça Notu** (`PARTNOTE`) genel not ekler.
+- Hiçbir görünüşte görünmeyen ölçüler sayılarıyla bildirilir; uygun görünüş ya da kesit eklenince gelirler. İzometrik ve detay görünüşlere ölçü gelmez.
+
 ## Analiz
 
 **Simülasyon** sekmesi 3B parçayı veya montajı sonlu elemanlarla (on düğümlü dörtyüzlü, ince parçalarda istenirse kabuk, profil çerçevelerinde kiriş) çözer:
