@@ -171,7 +171,7 @@ export function slideModel(o, z, drawn) {
   ];
 
   // ---------- parts ----------
-  const add = (q, { size, spots, screw }) => {
+  const add = (q, { size, spots, screw, cast }) => {
     const [sx, sy] = o.shift;
     g.wins.forEach((w, i) => {
       const F = sx + (w.way * o.a) / 2;
@@ -195,6 +195,7 @@ export function slideModel(o, z, drawn) {
               shrink: o.sh,
               size,
               level: 0,
+              ...(cast?.feature || {}),
               keep: `slide${i}`,
               slides: g.wins.map((c) => c.cut),
               hide: 1,
@@ -266,7 +267,8 @@ export function slideModel(o, z, drawn) {
             ],
             notes: [
               ...GENERAL.slice(0, 2),
-              `Burun 3B modelden işlenir; ölçülere % ${f3(o.sh)} çekme payı eklidir, biçim yüzeyleri Ra 0,2`,
+              `Burun 3B modelden işlenir; ölçülere % ${f3(o.sh)} çekme payı eklidir, biçim yüzeyleri Ra ${cast ? "0,4, nitrürlü" : "0,2"}`,
+              ...(cast ? ["Çalışma sıcaklığında kızak kılavuzda 0,05 ile 0,1 mm boşlukla yürüyecek"] : []),
               `Eğik pim deliği Ø${f3(g.d + 1)}, ${f3(g.al)}°; altta lokma kenarından ${f3(g.x)} mm`,
               `Arka yüz ${f3(g.be)}° eğimli, kilit takozuna alıştırılacak`,
               `Altta bilya çukurları Ø4×1,2; araları kızak yolu kadar, ${f3(g.S)} mm`,

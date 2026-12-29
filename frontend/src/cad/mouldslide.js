@@ -37,10 +37,17 @@ export function slideSizes(list, { al, pull, Pc }) {
   const hb = roundUp(Math.max(top + 8, 30), 1);
   const Q = pull(depth) + 100; // 100 N: the ball catches and the weight
   const lever = hb + HEEL.gap;
-  const least = angleD(Q, lever, al);
+  const fits = (x) => win > 80 && win / 4 >= x / 2 + 13; // room for a second pin
+  const one = angleD(Q, lever, al);
+  const pair = angleD(0.6 * Q, lever, al); // two pins never bear quite the same
+  const shared = !PINS.some((x) => x >= one) && fits(PINS.find((x) => x >= pair));
+  const least = shared ? pair : one;
   const d = PINS.find((x) => x >= least);
-  need(d, "Yan maçayı çekecek eğik pim Ø30'dan kalın çıkıyor; bu parça hidrolik silindirli yan maça ister");
-  const two = win > 80 && win / 4 >= d / 2 + 13;
+  need(
+    d,
+    "Yan maçayı çekecek eğik pim Ø30'dan kalın çıkıyor; bu parça hidrolik silindirli yan maça ister; daha kısa ya da küçük bir delik deneyin",
+  );
+  const two = fits(d);
   const sw = roundUp(Math.max(win + 4, d + 36, 40), 2);
   const be = al + 3; // the heel must leave faster than the pin draws
   const t = Math.tan(rad(al));

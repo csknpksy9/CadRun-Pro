@@ -256,6 +256,7 @@ export function mould(o) {
   const pinsAll = spread(o.pins).map((c, i) => ({ ...c, d: wideOf(i % o.pins.length) }));
   const cols = n === 1 ? [0] : [Xc, -Xc];
   const lines = cols.flatMap((c) => o.cool.map((x) => neat(c + x)));
+  const linesUp = o.coolUp || lines; // the cover half of a die casting die with slides has channels of its own
   const rows = n === 4 ? [-Yc, Yc] : [0];
   const area = cav.map(([cx, cy]) => [cx - a / 2, cy - b / 2, cx + a / 2, cy + b / 2, RC]);
   const fine = { loc: "±0,01", pos: "0,02" };
@@ -281,8 +282,8 @@ export function mould(o) {
         ...(i ? [] : [{ v: "front", k: "v", a: [c[2], c[1]], b: [c[2], c[3]], side: 1, tol: "H7" }]),
       ]),
     );
-  const water = (zc) => [
-    `${wet} Ø${d}, boydan boya; ortadan x = ${[...lines]
+  const water = (zc, C = lines) => [
+    `${wet} Ø${d}, boydan boya; ortadan x = ${[...C]
       .sort((g, h) => g - h)
       .map(f3)
       .join(" ; ")} mm, ayırma yüzeyinden ${f3(Math.abs(zc))} mm`,
@@ -302,13 +303,13 @@ export function mould(o) {
       if (n === 4) along(m, body, "mainrun", "Ana dağıtıcı", [{ x: 0, z: z0, d: Dm }], -Yc, Yc);
     }
   };
-  const channels = (m, body, zc) => {
+  const channels = (m, body, zc, C = lines) => {
     along(
       m,
       body,
       "water",
       wet,
-      lines.map((x) => ({ x, z: zc, d })),
+      C.map((x) => ({ x, z: zc, d })),
       -Y,
       Y,
     );
@@ -318,7 +319,7 @@ export function mould(o) {
       body,
       "port1",
       "Rakor dişleri",
-      lines.map((x) => ({ x, z: zc, d: tap })),
+      C.map((x) => ({ x, z: zc, d: tap })),
       Y - dn,
       Y,
     );
@@ -327,7 +328,7 @@ export function mould(o) {
       body,
       "port2",
       "Rakor dişleri",
-      lines.map((x) => ({ x, z: zc, d: tap })),
+      C.map((x) => ({ x, z: zc, d: tap })),
       -Y,
       -Y + dn,
     );
@@ -344,6 +345,7 @@ export function mould(o) {
   const gate = [o.gx - o.landG - 0.3, -o.wg / 2, o.gx + 0.3, o.wg / 2];
   const insert = (up) => {
     const zc = up ? zu : zl;
+    const wetAt = (up && o.coolUp) || o.cool;
     const start = up ? 0 : -hl;
     const level = up ? 0 : -Ts; // where its face is
     const tall = up ? hu : hl;
@@ -385,7 +387,7 @@ export function mould(o) {
           body,
           "water",
           wet,
-          o.cool.map((x) => ({ x: x + sx, z: zc, d })),
+          wetAt.map((x) => ({ x: x + sx, z: zc, d })),
           size[2],
           size[3],
         );
@@ -395,7 +397,7 @@ export function mould(o) {
             body,
             "seal1",
             "O-ring yuvaları",
-            o.cool.map((x) => ({ x: x + sx, z: zc, d: od })),
+            wetAt.map((x) => ({ x: x + sx, z: zc, d: od })),
             size[3] - SQUEEZE,
             size[3],
           );
@@ -404,7 +406,7 @@ export function mould(o) {
             body,
             "seal2",
             "O-ring yuvaları",
-            o.cool.map((x) => ({ x: x + sx, z: zc, d: od })),
+            wetAt.map((x) => ({ x: x + sx, z: zc, d: od })),
             size[2],
             size[2] + SQUEEZE,
           );
@@ -446,7 +448,7 @@ export function mould(o) {
           { ...face, hidden: false },
           {
             id: "side",
-            n: [-1, 0, 0],
+            n: [-s, 0, 0], // the same way up as the front
             x: [0, 0, 1],
             at: "right",
             cut: [neat(up || !eject.length ? sx : eject[0].x), 0, 0],
@@ -482,7 +484,7 @@ export function mould(o) {
           ...(cast
             ? cast.notesIn(up)
             : [`Ayırma yüzeyinde hava kanalları: derinlik ${f3(o.vent)} mm, boy 1,5 mm, sonra 0,3 mm`]),
-          `${wet} Ø${d}: ortadan x = ${o.cool.map(f3).join(" ; ")} mm, ayırma yüzeyinden ${f3(Math.abs(zc))} mm${o.set ? "" : `; ağızlarda O-ring yuvası Ø${f3(od)}, derinlik ${f3(SQUEEZE)}`}`,
+          `${wet} Ø${d}: ortadan x = ${wetAt.map(f3).join(" ; ")} mm, ayırma yüzeyinden ${f3(Math.abs(zc))} mm${o.set ? "" : `; ağızlarda O-ring yuvası Ø${f3(od)}, derinlik ${f3(SQUEEZE)}`}`,
           ...(up ? [] : [`Arkada ${hold.length}×M${inM}, derinlik ${f3(inDeep - 2)}, köşelerden ${f3(1.5 * inM)} mm`]),
           ...(load && !up
             ? [`Zımba çevresi ${f3(Ts)} mm inik; zımba ${o.load.size.map(f3).join(" × ")} mm, her yanda 0,05 mm küçük`]
@@ -552,7 +554,7 @@ export function mould(o) {
       ],
       notes: [
         `Lokma yuvaları derinlik ${f3(hu)} mm, köşeler R${RC}`,
-        ...water(zu),
+        ...water(zu, linesUp),
         ...(slides?.notesUp || []),
         ...(strip?.notesUp || []),
         ...((three || hot || load || pot)?.notesUp || []),
@@ -592,7 +594,7 @@ export function mould(o) {
           );
           sinkRound(m, body, "dowels", "Pim delikleri", dowel(dowels), T1 - 13, 13);
         }
-        channels(m, body, zu);
+        channels(m, body, zu, linesUp);
         runner(m, body, 0);
         (hot || load || pot)?.upper(m, body);
         slides?.upper(m, body, pocket);
@@ -682,7 +684,7 @@ export function mould(o) {
         channels(m, body, neat(T2 + Ts + zl));
         if (!strip) runner(m, body, T2);
         slides?.lower(m, body, pocket);
-        cast?.lower?.(m, body, Y, dn);
+        cast?.lower?.(m, body, dn);
       },
     }),
     place([0, 0, z.core]),
@@ -1033,7 +1035,7 @@ export function mould(o) {
       ...cav
         .flatMap(([, cy]) =>
           [zu, zl].flatMap((zc) =>
-            (n === 1 ? o.cool : lines.slice(0))
+            (n === 1 ? (zc === zu && o.coolUp) || o.cool : lines.slice(0))
               .filter((x) => cy === rows[0] || n === 4)
               .flatMap((x) => [cy + b / 2 - SQUEEZE, cy - b / 2].map((y) => [x, y, zc])),
           ),
@@ -1044,8 +1046,8 @@ export function mould(o) {
   if (!o.set)
     q.add(
       nipple(d),
-      ...lines.flatMap((x) =>
-        [zu, zl].flatMap((zc) => [
+      ...[zu, zl].flatMap((zc) =>
+        (zc === zu ? linesUp : lines).flatMap((x) => [
           place([x, Y - dn + 2, neat(z.zp + zc)], [0, 1, 0], [-1, 0, 0]),
           place([x, -Y + dn - 2, neat(z.zp + zc)], [0, -1, 0], [1, 0, 0]),
         ]),
@@ -1065,6 +1067,7 @@ export function mould(o) {
       strip.screws.map((c) => downwards([c.x, c.y, z.zp - 7])),
     );
   slides?.add(q, {
+    cast,
     size,
     spots,
     screw: (key, dia, len, C, h) =>

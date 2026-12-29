@@ -223,15 +223,22 @@ def read(st, p):
     slab = cq.Solid.makeBox(b.xlen + 4 * m, b.ylen + 4 * m, b.zlen + 2 * m, cq.Vector(b.xmin - 2 * m, b.ymin - 2 * m, 1e-3))
     heights = [round(box_of(s).zmax, 3) for s in core.cq().intersect(slab).Solids()]
     xs, ys, zl, zh, fl, fh, step = looks(part)
-    tri, gate = evaluate.triangles(part), []
-    for s in (1, -1):  # where a gate along +X at y = 0 meets the part, just over and just under the place where the halves meet
-        far, _ = evaluate.first_hit(np.array([[b.xmin - 5, 1e-3, s * min(0.25, b.zlen / 20)]]), np.array([[1.0, 0, 0]]), tri)
-        gate.append(float(b.xmin - 5 + far[0]) if np.isfinite(far[0]) else None)
-    if gate[0] is None and gate[1] is None:
-        gate = None
-    else:
-        s = 1 if gate[1] is None or (gate[0] is not None and gate[0] <= gate[1] + 1e-3) else -1
-        gate = {"x": round(gate[0 if s > 0 else 1], 3), "s": s}
+    tri = evaluate.triangles(part)
+
+    def edge(way):  # where a gate along +X at y = 0, or along +Y at x = 0, meets the part, just over and just under the place where the halves meet
+        lo, met = (b.xmin, b.ymin)[way], []
+        for s in (1, -1):
+            o, d = [1e-3, 1e-3, s * min(0.25, b.zlen / 20)], [0.0, 0.0, 0.0]
+            o[way], d[way] = lo - 5, 1.0
+            far, _ = evaluate.first_hit(np.array([o]), np.array([d]), tri)
+            met.append(float(lo - 5 + far[0]) if np.isfinite(far[0]) else None)
+        if met[0] is None and met[1] is None:
+            return None
+        s = 1 if met[1] is None or (met[0] is not None and met[0] <= met[1] + 1e-3) else -1
+        return {"xy"[way]: round(met[0 if s > 0 else 1], 3), "s": s}
+
+    gate = edge(0)
+    across = edge(1) if slides else None  # a die casting with slides is filled along Y
     seen = np.isfinite(zh)
     if not seen.any():
         raise ValueError("Parça açılma yönünde okunamayacak kadar ince; açılma yönünü elle seçin")
@@ -242,9 +249,9 @@ def read(st, p):
         tops[0] = [*(0.0 if abs(c) < step / 2 else round(float(c), 3) for c in mid), tops[0][2], round(tops[0][3] - step, 2)]
     pins = places(xs, ys, zl, fl, step, 1.2)
     vol, area = shape.Volume(), shape.Area()
-    outline = wires(shape, (gate or {"s": 1})["s"] * 1e-3)
+    outline = wires(shape, (gate or across or {"s": 1})["s"] * 1e-3)
     return {
         "box": [round(v, 4) for v in (b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax)], "V": round(vol, 3), "A": round(area, 3), "proj": round(float(seen.sum()) * cell, 2),
-        "s": round(wall(part) or 2 * vol / area, 3), "sm": round(2 * vol / area, 3), "side": stuck_left, "slides": slides, "cores": heights, "rim": rim(part, core, b), "gate": gate, "top": tops[0] if tops else None,
+        "s": round(wall(part) or 2 * vol / area, 3), "sm": round(2 * vol / area, 3), "side": stuck_left, "slides": slides, "cores": heights, "rim": rim(part, core, b), "gate": gate, "across": across, "top": tops[0] if tops else None,
         "pins": pins[:: max(1, len(pins) // 400)], "outline": outline, "way": ("-" if str(p.get("dir") or "").startswith("-") else "") + way,
     }, shape
