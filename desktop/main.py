@@ -40,6 +40,8 @@ def data_dir() -> Path:
 def listen() -> socket.socket:
     for port in (*range(PORT, PORT + 10), 0):
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        if sys.platform != "win32":  # elsewhere a port rests for minutes after its program has ended; on Windows this would let two programs share one
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             s.bind(("127.0.0.1", port))
             return s

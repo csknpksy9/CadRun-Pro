@@ -15,10 +15,10 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
       - run: |
           X=/Applications/CADRUN.app/Contents/MacOS/CADRUN
-          node probe/cae.mjs $X solid; node probe/cae.mjs $X shell; node probe/cae.mjs $X plastic; node probe/cae.mjs $X drop
-          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 node probe/cae.mjs $X shell
-          ls -R ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports | tail
-          /usr/bin/log show --last 3m --style compact --predicate 'eventMessage CONTAINS "CADRUN" AND (process == "kernel" OR process == "ReportCrash" OR process == "launchd" OR process == "runningboardd")' | tail -30 | cut -c1-400
-      - run: timeout 240 node probe/cae.mjs /Applications/CADRUN.app/Contents/MacOS/CADRUN shell lldb || true
-      - run: pip install -q -r backend/requirements.txt && python probe/p.py
-        if: always()
+          sw_vers; sysctl hw.memsize hw.ncpu
+          node probe/cae.mjs $X shell; node probe/cae.mjs $X drop
+          VECLIB_MAXIMUM_THREADS=1 node probe/cae.mjs $X shell
+          OMP_NUM_THREADS=1 node probe/cae.mjs $X shell
+          ls -l ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports
+          node probe/cae.mjs $X shell lldb
+          for f in ~/Library/Logs/DiagnosticReports/*.ips; do [ -f "$f" ] && python3 probe/ips.py "$f"; done

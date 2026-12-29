@@ -213,7 +213,7 @@ def test_every_diameter_at_the_middle_of_its_own_tolerance():
     ops = [{**o, **({"sizes": sizes} if o["k"] in ("tfinish", "borefin", "groove") else {})} for o in TURNING]
     r = J.compute(shaft(), LATHE, ops, CUTTERS)["ops"]
     assert not any("error" in q or q["notes"] for q in r.values()), r
-    levels = {round(a[1], 4) for o in r.values() for rapid, a, b in lathe_points(o["moves"]) if not rapid and abs(a[1] - b[1]) < 1e-6 and abs(a[0] - b[0]) > 1}
+    levels = {round(a[1], 4) for o in r.values() for rapid, a, b in lathe_points(o["moves"]) if not rapid and abs(a[1] - b[1]) < 2e-4 and abs(a[0] - b[0]) > 1}  # 15.00425 may be 15.0042 at one end and 15.0043 at the other
     for k, a in want.items():
         d = S[k][0] / 2
         assert any(abs(q - (d + a)) < 2e-4 for q in levels), (k, d + a, sorted(levels))

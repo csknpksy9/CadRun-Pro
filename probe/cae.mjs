@@ -4,8 +4,9 @@ const env = { ...process.env, CADRUN_DEBUG_PORT: "9222" };
 const bt = ["--batch", "-o", "breakpoint set -n exit", "-o", "breakpoint set -n _exit", "-o", "breakpoint set -n abort", "-o", "breakpoint set -n quick_exit", "-o", "process handle SIGPIPE -s false -p true", "-o", "run", "-k", "bt all", "-k", "quit", "-o", "bt", "-o", "thread list", "-o", "quit"];
 const p = dbg ? spawn("sudo", ["-E", "lldb", ...bt, "--", exe], { env, stdio: "inherit" }) : spawn(exe, [], { env, stdio: "inherit" });
 let gone = false; p.once("exit", (c, s) => { gone = true; console.log(`EXIT code=${c} signal=${s} study=${which}`); });
-const U = "http://127.0.0.1:48217/api/";
-for (let i = 0; i < 240; i++) { await sleep(500); if (gone) process.exit(1); if (await fetch(U).catch(() => null)) break; }
+let U; setTimeout(() => { console.log("TOO LONG"); if (!gone) p.kill("SIGKILL"); process.exit(0); }, 150000);
+const find = async () => { for (let k = 48217; k < 48222; k++) if (await fetch(`http://127.0.0.1:${k}/api/`).catch(() => null)) return (U = `http://127.0.0.1:${k}/api/`); };
+for (let i = 0; i < 240; i++) { await sleep(500); if (gone) process.exit(1); if (await find()) break; }
 await sleep(4000);
 const ask = async (path, body) => (await fetch(U + "cae/" + path, body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
 const line = (id, x1, y1, x2, y2) => ({ id, t: "line", p1: [x1, y1], p2: [x2, y2] });
