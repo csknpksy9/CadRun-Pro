@@ -7,6 +7,7 @@ import { FEATURES, POS, SOLID, isSolid } from "./featuredefs";
 import { isComp, moveComp } from "./placing";
 import { motion } from "./mates";
 import { isMesh, moveMesh } from "./meshes";
+import { word } from "@/i18n";
 
 export { FEATURES };
 export const labelOf = (f) => (isSolid(f) ? SOLID[f.type] : FEATURES[f.type])?.label || f.type;
@@ -14,11 +15,12 @@ export const paramsOf = (type) => [...(FEATURES[type]?.params || []), ...(FEATUR
 
 export function addFeature(type, params, name) {
   const feats = getState().doc.features;
-  const label = labelOf({ type, params });
+  const label = word(labelOf({ type, params }));
   let n = feats.filter((f) => f.type === type).length + 1;
   while (feats.some((f) => f.name === `${label}${n}`)) n++;
-  let nm = name || `${label}${n}`;
-  for (let k = 2; feats.some((f) => f.name === nm); k++) nm = `${name}_${k}`;
+  const given = name && word(name);
+  let nm = given || `${label}${n}`;
+  for (let k = 2; feats.some((f) => f.name === nm); k++) nm = `${given}_${k}`;
   const f = { id: uid("f"), type, name: nm, params, suppressed: false };
   // a new feature goes where the list is rolled back to
   const at = getState().doc.rollback, i = at ? feats.findIndex((q) => q.id === at) : -1;

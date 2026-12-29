@@ -13,6 +13,7 @@ import { canJoin, forget, isBlank, keep, placeOf, sendFit } from "@/cad/commands
 import { DLG, Head, MAIN, inputCls } from "./DraftDialogs";
 import { BendPicture, FigurePicture, PartField, StripPicture } from "./DiePictures";
 import { Icon } from "./Icon";
+import { trHtml } from "@/i18n";
 
 const SMALL = "h-7 rounded border border-[#2F3746] px-2.5 text-[11.5px] text-[#C9D1D9] hover:border-[#00E5FF]";
 const dot = (s) => s.replace(/,/g, "."), comma = (v) => String(v ?? "").replace(".", ",");
@@ -131,7 +132,7 @@ export const MachineDialog = () => {
       {r && <div className="flex flex-wrap items-center gap-2 border-t border-[#2F3746] pt-3 text-[11.5px]">
         {r.send?.map((q) => <button key={q.l} data-testid={`mach-send-${q.to}`} className={SMALL} onClick={() => send(q)}>{q.l}</button>)}
         {r.fits?.map((q) => <button key={q.l + q.code} data-testid={`mach-fit-${q.hole ? "hole" : "shaft"}`} title="3B görünümde yüzü, 2B çizimde ölçüyü seçersiniz" className={SMALL} onClick={() => sendFit(q)}>{q.l} {q.code} yaz</button>)}
-        <button data-testid="mach-report" className={SMALL} onClick={() => { const name = s.name || D.label; download(new Blob([reportHtml({ kind: s.kind, name, v: s.v, r, drawing: doc.name })], { type: "text/html" }), `${name}.html`, "text/html"); }}>Raporu kaydet</button>
+        <button data-testid="mach-report" className={SMALL} onClick={() => { const name = s.name || D.label; download(new Blob([trHtml(reportHtml({ kind: s.kind, name, v: s.v, r, drawing: doc.name }))], { type: "text/html" }), `${name}.html`, "text/html"); }}>Raporu kaydet</button>
         {canBuild && <div className="ml-auto flex flex-wrap items-center gap-1.5">{asks && <Wide w="w-36" data-testid="mach-where" aria-label="Nereye kurulsun" title={joins ? "" : "Açık çizimde tek parça var; proje ona eklenemez"} value={where} onChange={(e) => set({ ...s, where: e.target.value })}><option value="new">Yeni sekmeye</option><option value="here" disabled={!joins}>Açık çizime ekle</option></Wide>}<span className="text-[#8C97A7]">Yeri X Y Z</span>{[0, 1, 2].map((i) => <span key={i} className="w-14"><Num id={`mach-at-${i}`} value={s.at[i]} onSet={(x) => set({ ...s, at: s.at.map((q, j) => (j === i ? x : q)) })} /></span>)}{canDraw(s.kind) && <><button data-testid="mach-flat" title="Görünüşler, ölçüler ve toleranslar 2B çizim alanına gerçek ölçüde konur" className={SMALL} onClick={() => act(makeFlat)}>2B çizim</button><button data-testid="mach-sheets" title="Ölçülü, toleranslı ve geometrik toleranslı paftalar; projelerde montaj resmi ve parça listesiyle" className={SMALL} onClick={() => act(makeSheets)}>Teknik resim</button></>}<button data-testid="mach-build" title={there ? "Bu modelde elle değiştirdiğiniz ölçüler hesaptaki değerlere döner" : ""} className={MAIN} onClick={() => act(build3d)}>{there ? "Modeli güncelle" : isProject(s.kind) ? "3B montajı kur" : "3B modeli kur"}</button></div>}
       </div>}
     </DialogContent>

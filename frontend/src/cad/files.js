@@ -2,6 +2,7 @@
 import { store } from "./autosave";
 import { pickFile } from "./io";
 import { uid } from "./geom";
+import { tr } from "@/i18n";
 
 const live = new Map(), asked = new Set(); // link id → file handle; links waiting for permission
 export const canWatch = () => typeof window.showOpenFilePicker === "function";
@@ -10,7 +11,7 @@ export const canWatch = () => typeof window.showOpenFilePicker === "function";
 export async function pickLinked(accept) {
   if (!canWatch()) return { file: await pickFile(accept) };
   try {
-    const [h] = await window.showOpenFilePicker({ types: [{ description: "Çizim", accept: { "application/octet-stream": accept.split(",") } }], excludeAcceptAllOption: false });
+    const [h] = await window.showOpenFilePicker({ types: [{ description: tr("Çizim"), accept: { "application/octet-stream": accept.split(",") } }], excludeAcceptAllOption: false });
     const link = uid("f");
     live.set(link, h);
     await store("readwrite", (o) => o.put(h, `file:${link}`)).catch(() => {});

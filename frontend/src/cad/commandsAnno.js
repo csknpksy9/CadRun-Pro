@@ -8,6 +8,7 @@ import { uid, add, sub, mul, dist, ang, polar, norm, perp, dot, fmt, deg, rad, s
 import { openValue } from "./commandsValue";
 import { pairDim } from "./pairdim";
 import { chamferDim, chamferNear, quickDims } from "./quickdim";
+import { word, wordsIn } from "@/i18n";
 
 const doc = () => getState().doc;
 const byId = (id) => entById(doc().entities, id);
@@ -248,13 +249,13 @@ register("WIPEOUT", function* () {
 
 register("DATAEXTRACTION", function* () {
   const counts = {};
-  doc().entities.forEach((e) => { const k = e.type === "insert" ? `Blok: ${e.name}` : e.type; counts[k] = (counts[k] || 0) + 1; });
+  doc().entities.forEach((e) => { const k = e.type === "insert" ? `${word("Blok")}: ${e.name}` : e.type; counts[k] = (counts[k] || 0) + 1; });
   const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   if (!rows.length) return log("Çizimde nesne yok", "warn");
   const p = yield* pt("Tablo ekleme noktası");
   if (!p) return;
   const h = doc().settings.textH;
-  addEnts(mk({ type: "table", anno: true, p, cols: 2, rows: rows.length + 1, cw: 40, rh: h * 2.4, h, cells: [["Nesne", "Adet"], ...rows.map(([k, v]) => [k, String(v)])] }));
+  addEnts(mk({ type: "table", anno: true, p, cols: 2, rows: rows.length + 1, cw: 40, rh: h * 2.4, h, cells: [wordsIn(["Nesne", "Adet"]), ...rows.map(([k, v]) => [k, String(v)])] }));
 }, { alias: ["DX", "VERICIKAR"] });
 
 register("MEASUREANGLE", function* () {

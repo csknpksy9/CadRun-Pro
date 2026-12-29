@@ -2,6 +2,7 @@ import { MANUALS, openManual } from "../../cad/manual";
 import { ExportDialog } from "@/components/cad/ExportDialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
+import { LangDialog } from "./LangDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { layerCounts } from "@/cad/lookup";
 import { useStore, setState, getState, commit, resetDoc, log, runtime, newTab, untouched } from "@/cad/store";
@@ -40,6 +41,7 @@ import { placePmi } from "@/cad/commandsPmi";
 import { setEntities } from "@/cad/store";
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
+import { lang, locale, tr } from "@/i18n";
 
 const DLG = "border border-[#2F3746] bg-[#1A1E27] text-[#D1D7E0] sm:rounded-md";
 const close = () => setState({ dialog: null });
@@ -129,7 +131,7 @@ const ProjectsDialog = () => {
     log(`"${r.data.name}" buluttan açıldı`, "result");
   };
   const remove = async (p) => {
-    if (!window.confirm(`"${p.name}" silinsin mi?`)) return;
+    if (!window.confirm(tr(`"${p.name}" silinsin mi?`))) return;
     await axios.delete(`${API}/projects/${p.id}`, { headers: await authHeaders() });
     if (getState().doc.cloudId === p.id) setState((s) => ({ doc: { ...s.doc, cloudId: null } }));
     load();
@@ -158,7 +160,7 @@ const ProjectsDialog = () => {
             {items === null ? <div className="p-4 text-[12px] text-[#8C97A7]">Yükleniyor…</div> : !items.length ? <div className="p-4 text-[12px] text-[#8C97A7]" data-testid="projects-empty">Henüz kayıtlı proje yok.</div> : items.map((p) => (
               <div key={p.id} className="flex items-center gap-3 border-b border-[#262C38] px-3 py-2 text-[12px] hover:bg-[#202632]" data-testid={`project-row-${p.id}`}>
                 <Icon name="FileBox" size={16} className="text-[#64D2FF]" />
-                <div className="flex-1"><div className="text-[#E6EDF3]">{p.name}</div><div className="font-mono text-[10px] text-[#6B7585]">{new Date(p.updated_at).toLocaleString("tr-TR")}</div></div>
+                <div className="flex-1"><div className="text-[#E6EDF3]" translate="no">{p.name}</div><div className="font-mono text-[10px] text-[#6B7585]">{new Date(p.updated_at).toLocaleString(locale())}</div></div>
                 <button data-testid={`project-open-${p.id}`} onClick={() => open(p)} className="rounded border border-[#3E485C] px-2 py-0.5 text-[11px] hover:border-[#00E5FF] hover:text-[#00E5FF]">Aç</button>
                 <button data-testid={`project-delete-${p.id}`} onClick={() => remove(p)} className="text-[#5E6877] hover:text-[#FF6B6B]"><Icon name="Trash2" size={14} /></button>
               </div>
@@ -356,8 +358,8 @@ const ManualDialog = () => (
   <DialogContent className={`${DLG} max-w-[420px]`} data-testid="manual-modal">
     <DialogHeader><DialogTitle className="text-[14px] text-white">Kullanım Kılavuzu</DialogTitle><DialogDescription className="text-[11px] text-[#8C97A7]">Başlangıçtan ileri seviyeye, ekran görüntüleriyle. İnternet gerekmez, PDF olarak açılır.</DialogDescription></DialogHeader>
     <div className="grid grid-cols-2 gap-2">
-      {MANUALS.map(([k, l, about]) => (
-        <button key={k} data-testid={`manual-${k}`} lang={k} onClick={async () => { if (await openManual(k)) setState({ dialog: null }); }} className="rounded border border-[#2D3440] bg-[#151A21] px-3 py-2.5 text-left hover:border-[#00E5FF] focus-visible:border-[#00E5FF] focus-visible:outline-none">
+      {[...MANUALS].sort((a, b) => (b[0] === lang()) - (a[0] === lang())).map(([k, l, about]) => (
+        <button key={k} data-testid={`manual-${k}`} lang={k} translate="no" onClick={async () => { if (await openManual(k)) setState({ dialog: null }); }} className="rounded border border-[#2D3440] bg-[#151A21] px-3 py-2.5 text-left hover:border-[#00E5FF] focus-visible:border-[#00E5FF] focus-visible:outline-none">
           <span className="block text-[13px] text-white">{l}</span><span className="block text-[11px] text-[#8C97A7]">{about}</span>
         </button>
       ))}
@@ -397,6 +399,7 @@ export const Dialogs = () => {
       {d === "configs" && <ConfigDialog />}
       {d === "cost" && <CostDialog />}
       {d === "look" && <LookDialog />}
+      {d === "lang" && <LangDialog />}
       {d === "grid" && <GridDialog />}
       {d === "machine" && <MachineDialog />}
       {d === "gallery" && <ProjectsGallery />}

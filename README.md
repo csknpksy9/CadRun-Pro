@@ -15,7 +15,7 @@
 
 </div>
 
-CADRUN ile parçayı çizer, üç boyutlu tasarlar, dayanımını hesaplar, teknik resmini alır ve CNC programını yazarsınız. Hepsi aynı pencerede ve aynı dosya üzerinde olur. Ücretsizdir, internetsiz çalışır, hesap açmanızı istemez ve çizimlerinizi bilgisayarınızdan dışarı göndermez.
+CADRUN ile parçayı çizer, üç boyutlu tasarlar, dayanımını hesaplar, teknik resmini alır ve CNC programını yazarsınız. Hepsi aynı pencerede ve aynı dosya üzerinde olur. Ücretsizdir, internetsiz çalışır, hesap açmanızı istemez ve çizimlerinizi bilgisayarınızdan dışarı göndermez. Arayüzü Türkçe, İngilizce ve Almancadır.
 
 ## Neler yapar?
 

@@ -10,6 +10,7 @@ import { keepValues, solveSketches, valuesMoved } from "./solid";
 import { measured } from "./drive";
 import { hasViews, refit, viewDims } from "./views";
 import { settle, paperDims, enter, activeLayout, activeVp, layoutsOf, autoViewport, layoutSheet } from "./spaces";
+import { tr } from "@/i18n";
 
 export const DEFAULT_LAYERS = [
   { name: "0", color: "#ffffff", ltype: "Continuous", on: true, locked: false, lw: 0.5 },
@@ -20,7 +21,7 @@ export const DEFAULT_LAYERS = [
 ];
 
 export const newDoc = () => ({
-  name: "Çizim1",
+  name: tr("Çizim1"),
   entities: [],
   blocks: {},
   features: [],
@@ -54,7 +55,7 @@ let state = {
   dirty: false, file: null, // unsaved changes; where the drawing is on the disk (desktop program)
   leaving: null, left: [], // the question before closing; unsaved work of earlier sessions
   vports: 1, space: "model", lwDisplay: false,
-  tabs: [{ id: "t1", name: "Çizim1" }], activeTab: "t1",
+  tabs: [{ id: "t1", name: tr("Çizim1") }], activeTab: "t1",
 };
 let look = [];
 const past = [], future = [];
@@ -225,8 +226,8 @@ export function saved(id, doc, { file = null, name = doc.name } = {}) {
 }
 export function newTab() {
   const id = `t${Date.now().toString(36)}`, n = state.tabs.length + 1;
-  setState({ tabs: [...state.tabs, { id, name: `Çizim${n}` }] });
-  parked[id] = { doc: { ...newDoc(), name: `Çizim${n}` }, past: [], future: [] };
+  setState({ tabs: [...state.tabs, { id, name: tr(`Çizim${n}`) }] });
+  parked[id] = { doc: { ...newDoc(), name: tr(`Çizim${n}`) }, past: [], future: [] };
   switchTab(id);
 }
 export function closeTab(id) {

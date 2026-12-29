@@ -14,6 +14,7 @@ import { countOf, merged } from "./partinfo";
 import { withFileMaterials } from "./matfile";
 import { getState, setState, log, setFeatures, resetDoc, newDoc, commit, runtime, newTab, saved, untouched } from "./store";
 
+const NEW_NAME = /^(Çizim|Parça|Montaj|Resim|Drawing|Part|Assembly|Sheet|Zeichnung|Teil|Baugruppe|Blatt)\d*$/i; // given by the program, see session.js
 export const API = `${process.env.REACT_APP_BACKEND_URL || ""}/api`;
 
 const baseOf = (n) => n.split(/[\\/]/).pop(), stem = (n) => n.replace(/\.[^.]+$/, "");
@@ -171,7 +172,7 @@ export async function exportSolid(fmt) {
   log(`${fmt.toUpperCase()} oluşturuluyor...`);
   try {
     const { lost, ...more } = fmt === "step" ? stepExtras(outOfSpace(doc), bodies) : ["glb", "usda"].includes(fmt) ? sceneExtras(outOfSpace(doc), bodies) : {};
-    const r = await axios.post(`${API}/cad/export/${fmt}`, { features: feats, name, ...(/^(Çizim|Parça|Montaj|Resim)\d*$/i.test(name) ? {} : { title: name }), ...more }, { responseType: "blob" });
+    const r = await axios.post(`${API}/cad/export/${fmt}`, { features: feats, name, ...(NEW_NAME.test(name) ? {} : { title: name }), ...more }, { responseType: "blob" });
     if (more.pmi?.length) log(`${more.pmi.length} ölçü ve tolerans da dosyaya yazıldı`, "result");
     if (lost) log(`${lost} ölçü yazılamadı: bağlı olduğu yüz artık yok ya da aynı referans harfi başka parçada da var`, "warn");
     const ext = fmt === "iges" ? "igs" : fmt;
