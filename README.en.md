@@ -4,12 +4,12 @@
 
 **From drawing to machine in one program: open source CAD, CAE and CAM**
 
-[![test](https://github.com/csknpksy9/CadRunCAD-Pro/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/csknpksy9/CadRunCAD-Pro/actions/workflows/test.yml)
-[![windows](https://github.com/csknpksy9/CadRunCAD-Pro/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/csknpksy9/CadRunCAD-Pro/actions/workflows/windows.yml)
-[![Release](https://img.shields.io/github/v/release/csknpksy9/CadRunCAD-Pro?label=release&color=00b8d4)](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest)
+[![test](https://github.com/csknpksy9/CadRun-Pro/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/csknpksy9/CadRun-Pro/actions/workflows/test.yml)
+[![windows](https://github.com/csknpksy9/CadRun-Pro/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/csknpksy9/CadRun-Pro/actions/workflows/windows.yml)
+[![Release](https://img.shields.io/github/v/release/csknpksy9/CadRun-Pro?label=release&color=00b8d4)](https://github.com/csknpksy9/CadRun-Pro/releases/latest)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-**[Download for Windows and Mac](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest)** · [User manual](frontend/public/manual/cadrun-en.pdf) · [Türkçe](README.md)
+**[Download for Windows and Mac](https://github.com/csknpksy9/CadRun-Pro/releases/latest)** · [User manual](frontend/public/manual/cadrun-en.pdf) · [Türkçe](README.md)
 
 <img src="docs/resimler/freze-simulasyonu.gif" alt="Milling simulation of a flange in CADRUN: the stock is machined step by step" width="880">
 
@@ -78,7 +78,7 @@ Reads the sheet part from the model, does the calculation and builds the die wit
 
 ### Windows
 
-1. Get `CADRUN-Kurulum-….exe` from the [latest release](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest) (about 300 MB).
+1. Get `CADRUN-Kurulum-….exe` from the [latest release](https://github.com/csknpksy9/CadRun-Pro/releases/latest) (about 300 MB).
 2. Run it. No administrator rights are needed; the installer has an English option.
 3. The installer is not signed yet, so Windows may show a warning. Choose "More info", then "Run anyway".
 
@@ -86,7 +86,7 @@ Windows 10 or 11 (64-bit) is required.
 
 ### Mac
 
-1. Get `CADRUN-Kurulum-…-Mac.dmg` from the [latest release](https://github.com/csknpksy9/CadRunCAD-Pro/releases/latest), open it and drag CADRUN onto the Applications folder beside it. The Mac package joins a new release some time after the Windows one; if it is not there yet, look at the [earlier releases](https://github.com/csknpksy9/CadRunCAD-Pro/releases).
+1. Get `CADRUN-Kurulum-…-Mac.dmg` from the [latest release](https://github.com/csknpksy9/CadRun-Pro/releases/latest), open it and drag CADRUN onto the Applications folder beside it. The Mac package joins a new release some time after the Windows one; if it is not there yet, look at the [earlier releases](https://github.com/csknpksy9/CadRun-Pro/releases).
 2. Open CADRUN. It does not carry Apple's paid developer signature, so macOS refuses the first time. Close the message with "Done" (do not move the program to the Bin).
 3. At the bottom of System Settings > Privacy & Security, press "Open Anyway" beside CADRUN and confirm with your password. This is needed only once.
 
@@ -130,7 +130,7 @@ Then open http://localhost:8001. On Linux the analysis mesher also needs `libglu
 
 ## Contributing
 
-Bug reports, ideas and code are welcome, in English or Turkish: see the [contributing guide](CONTRIBUTING.md). The most useful thing you can do is try the program with your own part and [tell us what happened](https://github.com/csknpksy9/CadRunCAD-Pro/issues/new/choose).
+Bug reports, ideas and code are welcome, in English or Turkish: see the [contributing guide](CONTRIBUTING.md). The most useful thing you can do is try the program with your own part and [tell us what happened](https://github.com/csknpksy9/CadRun-Pro/issues/new/choose).
 
 ## License
 
