@@ -3,7 +3,7 @@
 name: macos
 on:
   push:
-    branches: [main, claude/project-thread-iukuuu]
+    branches: [main]
 permissions:
   contents: read
 jobs:

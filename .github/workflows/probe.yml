@@ -1,0 +1,24 @@
+name: probe
+on: { push: { branches: [claude/project-thread-iukuuu], paths: ["probe/**", ".github/workflows/probe.yml"] } }
+permissions: { contents: read, actions: read }
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: "*/requirements.txt" }
+      - run: |
+          gh run download 52412926264 --name CADRUN-Mac --dir d
+          hdiutil attach -nobrowse -mountpoint /tmp/image d/*.dmg && cp -R /tmp/image/CADRUN.app /Applications/
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: |
+          X=/Applications/CADRUN.app/Contents/MacOS/CADRUN
+          node probe/cae.mjs $X solid; node probe/cae.mjs $X shell; node probe/cae.mjs $X plastic; node probe/cae.mjs $X drop
+          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 node probe/cae.mjs $X shell
+          ls -R ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports | tail
+          /usr/bin/log show --last 3m --style compact --predicate 'eventMessage CONTAINS "CADRUN" AND (process == "kernel" OR process == "ReportCrash" OR process == "launchd" OR process == "runningboardd")' | tail -30 | cut -c1-400
+      - run: timeout 240 node probe/cae.mjs /Applications/CADRUN.app/Contents/MacOS/CADRUN shell lldb || true
+      - run: pip install -q -r backend/requirements.txt && python probe/p.py
+        if: always()
