@@ -9,6 +9,7 @@ import { enter, layoutSheet, layoutsOf, outOfSpace } from "./spaces";
 import { fieldsOf } from "./titleblock";
 import { closeParts, openPart } from "./parts";
 import { payload } from "./solid";
+import { asDrawn } from "./machteeth";
 import { facts, followed } from "./modeldata";
 import { VIEW_NAMES, detailEntities, hasViews, renewViews, sectionFrame, viewDirs, viewEntities, viewNear, viewSym } from "./views";
 
@@ -21,24 +22,29 @@ const nextLetter = () => { const used = new Set(doc().entities.filter((e) => e.t
 
 // What a view shows: everything, or only a part (part) or some features (feats) of the model
 export const sourceOf = (v) => ({ ...(v.part ? { part: v.part } : {}), ...(v.feats ? { feats: v.feats } : {}) });
-export function shownBy(d, { part, feats }) {
+const simple = (d) => { const parts = Object.fromEntries(Object.entries(d.parts || {}).map(([id, p]) => [id, p.features && asDrawn(p.features) !== p.features ? { ...p, features: asDrawn(p.features) } : p])); return { ...d, features: asDrawn(d.features), ...(d.parts ? { parts } : {}) }; };
+// true: with the teeth and helical grooves that drawings leave out
+export function shownBy(whole, { part, feats }, exact) {
+  const d = exact ? whole : simple(whole);
   if (part) return d.parts?.[part] ? payload(openPart(closeParts(outOfSpace(d)), part)) : [];
   const L = payload(closeParts(outOfSpace(d))); if (!feats) return L;
   const ids = new Set(feats), own = L.filter((f) => ids.has(f.id)), used = new Set(own.map((f) => f.params.part).filter(Boolean));
   return L.filter((f) => ids.has(f.id) || (f.type === "part" && used.has(f.id)));
 }
-export async function projectOne(features, views) {
+// exact: the features with their teeth and grooves, which the mass is taken from when the views leave them out
+export async function projectOne(features, views, exact) {
+  const ask = async (f, v) => { const { data } = await axios.post(`${API}/cad/drawing`, { features: f, views: v }); return data; };
   try {
-    const { data } = await axios.post(`${API}/cad/drawing`, { features, views });
+    const whole = exact && JSON.stringify(exact) !== JSON.stringify(features) ? ask(exact, []) : null, [data, full] = await Promise.all([ask(features, views), whole]);
     data.errors.filter((e) => !e.warn).forEach((e) => log(`Model özelliği atlandı: ${e.message}`, "warn"));
-    return data.views.map((v) => ({ ...v, bodies: data.bodies }));
+    return data.views.map((v) => ({ ...v, bodies: (full || data).bodies }));
   } catch (e) { throw new Error(e.response?.data?.detail || e.message); }
 }
 async function project(views) {
   const by = new Map(); views.forEach(({ part, feats, ...v }) => { const s = { part, feats }, k = JSON.stringify(s); if (!by.has(k)) by.set(k, { s, L: [] }); by.get(k).L.push(v); });
-  const jobs = [...by.values()].map(({ s, L }) => ({ features: shownBy(doc(), s), L })).filter((j) => j.features.length);
+  const jobs = [...by.values()].map(({ s, L }) => ({ features: shownBy(doc(), s), exact: shownBy(doc(), s, true), L })).filter((j) => j.features.length);
   if (!jobs.length) throw new Error("Önce 3B sekmesinde katı bir model oluşturun");
-  return (await Promise.all(jobs.map((j) => projectOne(j.features, j.L)))).flat();
+  return (await Promise.all(jobs.map((j) => projectOne(j.features, j.L, j.exact)))).flat();
 }
 
 // ---------- drawing sheets ----------

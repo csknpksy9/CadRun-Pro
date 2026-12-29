@@ -53,7 +53,7 @@ export function jobsOf(d, e) {
 // The views of all jobs, a few at a time
 async function projectAll(d, jobs, tell) {
   const out = []; let next = 0, done = 0;
-  const work = async () => { while (next < jobs.length) { const i = next++, j = jobs[i], F = shownBy(d, j.src); if (!F.length) throw new Error(`${j.name} modelde bulunamadı. Önce modeli güncelleyin`); const L = await projectOne(F, requests(j.spec)); out[i] = { got: Object.fromEntries(L.map((v) => [v.id, v])), bodies: L[0].bodies }; tell(++done); } };
+  const work = async () => { while (next < jobs.length) { const i = next++, j = jobs[i], F = shownBy(d, j.src); if (!F.length) throw new Error(`${j.name} modelde bulunamadı. Önce modeli güncelleyin`); const L = await projectOne(F, requests(j.spec), shownBy(d, j.src, true)); out[i] = { got: Object.fromEntries(L.map((v) => [v.id, v])), bodies: L[0].bodies }; tell(++done); } };
   await Promise.all([0, 1, 2].map(work));
   return out;
 }
@@ -123,7 +123,7 @@ export const makeFlat = (entry, where) => drawn(entry, where, (e, d, jobs, got) 
 });
 
 // ---------- the gallery ----------
-export const GALLERY = [["Projeler", ["vise", "bridge", "mono", "jib", "tower", "tackle", "winch", "elevator"]], ["Tahrikler", ["bevel", "worm", "flat", "vbelt", "steppulley"]], ["Kaplin, yatak ve volan", ["flange", "pinbush", "sleeve", "disc", "plain", "flywheel"]], ["Sac metal kalıpları", ["diecut", "diecomp", "diebend", "diehem", "diecurl", "diedraw", "dieprog"]], ["Plastik kalıpları", ["mould"]]];
+export const GALLERY = [["Projeler", ["vise", "bridge", "mono", "jib", "tower", "tackle", "winch", "elevator"]], ["Tahrikler", ["bevel", "worm", "flat", "vbelt", "steppulley"]], ["Kaplin, yatak ve volan", ["flange", "pinbush", "sleeve", "disc", "plain", "flywheel"]], ["Sac metal kalıpları", ["diecut", "diecomp", "diebend", "diehem", "diecurl", "diedraw", "dieprog"]], ["Plastik kalıpları", ["mould", "thermoset"]]];
 register("MACHPROJECTS", () => setState({ dialog: "gallery" }), { alias: ["MAKINEPROJELERI"] });
 const last = () => { const L = (doc().mech || []).filter((e) => canDraw(e.kind)); return L.at(-1); };
 register("MACHDRAWING", () => { const e = last(); if (!e) { log("Önce bir hesap yapıp kaydedin ya da Projelerim'den bir proje seçin", "warn"); return setState({ dialog: "gallery" }); } makeSheets(e); }, { alias: ["OTOMATIKRESIM"] });

@@ -41,6 +41,7 @@ from kernel import (
 )
 
 TOL = 1e-4
+FUZZY = 1e-3
 THIN = 1e-3
 
 
@@ -65,13 +66,14 @@ class State:
     def __init__(self):
         self.bodies, self.frames, self.sketches, self.tools, self.gone, self.ext, self.paths = {}, {}, {}, {}, {}, {}, {}
         self.flips, self.parts, self.comps, self.mates, self.src, self.bars, self.lines, self.refs, self.errors = {}, {}, {}, {}, {}, {}, {}, {}, []
+        self.loose = set()  # cuts that needed some play
         self.folds, self.mends, self.creases = {}, {}, {}  # of sheet metal, see bending.py and sheetwork.py
 
     def copy(self):
         s = State()
         for k in ("bodies", "frames", "sketches", "tools", "gone", "ext", "paths", "flips", "parts", "comps", "mates", "src", "bars", "lines", "refs", "folds", "mends", "creases"):
             setattr(s, k, dict(getattr(self, k)))
-        s.errors = list(self.errors)
+        s.errors, s.loose = list(self.errors), set(self.loose)
         return s
 
     def real(self, bid):
@@ -92,7 +94,7 @@ class State:
         self.tools[fid] = ([body], "new", None)
         self.bodies[fid] = body
 
-    def apply(self, fid, tool, op="new", target=None, keep=True):
+    def apply(self, fid, tool, op="new", target=None, keep=True, fuzzy=0.0):
         """Adds, cuts or intersects a tool. Without a target: every body it touches."""
         tools = tool if isinstance(tool, list) else [tool]
         if keep:
@@ -120,10 +122,15 @@ class State:
             raise ValueError("Bu kesim hiçbir gövdeye değmiyor; yönünü veya derinliğini değiştirin")
         for b in targets:
             old = self.bodies[b]
-            new = boolean(op, old, tools, fid)
+            new = boolean(op, old, tools, fid, fuzzy)
+            idle = lambda: len(targets) == 1 and op == "cut" and new is not None and abs(new.volume() - old.volume()) < 1e-6 * max(1.0, old.volume())  # noqa: E731, B023
+            if not fuzzy and idle():  # the kernel now and then loses a cut along curved faces; a little play finds it
+                new = boolean(op, old, tools, fid, FUZZY)
+                if not idle():
+                    self.loose.add(fid)
             if new is None:
                 raise ValueError("Geriye hiçbir şey kalmıyor")
-            if len(targets) == 1 and op == "cut" and abs(new.volume() - old.volume()) < 1e-6 * max(1.0, old.volume()):
+            if idle():
                 raise ValueError("Bu kesim gövdeden bir şey çıkarmıyor; yönünü veya derinliğini değiştirin")
             self.bodies[b] = new
         self.gone[fid] = targets[0]
@@ -1105,7 +1112,7 @@ def repeat(st, fid, p, moves):
             elif op == "new" or op == "add":
                 st.apply(fid, copies, "add", home if home in st.bodies else None)
             else:
-                st.apply(fid, copies, op, home if home in st.bodies else None)
+                st.apply(fid, copies, op, home if home in st.bodies else None, fuzzy=FUZZY if x in st.loose else 0.0)
         if len(seeds) > 1:
             st.tools.pop(fid, None)
         return
@@ -1121,6 +1128,8 @@ def repeat(st, fid, p, moves):
     else:
         for i, c in enumerate(copies, 1):
             st.bodies[f"{fid}.{i}"] = c
+            if bid in st.bars:
+                st.bars[f"{fid}.{i}"] = {**members.moved(st.bars[bid], moves[i - 1]), "of": st.bars[bid].get("of") or src}
 
 
 def count(p, k, d):

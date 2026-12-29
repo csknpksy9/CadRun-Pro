@@ -303,15 +303,21 @@ class Holds:
         return [np.einsum("ki,k->i", d, np.einsum("ki,kij,kj->k", d, A[n], pull[n])) for n, d, _ in self.rows]
 
 
-def rigid(X):
-    """The six motions of a rigid body, (n, 3, 6), sized alike."""
+def rigid(X, turns=None):
+    """The six motions of a rigid body, (n, 3, 6), sized alike. turns: (nodes that hold an angle times a length, the lengths)"""
     c = X - X.mean(0)
-    c = c / max(np.abs(c).max(), 1e-12)
+    size = max(np.abs(c).max(), 1e-12)
+    c = c / size
     R = np.zeros((len(X), 3, 6))
     R[:, range(3), range(3)] = 1
     R[:, 0, 3], R[:, 1, 3] = -c[:, 1], c[:, 0]
     R[:, 1, 4], R[:, 2, 4] = -c[:, 2], c[:, 1]
     R[:, 0, 5], R[:, 2, 5] = c[:, 2], -c[:, 0]
+    if turns is not None:
+        at, length = turns
+        R[at] = 0
+        for axis, motion in ((2, 3), (0, 4), (1, 5)):
+            R[at, axis, motion] = length / size
     return R
 
 
@@ -354,7 +360,9 @@ class System:
 
     def _coarse(self, T, X, near):
         n, k = self.n, self.k
-        corner = np.unique(T[:, :4])
+        lone = np.ones(n, bool)
+        lone[T] = False
+        corner = np.union1d(np.unique(T[:, :4]), np.flatnonzero(lone))  # nodes of no element stand for themselves
         at = np.full(n, -1)
         at[corner] = np.arange(len(corner))
         r, c, v = [corner], [at[corner]], [np.ones(len(corner))]

@@ -60,7 +60,7 @@ test("a shoulder towards the chuck gets its own operation before finishing", () 
 test("every material that is offered has cutting values of its own kind", () => {
   const turn = Object.fromEntries(Object.keys(MATERIALS).map((m) => [m, cutOf(m).turn]));
   expect(turn).toMatchObject({ "Çelik": 200, "S355 çelik": 200, "C45 çelik": 200, "42CrMo4 (ıslah)": 150, "Paslanmaz çelik": 140, "Alüminyum 7075-T6": 400, "Titanyum": 50, "Ti-6Al-4V": 50, "Pirinç": 250, "Bakır": 220, "POM": 300, "Naylon (PA)": 300, "ABS": 300, "PLA": 300 });
-  expect(Object.keys(MATERIALS).filter((m) => !cutName(m))).toEqual(["Beton"]); // is not machined
+  expect(Object.keys(MATERIALS).filter((m) => !cutName(m))).toEqual(["Beton", "NBR kauçuk (70 Shore A)", "EPDM kauçuk (70 Shore A)", "Silikon kauçuk (70 Shore A)"]); // are not machined
   expect(["AISI 316L", "EN AW-6082", "Ti6Al4V", "Titanyum alaşımı (Al, V)", "St37", "GGG40", "CuZn39Pb3", "Kumaş"].map(cutName)).toEqual(["Paslanmaz çelik", "Alüminyum", "Titanyum", "Titanyum", "Çelik", "Dökme demir", "Pirinç", null]);
   expect(newCam("Ti-6Al-4V").mat).toBe("Ti-6Al-4V");
 });

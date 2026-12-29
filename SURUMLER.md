@@ -10,6 +10,14 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.36 | 29 Aralık | Isıyla sertleşen plastikler için sıkıştırma ve transfer kalıbı: toz boşluğu ya da pota, pişme süresi, pres kuvveti ve ısıtma gücü hesaplanır; yükleme plakası, pota, zımba, fişek rezistanslar ve yalıtım levhalarıyla kurulur |
+| 0.35 | 29 Aralık | Sıcak yolluklu plastik enjeksiyon kalıbı: 2 ya da 4 gözde her parçaya ısıtmalı meme girer, yolluk artığı kalmaz; dağıtıcı, memeler, ısıtma gücü, ısıl uzama ve soğuk boşluklar hesaplanıp kurulur |
+| 0.34 | 29 Aralık | Üç plakalı plastik enjeksiyon kalıbı: yolluk 2 ya da 4 gözde parçalara üstten nokta olarak girer ve kendiliğinden kopar; sıyırma plakası, taşıyıcı sütunlar, mesafe cıvataları ve plakaların açılma yolları hesaplanıp kurulur |
+| 0.33 | 29 Aralık | Makine elemanları: konik ve sonsuz vidalı dişlilerde gerçek diş, tamburda helis halat kanalı, DIN 15401 ölçülerinde kanca; vinçlerde baş kirişi, yürütme, döndürme ve kaldırma tahrikleri hesabıyla birlikte |
+| 0.32 | 29 Aralık | Plastik enjeksiyon kalıbında sıyırıcı plaka: itici pim izi istenmeyen ya da pime yer olmayan ince parçalar erkekten bütün kenarından itilir; sıyırıcı lokma, itme çubukları ve hareketli tarafta duran sütunlar hesaplanıp kurulur |
+| 0.31 | 29 Aralık | Simülasyonda kiriş elemanı (profil çerçeveleri), ön yüklü cıvata bağlantısı ve kauçuk gibi çok uzayan malzemeler; hazır malzemelerde değerin kaynağı; NAFEMS örnekleriyle karşılaştırma |
+| 0.30 | 29 Aralık | Plastik enjeksiyon kalıbında yan maçalar: yan delikler modelden okunur, burun, kızak, eğik pim, kilit takozu ve kılavuz çıtalar hesaplanıp kalıba yerleştirilir. Yuvarlak duvardaki yan delikler de tanınır |
+| 0.29 | 29 Aralık | CAM: trokoidal boşaltma, ikinci iş miline parça aktarma, prob ile sıfır alma ve ölçü denetleme; simülasyon bütün işlemlerde talaşı gösterir ve kalem gövdesinin çarpmasını denetler; tornada boylar tolerans ortasına işlenir |
 | 0.28 | 29 Aralık | Kalıp Araçları > Plastik: Enjeksiyon Kalıbı. Parçanın açılma yönü, et kalınlığı ve itici yerleri modelden okunur; kapama kuvveti, soğuma, yolluk ve itme hesaplanır, 1, 2 ya da 4 gözlü iki plakalı kalıp teknik resimleriyle kurulur. Büyük montajların yan görünüşü çok daha hızlı çizilir |
 | 0.27 | 28 Aralık | Kalıp Araçları > Sac Metal: Bükmeli Adımlı Kalıp. Delme, çentik, bükme ve ayırma tek kalıpta; istasyon düzeni, kuvvetler, 3B kalıp ve teknik resimler |
 | 0.26 | 28 Aralık | Sac Metal altında çekme kalıbı: silindirik kabı modelden okuyan, açınımını, çekme sayısını ve kuvvetleri hesaplayan, her çekme için pot çemberli ters kalıbı 3B montajı ve teknik resimleriyle kuran bölüm |

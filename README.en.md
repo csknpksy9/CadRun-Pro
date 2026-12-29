@@ -43,7 +43,7 @@ Views and sections from the model, ISO tolerances, surface symbols, a title bloc
 <td valign="top">
 <img src="docs/resimler/analiz.png" alt="Stress distribution in a bracket">
 <h3>Analysis (CAE)</h3>
-Finite element strength, natural frequency, buckling, fatigue, heat, drop and impact. Contact, friction and permanent deformation are taken into account.
+Finite element strength, natural frequency, buckling, fatigue, heat, drop and impact. Contact, friction, preloaded bolts, beams, rubber and permanent deformation are taken into account.
 </td>
 </tr>
 <tr>
@@ -103,7 +103,7 @@ There is no ready package; the program runs in the browser [from source](#run-fr
 | **2D** | DWG, DXF, PDF, SVG, PLT and pictures | DWG, DXF, PDF, SVG, PLT, PNG |
 | **3D** | STEP, IGES, BREP, FreeCAD | STEP, IGES, BREP |
 | **Other CAD programs** | SolidWorks, CATIA V5, NX, Parasolid (Inventor, Solid Edge, Rhino and ACIS are untested) | |
-| **Meshes** | STL, 3MF, OBJ, PLY, GLB and others | STL, 3MF, OBJ, PLY, GLB |
+| **Meshes** | STL, 3MF, OBJ, PLY, GLB and others | STL, 3MF, OBJ, PLY, GLB, USD |
 
 SolidWorks, CATIA and NX files come in as exact solids without their feature history, and not every file opens.
 
@@ -112,12 +112,12 @@ SolidWorks, CATIA and NX files come in as exact solids without their feature his
 CADRUN is young and moving fast, which is why its version starts with 0.
 
 - The G-code has not been run on a real machine yet. Make the first run in the air, without a part.
-- Analysis results are checked automatically against examples that can be worked out by hand; a comparison with another analysis program is still to be done.
+- Analysis results are checked automatically against examples that can be worked out by hand; three published NAFEMS benchmarks are met within 1.5%. A side by side comparison with a commercial program is still to be done.
 - Machine element and die calculations are preliminary designs. A qualified engineer should check them before anything is made.
 
 ## Run from source
 
-You need Python 3.13, Node.js 22 (22.22.2 or later) and Yarn 1.
+You need Python 3.13, Node.js (22.22.2 or later in the 22 series, or 24.15.0 and later; `yarn install` stops on older ones) and Yarn 1.
 
 ```bash
 python3 -m venv .venv

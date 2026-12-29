@@ -137,7 +137,6 @@ def rotary(m):
             was = (float(S[0]), float(A[0] if not whole and len(S) % 2 == 0 else A[-1]))
         hi, first = z + (ap or 0), False
     W.rapid(*was, W.clear)
-    p.note("Simülasyon bu işlemi göstermez; takım yolunu ekranda ve ilk seferde parçasız denetleyin")
 
 
 def rline(m):
@@ -176,7 +175,6 @@ def rline(m):
                 W.feed(*k, m.f)
             was = (float(Q[-1][0]), float(Q[-1][1]))
         W.rapid(*was, W.clear)
-    m.path.note("Simülasyon bu işlemi göstermez; takım yolunu ekranda ve ilk seferde parçasız denetleyin")
 
 
 def five(m):

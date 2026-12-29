@@ -16,7 +16,7 @@ import { ResultBar } from "./ResultBar";
 import { SIGN, drawSigns, resultLayer } from "./resultLayer";
 import { activeStudy, setView as setResultView } from "@/cad/commandsSim";
 import { modelEnts } from "@/cad/spaces";
-import { everyFeature, isComponent, partColor } from "@/cad/parts";
+import { bodyTint, everyFeature, isComponent } from "@/cad/parts";
 import { ONE, inverse, moveBy, mul, placesOf, pullTo, withPlaces } from "@/cad/mates";
 import { enterPart } from "@/cad/commandsAsm";
 import { isComp } from "@/cad/placing";
@@ -123,7 +123,7 @@ export const Viewport3D = () => {
     const buildBodies = () => {
       clear(meshG);
       const s = getState(), hl = new Set([...(s.hlBodies || []), s.selectedBody]), old = made;
-      const comps = new Map(s.doc.features.filter(isComponent).map((f) => [f.id, f.params.part])), tints = new Map(), tint = (id) => { const p = comps.get(id.split("/")[0]); if (p && !tints.has(p)) tints.set(p, partColor(s.doc, p)); return tints.get(p); };
+      const tint = (id) => bodyTint(s.doc, id);
       const wire = s.visual === "wire", edges = !["shaded", "real"].includes(s.visual), real = s.visual === "real";
       const P = paintsOf(s.doc), painted = (b) => { const M = new Map(); for (const { ref, look } of P) if (mayOwn(b, ref.f)) { const f = faceOf(b, ref); if (f) M.set(f, look); } return [...M].map(([f, look]) => ({ f, look })); };
       if (real) studio.measure(box0()); // the grain of a surface goes with the size of the model

@@ -2,7 +2,7 @@
 
 ## Kaynak koddan çalıştırma
 
-Gerekenler: Python 3.13, Node.js 22 (22.22.2 veya sonrası), Yarn 1.
+Gerekenler: Python 3.13, Node.js (22 serisinde 22.22.2 ve sonrası ya da 24.15.0 ve sonrası; daha eskisinde `yarn install` durur), Yarn 1.
 
 ```bash
 python3 -m venv .venv

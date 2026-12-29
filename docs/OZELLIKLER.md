@@ -15,10 +15,11 @@ Bu sayfa her bölümün ne yaptığını, neyle denendiğini ve neyi yapmadığ�
 | 2B | CADRUN (eski KADRAN ve OCAD), DWG, DXF, DWT, DWS, yedekler (BAK, SV$), PDF, AI (PDF uyumlu), SVG, PLT/HPGL, nokta listesi (CSV, TXT, XYZ), PNG/JPG/BMP/GIF/WebP | CADRUN, DWG ve DWT (2000-2018), DXF (R12-2018), PDF, SVG, PLT, PNG |
 | 3B | STEP (parça ve montaj), IGES, BREP, FreeCAD (FCStd) | STEP, IGES, BREP |
 | Başka programların 3B dosyaları | SolidWorks (SLDPRT, SLDASM), CATIA V5 (CATPart, CATProduct), NX (PRT), Parasolid (X_T, X_B), Inventor, Solid Edge, Rhino, ACIS | |
-| Üçgen ağ | STL, 3MF, OBJ, PLY, GLTF/GLB, AMF, DAE, FBX, 3DS, WRL, VTK, OFF | STL, 3MF, OBJ, PLY, GLB |
+| Üçgen ağ | STL, 3MF, OBJ, PLY, GLTF/GLB, AMF, DAE, FBX, 3DS, WRL, VTK, OFF | STL, 3MF, OBJ, PLY, GLB, USD (.usda) |
 
 Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [cadmpeg](https://crates.io/crates/cadmpeg) ile okunur ve her dosya açılmayabilir. Ölçülü katılar gelir, komut geçmişi (ağaç) gelmez.
 
+- GLB ve USD (`backend/scenefile.py`) sunum, web ve görselleştirme içindir. Montaj ağacı, parça adları ve yerleri, gövde ve yüz renkleri, malzemenin parlaklığı ve saydamlığı yazılır; aynı parça dosyada bir kez durur, yuvarlak yüzeyler pürüzsüz görünür. Ahşap ve fırça deseni gibi dokular yazılmaz.
 - Gerçek dosyalarla denenenler: üç SolidWorks montajı, iki NX parçası, on dört CATIA parçası (biri üç yüzeyi eksik açılıyor) ve üç CATIA montajı. Parasolid yalnız üretilmiş deneme dosyalarıyla denendi. Inventor, Solid Edge, Rhino ve ACIS denenmedi.
 - Okuyucunun eksik bıraktığı yüzeyleri `backend/native_mend.py` tamamlar. Yalnız çevresinden hesaplanan yüzey varsa program bunu açılışta söyler. Yüzeyleri okunan ama birleştirilemeyen CATIA parçalarını `backend/native_display.py`, dosyadaki görüntü üçgenlerinden yararlanarak katıya çevirir.
 - CATIA montajının (CATProduct) düzeni üç örnekten çözüldü (biri 2002, ikisi V5R21); başka sürümlerin montajları açılmayabilir. O zaman STEP olarak alınmalıdır.
@@ -35,10 +36,13 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 
 ## Analiz
 
-**Simülasyon** sekmesi 3B parçayı veya montajı sonlu elemanlarla (on düğümlü dörtyüzlü, ince parçalarda istenirse kabuk) çözer:
+**Simülasyon** sekmesi 3B parçayı veya montajı sonlu elemanlarla (on düğümlü dörtyüzlü, ince parçalarda istenirse kabuk, profil çerçevelerinde kiriş) çözer:
 
 - Statik dayanım: yer değiştirme, gerilme, emniyet katsayısı, mesnet tepkileri, montajda yapışık, sürtünmesiz veya sürtünmeli temas
 - Statik dayanımda istenirse kalıcı şekil değiştirme (akma eğrisi, yük kalkınca kalan şekil) ve büyük yer değiştirme
+- Kiriş: Yapı ve Profil sekmesiyle kurulan çerçeveler profillerinin kesitiyle çözülür; her eleman için eksenel kuvvet, kesme, eğilme, burulma, gerilme ve emniyet, ayrıca doğal frekans ve burkulma
+- Cıvata: seçilen deliklerden geçen, önce sıkılan sonra yüklenen cıvatalar (M3 ile M48 arası, 4.6 ile 12.9 arası ve paslanmaz sınıflar, somunlu ya da dişli delik); ön yük, ayrılma, sürtünmeyle taşınan yük ve cıvata emniyeti
+- Kauçuk gibi çok uzayan malzemeler: Shore A sertliğinden, hazır katsayılardan (Mooney-Rivlin, Yeoh) ya da çekme deneyinin noktalarından
 - Düşürme ve çarpma: sert zemine çarpan parçada zamana göre gerilme, çarpma kuvveti, kalıcı ezilme, geri sıçrama
 - Doğal frekans, titreşen yük, burkulma, yorulma, kalıcı ve zamana bağlı ısı, ısıl gerilme
 - Sonuçta renkli görünüm, şekil büyütme, canlandırma, kesit, değer okuma ve HTML rapor
@@ -48,11 +52,22 @@ Hesabın kapsamı (kullanmadan önce bilinmesi iyi olur):
 - Temasta yüzeylerin birbiri üstünde az kaydığı kabul edilir ve başta değen yüzler hesaba girer.
 - Kabuk hesabı, et kalınlığı her yerde aynı olan tek gövdeler içindir: statik dayanım, doğal frekans ve burkulma. Kalıcı şekil değiştirme ve büyük yer değiştirme katı elemanlarla hesaplanır.
 - Düşürmede zemin düz, sert ve sürtünmesizdir, parça eksenlerden biri yönünde düşer. Malzemenin hızlı yüklemede sertleşmesi ve kopma hesaba girmez.
-- Kiriş elemanı, cıvata bağlantısı ve kauçuk gibi çok uzayan malzemeler henüz yoktur.
-- Hazır malzeme değerleri tipik değerlerdir; kendi malzemenizin değerlerini girebilirsiniz.
-- Sonuçlar, elle hesaplanabilen örneklerle otomatik testlerde karşılaştırılır (`backend/tests/test_simulate.py`, `test_nonlinear.py`). Başka bir analiz programıyla karşılaştırma henüz yapılmadı. Her analiz programında olduğu gibi, sonuç tasarım onayının yerini tutmaz.
+- Kiriş hesabı küçük yer değiştirme ve elastik malzeme içindir. Değen profiller tam kaynaklı sayılır, levhalar rijittir. Kirişin yana dönerek burkulması ve ince kesit duvarlarının yerel burkulması hesaplanmaz.
+- Cıvata statik dayanımda hesaba girer. Gövdesi deliğin duvarına dayanmaz sayılır; dişlerin sıyrılması ve cıvata yorulması ayrıca denetlenmelidir.
+- Kauçukta sönüm, zamanla gevşeme ve ilk yüklemelerdeki yumuşama hesaba girmez. Yalnızca sertlik verilirse davranış yaklaşıktır; büyük uzamalarda çekme deneyinin noktalarını girin.
+- Hazır malzemelerin çoğunda değerin kaynağı yazar (çelik, alüminyum ve kauçuk üreticilerinin bilgi föyleri); pirinç, bakır, titanyum, naylon, ABS, PLA ve betonda tipik değerler vardır. Kendi malzemenizin sertifikasındaki değerleri girebilirsiniz.
+- Sonuçlar, elle hesaplanabilen örneklerle otomatik testlerde karşılaştırılır (`backend/tests/test_simulate.py`, `test_nonlinear.py`, `test_beams.py`, `test_bolts.py`). Analiz programlarının sınandığı üç NAFEMS örneğinde (LE1, LE10, FV2) fark %1,5'in altındadır (`test_benchmarks.py`). Ticari bir programla yan yana karşılaştırma henüz yapılmadı. Her analiz programında olduğu gibi, sonuç tasarım onayının yerini tutmaz.
 
 **Analiz Hazırlığı** sekmesi geometriyi denetler, küçük delik ve kavisleri ayıklar, yük bölgesi için yüzleri böler.
+
+## Üretim (CAM)
+
+- **Simülasyon** talaş kaldırmayı bütün işlemlerde gösterir: tornalama, frezeleme, alın kanalı, eksen dışı delik, alttan kesme, döner eksen ve 5 eksen. Hızlı hareketin malzemeye girmesini, torna kaleminin gövdesinin parçaya ve aynaya çarpmasını denetler. Ayna, ham parçanın arka ucunda sayılır. Freze takımlarında sap ve tutucu yalnızca "Tutucudan çıkma" yazılıysa denetlenir; tezgahın kendisi, mengene ve pabuçlar modelde yoktur.
+- **Toleranslı boylar:** tornada omuzlar ve boylar da çaplar gibi toleranslarının ortasına işlenir.
+- **Trokoidal boşaltma:** Kaba boşaltma ve Cep işlemlerinde "Desen" altında seçilir. Takım tam kesme boyuyla iner, yana ince paso alır ve dar yerde halkalar çizerek ilerler. Dalış yerinde ve dar köşelerde takım kısa süre daha geniş sarılır.
+- **İkinci iş mili:** Bağlama > İkinci İş Mili, parçayı karşı aynaya aktarır, çubuktan keser ve arka yüzü aynı programda işler. Ayna, eş dönüş ve eksen kodları tezgah üreticisine göre değişir; Tezgah penceresinde yazılır. Fanuc'taki hazır kodlar Haas tipi tezgahlar içindir, Siemens'te ayna kodları boştur. Eksik kod varken program yazılmaz. Mazatrol çıktılarında aktarma yoktur.
+- **Tezgahta ölçme:** Delik > Prob ile Sıfır Alma, düz yüz, X veya Y'ye dik yan yüz, delik ya da göbekten sıfır noktasını düzeltir. Prob ile Ölçü Denetleme, ölçü tolerans dışındaysa programı durdurur. Fanuc ve Mazak EIA çıktısı Renishaw Inspection Plus makrolarını ister, Heidenhain kendi TCH PROBE çevrimlerini, Siemens ve LinuxCNC kendi dokunma komutlarını kullanır. GRBL'de, tornada ve eğik düzlemde yoktur.
+- **Denenmedi:** hiçbir program gerçek tezgahta çalıştırılmadı. İlk çalıştırmayı parçasız, düşük hızda ve tek satır ile yapın.
 
 ## Makine elemanları
 
@@ -65,7 +80,10 @@ Hesabın kapsamı (kullanmadan önce bilinmesi iyi olur):
 - "Projelerim" altındaki 19 proje (mengene, köprülü, monoray, kollu döner ve kule vinç takımı, palanga, çekme vinci, asansör kasnağı, konik dişli, sonsuz vida, kayış tahrikleri, kaplinler, yatak, volan) hesaptan parça parça kurulan bir 3B montaj olur.
 - Her proje ve her parça kendi sekmesinde kurulur, açık çizim değişmez. Var olan modelin yanına koymak için hesap penceresinde "Açık çizime ekle" seçilir. Daha önce kurulmuş bir model kendi yerinde güncellenir.
 - "Teknik resim" düğmesi her parça için ölçüleri, ISO geçmeleri, geometrik toleransları, yüzey işaretleri ve anteti hazır bir pafta, montaj için poz numaralı parça listesi olan bir pafta çizer. "2B çizim" aynı resimleri çizim alanına gerçek ölçüde koyar.
-- Konik ve sonsuz vidalı dişlilerin dişleri modelde açılmaz, diş verileri resimdeki tablodadır. Halat kanalları halka olarak, kanca yaklaşık biçimiyle çizilir. Vinçlerin baş kirişi, yürütme ve döndürme tahriki tasarlanmaz.
+- Konik ve sonsuz vidalı dişlilerin dişleri modelde gerçekten açılır ve eş dişliler küçük bir boşlukla kavraşır. Halat tamburunda kanal sağ ve sol helis olarak işlenir. Teknik resimde dişliler ISO 2203'e göre dişsiz çizilir, diş verileri tablodadır; tambur kanalı halka olarak gösterilir.
+- Kanca, yüke, tahrik grubuna ve dayanım sınıfına göre DIN 15401-1 ölçülerinden seçilir; somunu, eksenel rulmanı ve traversiyle çizilir. Ölçüler vinç üreticilerinin yayımladığı tablolardan alınmıştır, siparişten önce üreticinizin kataloğuyla karşılaştırın.
+- Köprülü vinçte baş kirişler, yürüme tekerlekleri, köprü ve araba yürütme tahriki; monorayda araba tahriki; kollu döner vinçte döndürme rulmanı, pinyon ve döndürme tahriki hesaplanır ve modele konur. Kaldırma tahrikinin redüktörlü motoru da modeldedir. Redüktörlü motorlar, döndürme rulmanı ve tamponlar satın alınan parçalardır: güç, devir ve moment hesaptan gelir, dış ölçüleri yaklaşıktır.
+- Vinçlerde elektrik donanımı, fren seçimi ve yürüme yolu yoktur. Köprülü ve kollu döner vincin kurulması yarım dakikayı, paftaları bir dakikayı bulabilir.
 
 Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir; standartların tam denetiminin yerine geçmez. Rulman yük sayıları ve dişli malzemesi dayanımları tipik katalog değerleridir, seçtiğiniz üreticinin değerleriyle denetleyin. Kaldırma makineleri ön tasarımdır; yapılmadan önce yetkili bir mühendisin onayı gerekir.
 
@@ -120,10 +138,15 @@ Sınırlar: adımlı kalıp bir büküm ya da bir büküm çifti yapar, bir vuru
 
 ## Plastik kalıpları
 
-"Kalıp Araçları" sekmesindeki "Plastik" bölümünde **Enjeksiyon Kalıbı** (`ENJEKSIYONKALIBI`) açık modeldeki plastik parçayı okur ve iki plakalı kalıbını kurar:
+"Kalıp Araçları" sekmesindeki "Plastik" bölümünde **Enjeksiyon Kalıbı** (`ENJEKSIYONKALIBI`) açık modeldeki plastik parçayı okur ve iki ya da üç plakalı kalıbını kurar:
 
 - Modelden okunanlar: açılma yönü (elle de seçilir), ayırma düzeyi, et kalınlığı, hacim, izdüşüm alanı, erkeğe sarılan yükseklik, yolluğun ve itici pimlerin girebileceği yerler. Çekme payı ve soğuma değerleri 10 plastik için hazırdır
 - Hesap: kapama kuvveti ve makine, akış yolunun et kalınlığına oranı, soğuma ve çevrim süresi, soğutma gücü ve suyu, yolluk, dağıtıcı ve yolluk ağzı ölçüleri, itme kuvveti, pim sayısı ve çapı, erkek plakanın esnemesi ve destek kolonları
 - 1, 2 ya da 4 göz; parçadan kesilen dişi ve erkek lokmalar, kalıp seti plakaları, ayaklar, itici grubu, kılavuz sütun ve burçlar, geri itme pimleri, yolluk burcu, merkezleme bileziği, soğutma kanalları, O-ring ve rakorlar, cıvata ve pimler ayrı parçalar olarak; montaj ve parça resimleri "Teknik resim" düğmesiyle
+- Yan maça: açılma yönünde çıkmayan yan delikler ve dışa bakan girintiler bulunur, bunları kapatan burunlar dişi lokmadan ayrılır. Kızak yolu, çekme kuvveti, eğik pimin çapı ve açısı, kilit takozuna gelen kuvvet hesaplanır; kızak, eğik pim, kilit takozu, kılavuz çıtalar, bilyalı pimler ve dayama pimi plakalardaki yuvalarıyla kurulur. Parçanın bir yanında 1, 2 ya da 4 gözle, karşılıklı iki yanında tek gözle çalışır
+- Sıyırıcı plaka: "Parçayı iten" seçeneğiyle itici pimlerin yerine geçer. Plakanın kalınlığı esnemesinden, parça kenarına basıncı itme kuvvetinden hesaplanır; sıyırıcı lokma erkeğe 0,2 mm boşluk ve 5° koniyle oturur, plaka dört çubukla itilir ve hareketli taraftaki sütunlarda kayar. Parçanın kenarı ayırma düzleminde bitmelidir; yan maçayla birlikte kurulmaz
+- Üç plakalı kalıp: 2 ve 4 gözde "Yolluk" seçeneğiyle parçalara üstten nokta yolluk girer, dağıtıcı dişi plakanın üstünde kalır ve kendiliğinden kopar. Yolluk ağzının çapı, yolluğun düşeceği açılma ve sıyırma yolu, makinede gereken açılma hesaplanır; yolluk sıyırma plakası, taşıyıcı sütunlar, mesafe cıvataları, yolluk çekici pimler, kilit burçları ve uzun memeye uygun yolluk burcu kurulur. Yolluk bir soğutma kanalına denk gelirse kanallar kaydırılır. Yan maça ve sıyırıcı plakayla birlikte kurulmaz
+- Sıcak yolluk: 2 ve 4 gözde her parçaya kendi ısıtmalı memesi üstten girer, yolluk artığı kalmaz. Meme boyu parçanın ağırlığına ve plastiğin akışına göre seçilir; dağıtıcının ısıtma gücü, ısıl uzaması, basınç pullarındaki soğuk boşluk ve dağıtıcı boşluğu üstünde dişi plakanın esnemesi hesaplanır. Dağıtıcı (4 gözde H biçiminde, dengeli kollu), rezistanslar, kanal tapaları, memeler, basınç ve merkezleme pulları, giriş burcu, çerçeve plakası ve bağlantı prizi kurulur; dağıtıcının resmi soğuk ölçüleri verir. Yan maça ve sıyırıcı plakayla birlikte kurulmaz
+- **Sıkıştırma ve transfer kalıbı** (`SIKISTIRMAKALIBI`, `TRANSFERKALIBI`): fenolik, üre, melamin, epoksi, DAP ve BMC gibi ısıyla sertleşen plastikler için aynı parçadan kurulur. Sıkıştırmada tozun hacminden toz boşluğunun derinliği, parça derinliğine göre basınç ve pres kuvveti; transferde pota çapı, bir baskılık toz, pota alanının göz alanına oranı hesaplanır. İkisinde de pişme süresi, ısıtma gücü ve rezistansların yüzey yükü bulunur. Su kanallarının yerini fişek rezistanslar alır; yükleme plakası ya da pota plakası, pota gömleği, pota zımbası ve ters yolluk burcu, iki uçta yalıtım levhalarıyla eklenir
 
-Sınırlar: yan maça, sıyırıcı plaka, sıcak yolluk ve üç plakalı kalıp yoktur; açılma yönünde takılan yeri olan parça reddedilir. Yan yüzeylere çıkma eğimi kendiliğinden verilmez. Plastiklerin sıcakken esneklik modülü, sürtünme ve hava kanalı derinlikleri tipik değerlerdir, malzeme üreticisinin verisiyle değiştirin. Dolum, katılaşma ve çarpılma benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+Sınırlar: yan maçalar tek eksende çalışır; iki eksende yan deliği ya da içe bakan tırnağı olan parça reddedilir (eğik itici ve hidrolik yan maça yoktur). Yan maça içinde soğutma kanalı yoktur, eğik pimin 300 MPa eğilme gerilmesi tipik değerdir. Sıyırıcı plakada soğutma kanalı yoktur. Sıcak yolluk memeleri genel ölçülerdedir; siparişte seçilen üreticinin ölçüleriyle değiştirilmelidir, iğneli (valf) meme ve memelerin kendi ısıtma gücü yoktur. Üç plakalı kalıpta her parçaya tek noktadan girilir; kilit burçlarının tutma kuvveti hesaplanmaz, koni açısı, sıyırma yolu ve düşme payı yaygın değerlerdir. Yan yüzeylere çıkma eğimi kendiliğinden verilmez. Plastiklerin sıcakken esneklik modülü, sürtünme ve hava kanalı derinlikleri tipik değerlerdir, malzeme üreticisinin verisiyle değiştirin. Sıkıştırma ve transfer kalıbında yan delikli parça ve sıyırıcı plaka yoktur, sıkıştırma kalıbında parça üstteki zımbadan itilir; reçinelerin pişme süresi, toz hacim oranı ve pim basıncı sınırı (30 MPa) yaygın ya da seçilmiş değerlerdir. Dolum, katılaşma ve çarpılma benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.

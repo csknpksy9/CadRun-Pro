@@ -85,7 +85,7 @@ export const MENUS = [
     { l: "Kesim Listesi", c: "CUTLIST" },
   ] },
   { id: "cam", label: "CAM", items: [
-    { l: "Tezgah ve Kumanda...", c: "CAMMACHINE" }, { l: "Freze Bağlaması", c: "CAMSETUP", strong: true }, { l: "Torna Bağlaması", c: "CAMTURN", strong: true }, { l: "Eğik Düzlem Ekle (3+2 eksen)", c: "CAMTILT" }, { l: "Takım Yönü / Dönme Ekseni", c: "CAMAXIS" }, { l: "Yasak Bölge (pabuçlar)", c: "CAMAVOID" }, { l: "Takım Listesi...", c: "CAMTOOLS" }, "-",
+    { l: "Tezgah ve Kumanda...", c: "CAMMACHINE" }, { l: "Freze Bağlaması", c: "CAMSETUP", strong: true }, { l: "Torna Bağlaması", c: "CAMTURN", strong: true }, { l: "Eğik Düzlem Ekle (3+2 eksen)", c: "CAMTILT" }, { l: "İkinci İş Mili (parça aktarma)", c: "CAMSUB" }, { l: "Takım Yönü / Dönme Ekseni", c: "CAMAXIS" }, { l: "Yasak Bölge (pabuçlar)", c: "CAMAVOID" }, { l: "Takım Listesi...", c: "CAMTOOLS" }, "-",
     { l: "Özellikleri Tanı", c: "CAMFEATURES" }, { l: "İşlem Planı Oluştur", c: "CAMPLAN", strong: true }, { l: "Takım Yollarını Hesapla", c: "CAMPATHS" }, "-",
     { l: "Toleransları Tanı...", c: "CAMTBMLIST" }, { l: "Toleransa Göre Plan", c: "CAMTBM" }, { l: "Tolerans Aralıkları...", c: "CAMTBMSET" }, "-",
     { l: "Simülasyon", c: "CAMSIM", strong: true }, { l: "Adım Adım İzle", c: "CAMSTEP" }, { l: "Programı Yaz (G-kodu)...", c: "CAMPOST", strong: true }, { l: "Ayar Sayfası...", c: "CAMSHEET" }, { l: "Maliyet...", c: "COSTING" }, { l: "Mazatrol Programını Göster (.PBQ)...", c: "CAMREAD" },
@@ -112,10 +112,10 @@ export const MENUS = [
   ] },
   { id: "analiz", label: "Analiz", items: [
     { l: "Yeni Analiz...", c: "SIMNEW", strong: true }, { l: "Analizi Kopyala", c: "SIMCOPY" }, { l: "Malzeme Değerleri...", c: "SIMMATERIAL" }, "-",
-    { l: "Mesnet → Ankastre", c: "SIMFIXED" }, { l: "Mesnet → Kızak / Simetri", c: "SIMSLIDER" }, { l: "Mesnet → Menteşe", c: "SIMHINGE" }, { l: "Mesnet → Verilen Yer Değiştirme", c: "SIMDISP" }, { l: "Mesnet → Yaylı", c: "SIMSPRING" }, "-",
+    { l: "Mesnet → Ankastre", c: "SIMFIXED" }, { l: "Mesnet → Kızak / Simetri", c: "SIMSLIDER" }, { l: "Mesnet → Menteşe", c: "SIMHINGE" }, { l: "Mesnet → Verilen Yer Değiştirme", c: "SIMDISP" }, { l: "Mesnet → Yaylı", c: "SIMSPRING" }, { l: "Mesnet → Dönebilen Uç (kiriş)", c: "SIMPIN" }, "-",
     { l: "Yük → Kuvvet", c: "SIMFORCE" }, { l: "Yük → Basınç", c: "SIMPRESSURE" }, { l: "Yük → Tork", c: "SIMTORQUE" }, { l: "Yük → Uzak Yük", c: "SIMREMOTE" }, { l: "Yük → Yatak Yükü", c: "SIMBEARING" }, { l: "Yük → Yer Çekimi", c: "SIMGRAVITY" }, { l: "Yük → Merkezkaç", c: "SIMSPIN" }, { l: "Yük → Sıcaklık Değişimi", c: "SIMTEMP" }, { l: "Yük → Dağıtılmış Kütle", c: "SIMMASS" }, "-",
     { l: "Isı → Sabit Sıcaklık", c: "SIMTFIX" }, { l: "Isı → Taşınım", c: "SIMCONV" }, { l: "Isı → Işınım", c: "SIMGLOW" }, { l: "Isı → Isı Akısı", c: "SIMFLUX" }, { l: "Isı → Isı Gücü", c: "SIMPOWER" }, "-",
-    { l: "Yüzler Arası Temas", c: "SIMCONTACT" }, { l: "Yerel Ağ Sıklığı", c: "SIMREFINE" }, { l: "Ağı Gör", c: "SIMMESH" }, { l: "Çöz", c: "SIMRUN", strong: true }, { l: "Durdur", c: "SIMSTOP" }, "-",
+    { l: "Yüzler Arası Temas", c: "SIMCONTACT" }, { l: "Cıvata Bağlantısı", c: "SIMBOLT" }, { l: "Profilleri Kiriş Olarak Çöz", c: "SIMBEAM" }, { l: "Yerel Ağ Sıklığı", c: "SIMREFINE" }, { l: "Ağı Gör", c: "SIMMESH" }, { l: "Çöz", c: "SIMRUN", strong: true }, { l: "Durdur", c: "SIMSTOP" }, "-",
     { l: "Sonucu Göster / Kapat", c: "SIMSHOW" }, { l: "Canlandır", c: "SIMANIM" }, { l: "Noktadaki Değeri Oku", c: "SIMPROBE" }, { l: "Rapor", c: "SIMREPORT" }, "-",
     { l: "Hazırlık → Geometriyi Denetle", c: "CAECHECK" }, { l: "Hazırlık → Küçük Delik ve Kavisleri Kaldır", c: "CAESMALL" }, { l: "Hazırlık → Yüzü Böl", c: "SPLITFACE" },
   ] },

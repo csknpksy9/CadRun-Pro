@@ -25,6 +25,7 @@ import evaluate
 import exchange
 import features
 import refgeo
+import scenefile
 import gdt
 import kernel
 import members
@@ -519,7 +520,14 @@ def project(feats, plane, refs):
         return features.project(st, st.frame(plane), refs)
 
 
+SCENES = ("glb", "usda")
+
+
 def export(feats, fmt, pmi=(), looks=None, paint=(), title=None):
+    if fmt in SCENES:
+        with _lock:
+            st = build_state(feats)
+            return whole(scenefile.write(st, feats, fmt, looks, paint, title), fmt), list(st.errors)
     bodies, errors = build_shapes(feats, include_mesh=True)
     if not bodies:
         raise ValueError("Dışa aktarılacak gövde yok")

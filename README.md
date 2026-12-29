@@ -41,7 +41,7 @@ Modelden görünüş ve kesitler, ISO toleransları, yüzey işaretleri, firma l
 <td valign="top">
 <img src="docs/resimler/analiz.png" alt="Bir braketin gerilme dağılımı">
 <h3>Analiz (CAE)</h3>
-Sonlu elemanlarla dayanım, doğal frekans, burkulma, yorulma, ısı, düşürme ve çarpma. Temas, sürtünme ve kalıcı şekil değiştirme hesaba girer.
+Sonlu elemanlarla dayanım, doğal frekans, burkulma, yorulma, ısı, düşürme ve çarpma. Temas, sürtünme, ön yüklü cıvata, kiriş, kauçuk ve kalıcı şekil değiştirme hesaba girer.
 </td>
 </tr>
 <tr>
@@ -103,7 +103,7 @@ Arayüz Türkçedir. Kılavuz dört dildedir: [Türkçe](frontend/public/manual/
 | **2B** | DWG, DXF, PDF, SVG, PLT ve resimler | DWG, DXF, PDF, SVG, PLT, PNG |
 | **3B** | STEP, IGES, BREP, FreeCAD | STEP, IGES, BREP |
 | **Diğer CAD programları** | SolidWorks, CATIA V5, NX, Parasolid (Inventor, Solid Edge, Rhino ve ACIS denenmedi) | |
-| **Üçgen ağ** | STL, 3MF, OBJ, PLY, GLB ve diğerleri | STL, 3MF, OBJ, PLY, GLB |
+| **Üçgen ağ** | STL, 3MF, OBJ, PLY, GLB ve diğerleri | STL, 3MF, OBJ, PLY, GLB, USD |
 
 SolidWorks, CATIA ve NX dosyaları ölçülü katı olarak gelir, komut geçmişi gelmez; her dosya açılmayabilir. Hangi dosyalarla denendiği [özellikler sayfasında](docs/OZELLIKLER.md#dosya-türleri) yazılıdır.
 
@@ -112,7 +112,7 @@ SolidWorks, CATIA ve NX dosyaları ölçülü katı olarak gelir, komut geçmiş
 CADRUN genç ve hızla gelişen bir programdır; sürüm numarası bu yüzden 0 ile başlar.
 
 - G-kodu çıktıları henüz gerçek bir tezgahta denenmedi. İlk çalıştırmayı parçasız ve boşta yapın.
-- Analiz sonuçları, elle hesaplanabilen örneklerle otomatik olarak denetlenir; başka bir analiz programıyla karşılaştırma henüz yapılmadı.
+- Analiz sonuçları, elle hesaplanabilen örneklerle otomatik olarak denetlenir; yayımlanmış üç NAFEMS örneğinde fark %1,5'in altındadır. Ticari bir programla yan yana karşılaştırma henüz yapılmadı.
 - Makine elemanı ve kalıp hesapları ön tasarımdır. İmalattan önce yetkili bir mühendis denetlemelidir.
 
 Her bölümün kapsamı: [docs/OZELLIKLER.md](docs/OZELLIKLER.md).

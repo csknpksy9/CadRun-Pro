@@ -3,8 +3,10 @@ import { DIMS, said, solve } from "./pmi";
 import { label } from "./dims";
 import { fit } from "./iso286";
 import { lookOfBody, paintsOf, within } from "./looks";
-import { isComponent, partColor } from "./parts";
+import { bodyTint, givenColor } from "./parts";
 
+const PAINTED = { metal: 0.1, rough: 0.6 };
+const vivid = (c) => { const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return Math.max(...v) - Math.min(...v); };
 const moved = (m, p) => [0, 4, 8].map((i) => m[i] * p[0] + m[i + 1] * p[1] + m[i + 2] * p[2] + m[i + 3]);
 const limits = (e, v) => {
   const t = e.tol;
@@ -36,7 +38,20 @@ export function stepExtras(doc, bodies) {
     if (e.k === "datum") letters.add(e.letter);
     pmi.push(sent(e, r));
   }
-  const parts = new Map(doc.features.filter(isComponent).map((f) => [f.id, f.params.part]));
-  for (const b of bodies) { const p = parts.get(b.id.split("/")[0]), c = lookOfBody(doc, b.id)?.color || (p && partColor(doc, p)); if (c) looks[b.id] = c; }
+  for (const b of bodies) { const c = lookOfBody(doc, b.id)?.color || bodyTint(doc, b.id); if (c) looks[b.id] = c; }
   return { pmi, looks, paint: paintsOf(doc).map((q) => ({ ref: q.ref, color: q.look.color })), lost };
+}
+// What a scene file (GLB, USD) gets beside the shapes: whole looks. A look that was chosen comes first, then the colour that came
+// with the file or was given to the part, on the surface its material has, then the look of the material, then the colour on the screen.
+export function sceneExtras(doc, bodies) {
+  const sent = ({ name, color, metal, rough, coat, clear }) => ({ name, color, metal, rough, ...(coat ? { coat } : {}), ...(clear ? { clear } : {}) }), looks = {};
+  const meshes = within(doc).flatMap(({ d, pre }) => (d.features || []).filter((f) => f.type === "mesh" && !f.suppressed).map((f) => pre + f.id));
+  for (const id of [...bodies.map((b) => b.id), ...meshes]) {
+    const own = lookOfBody(doc, id), like = own || lookOfBody(doc, id, true), color = !own && givenColor(doc, id);
+    const bare = like && !(like.metal > 0.5 && vivid(color || like.color) > vivid(like.color) + 40); // a red steel part is painted
+    const q = color ? { ...(bare ? like : PAINTED), name: bare ? `${like.name} ${color}` : color, color } : like;
+    const tint = !q && bodyTint(doc, id);
+    if (q || tint) looks[id] = sent(q || { ...PAINTED, name: tint, color: tint });
+  }
+  return { looks, paint: paintsOf(doc).map((q) => ({ ref: q.ref, look: sent(q.look) })) };
 }

@@ -124,9 +124,9 @@ export function demands(rows, sizes, cam, faces = [], frame = null) {
   };
   return { ways, walls, outside, surface, floor, top: upper, table, used };
 }
-// Diameters when turning: each goes to the middle of its own tolerance. rows: recognised features; those of the outside and of the
+// Diameters and lengths when turning: each goes to the middle of its own tolerance. rows: recognised features; those of the outside and of the
 // hole in the middle name the faces that a lathe can turn (rounds). a: how much larger the radius is made
-export function turnedTo(sizes, cam, faces, rows = []) {
+export function turnedTo(sizes, cam, faces, rows = [], frame = null) {
   const pmi = onFaces(sizes, faces), R = rulesOf(cam), out = {}, table = [];
   const inner = rows.find((r) => r.k === "inside")?.rounds || [], outer = rows.find((r) => r.k === "outside")?.rounds;
   const lists = { sizes: [], bore: [] };
@@ -140,11 +140,41 @@ export function turnedTo(sizes, cam, faces, rows = []) {
     if (Math.abs(a) > 5e-5) lists[on].push({ refs: q.refs.filter((r) => r.f).map(({ f, i, n, p }) => ({ f, i, n, p })), a: +a.toFixed(5), d, note: `${sign}${mm(q.v)} ${tolText(q.tol) || ""}: ${to}` });
   }
   for (const [k, L] of Object.entries(lists)) if (L.length) out[k] = L;
+  if (frame) Object.assign(out, lengths(pmi, R, faces, frame, table));
   const ra = (pmi || []).filter((q) => q.k === "rough" && q.ra > 0).sort((a, b) => a.ra - b.ra)[0];
   if (ra) out.ra = ra.ra;
   return { out, table };
 }
+// Lengths between shoulders and ends when turning: each goes to the middle of its tolerance. The front end, or of sizes that do not
+// reach it the place nearest to it, stays; from there every size says where its other end goes. → { lens: [{ refs, a, z }] },
+// a: how far the shoulder goes away from the chuck
+export function lengths(pmi, R, faces, frame, table) {
+  const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], find = (r) => faces.find((f) => same(f, r) && f.fr && Math.abs(dot(f.fr.n, frame.n)) > 0.9999), at = (f) => dot(f.p.map((v, i) => v - frame.o[i]), frame.n);
+  const N = [], E = [], node = (f, r) => { const z = at(f); let n = N.find((q) => Math.abs(q.z - z) < 1e-3); if (!n) N.push((n = { z, refs: [], by: [] })); if (!n.refs.some((q) => same(q, r))) n.refs.push({ f: r.f, i: r.i, n: r.n, p: r.p }); return n; };
+  for (const q of (pmi || []).filter((x) => x.k === "dist" && x.tol && x.refs?.length === 2)) {
+    const [f, g] = q.refs.map(find);
+    if (!f || !g || Math.abs(Math.abs(at(f) - at(g)) - q.v) > 1e-2) continue;
+    const z = zone(q, q.v, facing(f, g) < 0);
+    if (!z) continue;
+    const [a, b] = [node(f, q.refs[0]), node(g, q.refs[1])], m = R.mid ? middle(z) : 0, e = { q, z, m, a, b };
+    a.by.push(e); b.by.push(e); E.push(e);
+  }
+  const notes = [];
+  for (const root of [...N].sort((p, q) => q.z - p.z)) {
+    if (root.d !== undefined) continue;
+    root.d = 0;
+    for (const L = [root]; L.length;) { const n = L.shift(); for (const e of n.by) { const o = e.a === n ? e.b : e.a; if (o.d !== undefined) continue; o.d = n.d + (o.z > n.z ? 1 : -1) * e.m; L.push(o); } }
+  }
+  for (const e of E) {
+    const got = Math.abs(e.a.z + e.a.d - e.b.z - e.b.d), ok = Math.abs(got - e.q.v - e.m) < 5e-4, to = mm(got, 4);
+    table.push({ id: e.q.id, what: `Boy ${mm(e.q.v)}`, tol: say(e.q, e.z), way: !R.mid ? "Anma ölçüsüne tornalanır" : ok ? `Toleransın ortasına tornalanır (${to})` : `Öbür boylardan ${to} çıkar${got > e.q.v + e.z[0] + 1e-6 || got < e.q.v + e.z[1] - 1e-6 ? "; bu toleransın dışındadır, ölçü zinciri çelişiyor" : ""}` });
+    if (Math.abs(got - e.q.v) > 5e-5) notes.push(`Boy ${mm(e.q.v)} ${tolText(e.q.tol) || ""}: ${to}`);
+  }
+  const lens = N.filter((n) => Math.abs(n.d) > 5e-5).map((n) => ({ refs: n.refs, a: +n.d.toFixed(5), z: n.z }));
+  return lens.length ? { lens, lenNote: notes.join("; ") } : {};
+}
 // What such a list puts on an operation
+export const lensOn = (o, q = {}) => (o.lens ? { ...q, lens: o.lens.map(({ refs, a }) => ({ refs, a })), note: [q.note, o.lenNote].filter(Boolean).join("; ") } : q);
 export const sizesOn = (L) => (L?.length ? { sizes: L.map(({ refs, a }) => ({ refs, a })), note: L.map((s) => s.note).join("; ") } : {});
 // Feed per turn that leaves a finish with a nose radius: Ra ≈ f² / (32 r) · 1000 (µm)
 export const feedForRa = (ra, rn) => +Math.max(0.03, Math.min(0.3, Math.sqrt((ra * 32 * rn) / 1000) * 0.8)).toFixed(3);

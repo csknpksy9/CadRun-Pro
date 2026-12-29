@@ -1,6 +1,10 @@
 // Injection moulds: the numbers behind the mould, where its parts stand and what it refuses
+import { HOT, heating, manifoldLine, nozzleFor } from "./mouldhot";
+import { LOAD, RESINS, chamber, deepPressure, heaters, pot, potSize } from "./mouldset";
+import { PLATE3, pointGate } from "./mould3";
 import { fresh, passes, solve } from "./machcalc";
 import { MOULDSAMPLE, PLASTICS, coolingTime, farthest, pushOff } from "./mould";
+import { angleD } from "./mouldslide";
 import { projectFor, withProject } from "./machproj";
 import { material } from "./materials";
 import { newDoc } from "./store";
@@ -49,6 +53,46 @@ const CASES = {
   big: { part: tray(160, 100, 40, 3), n: "1", plastic: "PC" },
   pair: { part: tray(120, 80, 30, 2.5), plastic: "PP" },
   thick: { part: tray(90, 90, 30, 5), plastic: "POM" },
+};
+const HOLE = { way: 1, y0: -8, y1: 8, top: 18, in: 28, out: 30 };
+const SIDED = { ...MOULDSAMPLE, slides: [HOLE] };
+const SLIDES = {
+  slide1: { part: SIDED, n: "1" },
+  slide2: { part: SIDED },
+  slide4: { part: SIDED, n: "4" },
+  slides: { part: { ...MOULDSAMPLE, slides: [HOLE, { ...HOLE, way: -1, y0: -3, y1: 13 }] }, n: "1" },
+  deep: { part: { ...tray(120, 120, 40, 3), slides: [{ way: 1, y0: -51, y1: 51, top: 36, in: 36, out: 60 }] } },
+};
+const STRIPPED = {
+  strip1: { eject: "plate", n: "1" },
+  strip2: { eject: "plate" },
+  strip4: { eject: "plate", n: "4", plastic: "PP" },
+};
+const THREE = {
+  three2: { runner: "top" },
+  three4: { runner: "top", n: "4", plastic: "PP" },
+  threeBig: { runner: "top", part: tray(120, 80, 30, 2.5) },
+  threeAside: { runner: "top", part: { ...MOULDSAMPLE, top: [10, 4, 20, 6] } }, // over a channel, unless that steps aside
+};
+const HEATED = {
+  hot2: { runner: "hot" },
+  hot4: { runner: "hot", n: "4", plastic: "PC" },
+  hotBig: { runner: "hot", part: tray(120, 80, 30, 2.5) },
+  hotAside: { runner: "hot", n: "4", part: { ...MOULDSAMPLE, top: [10, 4, 20, 6] } },
+};
+const WARM = {
+  press1: { n: "1" },
+  press2: { n: "2", part: tray(60, 100, 20, 2.5) },
+  press4: { n: "4", plastic: "MF" },
+  pot1: { n: "1", process: "transfer" },
+  pot2: { n: "2", process: "transfer", part: tray(60, 100, 20, 2.5) },
+  pot4: { n: "4", process: "transfer", plastic: "UP" },
+};
+const warm = (v) => solve("thermoset", { ...fresh("thermoset"), ...v }, mat);
+const at = (v, key) => {
+  const e = { id: "h", kind: "thermoset", name: "K", v: { ...fresh("thermoset"), ...v }, at: [0, 0, 0] };
+  const spec = projectFor({ ...newDoc(), mech: [e] }, e);
+  return spec.places.filter((p) => p.key === key).map((p) => p.m[11]);
 };
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
@@ -107,12 +151,142 @@ test("cavities lie on both sides of the sprue and look at it", () => {
   }
 });
 test("parts that this mould cannot make are refused with the reason", () => {
-  expect(() => run({ part: { ...MOULDSAMPLE, side: 1 } })).toThrow(/yan maçasızdır/);
+  expect(() => run({ part: { ...MOULDSAMPLE, side: 1 } })).toThrow(/çıkmayan 1 yer/);
   expect(() => run({ part: { ...MOULDSAMPLE, gate: null } })).toThrow(/tek gözlü/);
   expect(() => run({ n: "1", part: { ...MOULDSAMPLE, top: null } })).toThrow(/2 gözlü/);
   expect(() => run({ part: { ...MOULDSAMPLE, pins: [] } })).toThrow(/sıyırıcı/);
   expect(() => run({ s: 20 })).toThrow(/0,4 ile 12/);
   expect(() => run({ n: "4", part: tray(400, 300, 40, 3) })).toThrow(/sığmıyor|makineyi aşıyor/);
+});
+test("the angle pin bears its load and lets go when the slide has gone its way", () => {
+  const Q = 5000;
+  const d = angleD(Q, 40, 20);
+  const M = (Q * 40) / Math.cos((20 * Math.PI) / 180) ** 2;
+  expect(M / (0.1 * d ** 3)).toBeCloseTo(300, 6);
+  for (const v of Object.values(SLIDES)) {
+    const { slide: g } = run(v).out;
+    const t = Math.tan((g.al * Math.PI) / 180);
+    expect(g.d).toBeGreaterThanOrEqual(g.least);
+    expect((g.hb - g.tip) * t).toBeCloseTo(g.S + 1, 1); // 1 mm: the play of the pin in its hole
+    expect(g.be).toBeGreaterThan(g.al);
+    g.wins.forEach((w) => expect(g.S).toBeGreaterThanOrEqual(w.out - w.in + 3 - 1e-9));
+  }
+  expect(() => run({ ...SLIDES.slide1, al: 40 })).toThrow(/10° ile 25°/);
+});
+test("slides fit into the mould and move away from the sprue", () => {
+  for (const [k, v] of Object.entries(SLIDES)) {
+    const o = run(v).out;
+    const g = o.slide;
+    const ok = (what, x) => expect([k, what, x]).toEqual([k, what, true]);
+    ok("one slide for each window of each cavity", g.faces.length === o.n * g.wins.length);
+    for (const f of g.faces) {
+      if (o.n > 1) ok("outwards", Math.sign(f.x) === f.u);
+      ok("in the plate", Math.abs(f.x) + Math.max(g.gl, g.xb + g.S + 8) < o.W / 2);
+      ok("in the plate across", Math.abs(f.y) + g.half < o.L / 2);
+      const box = [f.x, f.x + f.u * g.gl].sort((a, b) => a - b);
+      for (const [C, r] of [
+        [o.posts, o.db / 2],
+        [o.back, o.rp / 2],
+      ])
+        for (const [x, y] of C)
+          ok("clear of columns and pins", x + r < box[0] || x - r > box[1] || Math.abs(y - f.y) > g.half + r);
+    }
+    g.faces.forEach((f, i) =>
+      g.faces.slice(i + 1).forEach((e) => ok("apart", f.u !== e.u || Math.abs(f.y - e.y) >= 2 * g.half)),
+    );
+    ok("the pin stays behind the insert", g.x - o.hu * Math.tan((g.al * Math.PI) / 180) > g.d / 2);
+    ok("room over the slide", o.hu >= g.hb && o.T1 >= g.hb + 20 && o.T2 >= g.slot + 10);
+    for (const p of o.pins)
+      for (const w of g.wins)
+        ok("no ejector under a nose", !(w.way * (p[0] + o.shift[0]) > w.in && Math.abs(p[1] - w.y) < w.win / 2));
+  }
+  expect(() => run({ ...SLIDES.slides, n: "2" })).toThrow(/tek gözlü/);
+});
+test("a stripper plate replaces the ejector pins", () => {
+  for (const [k, v] of Object.entries(STRIPPED)) {
+    const o = run(v).out;
+    const ok = (what, x) => expect([k, what, x]).toEqual([k, what, true]);
+    ok("no pins", o.pins.length === 0);
+    ok("stiff", o.strip.sag <= 0.05);
+    ok("the lower channels run below the plate", o.zl + o.d / 2 < -o.Ts);
+    ok("the foot of the core is held", o.T2 >= o.hl - o.Ts + 18);
+    ok("the plate stays on its columns", o.T1 - 5 >= o.travel);
+  }
+  const { F, strip } = run({ eject: "plate", sh: 1 }).out;
+  const force = pushOff(0.4, PLASTICS.ABS.E, 0.01, 2 * 1.01, 18 * 1.01);
+  expect(F).toBeGreaterThan(0);
+  expect(strip.sigma).toBeCloseTo(force / (184 * 1.01 * (2 - 0.2)), 0);
+  const part = (rim) => ({ eject: "plate", part: { ...MOULDSAMPLE, rim } });
+  expect(() => run(part(null))).toThrow(/ayırma düzleminde/);
+  expect(() => run(part(undefined))).toThrow(/yeniden okuyun/);
+  expect(() => run(part({ len: 300, n: 2, apart: 2 }))).toThrow(/Erkekler arasında/);
+  expect(() => run({ eject: "plate", part: SIDED })).toThrow(/Yan maçalı/);
+});
+test("three plates open far enough for the runner and stay on their columns", () => {
+  expect(pointGate(0.7, 2, 10000)).toBeCloseTo(0.7 * 0.206 * Math.SQRT2 * 10, 1);
+  expect(pointGate(0.7, 0.5, 100)).toBe(0.7);
+  for (const [k, v] of Object.entries(THREE)) {
+    const o = run(v).out;
+    const g = o.three;
+    const ok = (what, x) => expect([k, what, x]).toEqual([k, what, true]);
+    ok("one drop for each part", g.drops.length === o.n);
+    ok("the whole runner falls out", g.S1 >= o.T1 - g.spot[2] + PLATE3.sprue + PLATE3.clear);
+    ok("the cavity plate stays on the columns", g.under + o.T1 - g.S1 - g.S2 >= 1.5 * o.dp);
+    ok("the columns end over the clamping plate", g.under + 2 <= o.T2 + o.H);
+    ok("heads of the bolts in the lower plate", 2 - g.low <= o.T2);
+    o.cool.forEach((x) => ok("channel", Math.abs(g.spot[0] - x) >= o.d / 2 + g.R + 2));
+    o.hold.forEach((h) => ok("screw of the insert", far(g.spot, h) > o.inM + g.R));
+    const all = [
+      ...o.posts.map((c) => [...c, o.db / 2]),
+      ...g.cols.map((c) => [...c, o.db / 2]),
+      ...g.stops.map((c) => [...c, PLATE3.head / 2 + 0.5]),
+    ];
+    all.forEach(([x, y, r], i) => {
+      ok("inside", Math.abs(x) + r < o.W / 2 && Math.abs(y) + r < o.L / 2);
+      ok("beside the inserts", Math.abs(x) - r > o.Xi || Math.abs(y) - r > o.Yi);
+      all.slice(i + 1).forEach(([u, w, q]) => ok("apart", Math.hypot(x - u, y - w) > r + q + 1));
+    });
+    g.dowels.forEach((c) => g.stops.forEach((q) => ok("pin and bolt", far(c, q) > 5 + PLATE3.head / 2 + 1)));
+    ok("the runner lies on the cavity plate", g.top - o.hu > 0 && g.top < o.T1);
+  }
+  expect(run({ runner: "top", n: "1" }).out.three).toBe(null);
+  expect(run({ runner: "top", part: { ...MOULDSAMPLE, gate: null } }).out.three.S2).toBe(8);
+  expect(() => run({ runner: "top", part: { ...MOULDSAMPLE, top: null } })).toThrow(/yandan yolluk/);
+  expect(() => run({ runner: "top", eject: "plate" })).toThrow(/sıyırıcı plaka kurulmaz/);
+  expect(() => run({ runner: "top", part: SIDED })).toThrow(/yan maça kurulmaz/);
+});
+test("the nozzle fits the shot and the heat follows its formula", () => {
+  expect(nozzleFor(20, 1).body).toBe(19);
+  expect(nozzleFor(20, 1.8).body).toBe(27); // the same weight of a plastic that flows badly
+  expect(() => nozzleFor(3000, 1)).toThrow(/aşıyor/);
+  expect(heating(10, 200, 20)).toBeCloseTo(1, 9); // 1,2·10 kg·0,5 kJ/kgK·200 K in 1200 s
+  expect(manifoldLine({ x: 50, y: 0, h: 20, w: 20 }, 10)[2]).toEqual([60, 30]);
+  expect(manifoldLine({ x: 50, y: 60, h: 20, w: 15 }, -4)).toHaveLength(12);
+});
+test("a hot runner fits over the cavity plate and grows into its place", () => {
+  for (const [k, v] of Object.entries(HEATED)) {
+    const o = run(v).out;
+    const g = o.hot;
+    const ok = (what, x) => expect([k, what, x]).toEqual([k, what, true]);
+    ok("one nozzle for each part", g.drops.length === o.n);
+    o.cool.forEach((x) => ok("channel", Math.abs(g.spot[0] - x) >= o.d / 2 + g.wide / 2 + 2));
+    o.hold.forEach((h) => ok("screw of the insert", far(g.spot, h) >= g.head / 2 + 2));
+    ok(
+      "the pocket keeps clear of the screws",
+      g.form.x + HOT.side + o.M / 2 + 4 <= Math.max(...o.bolts.map((c) => c[0])),
+    );
+    ok("the pocket ends in the plate", g.form.y + g.form.h + HOT.side < o.L / 2);
+    g.drops.forEach((c) => {
+      const [x, y] = [Math.abs(c[0]), Math.abs(Math.abs(c[1]) - g.form.y)];
+      ok("the head lies under the manifold", x + g.head / 2 < g.form.x && y + g.head / 2 < g.form.h);
+      ok("grows to the nozzle", Math.abs(far([0, 0], c) * (1 - g.k)) <= g.move + 1e-9);
+    });
+    ok("the seal stands in the insert", g.z2 < o.hu && g.z1 > g.spot[2]);
+    ok("only the parts push the mould open", o.F < run({ ...v, runner: "side" }).out.F);
+  }
+  expect(run({ runner: "hot", n: "1" }).out.hot).toBe(null);
+  expect(() => run({ runner: "hot", eject: "plate" })).toThrow(/Sıcak yolluklu kalıpta sıyırıcı/);
+  expect(() => run({ runner: "hot", part: SIDED })).toThrow(/yan maça kurulmaz/);
 });
 test("a long way for the melt fails the check", () => {
   expect(passes(run({}))).toBe(true);
@@ -146,10 +320,45 @@ test("points are spread as far from one another as can be", () => {
     ),
   ).toHaveLength(1);
 });
+test("moulds for thermosets: pressure, powder, pot and heating follow their formulas", () => {
+  expect(deepPressure(200, 20)).toBe(20);
+  expect(deepPressure(200, 50.8)).toBeCloseTo(24.1, 6); // one inch deeper: 41 bar more
+  const c = chamber({ V: 20000, bulk: 2.5, room: 10000, w: 92, l: 42, plates: [16, 26, 36] });
+  expect(c.size).toEqual([100, 50]);
+  expect(c.powder).toBeCloseTo(52500, 6);
+  expect(c.least).toBeCloseTo(42500 / c.area + LOAD.spare, 9);
+  expect(c.T).toBe(16);
+  expect(() => chamber({ V: 20000, bulk: 9, room: 0, w: 20, l: 20, plates: [16, 26] })).toThrow(/sığmıyor/);
+  const D = potSize(5000);
+  const g = pot({ D, area: 5000, V: 30000, bulk: 2.5, plates: [36, 46, 56, 66] });
+  expect(g.ratio).toBeGreaterThanOrEqual(1.15);
+  expect(((g.T - 16) * Math.PI * D * D) / 4).toBeGreaterThan(g.charge * 2.5);
+  const h = heaters({ kg: 100, rise: 150, minutes: 60, count: 8, L: 200 });
+  expect(h.power).toBeCloseTo(2.5, 6); // 100 kg of steel by 150 K in an hour, 20 % lost
+  expect(h.each).toBe(350);
+});
+test("moulds for thermosets are heated, hold their powder and close under a press", () => {
+  for (const [k, v] of Object.entries(WARM)) {
+    const { out: o } = warm(v);
+    const q = RESINS[v.plastic || "PF"];
+    expect([k, passes(warm(v))]).toEqual([k, true]);
+    expect([k, o.set, o.heat.count]).toEqual([k, true, at(v, "heater").length]);
+    if (o.load) expect([k, o.Ts, o.load.T * o.load.area + o.load.room > o.load.powder]).toEqual([k, o.load.T, true]);
+    else expect([k, o.Ts, o.pot.ratio >= 1.1]).toEqual([k, 0, true]);
+    expect([k, JSON.stringify(warm(v).rows).includes(`${q.cure} s/mm`)]).toEqual([k, true]);
+  }
+  expect(() => warm({ part: { ...MOULDSAMPLE, box: [-30, -20, -5, 30, 20, 15] } })).toThrow(/transfer/);
+  expect(() => warm({ bf: 12 })).toThrow(/hacim oranı/);
+});
+test("the compression mould stands with its chamber below the force", () => {
+  expect(at(WARM.press1, "clampb")[0]).toBeGreaterThan(at(WARM.press1, "lplate")[0]);
+  expect(at(WARM.pot1, "pplate")[0]).toBeGreaterThan(at(WARM.pot1, "clampb")[0]);
+});
 test("the mould is complete and has no broken number", () => {
-  for (const [k, v] of Object.entries(CASES)) {
+  for (const [k, v] of Object.entries({ ...CASES, ...SLIDES, ...STRIPPED, ...THREE, ...HEATED, ...WARM })) {
+    const kind = k in WARM ? "thermoset" : "mould";
     let n = 0;
-    const e = { id: "h", kind: "mould", name: "K", v: { ...fresh("mould"), ...v }, at: [0, 0, 0] };
+    const e = { id: "h", kind, name: "K", v: { ...fresh(kind), ...v }, at: [0, 0, 0] };
     const d = { ...newDoc(), mech: [e] };
     const spec = projectFor(d, e);
     const w = withProject(d, e, spec, (x) => `${x}${++n}`);
@@ -166,17 +375,33 @@ test("the mould is complete and has no broken number", () => {
       "Ayak",
       "İtici plaka",
       "İtici tutucu plaka",
-      "Ön bağlama plakası",
+      ...(k.startsWith("pot") ? [] : ["Ön bağlama plakası"]),
       "Arka bağlama plakası",
-      "Yolluk burcu",
-      "Merkezleme bileziği",
+      ...(k in HEATED
+        ? [
+            "Sıcak yolluk dağıtıcısı",
+            "Sıcak yolluk memesi",
+            "Dağıtıcı çerçeve plakası",
+            "Boru rezistans",
+            "Basınç pulu",
+            "Isıtmalı giriş burcu",
+            "Bağlantı prizi",
+          ]
+        : k.startsWith("press")
+          ? ["Yükleme plakası"]
+          : ["Yolluk burcu"]),
+      ...(k in WARM
+        ? ["Fişek rezistans", "Alt yalıtım levhası", "Üst yalıtım levhası"]
+        : ["Merkezleme bileziği", "O-ring", "Hortum rakoru"]),
+      ...(k.startsWith("pot") ? ["Pota plakası", "Pota Ø", "Pota zımbası", "Zımba plakası"] : []),
       "Kılavuz sütun",
       "Kılavuz burç",
-      "İtici pim",
-      "Geri itme pimi",
-      "O-ring",
-      "Hortum rakoru",
+      ...(k in STRIPPED ? ["Sıyırıcı plaka", "Sıyırıcı lokma", "İtme çubuğu"] : ["İtici pim", "Geri itme pimi"]),
       "Cıvata",
+      ...(k in SLIDES ? ["Yan maça", "Eğik pim", "Kilit takozu", "Kılavuz çıta", "Yaylı bilyalı pim"] : []),
+      ...(k in THREE
+        ? ["Yolluk sıyırma plakası", "Taşıyıcı sütun", "Mesafe cıvatası", "Yolluk çekici pim", "Kilit burcu"]
+        : []),
     ])
       expect([k, what, names.includes(what)]).toEqual([k, what, true]);
   }
