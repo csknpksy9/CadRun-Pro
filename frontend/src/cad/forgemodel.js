@@ -15,7 +15,7 @@ const f3 = (v) => String(+v.toFixed(3)).replace(".", ",");
 const neat = (v) => +v.toFixed(4);
 
 // The part as it was read, or the sample hub turned from its profile
-function drawn(m, p) {
+export function drawn(m, p) {
   if (p.brep) return m.add("src", "imported", "Parça", { brep: p.brep, format: "BREP" });
   return m.add("src", "revolve", "Parça", {
     sketch: m.sketch("srcsk", "Parça kesiti", { std: "XZ", d: 0 }, [
