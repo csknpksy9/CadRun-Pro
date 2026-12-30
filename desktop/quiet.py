@@ -34,7 +34,7 @@ def webview2():
                 time.sleep(0.002)
             view.EnsureCoreWebView2Async(task.Result)
         except Exception:  # pywebview starts it in its own way, and tells if there is no WebView2 at all
-            logging.exception("webview environment")
+            logging.exception("webview2")
 
     def quiet_view():
         view = make()
