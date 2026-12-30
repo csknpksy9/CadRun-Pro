@@ -1,0 +1,382 @@
+"""What the clampings made so far can not reach, and from which side a further clamping would reach it.
+
+Every face is looked at in a few places. A place is reached when a straight line from it towards a tool of the clamping stays clear
+of the part, of the chuck and of what holds the part; round places also when a turning tool gets there. The size of the tools is not
+looked at: a face that is seen but too narrow for its tool is no reason for another clamping."""
+import math
+
+import numpy as np
+import shapely
+
+import cad_engine
+
+from . import hold, holes, machine
+from .geom import Point
+
+FLAT = 1e-6
+MOST = 10  # places on one face
+
+
+def places(job):
+    """(points a little off the surface, normals, share of the area, number of the face)"""
+    M = job.mesh
+    T = M.tris
+    area = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) / 2
+    P, N, A, K = [], [], [], []
+    rng = np.random.default_rng(1)
+    for k in np.unique(M.own):
+        i = np.flatnonzero(M.own == k)
+        a = area[i]
+        if a.sum() < 1e-3:
+            continue
+        # places spread evenly over the area, the same ones every time
+        n = min(MOST, max(4, len(i)))
+        j = i[np.searchsorted(np.cumsum(a) / a.sum(), (np.arange(n) + 0.5) / n).clip(0, len(i) - 1)]
+        w = rng.dirichlet((2, 2, 2), n)
+        P.append((T[j] * w[:, :, None]).sum(1) + M.n[j] * 0.02)
+        N.append(M.n[j])
+        A.append(np.full(n, a.sum() / n))
+        K.append(np.full(n, k))
+    return np.concatenate(P), np.concatenate(N), np.concatenate(A), np.concatenate(K)
+
+
+class Sight:
+    """Whether places of the part are seen from a direction"""
+
+    def __init__(self, T):
+        self.T, self.cache = T, {}
+
+    def __call__(self, P, N, d):
+        d = np.asarray(d, float)
+        d = d / np.linalg.norm(d)
+        ok = N @ d > -2e-3
+        if not ok.any():
+            return ok
+        k = tuple(np.round(d, 6))
+        if k not in self.cache:
+            u = np.cross(d, (1, 0, 0) if abs(d[0]) < 0.8 else (0, 1, 0))
+            u /= np.linalg.norm(u)
+            v = np.cross(d, u)
+            Q = np.stack([self.T @ u, self.T @ v], 2)
+            D = (Q[:, 1, 0] - Q[:, 0, 0]) * (Q[:, 2, 1] - Q[:, 0, 1]) - (Q[:, 2, 0] - Q[:, 0, 0]) * (Q[:, 1, 1] - Q[:, 0, 1])
+            use = np.abs(D) > 1e-9
+            Q, Z = Q[use], (self.T @ d)[use]
+            self.cache[k] = u, v, Q, D[use], Z, shapely.STRtree(shapely.box(*Q.min(1).T, *Q.max(1).T))
+        u, v, Q, D, Z, tree = self.cache[k]
+        i = np.flatnonzero(ok)
+        p, h = np.c_[P[i] @ u, P[i] @ v], P[i] @ d
+        a, t = tree.query(shapely.points(p))
+        x, y, q = p[a, 0] - Q[t, 0, 0], p[a, 1] - Q[t, 0, 1], Q[t]
+        s = (x * (q[:, 2, 1] - q[:, 0, 1]) - (q[:, 2, 0] - q[:, 0, 0]) * y) / D[t]
+        w = ((q[:, 1, 0] - q[:, 0, 0]) * y - x * (q[:, 1, 1] - q[:, 0, 1])) / D[t]
+        z = Z[t, 0] + s * (Z[t, 1] - Z[t, 0]) + w * (Z[t, 2] - Z[t, 0])
+        bad = (s >= -1e-9) & (w >= -1e-9) & (s + w <= 1 + 1e-9) & (z > h[a] + 1e-3)
+        ok[i[np.unique(a[bad])]] = False
+        return ok
+
+
+def held(job, P):
+    """Places that are covered by what holds the part, or that lie so near to it that no tool gets there"""
+    out = np.zeros(len(P), bool)
+    for q in job.held:
+        if q.get("up") or q["z1"] < job.mesh.lo[2] + 0.05:
+            continue
+        near = shapely.distance(shapely.points(P[:, :2]), q["P"]) < 0.6
+        out |= near & (P[:, 2] < q["z1"]) & (P[:, 2] > q["z0"])
+    return out
+
+
+def turned(job, sight, P, N, K):
+    """Places that a turning tool makes: on faces that run around the axis, from outside or through the hole at the front"""
+    r = np.hypot(P[:, 0], P[:, 1])
+    out = np.c_[P[:, 0], P[:, 1]] / np.maximum(r, 1e-9)[:, None]
+    side = np.abs(-out[:, 1] * N[:, 0] + out[:, 0] * N[:, 1])
+    rings, own = holes.rings(job), np.zeros(len(P), bool)
+    for k in np.unique(K):
+        m = K == k
+        own[m] = int(k) in rings if np.abs(N[m][:, 2]).min() > 1 - FLAT else side[m].max() < 0.02
+    ok, i = np.zeros(len(P), bool), np.flatnonzero(own)
+    if not len(i):
+        return ok
+    # in the half plane of the lathe only the outermost shape counts: what is seen from the axis outwards at its own height
+    top = profile_top(job)
+    radial = (N[i, 0] * out[i, 0] + N[i, 1] * out[i, 1])
+    outer = radial > -2e-3
+    ok[i] = np.where(outer, r[i] >= top(P[i, 2]) - 0.1, False)
+    ok[i] |= sight(P[i], N[i], (0, 0, 1))
+    return ok
+
+
+def profile_top(job):
+    """The greatest radius of the part at a height"""
+    T = job.mesh.tris
+    r, z = np.hypot(T[:, :, 0], T[:, :, 1]).max(1), T[:, :, 2]
+    lo, hi = z.min(1), z.max(1)
+    order = np.argsort(-r)
+    r, lo, hi = r[order], lo[order], hi[order]
+
+    def at(Z):
+        out = np.zeros(len(Z))
+        for v in np.unique(np.round(Z, 3)):
+            m = (lo <= v + 1e-6) & (hi >= v - 1e-6)
+            out[np.abs(Z - v) < 6e-4] = r[np.argmax(m)] if m.any() else 0.0
+        return out
+    return at
+
+
+class Clamping:
+    """One clamping with its milling directions, in the coordinates of the first job"""
+
+    def __init__(self, job, group, mach, first):
+        self.job, self.mach, self.M = job, mach, machine.of(mach)
+        A, B = Job.matrix(first.frame), job.frame
+        self.R = np.array([A[:, :3] @ np.array(q.toTuple()) for q in (B.x, B.y, B.n)])  # rows: the axes of this clamping
+        self.o = A[:, :3] @ np.array(B.o.toTuple()) + A[:, 3]
+        self.turns = job.kind == "turn" and bool(set(group.get("ops") or []) & {"trough", "tfinish", "tface", "bore", "borefin", "groove", "tback"})
+        self.cuts = "partoff" in (group.get("ops") or [])
+        self.ways = [self.R.T @ (0, 0, 1)] if job.kind != "turn" or {"drill", "tdrill", "fgroove", "tface"} & set(group.get("ops") or []) else []
+
+    def here(self, P):
+        return (P - self.o) @ self.R.T
+
+    def allows(self, t):
+        """Whether the axes of the machine bring the tool to a direction of this clamping"""
+        M = self.M
+        t = self.R @ np.asarray(t, float)
+        if self.job.kind == "turn":
+            if not M.get("live"):
+                return False
+            if M.get("b"):
+                b, (lo, hi) = machine.swung(t)[1], machine.limits(self.mach)
+                return lo - 1e-6 <= b <= min(hi, 110) + 1e-6  # further round the tool would come through the chuck
+            return abs(t[2]) < FLAT and bool(M.get("y")) or t[2] > 1 - FLAT
+        if t[2] > 1 - FLAT:
+            return True
+        if not M.get("tilt") or t[2] < -0.02:
+            return False
+        return M["tilt"] > 1 or abs(t[machine.rotary(self.mach)]) < FLAT
+
+    def reached(self, sight, S, dirs):
+        P, N, _, K = S
+        ok = np.zeros(len(P), bool)
+        for d in dirs:
+            ok |= sight(P, N, d)
+        Q = self.here(P)
+        if self.turns:
+            job = self.job
+            ok |= turned(job, Sight(job.mesh.tris), Q, N @ self.R.T, K)
+        if self.cuts:
+            ok |= (np.abs(Q[:, 2] - self.job.mesh.lo[2]) < 0.05) & (N @ self.R[2] < -1 + FLAT)
+        if self.job.held:
+            ok &= ~held(self.job, Q)
+        return ok
+
+
+def spread(first, S, left):
+    """Directions that may show what is left: along the axes, square to flat faces, along holes"""
+    P, N, A, K = S
+    out = [(0, 0, -1), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1)]
+    D = [(area, n) for k in np.unique(K[left]) for m in [K == k] for area, n in [(A[m].sum(), N[m].mean(0))] if np.ptp(N[m], axis=0).max() < 1e-6]
+    ks = set(int(k) for k in np.unique(K[left]))
+    for d, _o, r, hollow, a, b, _p in hold.cylinders(first):
+        if hollow:
+            D += [(2 * r * (b - a), d), (2 * r * (b - a), -d)]
+    for _, n in sorted(D, key=lambda q: -q[0]):
+        n = n / np.linalg.norm(n)
+        if not any(np.dot(n, q) > 1 - 1e-5 for q in out):
+            out.append(tuple(float(v) for v in n))
+        if len(out) >= 30:
+            break
+    return [np.array(d, float) for d in out], ks
+
+
+def named(first, d):
+    """A reference of the model for a direction: {dir, flip} or None"""
+    M, R = first.mesh, holes.refs(first)
+    for std, n in (("XY", (0, 0, 1)), ("XZ", (0, -1, 0)), ("YZ", (1, 0, 0))):
+        n = M.T[:, :3] @ np.array(first.st.frame({"std": std}).n.toTuple())
+        if abs(np.dot(n, d)) > 1 - 1e-6:
+            return {"dir": {"std": std}, "flip": int(np.dot(n, d) < 0)}
+    for k in np.unique(M.own):
+        n = M.n[M.own == k]
+        if R[k] and np.ptp(n, axis=0).max() < 1e-7 and abs(np.dot(n[0], d)) > 1 - 1e-6:
+            try:
+                f = first.st.frame(R[k]).n
+            except ValueError:
+                continue
+            return {"dir": R[k], "flip": int(np.dot(M.T[:, :3] @ np.array(f.toTuple()), d) < 0)}
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_Cylinder
+    for k in np.unique(M.own):
+        if R[k] and BRepAdaptor_Surface(M.faces[int(k)][1]).GetType() == GeomAbs_Cylinder:
+            n = M.T[:, :3] @ np.array(first.st.axis(R[k])[1].toTuple())
+            if abs(np.dot(n, d)) > 1 - 1e-6:
+                return {"dir": R[k], "flip": int(np.dot(n, d) < 0)}
+    return None
+
+
+def stock(first, group, d, side_done):
+    """The raw stock of the next clamping: what the first one has left"""
+    q = group["setup"].get("stock") or {}
+    low, flip = float(q.get("low") or 0), d[2] < -1 + 1e-6
+    if group["setup"].get("kind") == "turn":
+        cut = "partoff" in (group.get("ops") or [])
+        return {"k": "cyl", "side": 0 if side_done else float(q.get("side", 2) or 0), "top": 0.5 if cut else max(low, 0.5), "low": 0}
+    if flip and (low > 0 or not side_done) and (q.get("k") or "box") in ("box", "cyl"):
+        return {**{k: v for k, v in q.items() if k in ("k", "side", "x", "y", "d")}, "k": q.get("k") or "box", "top": low, "low": 0}
+    if side_done and (not low or not flip):
+        return {"k": "body", "body": next(iter(first.bodies))}
+    return {"k": "box", "side": float(q.get("side", 2) or 0), "top": low if flip else 0, "low": 0}
+
+
+def remaining(feats, groups, mach=None, options=True, steel=True):
+    """groups: the clampings of the part in their order, [{setup, ops: [kinds], on: [{setup, ops}]}].
+    → {left: [{ref, area}], share, same: faces that another direction of the same clamping would reach, ways: [{setup, n, area, faces, holds}]}"""
+    from .job import job_of
+    if not groups:
+        raise ValueError("Önce bir bağlama ekleyin ve işlem planını oluşturun")
+    with cad_engine._lock:
+        jobs = [job_of(feats, g["setup"])[1] for g in groups]
+        first = jobs[0]
+        S = places(first)
+        P, N, A, K = S
+        sight = Sight(first.mesh.tris)
+        done, C = np.zeros(len(P), bool), []
+        for g, job in zip(groups, jobs):
+            c = Clamping(job, g, mach, first)
+            dirs = list(c.ways) if any(k for k in g.get("ops") or []) else []
+            for t in g.get("on") or []:
+                if t.get("ops"):
+                    f = Job(job.st, {**t["setup"], "base": None, "kind": "mill", "stock": {"k": "box"}}).frame if False else direction(job, t["setup"])
+                    dirs.append(Job.matrix(first.frame)[:, :3] @ np.array(f))
+            done |= c.reached(sight, S, dirs)
+            C.append(c)
+        faces = np.unique(K)
+        part = {int(k): float(A[(K == k) & done].sum() / A[K == k].sum()) for k in faces}
+        lost = {k for k, v in part.items() if v < 0.8}
+        R = holes.refs(first)
+        miss = np.isin(K, list(lost)) & ~done
+        whole = float(A.sum())
+        rows = lambda ks: [{"ref": R[k], "area": round(float(A[K == k].sum()), 2)} for k in sorted(ks) if R[k]]  # noqa: E731
+        res = {"left": rows(lost), "share": round(float(A[miss].sum() / whole), 4), "same": [], "ways": [], "hidden": 0}
+        if not lost:
+            return res
+        D, _ = spread(first, S, miss)
+        seen = {i: sight(P, N, d) for i, d in enumerate(D)}
+        last = C[-1]
+        more = [i for i, d in enumerate(D) if last.allows(d)]
+        near = np.zeros(len(P), bool)
+        for i in more:
+            near |= seen[i]
+        if last.job.held:
+            near &= ~held(last.job, last.here(P))
+        res["same"] = rows({k for k in lost if A[(K == k) & (near | done)].sum() / A[K == k].sum() >= 0.8 and A[(K == k) & near & miss].sum() > 0})
+        anyway = np.any([*seen.values(), done], 0)
+        if first.kind == "turn":
+            anyway |= turned(first, sight, P, N, K) | (N[:, 2] < -1 + FLAT)
+        res["hidden"] = len([k for k in lost if A[(K == k) & anyway].sum() / A[K == k].sum() < 0.8])
+        if not options:
+            return res
+        walls = [k for k in lost if np.abs(N[K == k][:, 2]).max() < 0.02 and holdable(first, k)]
+        side_done = sum(A[K == k].sum() for k in walls) < 0.02 * whole
+        turn = first.kind == "turn"
+        cand = []
+        for i, d in enumerate(D):
+            if turn and d[2] > -1 + FLAT:
+                continue  # on a lathe the part is only turned end for end
+            name = {"dir": groups[0]["setup"].get("dir") or {"std": "XY"}, "flip": 0 if groups[0]["setup"].get("flip") else 1} if d[2] < -1 + FLAT else named(first, d)
+            if name is None or d[2] > 1 - FLAT:
+                continue
+            q = {"kind": first.kind, **name, "stock": stock(first, groups[0], d, side_done), "org": {"z": "part"} if turn else {"x": 0, "y": 0, "z": "part"}, "clear": 10}
+            if groups[0]["setup"].get("bodies"):
+                q["bodies"] = groups[0]["setup"]["bodies"]
+            got = seen[i] & miss
+            axes = tilts(machine.of(mach), D, i, turn)
+            for j in axes:
+                got |= seen[j] & miss
+            cand.append([float(A[got].sum()), i, q, got, len(axes)])
+        cand = sorted((c for c in cand if c[0] > 1e-3 * whole or c[0] > 0.2 * A[miss].sum()), key=lambda c: (-round(c[0] / whole, 3), c[1]))
+        if turn and not cand:  # the back of a turned part is always reached from there
+            cand = []
+        for area, i, q, got, extra in cand[:4]:
+            try:
+                job = job_of(feats, q)[1]
+                machine.check(job, mach)
+            except ValueError:
+                continue
+            if turn:
+                got = got | (turned(job, Sight(job.mesh.tris), at(job, first, P), (N @ Job.matrix(first.frame)[:, :3]) @ np.array(Job.matrix(job.frame))[:, :3].T, K) & miss)
+                area = float(A[got].sum())
+            mine = [k for k in lost if A[(K == k) & (got | done)].sum() / A[K == k].sum() >= 0.8]
+            if not mine:
+                continue
+            res["ways"].append({"setup": q, "n": [round(float(v), 6) for v in D[i]], "flip": bool(D[i][2] < -1 + 1e-6), "area": round(area, 2), "share": round(area / max(1e-9, float(A[miss].sum())), 4), "faces": rows(mine), "holds": hold.ways(job, mine, steel)})
+        return res
+
+
+def tilts(M, D, i, turn):
+    """The other directions that the machine reaches while D[i] looks upwards"""
+    d = D[i]
+    if turn:
+        return [j for j, t in enumerate(D) if j != i and M.get("live") and (np.dot(t, d) > -0.35 if M.get("b") else abs(np.dot(t, d)) < FLAT and M.get("y"))]
+    if not M.get("tilt") or M is machine.ANY:
+        return []
+    if M["tilt"] > 1:
+        return [j for j, t in enumerate(D) if j != i and np.dot(t, d) > -0.02]
+    planes = [np.cross(d, t) for t in D if np.linalg.norm(np.cross(d, t)) > 1e-3]
+    return max(([j for j, t in enumerate(D) if j != i and abs(np.dot(t, n / np.linalg.norm(n))) < 1e-5 and np.dot(t, d) > -0.02] for n in planes), key=len, default=[])
+
+
+def at(job, first, P):
+    A, B = Job.matrix(first.frame), Job.matrix(job.frame)
+    return (P - A[:, 3]) @ A[:, :3] @ B[:, :3].T + B[:, 3]
+
+
+def direction(job, setup):
+    """Where the tool of a milling direction comes from, in the model"""
+    d = setup.get("dir") or {"std": "XY"}
+    try:
+        n = job.st.frame(d).n if d.get("std") or d.get("plane") or d.get("f") else job.st.axis(d)[1]
+    except ValueError:
+        n = job.st.axis(d)[1]
+    return (n * (-1 if setup.get("flip") else 1)).toTuple()
+
+
+def holdable(job, k):
+    """A wall at the outside of the part"""
+    M = job.mesh
+    edge = hold.filled(M.shadow(M.lo[2] - 1)).boundary
+    c = M.tris[M.own == k].reshape(-1, 3)[:, :2].mean(0)
+    return edge.distance(Point(c)) < 1.0
+
+
+def holding(feats, setup, faces=None, steel=True, mach=None):
+    """The ways one clamping can be held. faces: references of what is cut in it; without them the raw stock is held"""
+    from .job import job_of
+    with cad_engine._lock:
+        job = job_of(feats, setup)[1]
+        machine.check(job, mach)
+        if faces is None:
+            return raw(job)
+        want = {(r["f"], r.get("i", 0)) for r in faces}
+        return hold.ways(job, [k for k, r in enumerate(holes.refs(job)) if r and (r["f"], r.get("i", 0)) in want], steel)
+
+
+def raw(job):
+    """Holding the raw stock by what it has below the part"""
+    low = job.part_bottom - job.bottom
+    x0, y0, x1, y1 = job.stock.bounds
+    round_ = abs(job.stock.area - math.pi * ((x1 - x0) / 2) ** 2) < 0.02 * job.stock.area
+    if low < hold.LEAST + 1:
+        return []
+    h = low - 1
+    if job.kind == "turn" or round_:
+        r = (x1 - x0) / 2
+        return [{"k": "chuck", "name": hold.NAMES["chuck"], "raw": 1, "h": round(h, 3), "d": 2 * r, "w": 2 * r, "grip": h, "area": round(2 * math.pi * r * h * 0.35, 1), "ok": True, "why": "", "special": False, "score": 1}]
+    w, a, L = min((y1 - y0, 90.0, x1 - x0), (x1 - x0, 0.0, y1 - y0))
+    return [{"k": "vise", "name": hold.NAMES["vise"], "raw": 1, "h": round(h, 3), "a": a, "w": round(w, 3), "len": round(L, 3), "grip": round(h, 3), "area": round(L * h, 1), "ok": w <= 200, "why": "" if w <= 200 else "Mengene bu kadar açılmaz", "special": False, "score": 1}]
+
+
+from .job import Job  # noqa: E402
+
+__all__ = ["holding", "remaining"]
