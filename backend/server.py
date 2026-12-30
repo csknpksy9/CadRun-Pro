@@ -29,6 +29,7 @@ import prepare
 import exchange
 import native_cad
 import pdf_read
+import swdrw
 import texts
 
 try:  # launched as `backend.server` (the default)
@@ -370,6 +371,16 @@ async def pdf_import(file: UploadFile = File(...)):
     except Exception as e:
         logging.info("pdf import: %r", e)
         raise HTTPException(400, f"PDF okunamadı: {e}")
+
+
+@api_router.post("/slddrw/import")
+async def slddrw_import(file: UploadFile = File(...)):
+    data = await file.read()
+    try:
+        return await run_in_threadpool(swdrw.read, data)
+    except Exception as e:
+        logging.info("slddrw import: %r", e)
+        raise HTTPException(400, str(e) if isinstance(e, ValueError) else "SolidWorks çizimi okunamadı")
 
 
 @api_router.post("/dxf/import")
