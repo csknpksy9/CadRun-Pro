@@ -99,7 +99,7 @@ def main(target):
                     if f.is_file() and not (f.suffix == ".py" and f.with_suffix(".pyc").exists()):
                         z.write(f, f"{to}/{f.relative_to(tree)}")
     libraries = []
-    for so in (OCP, "libgmsh.so"):
+    for so in (OCP, "libgmsh.so.5.0"):
         if (NATIVE / so).exists():
             file = f"{so.split('.')[0]}.wasm"
             shutil.copy(NATIVE / so, out / file)

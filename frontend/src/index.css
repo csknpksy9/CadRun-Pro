@@ -83,3 +83,26 @@ code {
         @apply bg-background text-foreground;
     }
 }
+
+/* Phones and tablets (src/cad/touch.js): room for fingers, and nothing wider than the screen */
+[data-touch] { -webkit-tap-highlight-color: transparent; }
+[data-touch] body { overscroll-behavior: none; position: fixed; inset: 0; overflow: hidden; -webkit-text-size-adjust: 100%; }
+[data-touch] :is(button, label, [role="menuitem"]) { touch-action: manipulation; -webkit-touch-callout: none; }
+[data-touch] .workspace { height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+[data-touch] [role="dialog"] { width: calc(100vw - 12px); max-height: calc(100dvh - env(safe-area-inset-top) - 12px); overflow: auto; grid-template-columns: minmax(0, 1fr); }
+[data-touch] [role="dialog"] > * { min-width: 0; }
+[data-touch] [role="dialog"] button { min-height: 32px; }
+[data-touch] [data-testid="ribbon"] > div:first-child { height: 36px; }
+[data-touch] [data-testid="ribbon"] > div:first-child button { height: 32px; font-size: 13px; padding: 0 12px; margin-bottom: 0; }
+[data-touch] :is([data-testid="ribbon-drop"], [data-testid="tab-menu"]) button { min-height: 40px; font-size: 14px; }
+[data-touch] [data-testid="doc-tabs"] { height: 32px; }
+[data-touch] [data-testid="doc-tabs"] > * { height: 29px; font-size: 13px; }
+[data-touch] [data-testid="doc-tabs"] button { min-width: 26px; font-size: 18px; }
+[data-touch] :is([data-testid="space-tabs"], [data-testid="sketch-bar"], [data-testid="block-bar"], [data-testid="predict-bar"], [data-testid="status-bar"]) { height: 34px; scrollbar-width: none; }
+[data-touch] :is([data-testid="space-tabs"], [data-testid="sketch-bar"], [data-testid="block-bar"], [data-testid="predict-bar"], [data-testid="status-bar"]) button { min-height: 28px; flex-shrink: 0; font-size: 12.5px; }
+@media (max-height: 519px) { [data-touch] :is([data-testid="status-bar"], [data-testid="viewport-hint"]) { display: none; } }
+[data-touch] [data-testid="menubar"] { height: 32px; }
+[data-touch] [data-testid="menubar"] button { min-height: 30px; padding-left: 9px; padding-right: 9px; font-size: 13px; }
+[data-touch] .option-row button { min-height: 32px; padding: 0 9px; }
+[data-touch] :is([data-testid="tool-palette"], [data-testid="tool-palette-right"]) button { height: 34px; width: 34px; flex-shrink: 0; }
+[data-touch] [data-testid="right-panel"] :is(input:not([type="checkbox"]), select) { min-height: 30px; }

@@ -66,7 +66,7 @@ export const adapterOf = (engine) => async (config) => {
   const data = kind === "arraybuffer" ? got.body : kind === "blob" ? new Blob([got.body], { type }) : new TextDecoder().decode(got.body);
   const response = { data, status: got.status, statusText: "", headers: AxiosHeaders.from(got.headers), config, request: null };
   if (got.status >= 200 && got.status < 300) return response;
-  throw new AxiosError(`Request failed with status code ${got.status}`, got.status < 500 ? AxiosError.ERR_BAD_REQUEST : AxiosError.ERR_BAD_RESPONSE, config, null, response);
+  throw new AxiosError(`HTTP ${got.status}`, got.status < 500 ? AxiosError.ERR_BAD_REQUEST : AxiosError.ERR_BAD_RESPONSE, config, null, response);
 };
 
 export const engine = process.env.REACT_APP_DEVICE ? engineOf() : null;
