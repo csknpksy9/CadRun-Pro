@@ -345,7 +345,7 @@ def remaining(feats, groups, mach=None, options=True, steel=True, then=None):
                 continue  # nothing, or clearly less than another way
             found.append(set(mine))
             need = [k for k in mine if k not in same]  # the rest can be cut before the part is turned over, so the jaws may cover it
-            res["ways"].append({"setup": q, "n": [round(float(v), 6) for v in D[i]], "flip": bool(D[i][2] < -1 + 1e-6), "area": round(area, 2), "share": round(area / max(1e-9, float(A[miss].sum())), 4), "faces": rows(mine), "need": len(need), "holds": covered(job, first, S, mine, hold.ways(job, need or mine, steel), seen, D, [i, *axes])})
+            res["ways"].append({"setup": q, **({} if side_done or turn else {"walls": 1}), "n": [round(float(v), 6) for v in D[i]], "flip": bool(D[i][2] < -1 + 1e-6), "area": round(area, 2), "share": round(area / max(1e-9, float(A[miss].sum())), 4), "faces": rows(mine), "need": len(need), "holds": covered(job, first, S, mine, hold.ways(job, need or mine, steel), seen, D, [i, *axes])})
         return res
 
 
@@ -452,9 +452,9 @@ def raw(job):
     h = low - 1
     if job.kind == "turn" or round_:
         r = (x1 - x0) / 2
-        return [{"k": "chuck", "name": hold.NAMES["chuck"], "raw": 1, "h": round(h, 3), "d": 2 * r, "w": 2 * r, "grip": h, "area": round(2 * math.pi * r * h * 0.35, 1), "ok": True, "why": "", "special": False, "score": 1}]
+        return [{"k": "chuck", "name": hold.NAMES["chuck"], "raw": 1, "h": round(h, 3), "d": 2 * r, "w": 2 * r, "grip": h, "area": round(2 * math.pi * r * h * 0.35, 1), "ok": True, "why": "", "special": False, "score": 1, "H": round(float(job.top - job.bottom), 3)}]
     w, a, L = min((y1 - y0, 90.0, x1 - x0), (x1 - x0, 0.0, y1 - y0))
-    return [{"k": "vise", "name": hold.NAMES["vise"], "raw": 1, "h": round(h, 3), "a": a, "w": round(w, 3), "len": round(L, 3), "grip": round(h, 3), "area": round(L * h, 1), "ok": w <= 200, "why": "" if w <= 200 else "Mengene bu kadar açılmaz", "special": False, "score": 1}]
+    return [{"k": "vise", "name": hold.NAMES["vise"], "raw": 1, "h": round(h, 3), "a": a, "w": round(w, 3), "len": round(L, 3), "grip": round(h, 3), "area": round(L * h, 1), "ok": w <= 200, "why": "" if w <= 200 else "Mengene bu kadar açılmaz", "special": False, "score": 1, "H": round(float(job.top - job.bottom), 3)}]
 
 
 from .job import Job  # noqa: E402

@@ -33,7 +33,7 @@ def sizes(job, hold, g):
     """The dimensions of what is made for a part, the same for the picture and for the model: b width of the jaws, t material outside of the
     part, foot under it, gap between the jaws, edge around it"""
     k, h = hold["k"], val(hold, "h", 10)
-    q = {"foot": val(hold, "foot", max(24.0, 40 - h) if k == "soft" else 12.0 if k in ("chuck", "pie") else 20.0)}
+    q = {"foot": val(hold, "foot", max(28.0, 40 - h) if k == "soft" else 12.0 if k in ("chuck", "pie") else 20.0)}
     if k == "soft":
         q |= {"t": val(hold, "t", 20), "gap": max(3.0, val(hold, "gap", 4)), "b": val(hold, "b", 125)}
     elif k in ("chuck", "pie"):
@@ -379,7 +379,7 @@ def ways(job, faces, steel=True):
     """The ways this clamping can be held while the given faces are cut, the best first. Each: {k, name, ok, why, h, ..., area, w, text}
     area: what is pressed, mm²; w: how far the jaws open. The clamping force is worked out where the operations are known."""
     M, lo, H = job.mesh, float(job.mesh.lo[2]), float(job.mesh.hi[2] - job.mesh.lo[2])
-    zmax = limit(job, faces) - GAP
+    zmax = math.floor(10 * (limit(job, faces) - GAP) + 0.02) / 10  # whole tenths, 1 µm of play for a face seen from the side
     room = zmax - lo
     out = []
 
@@ -388,7 +388,7 @@ def ways(job, faces, steel=True):
     def put(k, score, **p):
         if rot and "a" in p:  # kept as seen in the setup before it is turned
             p["a"] = (p["a"] + rot) % 360
-        out.append({"k": k, "name": NAMES[k], "score": round(score, 3), "special": k in CARVED, **{q: (round(float(v), 3) if isinstance(v, float) else v) for q, v in p.items()}})
+        out.append({"k": k, "name": NAMES[k], "score": round(score, 3), "special": k in CARVED, "H": round(H, 3), **{q: (round(float(v), 3) if isinstance(v, float) else v) for q, v in p.items()}})
     g_all = filled(M.shadow(lo - 1))
 
     def kept(p):

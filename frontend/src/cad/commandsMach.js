@@ -25,6 +25,7 @@ export const listOf = (d = doc()) => d.mech || [];
 
 // ---------- the dialog ----------
 export const COMMANDS = {
+  fixture: ["CAMFIXTURE", "BAGLAMAKALIBI", "FIXTURE"], // registered in commandsFix.js
   shaft: ["MACHSHAFT", "MILHESABI"], key: ["MACHKEY", "KAMAHESABI"], bearing: ["MACHBEARING", "RULMAN"], press: ["MACHPRESS", "SIKIGECME"], fit: ["MACHFIT", "ISOGECME"], bolt: ["MACHBOLT", "CIVATAHESABI"], boltgroup: ["MACHBOLTGROUP", "CIVATAGRUBU"], weld: ["MACHWELD", "KAYNAKHESABI"], ring: ["MACHRING", "SEGMAN"],
   gear: ["MACHGEAR", "DISLI"], belt: ["MACHBELT", "KAYIS"], chain: ["MACHCHAIN", "ZINCIR"], screw: ["MACHSCREW", "HAREKETVIDASI"], spring: ["MACHSPRING", "BASMAYAYI"], tension: ["MACHTENSION", "CEKMEYAYI"], torsion: ["MACHTORSION", "BURULMAYAYI"], buckling: ["MACHBUCKLING", "BURKULMAHESABI"], stress: ["MACHSTRESS", "MOHR"],
   plain: ["MACHPLAIN", "KAYMALIYATAK"], spline: ["MACHSPLINE", "KAMALIMIL"], clamp: ["MACHCLAMP", "SIKMAGOBEK"], cone: ["MACHCONE", "KONIKGECME"], rivet: ["MACHRIVET", "PERCIN"], pin: ["MACHPIN", "ENINEPIM"], weldgroup: ["MACHWELDGROUP", "KAYNAKGRUBU"], weldfat: ["MACHWELDFAT", "KAYNAKYORULMASI"], vessel: ["MACHVESSEL", "BASINCLIKAP"], spot: ["MACHSPOT", "NOKTAKAYNAGI"], heat: ["MACHHEAT", "ONTAVLAMA"],
@@ -35,7 +36,7 @@ export const COMMANDS = {
 };
 // v: values to begin with, name: what the calculation is to be called
 export const openCalc = (kind, id = null, more) => setState({ dialog: "machine", mach: { kind, id, ...more } });
-Object.entries(COMMANDS).filter(([k]) => !/^die/.test(k)).forEach(([k, [name, ...alias]]) => register(name, () => openCalc(k), { alias }));
+Object.entries(COMMANDS).filter(([k]) => !/^(die|fixture)/.test(k)).forEach(([k, [name, ...alias]]) => register(name, () => openCalc(k), { alias }));
 register("MACHINE", () => { const last = listOf().at(-1); openCalc(last?.kind || "shaft", last?.id); }, { alias: ["MAKINE", "HESAPLAR"] });
 
 // ---------- keeping ----------
