@@ -54,6 +54,10 @@ class Block:
         self.P = np.c_[X.ravel(), Y.ravel()]
         self.part = Dropper(job.mesh.tris, job.mesh.n, 1e-4, 0, b[2])(self.P).reshape(nx, ny)
         self.H = np.full((nx, ny), float(b[5]))
+        if getattr(job, "skin", None) is not None:  # what turning has left, seen from the side
+            n = np.cross(job.skin[:, 1] - job.skin[:, 0], job.skin[:, 2] - job.skin[:, 0])
+            n = n[(k := np.linalg.norm(n, axis=1)) > 1e-9] / k[k > 1e-9, None]
+            self.H = np.minimum(self.H, Dropper(job.skin[k > 1e-9], n * np.where(n[:, 2:] < 0, -1, 1), 1e-4, 0, b[2])(self.P).reshape(nx, ny))
         self.hit = np.zeros(4)
 
     def cut(self, moves, tool, step=0.1):

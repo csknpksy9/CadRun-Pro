@@ -25,6 +25,8 @@ Aynı arayüz ve 3B motoru tek bir pencerede, internetsiz çalışır (`desktop/
 
 Mac paketini `macos` işi Apple Silicon üzerinde üretir, disk görüntüsünden kurar ve macOS 15 ile 26'da dener. macOS'a özgü kod `desktop/mac.py` ve `frontend/src/cad/mac.js` içindedir. macOS penceresinde uzaktan denetim kapısı olmadığından deneme, yalnız `CADRUN_DEBUG_PORT` verildiğinde açılan `desktop/mac_trial.py` üzerinden yürür.
 
+Programın ve WebView2'nin hangi adreslere bağlandığını `ag-denetimi` işi (elle başlatılır) son yayımlanan kurulumla ölçer: `desktop/net_audit.py`.
+
 Sürüm numaralarının anlamı ve her sürümün getirdikleri: [SURUMLER.md](../SURUMLER.md).
 
 Kendiniz derlemek için, `frontend` klasöründe `yarn build` çalıştırdıktan sonra:
