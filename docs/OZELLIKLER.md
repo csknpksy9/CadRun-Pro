@@ -51,7 +51,7 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 
 - Model değişince pafta açıldığında bunlar da yenilenir. Elle taşınan ya da toleransı elle değiştirilen ölçü öyle kalır, silinen geri gelmez. **Modelden Al** (`MODELITEMS`) hepsini, silinenleri de yeniden getirir.
 - Parça Bilgileri'ndeki notlar "Notlar" listesi olarak paftaya yazılır. Dosyadan okunan notlar da buna girer.
-- **Yere Göre Tolerans** seçilen yüze uyan geometrik toleransları referanslarıyla önerir: 3B'de `PMIGTOLAUTO`, modelden yapılmış paftada `TOLERANCEAUTO`. Değerler ölçünün tolerans derecesinden hesaplanan öneridir, işe göre denetlenmelidir.
+- **Yere Göre Tolerans** seçilen yüze uyan geometrik toleransları referanslarıyla önerir: 3B'de `PMIGTOLAUTO`, modelden yapılmış paftada ve düz 2B çizimde `TOLERANCEAUTO`. Düz 2B çizimde parça çizgilerden okunur: boydan boya eksen çizgisi olan görünüş mil sayılır, daireler delik, çizgiler kenar sayılır. Değerler ölçünün tolerans derecesinden hesaplanan öneridir, işe göre denetlenmelidir.
 - **Yüzeye Not** (`PMINOTE`) ve **Kaynak** (`PMIWELD`) modele işaret koyar, **Parça Notu** (`PARTNOTE`) genel not ekler.
 - Hiçbir görünüşte görünmeyen ölçüler sayılarıyla bildirilir; uygun görünüş ya da kesit eklenince gelirler. İzometrik ve detay görünüşlere ölçü gelmez.
 
