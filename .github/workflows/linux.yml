@@ -75,7 +75,8 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/download-artifact@v8
         with: { name: CADRUN-Linux, path: dist }
-      - run: sudo apt-get update -q && sudo apt-get install -yq xvfb openbox wmctrl xdotool xclip imagemagick libgl1-mesa-dri
+      # the last ones are on every desktop, but not on this machine without a screen
+      - run: sudo apt-get update -q && sudo apt-get install -yq xvfb openbox wmctrl xdotool xclip imagemagick libgl1-mesa-dri libegl1 libgl1 libopengl0 libasound2t64
       - name: Install as a user does
         run: |
           mkdir -p smoke; f=$(ls dist/*.${{ matrix.kind }})
