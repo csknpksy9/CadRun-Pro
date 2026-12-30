@@ -10,7 +10,7 @@ import struct
 
 import shapely
 
-from .mazatrol import falls, num, outline, shapes, speed
+from .mazatrol import cutoff, falls, lengthen, num, number_of, outline, rear, shapes, speed
 
 HEAD, SIZE = 52, 100
 MAT, MORE, END, MANU, STEP = 1, 255, 4, 6, 161
@@ -229,10 +229,12 @@ def bent(row, tol):
     return [(cz + R * math.cos(a + d * k / n), cr + R * math.sin(a + d * k / n)) for k in range(1, n)] + [(z1, r1)]
 
 
-def rows_of(P, s, end, tol):
+def rows_of(P, s, end, tol, total=0.0, more=0.0):
     """The shape of a BAR unit as records. How the control stores arcs has not been seen, so they become short tapers."""
-    out, arcs = [], False
-    for q in shapes(P, s, end):
+    out, arcs, R = [], False, shapes(P, s, end)
+    if R:
+        lengthen(R, total, more)
+    for q in R:
         c = q.get("scnr") or ""
         if q.get("arc"):
             arcs, at = True, q["arc"][0]
@@ -246,27 +248,24 @@ def rows_of(P, s, end, tol):
     return [rec_line(i + 1, 2 * e[1], e[0], a if k == "l" else 0, None if k == "l" else (2 * a[1], a[0])) for i, (k, a, e) in enumerate(out)], arcs
 
 
-def write(cam, setup, r, job):
+def write(cam, setup, r, job, milled=False):
     """→ (bytes, notes)"""
-    from .turn import sized
+    from .turn import lower, sized
     tools, L, notes, stop = {t["id"]: t for t in cam["tools"]}, [], [], "işlemi kapatın ve kumandada elle ekleyin"
     if setup.get("kind") != "turn":
         raise ValueError(f"{setup.get('name')}: Mazatrol dosyası yalnızca torna bağlaması için. Freze için Mazak (EIA/ISO) seçin")
     ops = [o for o in setup["ops"] if not o.get("off")]
-    if any(o["k"] == "tback" for o in ops) and len(ops) > 1:
-        ops = [o for o in ops if o["k"] != "tback"]
-        notes.append("Aynaya bakan omuzların dik işlenmesi (Omuz Arkası) yazılmadı; kumandada BAR BAK veya GRV birimi olarak elle ekleyin")
-    if any(o["k"] == "partoff" for o in ops) and len(ops) > 1:  # not seen in a real file yet
-        ops = [o for o in ops if o["k"] != "partoff"]
-        notes.append("Parçayı kesme birimi yazılmadı; kumandada kesme (CUT OFF) birimini en sona elle ekleyin")
     if not ops:
         raise ValueError(f"{setup.get('name')}: açık işlem yok")
     mach, g, z1, bx = cam.get("mach") or {}, job.turned()["g"], job.part_top, job.box
-    od, hole, length, unit, done = 2 * bx[3], float((setup.get("stock") or {}).get("hole") or 0), z1 - job.part_bottom, 0, set()
+    od, hole, total, unit, done = 2 * bx[3], float((setup.get("stock") or {}).get("hole") or 0), z1 - job.part_bottom, 0, set()
+    off = cutoff(job, ops, tools)
+    more = off[1] if off and off[2] else 0.0  # as far as the tool that cuts the part off goes
+    ops.sort(key=lambda o: o["k"] == "partoff")
     name = str(mach.get("mazmat") or "").strip().upper()
     if not name or not name.isascii() or len(name) > 8:
         raise ValueError("Malzemenin kumandadaki adını Tezgah penceresinde yazın (en çok 8 harf, Türkçe harf olmadan; örneğin PASLANMZ)")
-    L += [rec_mat(name, od, hole, length, float(mach.get("tmax") or 3000), job.top - z1), rec_mat2(od), rec(MORE, 0, (), {8: 65536})]
+    L += [rec_mat(name, od, hole, total + more, float(mach.get("tmax") or 3000), job.top - z1), rec_mat2(od), rec(MORE, 0, (), {8: 65536})]
 
     def tool(o, u, i, part, kind=0x21, **k):
         t, v, f = tools[o["tool"]], speed(o, tools[o["tool"]]), float(o.get("f") or 0)
@@ -274,6 +273,10 @@ def write(cam, setup, r, job):
         if not v or not f or not n:
             raise ValueError(f"{o.get('name')}: Mazatrol dosyası için takım numarası, kesme hızı ve ilerleme gerekli")
         return rec_tool(u, i, part, kind, n, float(t["d"]) if kind == 0x24 else n, "A", v, f, **k)
+
+    def groove(o, u, x0, x1, z, wide, mouth=0.0):
+        w = float(tools[o["tool"]].get("w") or 3)
+        return [rec_groove(u, 1, 2, 1, min(w, wide), wide), tool(o, GRV, 1, 1, 0x22, dep=float(o.get("q") or 0) or 99, pat=2 if wide > w + 0.01 else 0), rec_groove_fig(1, x0, z, x1, z, mouth)]
 
     for i, o in enumerate(ops):
         if o["id"] in done:
@@ -288,7 +291,7 @@ def write(cam, setup, r, job):
                 done.add(mate["id"])
             P, end, left = outline(sized(job, (F or {}).get("sizes"), (F or {}).get("lens"))[0], s, z1, float((F or {}).get("allow") or 0)), z1 - float(o["bot"]) if o.get("bot") not in (None, "") else None, float((R or {}).get("allow") or 0)
             for tol in (0.01, 0.02, 0.05):
-                rows, arcs = rows_of(P, s, end, tol)
+                rows, arcs = rows_of(P, s, end, tol, total, more if s > 0 else 0.0)
                 if len(rows) <= 25:
                     break
             if not rows:
@@ -302,16 +305,52 @@ def write(cam, setup, r, job):
                 notes.append(f"UNo. {unit}: yaylar ve radyüsler en çok {num(tol)} mm sapan kısa koniklerle yazıldı")
             if len(rows) > 25:
                 notes.append(f"UNo. {unit}: şekil {len(rows)} satır; kumanda bu kadarını almayabilir")
-            if s > 0 and falls(g, z1):
-                notes.append(f"UNo. {unit}: parça arkaya doğru yeniden inceliyor; orası için kumandada birim ekleyin")
+            if s > 0 and falls(g, z1) and not any(q["k"] == "tback" for q in ops):
+                notes.append(f"UNo. {unit}: parça arkaya doğru yeniden inceliyor; plana Omuz Arkası işlemini ekleyin, orası T.KNL birimi olarak yazılır")
         elif k == "tface":
             L += [rec_face(unit, 0), tool(o, FCE, 1, 0, dep=float(o.get("ap") or 1)), rec_face_fig(1, od, job.top - z1, hole, 0)]
         elif k == "groove" and not o.get("inside"):
             a, b = sorted((float(o["z0"]), float(o["z1"])))
             h = sized(job, o.get("sizes"), o.get("lens"))[0]
             top, low = min(across(h, a - 0.3), across(h, b + 0.3)), across(h, (a + b) / 2)
-            L += [rec_groove(unit, 1, 2, 1, min(b - a, float(tools[o["tool"]].get("w") or b - a)), b - a), tool(o, GRV, 1, 1, 0x22, dep=float(o.get("q") or 0) or 99, pat=0), rec_groove_fig(1, 2 * top, depth(b), 2 * low, depth(b))]
+            L += groove(o, unit, 2 * top, 2 * low, depth(b), b - a)
             notes.append(f"UNo. {unit}: kanalın resmini (#2) ve Z yerini kumandada denetleyin; Z, kanalın alına yakın kenarı olarak yazıldı")
+        elif k == "tback":
+            B, first = rear(sized(job, o.get("sizes"), o.get("lens"))[0], z1), unit
+            for q in B["levels"]:
+                C, wide = q["mouth"] if (q["mouth"] or "").startswith("C") else None, B["end"] + more - q["z"]
+                if q["mouth"] and not C:
+                    notes.append(f"UNo. {unit}: omuz ağzındaki {q['mouth']} yazılmadı; kumandada B-KSE alanına girin")
+                if not q["foot"]:
+                    L += groove(o, unit, 2 * q["r1"], 2 * q["r"], q["z"], wide, number_of(C))
+                    unit += 1
+                    continue
+                # how a rounding at the foot is stored has not been seen: a small square step is left there, never cut into
+                at = q["r"] + q["foot"]
+                if at < q["r1"] - 1e-3:
+                    L += groove(o, unit, 2 * q["r1"], 2 * at, q["z"], wide, number_of(C))
+                    unit += 1
+                L += groove(o, unit, 2 * min(at, q["r1"]), 2 * q["r"], q["zr"], B["end"] + more - q["zr"])
+                notes.append(f"UNo. {unit}: omuz dibindeki R {num(q['foot'])} yazılamadı, orada köşeli küçük bir pay kalır. Kumandada BNT-Z ve SNT-Z değerini {num(q['z'])}, GENISLIK değerini {num(wide)} yapıp F-KSE alanına R {num(q['foot'])} girin")
+                unit += 1
+            unit -= 1
+            if unit < first:
+                raise ValueError(f"{o.get('name')}: Mazatrol dosyası için bir şekil bulunamadı")
+            if B["odd"]:
+                notes.append("Omuz arkasındaki konik veya yaylı bölümler yazılmadı; kumandada elle ekleyin")
+        elif k == "partoff":
+            B, w = rear(sized(job, None, o.get("lens"))[0], z1), off[1]
+            z = depth(o["bot"]) if o.get("bot") not in (None, "") else B["end"]
+            if (B["edge"] or "").startswith("C"):
+                L += groove(o, unit, 2 * B["r"], 2 * (B["r"] - number_of(B["edge"])) - 1, z, w, number_of(B["edge"]))
+                unit += 1
+            elif B["edge"]:
+                notes.append(f"Parçanın arka kenarındaki {B['edge']} yazılmadı; kumandada elle ekleyin")
+            if milled:  # the program that mills cuts it off afterwards
+                unit -= 1
+                continue
+            L += groove(o, unit, 2 * B["r"], max(0.0, 2 * lower(g, job.part_bottom + 0.05) - 2), z, w)
+            notes.append(f"UNo. {unit}: parçayı kesen birimdir; ondan sonra birim eklemeyin. BNT-Z parçanın arka yüzüdür, kater aynaya doğru {num(w)} mm yer ister")
         elif k == "tdrill":
             deep = depth(o.get("bot") if o.get("bot") not in (None, "") else job.part_bottom)
             q = min(float(o.get("q") or 0) or deep, deep)

@@ -111,9 +111,12 @@ class Mill:
         return self.stock.is_empty or self.stock.distance(Point(p)) >= self.r - 1e-3
 
     # ---------- heights ----------
-    def top(self):
+    def top(self, region=None):
+        """Where the cutting starts; region: the places the tool sweeps there"""
         v = self.op.get("top")
-        return self.job.top_now if v in (None, "") else num(self.op, "top")
+        if v not in (None, ""):
+            return num(self.op, "top")
+        return self.job.top_now if region is None else self.job.height(region)
 
     def levels(self, top, bot):
         ap, h = more(self.op, "ap", self.r, "Paso derinliği"), top - bot
@@ -351,7 +354,7 @@ class Mill:
             floor = self.mesh.region(ks)
             # one pocket after the other, each from top to bottom
             for part in polys(union(self.regions(zf + self.allowz, grow(floor, self.r * 1.02)))):
-                top, zprev = self.top(), self.top()
+                top = zprev = self.top(grow(part, self.r + 0.1))
                 n0 = len(self.path.moves)
                 for z in self.levels(top, zf + self.allowz):
                     done = self.regions(z, grow(part, 5e-3))
@@ -382,7 +385,8 @@ class Mill:
             if n < 2 * self.r + 0.1:
                 raise ValueError("Bu taban uzun bir kanal değil; delik için Helisel Delik kullanın")
             a, b = a + (b - a) * (self.r / n), b - (b - a) * (self.r / n)
-            P, i, top, z = [a, b], 0, self.top(), self.top()
+            P, i = [a, b], 0
+            top = z = self.top(LineString([a, b]).buffer(self.r + 0.1))
             steep, zf = (n - 2 * self.r) * math.tan(math.radians(min(10.0, num(self.op, "ramp", 3) or 3))), flat[k] + self.allowz
             self.path.over(float(a[0]), float(a[1]), top + self.path.gap)
             self.path.feed(float(a[0]), float(a[1]), top, self.fz)
@@ -486,7 +490,9 @@ class Mill:
             if not at_bottom:
                 raise ValueError("Bu takım seçilen duvara ulaşamıyor; daha küçük çaplı bir takım seçin")
             for q, comp in at_bottom:
-                self.wall(q, comp, Z, top)
+                h = self.top(grow(q, 3 * self.r + 1).intersection(grow(comp, self.r + 0.1)))
+                h = top if h <= zb or h >= top - 1e-6 else h
+                self.wall(q, comp, Z if h == top else self.levels(h, zb), h)
 
     def wall(self, q, comp, Z, top):
         p, side = self.path, 1
