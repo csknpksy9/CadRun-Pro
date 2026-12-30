@@ -1,8 +1,7 @@
 # Which addresses do CADRUN and WebView2 reach on a real Windows? Measures the newest public installer, see desktop/net_audit.py.
 name: ag-denetimi
 on:
-  push:
-    branches: [claude/project-thread-wktmo2]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -11,10 +10,8 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { name: base, set: '{"args": ["--disable-features=ElasticOverscroll"], "own_crashes": false, "reputation": true}' }
-    name: ${{ matrix.name }}
+      matrix: { mode: [idle, crash] }
+    name: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v7
       - name: Sysmon
@@ -33,11 +30,16 @@ jobs:
           Remove-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection -Name AllowTelemetry -ErrorAction SilentlyContinue
           Set-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection -Name AllowTelemetry -Value 3 -Type DWord
           Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting","HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Error Reporting","HKCU:\SOFTWARE\Microsoft\Windows\Windows Error Reporting" -ErrorAction SilentlyContinue
-          pip install pywebview==6.2.1
+      - name: Install the newest public version
+        shell: pwsh
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download --repo $env:GITHUB_REPOSITORY --pattern "CADRUN-Kurulum-*.exe" --dir $env:RUNNER_TEMP
+          Start-Process (Get-ChildItem $env:RUNNER_TEMP\CADRUN-Kurulum-*.exe).FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/DIR=$env:RUNNER_TEMP\app" -Wait
       - name: Measure
         shell: pwsh
-        env: { PYTHONUTF8: "1", AUDIT: "${{ matrix.set }}" }
-        run: python desktop\net_audit.py "python|desktop\net_audit_app.py" olcum crash 300
+        env: { PYTHONUTF8: "1" }
+        run: python desktop\net_audit.py "$env:RUNNER_TEMP\app\CADRUN.exe" olcum ${{ matrix.mode }} 480
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: "${{ matrix.name }}", path: olcum }
+        with: { name: "${{ matrix.mode }}", path: olcum }

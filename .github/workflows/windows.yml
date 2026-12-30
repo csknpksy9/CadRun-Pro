@@ -1,7 +1,7 @@
 name: windows
 on:
   push:
-    branches: [main, claude/masaustu, claude/project-thread-wktmo2]
+    branches: [main, claude/masaustu]
 permissions:
   contents: read
 jobs:
@@ -52,19 +52,6 @@ jobs:
           cd desktop; npm install --no-save --no-package-lock puppeteer-core@24
           node smoke.mjs "$env:RUNNER_TEMP\app\CADRUN.exe" ..\smoke
           if ($LASTEXITCODE) { Get-Content "$env:LOCALAPPDATA\CADRUN\cadrun.log"; exit 1 }
-      - name: TEMPORARY audit of the whole package
-        shell: pwsh
-        env: { PYTHONUTF8: "1" }
-        run: |
-          Invoke-WebRequest https://download.sysinternals.com/files/Sysmon.zip -OutFile $env:RUNNER_TEMP\s.zip
-          Expand-Archive $env:RUNNER_TEMP\s.zip $env:RUNNER_TEMP\sysmon
-          '<Sysmon schemaversion="4.50"><EventFiltering><ProcessCreate onmatch="exclude"/><NetworkConnect onmatch="exclude"/><DnsQuery onmatch="exclude"/></EventFiltering></Sysmon>' | Set-Content $env:RUNNER_TEMP\s.xml
-          & $env:RUNNER_TEMP\sysmon\Sysmon64.exe -accepteula -i $env:RUNNER_TEMP\s.xml
-          wevtutil sl Microsoft-Windows-Sysmon/Operational /ms:268435456
-          Remove-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection -Name AllowTelemetry -ErrorAction SilentlyContinue
-          Set-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection -Name AllowTelemetry -Value 3 -Type DWord
-          Remove-Item "$env:LOCALAPPDATA\CADRUN" -Recurse -Force
-          python desktop\net_audit.py "$env:RUNNER_TEMP\app\CADRUN.exe" olcum crash 480
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: smoke, path: smoke, if-no-files-found: ignore }
