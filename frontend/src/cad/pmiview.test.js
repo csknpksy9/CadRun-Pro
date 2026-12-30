@@ -76,6 +76,8 @@ test("a keyway seen from the end of the shaft has a width, no diameter", () => {
   const e = (o) => ({ view: "v", layer: "0", vs: 1, ...o }), E = [e({ id: "v:v0", type: "circle", c: [0, 0], r: 17.5 }), e({ id: "v:v1", type: "line", p1: [-6, 12.5], p2: [-6, 16.4] }), e({ id: "v:v2", type: "line", p1: [6, 12.5], p2: [6, 16.4] }), e({ id: "v:v3", type: "line", p1: [-6, 12.5], p2: [6, 12.5] }), e({ id: "v:x0a", layer: "Eksen", type: "line", p1: [-21, 0], p2: [21, 0] }), e({ id: "v:x0b", layer: "Eksen", type: "line", p1: [0, -21], p2: [0, 21] })];
   const D = quickDims(E, false, [0, 30], { mk: (d) => ({ type: "dim", th: 2.5, vs: 1, ...d }), gap: 7.5, round: () => true });
   expect(D.map(text)).toEqual(["12"]);
+  // a closed one is hidden there
+  const mouth = e({ id: "v:v4", type: "arc", c: [0, 0], r: 17.5, a0: Math.atan2(16.4, 6), a1: Math.atan2(16.4, -6) }), H = quickDims([...E, mouth].map((x) => (/v[123]$/.test(x.id) ? { ...x, id: x.id.replace("v:v", "v:h"), layer: "Gizli" } : x)), false, [0, 30], { mk: (d) => ({ type: "dim", th: 2.5, vs: 1, ...d }), gap: 7.5, round: () => true }); expect(H.map(text)).toEqual(["12"]);
 });
 
 test("notes and drawn signs of an opened file", () => {

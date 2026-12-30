@@ -11051,7 +11051,6 @@
   "{0} referansı da kondu": "datum {0} was placed too",
   "Tolerans verilecek yüze tıklayın": "Click the face that gets the tolerance",
   "Bir yüz veya kenar seçin": "Pick a face or an edge",
-  "Bu komut 3B modelden yapılmış bir teknik resim paftasında yer seçerek çalışır. Düz 2B çizimde Geometrik Tolerans komutunu kullanın": "This command works by picking a place on a drawing sheet made from a 3D model. In a plain 2D drawing use the Geometric Tolerance command",
   "Modelin yüzleri okunuyor": "Reading the faces of the model",
   "Model okunamadı: {0}": "The model could not be read: {0}",
   "Tolerans verilecek yüzün görünüşteki çizgisine tıklayın": "Click the line in the view that shows the face to be toleranced",
@@ -11081,5 +11080,7 @@
   "Modeldeki ölçü, tolerans ve notları getir": "Bring dimensions, tolerances and notes of the model",
   "Kalan ölçüleri de ekle (ön görünüş)": "Add the remaining dimensions too (front view)",
   "Modelden resme": "From model to drawing",
-  "MODELITEMS (modeldeki ölçü, tolerans, sembol ve notları açık paftaya alır; yeni teknik resimde kendiliğinden gelir), TOLERANCEAUTO (görünüşte seçilen yere uyan geometrik tolerans ve referansı), PMIGTOLAUTO (aynısı 3B modelde), PMINOTE (yüzeye not), PMIWELD (3B kaynak sembolü), PARTNOTE (parçanın genel notu)": "MODELITEMS (takes the dimensions, tolerances, symbols and notes of the model onto the open sheet; they come by themselves on a new drawing), TOLERANCEAUTO (geometric tolerance and datum that suit the place picked in a view), PMIGTOLAUTO (the same on the 3D model), PMINOTE (note on a face), PMIWELD (3D weld symbol), PARTNOTE (general note of the part)"
+  "MODELITEMS (modeldeki ölçü, tolerans, sembol ve notları açık paftaya alır; yeni teknik resimde kendiliğinden gelir), TOLERANCEAUTO (görünüşte seçilen yere uyan geometrik tolerans ve referansı), PMIGTOLAUTO (aynısı 3B modelde), PMINOTE (yüzeye not), PMIWELD (3B kaynak sembolü), PARTNOTE (parçanın genel notu)": "MODELITEMS (takes the dimensions, tolerances, symbols and notes of the model onto the open sheet; they come by themselves on a new drawing), TOLERANCEAUTO (geometric tolerance and datum that suit the place picked in a view), PMIGTOLAUTO (the same on the 3D model), PMINOTE (note on a face), PMIWELD (3D weld symbol), PARTNOTE (general note of the part)",
+  "Tolerans verilecek çizgiyi, daireyi veya çap ölçüsünü seçin": "Pick the line, circle or diameter dimension to be toleranced",
+  "Bu nesneye uyan bir tolerans bulunamadı. Bir kenar çizgisi, daire veya çap ölçüsü seçin": "No tolerance that suits this object was found. Pick an edge line, a circle or a diameter dimension"
 }

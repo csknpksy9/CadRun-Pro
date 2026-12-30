@@ -11051,7 +11051,6 @@
   "{0} referansı da kondu": "Bezug {0} wurde ebenfalls gesetzt",
   "Tolerans verilecek yüze tıklayın": "Klicken Sie auf die Fläche, die die Toleranz bekommt",
   "Bir yüz veya kenar seçin": "Wählen Sie eine Fläche oder Kante",
-  "Bu komut 3B modelden yapılmış bir teknik resim paftasında yer seçerek çalışır. Düz 2B çizimde Geometrik Tolerans komutunu kullanın": "Dieser Befehl arbeitet mit einer gewählten Stelle auf einem Zeichnungsblatt aus einem 3D-Modell. In einer reinen 2D-Zeichnung verwenden Sie den Befehl Geometrische Toleranz",
   "Modelin yüzleri okunuyor": "Die Flächen des Modells werden gelesen",
   "Model okunamadı: {0}": "Das Modell konnte nicht gelesen werden: {0}",
   "Tolerans verilecek yüzün görünüşteki çizgisine tıklayın": "Klicken Sie in der Ansicht auf die Linie der Fläche, die die Toleranz bekommt",
@@ -11081,5 +11080,7 @@
   "Modeldeki ölçü, tolerans ve notları getir": "Maße, Toleranzen und Notizen des Modells übernehmen",
   "Kalan ölçüleri de ekle (ön görünüş)": "Auch die übrigen Maße hinzufügen (Vorderansicht)",
   "Modelden resme": "Vom Modell zur Zeichnung",
-  "MODELITEMS (modeldeki ölçü, tolerans, sembol ve notları açık paftaya alır; yeni teknik resimde kendiliğinden gelir), TOLERANCEAUTO (görünüşte seçilen yere uyan geometrik tolerans ve referansı), PMIGTOLAUTO (aynısı 3B modelde), PMINOTE (yüzeye not), PMIWELD (3B kaynak sembolü), PARTNOTE (parçanın genel notu)": "MODELITEMS (übernimmt Maße, Toleranzen, Symbole und Notizen des Modells auf das offene Blatt; bei einer neuen Zeichnung kommen sie von selbst), TOLERANCEAUTO (geometrische Toleranz mit Bezug passend zur gewählten Stelle einer Ansicht), PMIGTOLAUTO (dasselbe am 3D-Modell), PMINOTE (Notiz an einer Fläche), PMIWELD (3D-Schweißsymbol), PARTNOTE (allgemeine Notiz zum Teil)"
+  "MODELITEMS (modeldeki ölçü, tolerans, sembol ve notları açık paftaya alır; yeni teknik resimde kendiliğinden gelir), TOLERANCEAUTO (görünüşte seçilen yere uyan geometrik tolerans ve referansı), PMIGTOLAUTO (aynısı 3B modelde), PMINOTE (yüzeye not), PMIWELD (3B kaynak sembolü), PARTNOTE (parçanın genel notu)": "MODELITEMS (übernimmt Maße, Toleranzen, Symbole und Notizen des Modells auf das offene Blatt; bei einer neuen Zeichnung kommen sie von selbst), TOLERANCEAUTO (geometrische Toleranz mit Bezug passend zur gewählten Stelle einer Ansicht), PMIGTOLAUTO (dasselbe am 3D-Modell), PMINOTE (Notiz an einer Fläche), PMIWELD (3D-Schweißsymbol), PARTNOTE (allgemeine Notiz zum Teil)",
+  "Tolerans verilecek çizgiyi, daireyi veya çap ölçüsünü seçin": "Wählen Sie die Linie, den Kreis oder das Durchmessermaß, das die Toleranz bekommt",
+  "Bu nesneye uyan bir tolerans bulunamadı. Bir kenar çizgisi, daire veya çap ölçüsü seçin": "Für dieses Objekt wurde keine passende Toleranz gefunden. Wählen Sie eine Kantenlinie, einen Kreis oder ein Durchmessermaß"
 }
