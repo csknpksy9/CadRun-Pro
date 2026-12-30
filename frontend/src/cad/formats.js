@@ -6,6 +6,7 @@ export const OPENS = [
   { l: "AutoCAD / ZWCAD çizimi, şablonu ve yedekleri", ext: ["dwg", "dxf", "dwt", "dws", "bak", "sv$", "zs$", "ac$"], kind: "drawing" },
   { l: "Resimleriyle çizim", ext: ["zip"], kind: "drawing" },
   { l: "PDF ve Illustrator çizimi", ext: ["pdf", "ai"], kind: "pdf" },
+  { l: "SolidWorks teknik resmi (son görüntüsüyle)", ext: ["slddrw"], kind: "slddrw" },
   { l: "SVG", ext: ["svg"], kind: "svg" },
   { l: "Plotter dosyası (HPGL)", ext: ["plt", "hpgl", "hpg", "hgl"], kind: "plt" },
   { l: "Nokta listesi", ext: ["csv", "txt", "xyz", "asc", "pts"], kind: "points" },
@@ -33,7 +34,7 @@ export const isPicture = (name) => kindOf(name) === "image";
 
 // Files of other programs that keep their contents to themselves: what to do instead
 export const CLOSED = {
-  slddrw: "SolidWorks", catdrawing: "CATIA", cgr: "CATIA", model: "CATIA V4", idw: "Inventor", f3d: "Fusion", jt: "JT", "3dxml": "3DXML", skp: "SketchUp", z3prt: "ZW3D", z3asm: "ZW3D", z3: "ZW3D",
+  catdrawing: "CATIA", cgr: "CATIA", model: "CATIA V4", idw: "Inventor", f3d: "Fusion", jt: "JT", "3dxml": "3DXML", skp: "SketchUp", z3prt: "ZW3D", z3asm: "ZW3D", z3: "ZW3D",
 };
 const FLAT = { dwf: "DWF", dwfx: "DWF", dgn: "MicroStation DGN" };
 export function refusal(name) {
