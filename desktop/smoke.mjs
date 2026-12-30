@@ -1,10 +1,10 @@
 // Drives the packaged program through its WebView: draw, build a solid, save files, restart, close with unsaved work, recover it after a crash.
-// Usage: node smoke.mjs <path to program> <output folder>      (needs puppeteer-core; on macOS nothing, see smoke-mac.mjs)
+// Usage: node smoke.mjs <path to program> <output folder>      (needs puppeteer-core; on macOS nothing, see smoke-mac.mjs; on Linux also a window manager, wmctrl, xdotool and xclip)
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-const MAC = process.platform === "darwin", mac = MAC && (await import("./smoke-mac.mjs"));
+const MAC = process.platform === "darwin", TUX = process.platform === "linux", mac = MAC && (await import("./smoke-mac.mjs"));
 const puppeteer = MAC ? mac.default : (await import("puppeteer-core")).default;
 
 const [exe, outArg] = process.argv.slice(2);
@@ -20,18 +20,20 @@ async function until(fn, what, ms = 60000) {
 async function start(...files) {
   const t0 = Date.now();
   const proc = spawn(exe, files, { env: { ...process.env, CADRUN_DEBUG_PORT: "9222", CADRUN_TEST_SAVE_DIR: out }, stdio: "inherit" });
-  proc.once("exit", (code, signal) => console.log(`program ended: ${signal || code}`));
+  let shown = false;
+  proc.once("exit", (code, signal) => { console.log(`program ended: ${signal || code}`); if (!shown) process.exit(1); });
   const browser = await until(() => puppeteer.connect({ browserURL: "http://127.0.0.1:9222", defaultViewport: null }), "program window", 120000);
   const page = await until(async () => (await browser.pages()).find((p) => p.url().startsWith("http://127.0.0.1")), "program page");
   await page.waitForSelector("[data-testid=cmd-input]", { timeout: 60000 });
   await until(() => page.evaluate(() => !!window.pywebview?.api?.save_file), "desktop bridge");
+  shown = true;
   console.log(`started in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   return { proc, browser, page };
 }
 const text = (page) => page.evaluate(() => document.body.innerText);
 // Closes the window as a user would (taskkill without /F sends WM_CLOSE). Closing the page over the debug port instead never returns.
 // With unsaved work the program asks first: answer is the button to press there.
-const closeWindow = (proc) => MAC ? mac.closeWindow().catch(() => {}) : execFileSync("taskkill", ["/PID", String(proc.pid)], { stdio: "inherit" });
+const closeWindow = (proc) => MAC ? mac.closeWindow().catch(() => {}) : TUX ? execFileSync("wmctrl", ["-c", "CADRUN"], { stdio: "inherit" }) : execFileSync("taskkill", ["/PID", String(proc.pid)], { stdio: "inherit" });
 async function stop({ proc, browser, page }, answer) {
   const done = new Promise((r) => proc.once("exit", r));
   if (answer) {
@@ -83,7 +85,23 @@ for ($i = 0; $i -lt 100; $i++) {
   Start-Sleep -Milliseconds 200
 }
 exit 3`;
-const answerDialog = MAC ? mac.answerDialog : (file = "") => new Promise((res) => {
+// The same for the window of Linux: Qt's own, or the one of the desktop
+async function answerLinux(file = "") {
+  const x = (...a) => execFileSync("xdotool", a, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  const open = () => { try { return x("search", "--onlyvisible", "--name", "^Dosya Aç$").split("\n")[0]; } catch { return ""; } }; // it ends with 1 when there is none
+  for (let i = 0; !open(); i++) { if (i > 100) return "no dialog"; await sleep(200); }
+  await sleep(1000);
+  x("windowactivate", "--sync", open());
+  if (!file) x("key", "Escape");
+  else {
+    execFileSync("xclip", ["-selection", "clipboard"], { input: file, stdio: ["pipe", "ignore", "ignore"] });
+    x("key", "ctrl+a"); x("key", "ctrl+v"); await sleep(700);
+    x("key", "Return");
+  }
+  for (let i = 0; i < 50; i++) { if (!open()) return "answered"; await sleep(100); }
+  return "dialog stays open";
+}
+const answerDialog = MAC ? mac.answerDialog : TUX ? answerLinux : (file = "") => new Promise((res) => {
   const p = spawn("pwsh", ["-NoProfile", "-EncodedCommand", Buffer.from(DIALOG, "utf16le").toString("base64")], { env: { ...process.env, DIALOG_FILE: file }, stdio: ["ignore", "inherit", "ignore"] });
   p.once("exit", (code) => res({ 0: "answered", 3: "no dialog", 4: "dialog stays open" }[code] || `code ${code}`));
 });
@@ -230,7 +248,7 @@ try {
   check((await leftover()) === 0, "work thrown away on purpose does not come back");
   // a crash: the work is offered, not opened
   await app.page.click("[data-testid=start-flat]"); await line();
-  app.browser.disconnect().catch(() => {}); if (MAC) app.proc.kill("SIGKILL"); else execFileSync("taskkill", ["/F", "/T", "/PID", String(app.proc.pid)], { stdio: "inherit" }); await sleep(2000);
+  app.browser.disconnect().catch(() => {}); if (MAC || TUX) app.proc.kill("SIGKILL"); else execFileSync("taskkill", ["/F", "/T", "/PID", String(app.proc.pid)], { stdio: "inherit" }); await sleep(2000);
   app = await start();
   await until(async () => (await leftover()) === 1, "unsaved work offered after a crash", 15000);
   await app.page.screenshot({ path: path.join(out, "crash.png") });
@@ -271,10 +289,12 @@ try {
   }
   // an update over an installed program: the next start shows the new pages, not the ones WebView2 has kept
   await stop(app, (await app.page.$eval("[data-testid=doc-title]", (e) => e.textContent)).includes("*") ? "ask-drop" : undefined);
+  if (!process.env.APPIMAGE_TRIAL) { // an AppImage cannot be written into
   const page0 = path.join(path.dirname(exe), MAC ? "../Resources" : "_internal", "frontend", "build", "index.html"), before = fs.readFileSync(page0, "utf8");
   fs.writeFileSync(page0, before.replace("<head>", '<head><meta name="smoke" content="updated">'));
   app = await start();
   check(await app.page.evaluate(() => !!document.querySelector("meta[name=smoke]")), "after an update the new program is on screen");
+  }
   if (MAC) {
     const { page } = app, keys = async (k) => { await page.keyboard.down("Control"); await page.keyboard.press(k); await page.keyboard.up("Control"); await sleep(400); };
     const drawn = async () => (await page.$eval("[data-testid=status-counts]", (e) => e.textContent)).split(" ")[0];
