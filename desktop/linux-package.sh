@@ -1,7 +1,8 @@
 #!/bin/bash
 # Makes the Linux packages from dist/CADRUN (pyinstaller desktop/cadrun.spec): a .deb for Ubuntu, Debian, Pardus and Mint, an AppImage for the others.
-# Usage: bash desktop/linux-package.sh [strip] [deb] [appimage]      Needs dpkg-dev, squashfs-tools and curl.
+# Usage: bash desktop/linux-package.sh [deb] [appimage]      Needs dpkg-dev, squashfs-tools and curl.
 set -euo pipefail
+# Do not strip the libraries to make them smaller: strip of Ubuntu 22.04 breaks those that the wheels have patched
 cd "$(dirname "$0")/.."
 V=$(node -p "require('./frontend/package.json').version")
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
@@ -34,10 +35,6 @@ mime_file() {
   for e in dwg dxf dwt step stp iges igs fcstd stl 3mf obj plt sldprt sldasm catpart prt x_t x_b; do echo "    <glob weight=\"20\" pattern=\"*.$e\"/>"; done
   echo '  </mime-type>
 </mime-info>'
-}
-
-strip() { # names that only a debugger needs, some 200 MB
-  find dist/CADRUN/_internal/{vtkmodules,OCP} -name '*.so*' -type f -print0 | xargs -0 -P"$(nproc)" -n10 strip --strip-unneeded
 }
 
 deb() {
@@ -98,7 +95,7 @@ appimage() {
 #!/bin/sh
 # --install puts CADRUN into the menu of the user, --uninstall takes it out again; drawings and settings stay
 here=$(dirname "$(readlink -f "$0")") share=${XDG_DATA_HOME:-$HOME/.local/share} app=$HOME/.local/bin/CADRUN.AppImage
-fresh() { update-desktop-database "$share/applications" 2>/dev/null; update-mime-database "$share/mime" 2>/dev/null; true; }
+fresh() { update-desktop-database "$share/applications" 2>/dev/null || true; update-mime-database "$share/mime" 2>/dev/null || true; }
 case "$1" in
   --install)
     set -e
@@ -124,5 +121,5 @@ EOF
   chmod 755 "dist/CADRUN-Kurulum-$V-Linux.AppImage"
 }
 
-[ $# -gt 0 ] || set -- strip deb appimage
+[ $# -gt 0 ] || set -- deb appimage
 for k; do "$k"; done

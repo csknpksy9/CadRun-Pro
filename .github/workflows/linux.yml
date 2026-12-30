@@ -58,7 +58,6 @@ jobs:
           test -x dist/CADRUN/_internal/bin/cadmpeg
       - name: Packages
         run: |
-          bash desktop/linux-package.sh strip
           bash desktop/linux-package.sh deb & a=$!; bash desktop/linux-package.sh appimage & b=$!; wait $a; wait $b
           ls -l dist/*Linux*; dpkg-deb -I dist/*.deb
       - uses: actions/upload-artifact@v7
