@@ -41,7 +41,7 @@ test("holes come first, the bend after the notches and the last cut at the end, 
     const o = run(v).out;
     const P = [
       ...o.punches.map((p) => points(moved(p.loop, 0, [p.st * o.step, 0]), 12)),
-      ...o.notch.map((L) => points(moved(L, 0, [o.gn * o.step, 0]), 12)),
+      ...o.notch.map((L, i) => points(moved(L, 0, [(o.gn + i * o.late) * o.step, 0]), 12)),
     ];
     P.forEach((p, i) => P.slice(i + 1).forEach((q) => expect([k, gap(p, q) >= 5 - 1e-6]).toEqual([k, true])));
     expect(Math.max(0, ...o.punches.map((p) => p.st))).toBeLessThanOrEqual(o.gn);
@@ -49,6 +49,37 @@ test("holes come first, the bend after the notches and the last cut at the end, 
     expect(o.Nb).toBeLessThan(o.Nc);
     for (const p of o.pilots) expect(p.d).toBeLessThan(p.hole);
   }
+});
+test("the two notches stand a step apart, or side by side when asked", () => {
+  const [a, b] = [run(CASES.sample).out, run({ ...CASES.sample, notch: "same" }).out];
+  expect([a.late, b.late]).toEqual([1, 0]);
+  expect([a.gn, a.Nb]).toEqual([b.gn, b.Nb]); // the idle station takes the second one: the die gets no longer
+  expect(a.gn + a.late).toBeLessThan(a.Nb - 1);
+});
+test("as a side cutter the notch is as long as a step, and the strip is stopped a step behind its shoulder", () => {
+  for (const [k, v] of Object.entries(CASES)) {
+    const pin = run(v).out;
+    const o = run({ ...v, stopby: "side" }).out;
+    const b = boxOfPts(points(o.notch[0], 6));
+    const ex = o.pilots.length ? 0.05 : 0;
+    expect([k, b[2] - b[0]]).toEqual([k, expect.closeTo(o.step + ex, 6)]);
+    expect([k, o.block.x - (b[0] + o.gn * o.step)]).toEqual([k, expect.closeTo(o.step + ex, 2)]);
+    expect([k, !!o.stop, !!pin.stop, pin.block]).toEqual([k, false, true, null]);
+    expect(o.use).toBeLessThan(pin.use); // the side cutter makes waste
+    expect(o.block.y0).toBeGreaterThan(o.edge[0]);
+    for (const p of o.pad.spots)
+      expect([k, gap(points(circleLoop(p, 2 * o.pad.D * 0.5)), o.block.P) > 0]).toEqual([k, true]);
+  }
+  const tipped = { ...PROGSAMPLE, loops: [plateLoop(44, 84, 22), ...PROGSAMPLE.loops.slice(1)] };
+  expect(() => run({ part: tipped, stopby: "side" })).toThrow(/ucu düz/);
+});
+test("every bend that this die can make shows its use of the sheet", () => {
+  const r = run(CASES.sample);
+  const on = r.options.filter((q) => q.on);
+  expect(on).toHaveLength(1);
+  expect(on[0].use).toBeCloseTo(r.out.use * 100, 6);
+  expect(r.options.filter((q) => !q.bad).every((q) => q.set.way)).toBe(true);
+  expect(r.options.map((q) => q.key)).toEqual(expect.arrayContaining(["cross", "best"]));
 });
 test("the punch, the island and the plates leave room for the bent legs", () => {
   for (const [k, v] of Object.entries(CASES)) {
@@ -86,7 +117,11 @@ test("parts that this die cannot make are refused with the reason", () => {
   );
 });
 test("each die is complete and passes its checks", () => {
-  for (const [k, v] of Object.entries(CASES)) {
+  const both = Object.entries(CASES).flatMap(([k, v]) => [
+    [k, v],
+    [`${k}, side cutter`, { ...v, stopby: "side" }],
+  ]);
+  for (const [k, v] of both) {
     let n = 0;
     const e = { id: "h1", kind: "dieprog", name: "K", v: { ...fresh("dieprog"), ...v }, at: [0, 0, 0] };
     const d = { ...newDoc(), mech: [e] };
@@ -98,7 +133,7 @@ test("each die is complete and passes its checks", () => {
     for (const p of [
       "bottom",
       "die",
-      "stop",
+      ...(v.stopby ? ["stopblock", "stopscr", "stoppin"] : ["stop"]),
       "guide",
       "heel",
       "strip",
