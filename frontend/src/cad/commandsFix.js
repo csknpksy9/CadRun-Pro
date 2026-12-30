@@ -4,7 +4,7 @@ import { register as add, run } from "./engine";
 import { getState, log, setState } from "./store";
 import { API } from "./io";
 import { payload } from "./solid";
-import { camOf, mapSetup, newSetup, otherMaterial } from "./cam";
+import { camOf, mapSetup, newSetup, OPS, otherMaterial } from "./cam";
 import { MESHES, makePlan, selCam, sent, setCam, setupHere, setupNow, settled, why } from "./commandsCam";
 import { chain, groupsOf } from "./camleft";
 import { GRIPS, hardest, holding, isJaw } from "./fixture";
@@ -50,10 +50,14 @@ export async function addSecond(way, h, build) {
     await makePlan(s.id);
     await settled();
     const bad = clashes(s.id);
-    log(bad ? `${s.name}: ${bad} işlemde takım bağlamaya çarpıyor. Bağlama Şekli ile yüksekliği azaltın ya da başka bağlama seçin` : `${s.name}: takım yolları bağlamaya değmiyor`, bad ? "err" : "result");
+    const blind = unseen(s.id);
+    if (blind) log(`${blind} işlemde takımın bağlamaya çarpması denetlenmez (5 eksen, döner eksen, tornada canlı takım); simülasyonda gözle bakın`, "warn");
+    if (bad || !blind) log(bad ? `${s.name}: ${bad} işlemde takım bağlamaya çarpıyor. Bağlama Şekli ile yüksekliği azaltın ya da başka bağlama seçin` : `${s.name}: takım yolları bağlamaya değmiyor`, bad ? "err" : "result");
     if (build) await openFixture(s.id);
   } catch (e) { log(`Bağlama eklenemedi: ${why(e)}`, "err"); }
 }
+// Leaning and turning tools are not compared with what holds the part (struck() in backend/cam/job.py)
+const unseen = (id) => { const L = legsOf(id), turn = L[0]?.kind === "turn"; return L.flatMap((s) => s.ops).filter((o) => !o.off && (["five", "rotary", "rline"].includes(o.k) || (turn && !OPS[o.k]?.turn))).length; };
 export const clashes = (id) => { const R = getState().camRes; return legsOf(id).flatMap((s) => Object.values(R[s.id]?.ops || {})).filter((o) => o.clash).length; };
 
 register("CAMHOLD", async () => {
