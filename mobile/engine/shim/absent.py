@@ -30,6 +30,11 @@ class Finder(importlib.abc.MetaPathFinder, importlib.abc.Loader):
         pass
 
 
+class Rest(Finder):
+    """The modules of OpenCASCADE that native/ocp.py leaves out: cadquery names them, nothing here uses them"""
+    def find_spec(self, name, path=None, target=None):
+        return importlib.machinery.ModuleSpec(name, self) if name.startswith("OCP.") else None
+
+
 sys.meta_path.insert(0, Finder())
-for n in ("OCP.IVtkOCC", "OCP.IVtkVTK"):  # the WebAssembly build of OCP comes without pictures
-    sys.modules[n] = Absent(n)
+sys.meta_path.append(Rest())

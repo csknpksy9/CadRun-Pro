@@ -88,8 +88,8 @@ code {
 [data-touch] { -webkit-tap-highlight-color: transparent; }
 [data-touch] body { overscroll-behavior: none; position: fixed; inset: 0; overflow: hidden; -webkit-text-size-adjust: 100%; }
 [data-touch] :is(button, label, [role="menuitem"]) { touch-action: manipulation; -webkit-touch-callout: none; }
-[data-touch] .workspace { height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-[data-touch] [role="dialog"] { width: calc(100vw - 12px); max-height: calc(100dvh - env(safe-area-inset-top) - 12px); overflow: auto; grid-template-columns: minmax(0, 1fr); }
+[data-touch] .workspace { height: 100dvh; padding: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) var(--safe-area-inset-right, env(safe-area-inset-right, 0px)) var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) var(--safe-area-inset-left, env(safe-area-inset-left, 0px)); }
+[data-touch] [role="dialog"] { width: calc(100vw - 12px); max-height: calc(100dvh - var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) - 12px); overflow: auto; grid-template-columns: minmax(0, 1fr); }
 [data-touch] [role="dialog"] > * { min-width: 0; }
 [data-touch] [role="dialog"] button { min-height: 32px; }
 [data-touch] [data-testid="ribbon"] > div:first-child { height: 36px; }

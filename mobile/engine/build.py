@@ -1,7 +1,7 @@
 """Puts the engine for phones and tablets together: python3 mobile/engine/build.py <folder>   (before `yarn build:device`)
 
-Python itself (Pyodide), OpenCASCADE and the other packages are downloaded once, checked against engine.lock.json and kept in
-mobile/engine/cache. What is not published anywhere for WebAssembly (pyamg, gmsh, the loops of cam/drop.py) comes from
+Python itself (Pyodide) and the other packages are downloaded once, checked against engine.lock.json and kept in
+mobile/engine/cache. What is not published anywhere for WebAssembly (OpenCASCADE with only the modules needed, gmsh, pyamg, the loops of cam/drop.py) comes from
 native/build.sh. Needs Python 3.14, the version inside Pyodide, since the engine is delivered compiled."""
 import compileall
 import hashlib
@@ -91,14 +91,13 @@ def main(target):
                 shutil.copy(NATIVE / lib, place / lib)
             else:
                 print(f"{lib} is missing: run native/build.sh", flush=True)
-        (site / OCP).unlink()  # native/out has the lighter one
         for tree, to, name in ((site, SITE, "site"), (own, "/engine", "engine")):
             compileall.compile_dir(tree, quiet=2, legacy=True, stripdir=tree, prependdir=to, optimize=1)
             with zipfile.ZipFile(out / f"{name}.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
                 for f in sorted(tree.rglob("*")):
                     if f.is_file() and not (f.suffix == ".py" and f.with_suffix(".pyc").exists()):
                         z.write(f, f"{to}/{f.relative_to(tree)}")
-    libraries = []
+    libraries = []  # what the page compiles while it loads; both must be there
     for so in (OCP, "libgmsh.so.5.0"):
         if (NATIVE / so).exists():
             file = f"{so.split('.')[0]}.wasm"
