@@ -141,14 +141,15 @@ export const viewDims = (prev, ents) => {
   return ents.map((e) => { const p = e.type === "dim" && !e.vs && !old.has(e.id) && (e.p1 || e.c), v = p && viewNear(ents, p); return v?.k ? { ...e, vs: v.k } : e; });
 };
 
-const GAP = 25, RIM = 8;
+const GAP = 25, CLEAR = 8, RIM = 8;
 const grow = (b, c) => [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[2]), Math.max(b[3], c[3])];
 // Where the views go on a sheet: { scale, iso, at: { view: origin }, fits }. Without a wanted scale the largest standard one that
 // fits is taken; the isometric view may be smaller than the others, down to a fifth, when it alone stands in the way.
-export function placeViews(boxes, sheet, third, wanted) {
+// room(k): what stands around the views on paper at a scale, { view: [left, below, right, above] } in mm.
+export function placeViews(boxes, sheet, third, wanted, room = null) {
   const { H } = sheetGeom(sheet), A = freeAreas(sheet);
   const at = (k, iso = k) => {
-    const B = Object.fromEntries(Object.entries(boxes).map(([n, b]) => [n, b.map((x) => x * (n === "iso" ? iso : k))])), org = arrange(B, [0, 0], GAP, third);
+    const R = room ? room(k) : {}, side = (n, i) => Math.max(R[n]?.[i] || 0, n === "iso" ? 0 : (GAP - CLEAR) / 2), B = Object.fromEntries(Object.entries(boxes).map(([n, b]) => [n, b.map((x, i) => x * (n === "iso" ? iso : k) + (room ? (i < 2 ? -1 : 1) * side(n, i) : 0))])), org = arrange(B, [0, 0], room ? CLEAR : GAP, third);
     const all = Object.entries(org).map(([n, o]) => [B[n][0] + o[0], B[n][1] + o[1], B[n][2] + o[0], B[n][3] + o[1]]).reduce(grow), w = all[2] - all[0] + 2 * RIM, h = all[3] - all[1] + 2 * RIM;
     const a = A.find((r) => w <= r.w && h <= r.h), r = a || A[0], c = [r.x + r.w / 2 - (all[0] + all[2]) / 2, H - r.y - r.h / 2 - (all[1] + all[3]) / 2];
     return { scale: k, iso, fits: !!a, at: Object.fromEntries(Object.entries(org).map(([n, o]) => [n, add(o, c)])) };
@@ -163,10 +164,18 @@ export const viewSym = (id, v, o, anno, extra = {}) => { const k = extra.k || 1;
 
 // A new drawing sheet from projected views: { layout, scale, fits }
 //   o: { id, name, part (the part of an assembly that it shows), front, turns, sheet: { paper, orient, projection, ... }, scale, hidden, smooth, centers }
-export function drawingSheet(o, projected, base) {
-  const third = o.sheet.projection === 3, P = placeViews(Object.fromEntries(projected.map((v) => [v.id, v.bbox])), o.sheet, third, o.scale), k = P.scale;
+//   items: { at(k): what the model says around the views (pmiview.js itemsFor), notes(taken): the text of the notes or null }
+export function drawingSheet(o, projected, base, items = null) {
+  const third = o.sheet.projection === 3, boxes = Object.fromEntries(projected.map((v) => [v.id, v.bbox])), bare = placeViews(boxes, o.sheet, third, o.scale), around = (k) => (k <= bare.scale + 1e-9 ? items.at(k).room : {});
+  const P = items ? placeViews(boxes, o.sheet, third, o.scale || (bare.fits ? SCALES.find((s) => s <= bare.scale + 1e-9 && placeViews(boxes, o.sheet, third, s, around).fits) : null) || bare.scale, around) : bare, k = P.scale, said = items?.at(k);
   const entities = projected.flatMap((v) => { const id = uid("v"), at = P.at[v.id], own = v.id === "iso" ? P.iso : k; return [...viewEntities(id, v, at, base.layers, 1, own, o.centers), { th: base.settings.dimtxt, layer: base.layers.some((l) => l.name === "Ölçü") ? "Ölçü" : "0", color: "BYLAYER", ...viewSym(id, v, at, 1, { ...(o.part ? { part: o.part } : {}), k: own, ...(own !== k ? { label: word(VIEW_NAMES.iso), vs: own, of: "sheet" } : {}), role: v.id, hidden: o.hidden && v.id !== "iso", smooth: o.smooth, centers: o.centers }) }]; });
-  return { layout: { id: o.id, name: o.name, ...(o.part ? { part: o.part } : {}), sheet: { ...o.sheet, scale: k }, entities }, scale: k, fits: P.fits };
+  if (said) {
+    const ids = Object.fromEntries(entities.filter((e) => e.kind === "view").map((e) => [e.role, e.view]));
+    for (const [v, L] of Object.entries(said.ents)) entities.push(...L.map((e) => ({ ...transform(e, [1, 0, 0, 1, ...P.at[v]]), ...(e.pv ? { pv: ids[v] } : {}), ...(e.group ? { group: `${ids[v]}:${e.pmi}` } : {}), ...(e.same ? { same: e.same.map((s) => s.replace(`${v}:`, `${ids[v]}:`)) } : {}) })));
+  }
+  const text = items?.notes(entities), seen = said && [...said.seen, ...(text?.ent ? ["notes"] : [])];
+  if (text?.ent) entities.push(text.ent);
+  return { layout: { id: o.id, name: o.name, ...(o.part ? { part: o.part } : {}), sheet: { ...o.sheet, scale: k }, entities, ...(said ? { items: { seen } } : {}) }, scale: k, fits: P.fits, left: said?.left || [], brought: (said?.count || 0) + (text?.ent ? 1 : 0), noRoom: !!text && !text.ent };
 }
 
 // The objects of a sheet after its paper or scale changed: views, sizes and notes move together, letters keep their height.

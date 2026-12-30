@@ -102,7 +102,7 @@ export const MENUS = [
     { l: "Tasarım Çalışması", c: "DESIGNSTUDY" }, { l: "Maliyet ve Çevre Etkisi...", c: "COSTING", strong: true },
   ] },
   { id: "mbd", label: "3B Ölçü", items: [
-    { l: "Otomatik Ölçülendir", c: "PMIAUTO", strong: true }, { l: "3B Ölçü Ver", c: "PMIDIM", strong: true }, "-", { l: "Referans (Datum)...", c: "PMIDATUM" }, { l: "Geometrik Tolerans...", c: "PMIGTOL" }, { l: "Yüzey Dokusu...", c: "PMIROUGH" }, "-",
+    { l: "Otomatik Ölçülendir", c: "PMIAUTO", strong: true }, { l: "3B Ölçü Ver", c: "PMIDIM", strong: true }, "-", { l: "Referans (Datum)...", c: "PMIDATUM" }, { l: "Yere Göre Geometrik Tolerans", c: "PMIGTOLAUTO", strong: true }, { l: "Geometrik Tolerans...", c: "PMIGTOL" }, { l: "Yüzey Dokusu...", c: "PMIROUGH" }, { l: "Kaynak...", c: "PMIWELD" }, "-", { l: "Yüzeye Not", c: "PMINOTE" }, { l: "Parça Notu", c: "PARTNOTE" }, "-",
     { l: "Toleransı veya Sembolü Değiştir", c: "PMIEDIT" }, { l: "Sil", c: "PMIDELETE" }, { l: "3B Ölçüleri Göster / Gizle", c: "PMISHOW" }, "-", { l: "Görünüş Üzerine İşaretleme", c: "MARKUP", strong: true },
   ] },
   { id: "montaj", label: "Montaj", items: [
@@ -120,9 +120,9 @@ export const MENUS = [
     { l: "Hazırlık → Geometriyi Denetle", c: "CAECHECK" }, { l: "Hazırlık → Küçük Delik ve Kavisleri Kaldır", c: "CAESMALL" }, { l: "Hazırlık → Yüzü Böl", c: "SPLITFACE" },
   ] },
   { id: "teknik", label: "Teknik Resim", items: [
-    { l: "Boyut Toleransı ve Geçme...", c: "DIMTOL" }, { l: "Geçme Sorgula (ISO 286)", c: "FITS" }, "-", { l: "Geometrik Tolerans...", c: "TOLERANCE", k: "TOL" }, { l: "Referans (Datum)...", c: "DATUM" }, "-",
+    { l: "Boyut Toleransı ve Geçme...", c: "DIMTOL" }, { l: "Geçme Sorgula (ISO 286)", c: "FITS" }, "-", { l: "Yere Göre Geometrik Tolerans", c: "TOLERANCEAUTO", strong: true }, { l: "Geometrik Tolerans...", c: "TOLERANCE", k: "TOL" }, { l: "Referans (Datum)...", c: "DATUM" }, "-",
     { l: "Yüzey Dokusu...", c: "ROUGHNESS" }, { l: "Kaynak...", c: "WELD" }, { l: "Kenar Durumu...", c: "EDGE" }, { l: "Diş (Vida)", c: "THREAD" }, "-",
-    { l: "Parça Numarası (Balon)...", c: "BALLOON" }, { l: "Parça Listesi", c: "PARTSLIST" }, "-", { l: "3B Modelden Teknik Resim...", c: "VIEWBASE", strong: true }, { l: "Görünüş Ekle", c: "VIEWADD" }, { l: "Kesit Görünüş", c: "SECTIONVIEW" }, { l: "Detay Görünüş", c: "DETAILVIEW" }, { l: "Görünüşleri Güncelle", c: "VIEWUPDATE" }, "-", { l: "Kesit Çizgisi...", c: "SECTIONMARK" }, { l: "Kırılma Çizgisi", c: "BREAKLINE" }, "-", { l: "Sembolü Düzenle", c: "SYMEDIT" }, { l: "Kâğıt, Çerçeve ve Antet...", c: "PLOT" },
+    { l: "Parça Numarası (Balon)...", c: "BALLOON" }, { l: "Parça Listesi", c: "PARTSLIST" }, "-", { l: "3B Modelden Teknik Resim...", c: "VIEWBASE", strong: true }, { l: "Görünüş Ekle", c: "VIEWADD" }, { l: "Kesit Görünüş", c: "SECTIONVIEW" }, { l: "Detay Görünüş", c: "DETAILVIEW" }, { l: "Görünüşleri Güncelle", c: "VIEWUPDATE" }, { l: "Modeldeki Ölçü, Tolerans ve Notları Al", c: "MODELITEMS", strong: true }, "-", { l: "Kesit Çizgisi...", c: "SECTIONMARK" }, { l: "Kırılma Çizgisi", c: "BREAKLINE" }, "-", { l: "Sembolü Düzenle", c: "SYMEDIT" }, { l: "Kâğıt, Çerçeve ve Antet...", c: "PLOT" },
   ] },
   { id: "degistir", label: "Değiştir", items: [
     { l: "Move", c: "MOVE", k: "M" }, { l: "Copy", c: "COPY", k: "CO" }, { l: "Rotate", c: "ROTATE", k: "RO" }, { l: "Scale", c: "SCALE", k: "SC" }, { l: "Mirror", c: "MIRROR", k: "MI" }, { l: "Stretch", c: "STRETCH", k: "S" }, "-",

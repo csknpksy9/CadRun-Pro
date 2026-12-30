@@ -16,7 +16,7 @@ import { setSheet } from "@/cad/store";
 import { entBox } from "@/cad/geom";
 import { plot, renderSheet } from "@/cad/plot";
 import { PAPERS, SCALES, scaleLabel, fitScale, placement } from "@/cad/sheet";
-import { FORMS, fromForm } from "@/cad/symbols";
+import { FORMS, formOf, fromForm } from "@/cad/symbols";
 import { DrawingDialog } from "./DrawingDialog";
 import { LogoPick, useLogo } from "./LogoPick";
 import { TitleBlockEditor } from "./TitleBlockEditor";
@@ -269,7 +269,7 @@ const SymbolPreview = ({ sym }) => {
 
 const SymbolDialog = () => {
   const { symKind: kind, symId, sym3d } = getState(), F = FORMS[kind];
-  const [form, setForm] = useState(() => { const e = (sym3d ? getState().doc.pmi || [] : getState().doc.entities).find((x) => x.id === symId); return { ...F.init, ...sym3d, ...(e ? e.form || Object.fromEntries(F.fields.map(([k]) => [k, e[k]])) : {}) }; });
+  const [form, setForm] = useState(() => { const e = (sym3d ? getState().doc.pmi || [] : getState().doc.entities).find((x) => x.id === symId); return { ...F.init, ...sym3d, ...(e ? e.form || (e.rows && formOf(e)) || Object.fromEntries(F.fields.map(([k]) => [k, e[k]])) : {}) }; });
   const built = fromForm(kind, form), set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const sym = useMemo(() => { const b = fromForm(kind, form); return b.error ? null : { kind, ...b }; }, [kind, form]);
   const ok = () => {
@@ -324,6 +324,7 @@ const HELP = [
   ["Resim", "VSREAL (gerçekçi görünüş), APPEARANCE (gövdenin veya seçili yüzün malzemesi ve rengi), SCENE (arka plan, zemin, ışık), RENDER3D (yüksek çözünürlüklü resim), IMAGE3D (görünüşü ölçüleriyle resim olarak kaydet)"],
   ["Elle çizim", "INK (MUREKKEP: elle çizilen çizgi, daire, yay, elips, dikdörtgen ve eğri düzeltilir, karalama siler) · PREDICT (komut tahmini: sıradaki olası komutlar)"],
   ["3B ölçü (MBD)", "PMIAUTO (otomatik), PMIDIM (3B ölçü), PMIDATUM (referans), PMIGTOL (geometrik tolerans), PMIROUGH (yüzey), PMIEDIT (çift tık), PMIDELETE, PMISHOW · yazıları fareyle sürükleyin · MARKUP (görünüşün üzerine not ve çizim)"],
+  ["Modelden resme", "MODELITEMS (modeldeki ölçü, tolerans, sembol ve notları açık paftaya alır; yeni teknik resimde kendiliğinden gelir), TOLERANCEAUTO (görünüşte seçilen yere uyan geometrik tolerans ve referansı), PMIGTOLAUTO (aynısı 3B modelde), PMINOTE (yüzeye not), PMIWELD (3B kaynak sembolü), PARTNOTE (parçanın genel notu)"],
   ["Doğrudan", "ROUNDSIZE (çap değiştir), DELETEHOLE (delik sil), COPYBODY (gövde kopyala), MOVEFACE, REPLACEFACE, DELETEFACE"],
   ["Hesapla", "MASSPROP, SECTIONPROP, SENSOR, CHECK3D, DFMCHECK, THICKNESSANALYSIS, DRAFTANALYSIS, DESIGNSTUDY, COSTING (MALIYET: imalat maliyeti ve karbon ayak izi; CAM planı varsa süreler, takım değişimi ve takım aşınması plandan gelir)"],
   ["Referans", "PLANE (düzlem: türü seçtiklerinizden anlaşılır; yüz + kenar açılı, yüz + nokta paralel, üç nokta, iki yüz ortası), PLANEANGLE (açılı), PLANEOFFSET, PLANE3P, PLANEPARALLEL, PLANENORMAL (eğriye dik), PLANETANGENT (silindire teğet), PLANEMID, SKETCHANGLE (açılı düzlem kurup taslak açma), REFAXIS (eksen), CSYS (koordinat sistemi), REFPOINT (nokta), CENTEROFMASS (kütle merkezi), BOUNDINGBOX (sınırlandırıcı kutu), MATEREFERENCE (montaj ilişkisi referansı) · eğriler: PROJECTCURVE (yansıt), COMPOSITECURVE (kompozit), CURVEXYZ, CURVEREFPOINTS, HELIX, SPIRAL"],

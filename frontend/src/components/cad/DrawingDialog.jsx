@@ -3,8 +3,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { DialogContent } from "@/components/ui/dialog";
 import { commit, getState, useStore } from "@/cad/store";
 import { PAPERS, SCALES, scaleLabel } from "@/cad/sheet";
-import { VIEW_NAMES, drawingSheet, offSheet } from "@/cad/views";
-import { newName, openDrawing, projectViews } from "@/cad/commandsView";
+import { VIEW_NAMES, drawingSheet, offSheet, viewEntities } from "@/cad/views";
+import { leftText, newName, openDrawing, projectViews } from "@/cad/commandsView";
+import { newItems, speaks, turnedAlong } from "@/cad/pmiview";
 import { layoutSheet, layoutsOf, modelName, pack } from "@/cad/spaces";
 import { materialNames } from "@/cad/materials";
 import { facts, followed, given } from "@/cad/modeldata";
@@ -26,7 +27,7 @@ const Tick = ({ id, on, set, children }) => <label className="flex items-center 
 
 export const DrawingDialog = () => {
   const doc = useStore((s) => s.doc), bodies = useStore((s) => s.bodies), [editing, setEditing] = useState(false), cv = useRef(null);
-  const [o, setO] = useState(() => ({ id: uid("L"), name: doc.part && !layoutsOf(doc).some((l) => l.name === modelName(doc)) ? modelName(doc) : newName(doc), part: doc.part, front: "front", turns: 0, scale: null, hidden: true, smooth: true, centers: true }));
+  const [o, setO] = useState(() => ({ id: uid("L"), name: doc.part && !layoutsOf(doc).some((l) => l.name === modelName(doc)) ? modelName(doc) : newName(doc), part: doc.part, front: "front", turns: 0, scale: null, hidden: true, smooth: true, centers: true, items: true, rest: null }));
   const [sheet, setSheet] = useState(() => {
     // what the title block of the assembly says of itself does not go for a part of it
     const { scale, sheetNo, ...all } = doc.sheet || {}, { title, number, subtitle, ref, ...page } = all, own = doc.part ? page : all, name = modelName(doc), mine = template(), now = facts(doc, getState().bodies), part = name && (doc.part || !/^(Çizim|cizim|Parça|Montaj|Resim)\d*$/i.test(name)) ? name : nameFrom(doc);
@@ -48,7 +49,9 @@ export const DrawingDialog = () => {
     projectViews(list.split(","), { part, front, turns, hidden, smooth }).then((v) => live && setGot(v)).catch((e) => live && setError(e.message));
     return () => { live = false; };
   }, [list, part, front, turns, hidden, smooth]);
-  const made = useMemo(() => { if (!got) return null; const base = pack(doc), r = drawingSheet({ ...o, sheet }, got, base), d = { ...base, layouts: [r.layout] }; return { ...r, doc: d, tight: !r.fits && offSheet(r.layout.entities, layoutSheet(d, r.layout)) }; }, [doc, got, o, sheet]);
+  // a turned part gets its remaining sizes too, unless the person chose otherwise
+  const front3 = got?.find((v) => v.id === "front"), says = speaks(doc), turned = useMemo(() => !!front3 && turnedAlong(viewEntities("front", front3, [0, 0], [], 1, 1)) >= 0, [front3]), rest = o.rest ?? turned;
+  const made = useMemo(() => { if (!got) return null; const base = pack(doc), M = { pmi: doc.pmi, info: doc.info, marks: doc.marks, bodies }, r = drawingSheet({ ...o, sheet }, got, base, (o.items && says) || rest ? newItems(o.items ? M : { bodies }, got, sheet, doc.settings.dimtxt, { rest }) : null); if (o.items) r.layout.items ||= { seen: [] }; else delete r.layout.items; const d = { ...base, layouts: [r.layout] }; return { ...r, doc: d, tight: !r.fits && offSheet(r.layout.entities, layoutSheet(d, r.layout)) }; }, [doc, got, o, sheet, bodies, rest, says]);
   useEffect(() => {
     let live = true;
     const draw = () => {
@@ -84,6 +87,8 @@ export const DrawingDialog = () => {
           </div>
           {error && <p className="mt-2 rounded bg-[#3A1518] px-2 py-1 text-[11.5px] text-[#FFB4B4]" data-testid="drawing-error">Görünüş alınamadı: {error}</p>}
           {made?.tight && <p className="mt-2 rounded border border-[#FFB300]/40 bg-[#FFB300]/10 px-2 py-1 text-[11.5px] text-[#FFB300]" data-testid="drawing-warning">Görünüşler bu ölçekte paftaya sığmıyor. Daha büyük kâğıt, daha küçük ölçek ya da daha az görünüş seçin.</p>}
+          {o.items && made?.left?.length > 0 && <p className="mt-2 rounded border border-[#FFB300]/40 bg-[#FFB300]/10 px-2 py-1 text-[11.5px] text-[#FFB300]" data-testid="drawing-left">{leftText(made.left.length)}</p>}
+          {o.items && made?.noRoom && <p className="mt-2 rounded border border-[#FFB300]/40 bg-[#FFB300]/10 px-2 py-1 text-[11.5px] text-[#FFB300]" data-testid="drawing-noroom">Parça notları için paftada boş yer yok. Daha büyük kâğıt seçin.</p>}
         </div>
         <div className="space-y-3">
           <div className="grid grid-cols-3 gap-2">
@@ -106,6 +111,10 @@ export const DrawingDialog = () => {
               <Tick id="drawing-hidden" on={o.hidden} set={(v) => put({ hidden: v })}>Görünmeyen kenarlar</Tick>
               <Tick id="drawing-centers" on={o.centers} set={(v) => put({ centers: v })}>Eksen çizgileri</Tick>
               <Tick id="drawing-smooth" on={o.smooth} set={(v) => put({ smooth: v })}>Teğet kenarlar (ince)</Tick>
+            </div>
+            <div className="mt-1.5 flex flex-col gap-y-1 text-[#B8C2CF]">
+              <Tick id="drawing-items" on={o.items} set={(v) => put({ items: v })}>Modeldeki ölçü, tolerans ve notları getir</Tick>
+              <Tick id="drawing-rest" on={rest} set={(v) => put({ rest: v })}>Kalan ölçüleri de ekle (ön görünüş)</Tick>
             </div>
           </div>
           <div className="border-t border-[#2F3746] pt-2">

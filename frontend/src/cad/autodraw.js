@@ -1,11 +1,11 @@
 // Technical drawings made by themselves: from what a part must say (machparts.js) and its projected views to a sheet with sizes,
 // limits and fits, geometrical tolerances, datums, surface texture, section marks, tables and notes, none on top of another.
 // Pure functions. Lengths are millimetres on paper; the origin of a view is where the origin of the part is seen.
-import { add, boxOf, mul, transform, uid } from "./geom";
+import { add, boxOf, dist, mul, norm, sub, transform, uid } from "./geom";
 import { dimGeom, parseTol } from "./dims";
 import { inRows } from "./quickdim";
 import { SCALES, sheetGeom, titleBlock } from "./sheet";
-import { annoGeom } from "./symbols";
+import { annoGeom, isAnno } from "./symbols";
 import { textWidth } from "./font";
 import { VIEW_NAMES, viewEntities, viewSym } from "./views";
 import { word, wordsIn } from "@/i18n";
@@ -28,65 +28,85 @@ function field(box, room = 90) {
     fill: (loops) => { const b = ptsBox(loops.flat()); for (let y = b[1] + CELL / 2; y < b[3]; y += CELL) { const X = loops.flatMap((l) => l.flatMap((p, i) => { const q = l[(i + 1) % l.length]; return (p[1] > y) !== (q[1] > y) ? [p[0] + ((y - p[1]) / (q[1] - p[1])) * (q[0] - p[0])] : []; })).sort((p, q) => p - q); for (let i = 0; i + 1 < X.length; i += 2) walk([X[i], y], [X[i + 1], y], (c) => { G[c] |= CUT; }); } },
   };
 }
-const curvePts = (s) => { if (s.t === "line") return [s.p1, s.p2]; if (s.t === "poly") return s.pts; const a0 = s.a0 || 0, w = s.t === "arc" ? (((s.a1 - a0) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) || 2 * Math.PI : 2 * Math.PI, n = 24; return Array.from({ length: n + 1 }, (_, i) => [s.c[0] + s.r * Math.cos(a0 + (w * i) / n), s.c[1] + s.r * Math.sin(a0 + (w * i) / n)]); };
+const ptsOf = (e) => (e.type === "line" ? [[e.p1, e.p2]] : e.pts ? [e.pts] : e.r ? [curvePts({ t: e.type, ...e })] : []);
+// The end of a dimension line where a tolerance frame for the axis or the middle plane points
+export function endOf(e) { if (!dimGeom(e).dl) return add(e.c, mul(norm(sub(e.off, e.c)), e.r)); const [a, b] = dimGeom(e).dl; return e.rotated === "v" ? (a[1] < b[1] ? b : a) : a[0] < b[0] ? b : a; }
+export const curvePts = (s) => { if (s.t === "line") return [s.p1, s.p2]; if (s.t === "poly") return s.pts; const a0 = s.a0 || 0, w = s.t === "arc" ? (((s.a1 - a0) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) || 2 * Math.PI : 2 * Math.PI, n = 24; return Array.from({ length: n + 1 }, (_, i) => [s.c[0] + s.r * Math.cos(a0 + (w * i) / n), s.c[1] + s.r * Math.sin(a0 + (w * i) / n)]); };
 const textBox = (t) => { const w = textWidth(t.s, t.h), u = [Math.cos(t.rot || 0), Math.sin(t.rot || 0)], n = [-u[1], u[0]]; return ptsBox([[0, -0.2], [1, -0.2], [0, 1.1], [1, 1.1]].map(([a, b]) => add(t.p, add(mul(u, a * w), mul(n, b * t.h))))); };
 
 // ---------- one view with everything on it ----------
 // L: the view, got: its projection, k: scale, T: height of letters. → { ents, box }, relative to the origin of the view
-function annotate(spec, L, got, k, T) {
+// there: objects already on the paper beside the view, walls: boxes that nothing may stand on, both seen from the origin of the view.
+// What an element of the spec carries as `tag` goes to the object that is made of it.
+export function annotate(spec, L, got, k, T, { there = [], walls = [] } = {}) {
   const id = L.id, P = (p) => mul(p, k), body = got.bbox.map((v) => v * k), F = field(body), ents = [], mine = (X) => (X || []).filter((q) => q.v === id), base = { anno: true, th: T, layer: "Ölçü", color: "BYLAYER" }, names = {};
   let box = [...body];
   for (const s of [...got.visible, ...got.hidden]) { const Q = curvePts(s); for (let i = 1; i < Q.length; i++) F.line(P(Q[i - 1]), P(Q[i]), OUT); }
   got.hatches.forEach((L0) => F.fill(L0.map((l) => l.map(P))));
+  walls.forEach((b) => F.box(b, TXT | CUT));
+  for (const e of there) { if (!isAnno(e)) { ptsOf(e).forEach((l) => l.forEach((p, i) => i && F.line(l[i - 1], p, OUT))); if (e.type === "text") F.box(boxOf(e), TXT); continue; } const g = annoGeom(e); g.texts.forEach((t) => F.box(textBox(t), TXT)); g.lines.forEach((l) => l.forEach((p, i) => i && F.line(l[i - 1], p, DIM))); }
+  const old = there.filter((e) => e.type === "dim" && e.kind === "linear"), tagged = (d) => d.tag || {};
   const take = (e, own) => { const g = annoGeom(e); g.texts.forEach((t) => { const b = textBox(t); F.box(b, TXT); box = grow(box, b); }); g.lines.forEach((l) => { for (let i = 1; i < l.length; i++) F.line(l[i - 1], l[i], DIM); box = grow(box, ptsBox(l)); }); if (own) { F.box(own, TXT); box = grow(box, own); } ents.push(e); return e; };
   const tolOf = (t) => (typeof t === "string" ? parseTol(t) : t) || undefined;
   // sizes in rows beside the view, the short ones next to it
   const D = mine(spec.dims), vs = k, near = (kind) => (kind === "h" && mine(spec.cuts).length ? 17 : 8), gap = Math.max(7, 2.8 * T);
-  const make = (d, off) => ({ ...base, id: uid(), type: "dim", vs, kind: "linear", rotated: d.k, p1: P(d.a), p2: P(d.b), off, ...(d.tol ? { tol: tolOf(d.tol) } : {}), ...(d.pre ? { pre: d.pre } : {}), ...(d.text ? { text: d.text } : {}), ...(d.suf ? { suf: d.suf } : {}), nm: d.name });
+  const make = (d, off) => ({ ...base, id: uid(), type: "dim", vs, kind: "linear", rotated: d.k, p1: P(d.a), p2: P(d.b), off, ...(d.tol ? { tol: tolOf(d.tol) } : {}), ...(d.pre ? { pre: d.pre } : {}), ...(d.text ? { text: d.text } : {}), ...(d.suf ? { suf: d.suf } : {}), ...tagged(d), nm: d.name });
   for (const kind of ["h", "v"]) for (const side of [-1, 1]) {
     const i = kind === "h" ? 1 : 0, edge = side > 0 ? body[i + 2] : body[i], off = edge + side * near(kind), G = D.filter((d) => d.k === kind && d.side === side).map((d) => make(d, i ? [0, off] : [off, 0])).filter((d) => Math.abs(d.p1[1 - i] - d.p2[1 - i]) > 1e-6);
-    inRows(G, 1 - i, side, gap, [], (d) => Math.abs(d.p2[1 - i] - d.p1[1 - i])).forEach((d) => { const { nm, ...e } = d; take(e); if (nm) names[nm] = e; });
+    inRows(G, 1 - i, side, gap, old.filter((e) => e.rotated === kind), (d) => Math.abs(d.p2[1 - i] - d.p1[1 - i])).forEach((d) => { const { nm, ...e } = d; take(e); if (nm) names[nm] = e; });
   }
   // sizes inside the view stand where they disturb least
   for (const d of D.filter((q) => (q.k === "h" || q.k === "v") && !q.side)) {
     const i = d.k === "h" ? 1 : 0, c0 = P(d.a)[i], best = [0, 4, -4, 8, -8, 12, -12, 18, -18, 24, -24].map((s) => { const { nm, ...e } = make(d, i ? [0, c0 + s] : [c0 + s, 0]), g = annoGeom(e); return { e, nm, cost: g.texts.reduce((q, t) => q + F.boxCost(textBox(t)), 0) + g.lines.reduce((q, l) => q + F.lineCost(l[0], l[1]), 0) + Math.abs(s) * 0.5 }; }).reduce((a, b) => (b.cost < a.cost ? b : a));
+    if (d.clear) { const g = dimGeom(best.e), w = g.text.w, s = w / 2 + 1; if (dist(...g.dl) / 2 > w + 3) best.e = { ...best.e, tOff: i ? [s, 0] : [0, s] }; } // the text beside the axis, not on it
     take(best.e); if (best.nm) names[best.nm] = best.e;
   }
   // datums: on the line of a size for an axis, else on the surface; the frame lies beyond the view
   const tail = (e) => { const [a, b] = dimGeom(e).dl, up = e.rotated === "v", lo = up ? (a[1] < b[1] ? a : b) : a[0] < b[0] ? a : b; return { p: lo, dir: up ? [0, -1] : [-1, 0] }; };
-  for (const d of mine(spec.datums)) {
-    const src = d.on ? names[d.on] && tail(names[d.on]) : { p: P(d.p), dir: d.dir }; if (!src) continue;
-    const best = Array.from({ length: 28 }, (_, n) => 5 + 2 * n).map((s) => { const q = add(src.p, mul(src.dir, s)), c = add(q, mul(src.dir, T)), b = [c[0] - T * 1.2, c[1] - T * 1.2, c[0] + T * 1.2, c[1] + T * 1.2]; return { q, b, cost: F.boxCost(b) + F.lineCost(add(src.p, mul(src.dir, 3)), q) + s * 0.8 + (hit(b, body) ? 60 : 0) }; }).reduce((a, b) => (b.cost < a.cost ? b : a));
-    take({ ...base, id: uid(), type: "sym", kind: "datum", letter: d.letter, p: src.p, q: best.q, vs }, best.b);
-  }
+  const datumAt = (d, ...from) => {
+    const { src, ...best } = from.map((src) => ({ src, ...Array.from({ length: 28 }, (_, n) => 5 + 2 * n).map((s) => { const q = add(src.p, mul(src.dir, s)), c = add(q, mul(src.dir, T)), b = [c[0] - T * 1.2, c[1] - T * 1.2, c[0] + T * 1.2, c[1] + T * 1.2]; return { q, b, cost: F.boxCost(b) + F.lineCost(add(src.p, mul(src.dir, 3)), q) + s * 0.8 + (hit(b, body) ? 60 : 0) }; }).reduce((a, b) => (b.cost < a.cost ? b : a)) })).reduce((a, b) => (b.cost < a.cost ? b : a));
+    take({ ...base, id: uid(), type: "sym", kind: "datum", letter: d.letter, p: src.p, q: best.q, vs, ...tagged(d) }, best.b);
+  };
+  for (const d of mine(spec.datums)) { const e = d.on && names[d.on], src = d.on ? e && tail(e) : { p: P(d.p), dir: d.dir }; if (src) datumAt(d, src, ...(e && d.tag ? [{ p: endOf(e), dir: mul(src.dir, -1) }] : [])); }
   // cutting planes of the sections
   for (const c of mine(spec.cuts)) { const x = P(c.p)[0], lo = Math.min(P(c.p)[1], body[1]) - 5, hi = Math.max(P(c.q)[1], body[3]) + 5; take({ ...base, id: uid(), type: "sym", kind: "cut", letter: c.letter, p: [x, lo], q: [x, hi], flip: !!c.flip, vs }); }
   // round holes: the size on a line that leaves the view
   for (const d of D.filter((q) => q.k === "dia")) {
-    const c = P(d.c), r = d.r * k, best = []; for (const da of [0, 15, -15, 30, -30, 50, -50, 75, -75, 100, 180]) for (const far of [6, 10, 15, 22, 30, 40, 52]) { const a = ((d.ang + da) * Math.PI) / 180, off = add(c, [(r + far) * Math.cos(a), (r + far) * Math.sin(a)]), e = { ...base, id: uid(), type: "dim", vs, kind: "diameter", c, r, off, ...(d.tol ? { tol: tolOf(d.tol) } : {}), ...(d.pre ? { pre: d.pre } : {}), ...(d.text ? { text: d.text } : {}) }, t = annoGeom(e).texts.map(textBox).reduce(grow, EMPTY); best.push({ e, cost: F.boxCost(t) + F.lineCost(add(c, mul([Math.cos(a), Math.sin(a)], r)), off) + far * 0.6 + Math.abs(da) * 0.1 + (hit(t, body) ? 25 : 0) }); }
-    take(best.reduce((a, b) => (b.cost < a.cost ? b : a)).e);
+    const c = P(d.c), r = d.r * k, best = []; for (const da of [0, 15, -15, 30, -30, 50, -50, 75, -75, 100, 180]) for (const far of [6, 10, 15, 22, 30, 40, 52]) { const a = ((d.ang + da) * Math.PI) / 180, off = add(c, [(r + far) * Math.cos(a), (r + far) * Math.sin(a)]), e = { ...base, id: uid(), type: "dim", vs, kind: "diameter", c, r, off, ...(d.tol ? { tol: tolOf(d.tol) } : {}), ...(d.pre ? { pre: d.pre } : {}), ...(d.text ? { text: d.text } : {}), ...tagged(d) }, t = annoGeom(e).texts.map(textBox).reduce(grow, EMPTY); best.push({ e, cost: F.boxCost(t) + F.lineCost(add(c, mul([Math.cos(a), Math.sin(a)], r)), off) + far * 0.6 + Math.abs(da) * 0.1 + (hit(t, body) ? 25 : 0) }); }
+    const e = best.reduce((a, b) => (b.cost < a.cost ? b : a)).e; take(e);
+    if (d.name) { names[d.name] = e; for (const q of mine(spec.datums).filter((x) => x.on === d.name)) { const u = norm(sub(c, e.off)); datumAt(q, { p: add(c, mul(u, r)), dir: u }); } } // on the other end of the line
+  }
+  // radii, angles and sizes that lie askew: tried at several places, the clearest wins
+  for (const d of D.filter((q) => ["rad", "al", "ang"].includes(q.k))) {
+    const c = d.k === "al" ? mul(add(P(d.a), P(d.b)), 0.5) : P(d.c), more = { ...(d.tol ? { tol: tolOf(d.tol) } : {}), ...(d.pre ? { pre: d.pre } : {}), ...tagged(d) }, all = [], put = (e, cost) => { const g = annoGeom(e); all.push({ e, cost: cost + g.texts.reduce((n, t) => n + F.boxCost(textBox(t)) + (hit(textBox(t), body) ? 6 : 0), 0) + g.lines.reduce((n, l) => n + F.lineCost(l[0], l[l.length - 1]), 0) }); };
+    if (d.k === "al") { const u = norm(sub(P(d.b), P(d.a))), n = [-u[1], u[0]]; for (const far of [8, 12, 17, 23, 30, 40]) for (const s of [1, -1]) put({ ...base, id: uid(), type: "dim", vs, kind: "aligned", p1: P(d.a), p2: P(d.b), off: add(c, mul(n, s * far)), ...more }, far * 0.6); }
+    else if (d.k === "ang") { const a = P(d.a), b = P(d.b), w = norm(add(norm(sub(a, c)), norm(sub(b, c)))), R = Math.max(dist(a, c), dist(b, c)); for (const far of [0.5, 0.8, 1.05, 1.3]) for (const less of [0, 8, 16]) put({ ...base, id: uid(), type: "dim", vs, kind: "angular", c, p1: a, p2: b, off: add(c, mul(w, Math.max(10, R * far + less))), ...more }, less * 0.5 + Math.abs(far - 1) * 6); }
+    else for (const da of [0, 12, -12, 25, -25]) for (const far of [4, 8, 13, 20, 28]) { const a = ((d.ang + da) * Math.PI) / 180, R = d.r * k; put({ ...base, id: uid(), type: "dim", vs, kind: "radius", c, r: R, off: add(c, mul([Math.cos(a), Math.sin(a)], R + far)), ...more }, far * 0.6 + Math.abs(da) * 0.2); }
+    take(all.reduce((a, b) => (b.cost < a.cost ? b : a)).e);
   }
   // signs with a pointer: looked for around the place they point at
+  const shown = (e0, p, q) => (e0.type === "leader" ? { ...base, ...e0, id: uid(), pts: [p, q], vs } : { ...base, ...e0, id: uid(), type: "sym", p, q, vs });
   const pointed = (e0, p, { inside = 0, right = 0, reach = 66, dir } = {}) => {
-    const g = annoGeom({ ...e0, q: [0, 0], p: { balloon: [0, 0], weld: [-0.01, 0] }[e0.kind], vs }), b0 = [...g.lines.map(ptsBox), ...g.texts.map(textBox)].reduce(grow, EMPTY), pad = 1, W = b0[2] - b0[0]; let best = null;
+    const g = annoGeom(e0.type === "leader" ? { ...e0, pts: [[-0.01, 0], [0, 0]], vs } : { ...e0, q: [0, 0], p: { balloon: [0, 0], weld: [-0.01, 0] }[e0.kind], vs }), b0 = [...g.lines.map(ptsBox), ...g.texts.map(textBox)].reduce(grow, EMPTY), pad = 1, W = b0[2] - b0[0]; let best = null;
     for (let x = -W - reach + 12; x <= reach; x += 4) for (let y = -reach; y <= reach; y += 4) {
       const q = [p[0] + x, p[1] + y], b = [b0[0] + q[0] - pad, b0[1] + q[1] - pad, b0[2] + q[0] + pad, b0[3] + q[1] + pad]; if (p[0] > b[0] - 1 && p[0] < b[2] + 1 && p[1] > b[1] - 2 && p[1] < b[3] + 2) continue; if (right && x < 6) continue;
       const a = [Math.min(Math.max(p[0], b[0]), b[2]), Math.min(Math.max(p[1], b[1]), b[3])], len = Math.hypot(a[0] - p[0], a[1] - p[1]); if (best && len * 0.9 >= best.cost) continue;
       const u = [(a[0] - p[0]) / (len || 1), (a[1] - p[1]) / (len || 1)], cost = len * 0.9 + (hit(b, body) ? 14 : 0) + F.boxCost(b) + F.lineCost(add(p, mul(u, Math.min(3, len))), a) + (Math.abs(u[1]) < 0.17 && !inside && !dir ? 4 : 0) + (dir && u[0] * dir[0] + u[1] * dir[1] < 0.35 ? 45 : 0) + (e0.kind === "surface" && p[1] > q[1] ? (p[0] > q[0] ? 40 : 12) : 0);
       if (!best || cost < best.cost) best = { q, b, cost };
     }
-    return best && take({ ...base, ...e0, id: uid(), type: "sym", p, q: best.q, vs }, best.b);
+    return best && take(shown(e0, p, best.q), best.b);
   };
   const surfaceAt = (r) => { // on the line itself where there is room, else with a pointer
     const p = P(r.p), S = r.span ? Array.from({ length: 9 }, (_, i) => P([r.span[0] + ((r.span[1] - r.span[0]) * (i + 0.5)) / 9, r.p[1]])) : [p];
-    if (!r.inside) for (const q of S) { const e = { ...base, id: uid(), type: "sym", kind: "surface", base: "mrr", a: r.a, p: q, rot: 0, vs }, g = annoGeom(e), b = [...g.lines.map(ptsBox), ...g.texts.map(textBox)].reduce(grow, EMPTY); b[1] += 1.2; const free = r.span ? b[2] < P([r.span[1], 0])[0] + 8 : 0; if (free && F.boxCost(b) < 1) return take(e, b); }
-    return pointed({ kind: "surface", base: "mrr", a: r.a, anno: true, th: T, type: "sym" }, p, { dir: r.dir });
+    if (!r.inside) for (const q of S) { const e = { ...base, id: uid(), type: "sym", kind: "surface", base: "mrr", a: r.a, ...r.sym, p: q, rot: 0, vs, ...tagged(r) }, g = annoGeom(e), b = [...g.lines.map(ptsBox), ...g.texts.map(textBox)].reduce(grow, EMPTY); b[1] += 1.2; const free = r.span ? b[2] < P([r.span[1], 0])[0] + 8 : 0; if (free && F.boxCost(b) < 1) return take(e, b); }
+    return pointed({ kind: "surface", base: "mrr", a: r.a, ...r.sym, ...tagged(r), anno: true, th: T, type: "sym" }, p, { dir: r.dir });
   };
   mine(spec.rough).filter((r) => r.span).forEach(surfaceAt);
-  for (const t of mine(spec.tols)) { const e = t.on && names[t.on], p = e ? (() => { const [a, b] = dimGeom(e).dl; return e.rotated === "v" ? (a[1] < b[1] ? b : a) : a[0] < b[0] ? b : a; })() : P(t.p); pointed({ kind: "fcf", rows: t.rows, anno: true, th: T, type: "sym" }, p, { dir: e ? undefined : t.dir }); }
+  for (const t of mine(spec.tols)) { const e = t.on && names[t.on], p = e ? endOf(e) : P(t.p); pointed({ kind: "fcf", rows: t.rows, ...t.sym, ...tagged(t), anno: true, th: T, type: "sym" }, p, { dir: e ? undefined : t.dir }); }
   mine(spec.rough).filter((r) => !r.span).forEach(surfaceAt);
-  for (const w of mine(spec.welds)) pointed({ kind: "weld", weld: "fillet", side: "arrow", size: w.size, around: w.around, anno: true, th: T, type: "sym" }, P(w.p), { right: 1, reach: 90 });
+  for (const w of mine(spec.welds)) pointed({ kind: "weld", weld: "fillet", side: "arrow", size: w.size, around: w.around, ...w.sym, ...tagged(w), anno: true, th: T, type: "sym" }, P(w.p), { right: 1, reach: 90 });
   for (const b of mine(spec.marks)) pointed({ kind: "balloon", text: b.text, qty: b.qty, name: b.name, ref: b.ref, material: b.material, anno: true, th: T, type: "sym" }, P(b.p), { reach: 100 });
+  for (const n of mine(spec.words)) pointed({ type: "leader", text: n.text, anno: true, th: T, ...tagged(n) }, P(n.p), { right: 1, reach: 80 });
   // thin lines: roots of threads, circles through holes
   const more = [...mine(spec.thin).map((l) => ({ id: uid(), type: "line", layer: "0", color: "BYLAYER", lw: 0.18, p1: P(l.p), p2: P(l.q), vs })), ...mine(spec.pitch).map((c) => ({ id: uid(), type: "circle", layer: "Eksen", color: "BYLAYER", c: P(c.c), r: c.r * k, vs }))];
   const label = [(body[0] + body[2]) / 2, box[3] + 3];
@@ -114,7 +134,7 @@ function arrangeViews(spec, V) { // → origins of the views that hang together,
   return o;
 }
 // The first free place of a box w × h in the area, looked for from a corner: "tr", "bl", "br"
-function spot(w, h, area, taken, from) {
+export function spot(w, h, area, taken, from) {
   const step = 4, nx = Math.floor((area[2] - area[0] - w) / step), ny = Math.floor((area[3] - area[1] - h) / step); let best = null;
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) { const x = from.includes("r") ? area[2] - w - i * step : area[0] + i * step, y = from.includes("t") ? area[3] - h - j * step : area[1] + j * step, c = i + j; if (best && best.c <= c) continue; const b = [x, y, x + w, y + h]; if (!taken.some((t) => hit(b, t, 3))) best = { b, c }; }
   return best?.b;

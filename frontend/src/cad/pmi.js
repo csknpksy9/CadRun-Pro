@@ -1,13 +1,13 @@
 // Sizes and tolerances that sit on the 3D model (model based definition).
-// doc.pmi = [{ id, k, refs, v, tol, ra, on, at, ... }]: k is dia, rad, dist, angle, rough, datum or gtol; refs are lasting names
+// doc.pmi = [{ id, k, refs, v, tol, ra, on, at, ... }]: k is dia, rad, dist, angle, rough, datum, gtol, weld or note; refs are lasting names
 // of faces and edges; v is the size as measured (mm or degrees); tol as in 2D dimensions (dims.js); ra in µm; `on` is the place
 // that was clicked and `at` that of the text. Symbols also keep the fields of their 2D counterparts (symbols.js).
 import { label } from "./dims";
 import { along, cross, dot, facePoints, holesOf, len, offAxis, plus, refOf, sub, unit } from "./bodyfaces";
 
 export const DIMS = new Set(["dist", "dia", "rad", "angle"]);
-export const KINDS = { dist: "Uzaklık", dia: "Çap", rad: "Yarıçap", angle: "Açı", rough: "Yüzey dokusu", datum: "Referans", gtol: "Geometrik tolerans" };
-export const SYM = { gtol: "fcf", rough: "surface", datum: "datum" };
+export const KINDS = { dist: "Uzaklık", dia: "Çap", rad: "Yarıçap", angle: "Açı", rough: "Yüzey dokusu", datum: "Referans", gtol: "Geometrik tolerans", weld: "Kaynak", note: "Not" };
+export const SYM = { gtol: "fcf", rough: "surface", datum: "datum", weld: "weld" };
 
 const pick = (L, ref) => { const M = L.filter((x) => x.n === ref.n && x.i === ref.i); return M[0] || [...L].sort((a, b) => len(sub(a.p, ref.p)) - len(sub(b.p, ref.p)))[0] || null; };
 // The face of a body that a reference names, or null
@@ -93,6 +93,7 @@ export function kindFor(Q) {
 }
 
 // ---------- drawn in the picture ----------
+const WELD = ["weld", "side", "size", "len", "process", "site"];
 const SIGN = { type: "sym", layer: "0" };
 // Lines and texts in pixels, y upwards; at(p) gives the place of a point of the model in the picture. → { ent, box } or null
 export function drawn(e, r, at, T = 13) {
@@ -100,7 +101,8 @@ export function drawn(e, r, at, T = 13) {
   const color = e.color || "#ffd479";
   if (!DIMS.has(e.k)) {
     const p = at(r.on), q = at(e.at), { rows, note, around, letter, base, a, a2, c, lay, allow } = e;
-    const ent = { ...SIGN, kind: SYM[e.k], th: T, color, p, q, rows, note, around, letter, base, a, a2, c, lay, allow };
+    if (e.k === "note") { const w = Math.max(...e.text.split("\n").map((s) => s.length)) * T * 0.75, n = e.text.split("\n").length, s = q[0] < p[0] ? -1 : 1; return { ent: { type: "leader", layer: "0", th: T, color, pts: [p, q], text: e.text }, box: [s < 0 ? q[0] - w : q[0], q[1] - 4, s < 0 ? q[0] : q[0] + w, q[1] + n * T * 1.5 + 4] }; }
+    const ent = { ...SIGN, ...(e.k === "weld" ? Object.fromEntries(WELD.map((k) => [k, e[k]])) : {}), kind: SYM[e.k], th: T, color, p, q, rows, note, around, letter, base, a, a2, c, lay, allow };
     return { ent, box: [q[0] - T * 2, q[1] - T * 2.2, q[0] + T * (e.k === "gtol" ? 9 : 5), q[1] + T * 2.5] };
   }
   const o = { lines: r.lines.map((l) => l.map(at)), arcs: [], arrows: [], fills: [], texts: [], wide: [], center: [] };
@@ -114,14 +116,14 @@ export function drawn(e, r, at, T = 13) {
 }
 // What the list says of one
 export function said(e, r) {
-  if (!DIMS.has(e.k)) return e.k === "datum" ? e.letter : e.k === "rough" ? e.a || "" : e.rows.map((q) => [q.c, q.v, ...(q.d || [])].join(" ")).join(" | ");
+  if (!DIMS.has(e.k)) return e.k === "datum" ? e.letter : e.k === "rough" ? e.a || "" : e.k === "note" ? e.text : e.k === "weld" ? [e.size, e.len, e.process].filter(Boolean).join(" ") : e.rows.map((q) => [q.c, q.v, ...(q.d || [])].join(" ")).join(" | ");
   return label({ tol: e.tol, pre: e.pre, suf: e.suf, prec: e.prec }, r.mark || "", r.error ? e.v : r.v, e.k === "angle" ? "°" : "").runs.map((q) => q.s).join(" ");
 }
 export const nextLetter = (L) => { const own = new Set(L.filter((e) => e.k === "datum").map((e) => e.letter)); return "ABCDEFGHJKLMNPRSTUVWXYZ".split("").find((c) => !own.has(c)) || "AA"; };
 
 // ---------- sizes found by the program ----------
 const seen3 = (n) => n[2] - n[0] - n[1]; // of equal faces the one that the usual view shows
-const areaOf = (b, f) => { let s = 0; for (let i = f.s; i < f.s + f.c; i += 3) { const [p, q, r] = [0, 1, 2].map((k) => { const j = b.indices[i + k] * 3; return b.positions.slice(j, j + 3); }); s += len(cross(sub(q, p), sub(r, p))) / 2; } return s; };
+export const areaOf = (b, f) => { let s = 0; for (let i = f.s; i < f.s + f.c; i += 3) { const [p, q, r] = [0, 1, 2].map((k) => { const j = b.indices[i + k] * 3; return b.positions.slice(j, j + 3); }); s += len(cross(sub(q, p), sub(r, p))) / 2; } return s; };
 // Three faces that stand square to each other as datums, the outer sizes, and the size and place of every hole
 export function automatic(b, tol = "0,1") {
   const F = b.faces.filter((f) => f.t === "plane").map((f) => ({ f, a: areaOf(b, f), n: f.fr.n })).sort((x, y) => (Math.abs(y.a - x.a) > 1e-6 * y.a ? y.a - x.a : seen3(y.n) - seen3(x.n))), out = [];
