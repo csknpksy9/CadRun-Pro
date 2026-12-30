@@ -8,6 +8,7 @@ import math
 
 import numpy as np
 import shapely
+import shapely.affinity
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 from OCP.GeomAbs import GeomAbs_Cylinder, GeomAbs_Plane
 
@@ -16,6 +17,7 @@ from .path import arc_points
 
 GAP = 1.0  # what stays free between a jaw and the lowest place that is cut
 LEAST = 3.0  # a jaw that holds less than this holds nothing
+DEEP = 6.0  # room under the openings of the part
 SPARE = 0.05  # play of a carved shape around the part
 NAMES = {"vise": "Mengene", "soft": "Biçimli yumuşak çene", "nest": "Yuvalı bağlama plakası", "clamp": "Tabla ve pabuç", "vblock": "V yatağı ve pabuç", "vac": "Vakum tablası", "mag": "Mıknatıslı tabla",
          "chuck": "Ayna, yumuşak ayak", "pie": "Ayna, biçimli geniş ayak", "arbor": "Genişleyen malafa"}
@@ -40,6 +42,28 @@ def outline(job, h):
     """What the part takes in between its lowest place and h above it, looked at from above, without its holes."""
     lo = float(job.mesh.lo[2])
     return filled(job.mesh.slab(lo - 1e-3, lo + max(h, 0.05)))
+
+
+def pocket(g, r=3.0):
+    """The opening that takes an outline: with play, and with room at sharp outer corners, which an end mill of radius r can not make"""
+    own = grow(g, SPARE)
+    for p in polys(g):
+        C = np.array(shapely.geometry.polygon.orient(p, 1.0).exterior.coords)[:-1]
+        a, b = C - np.roll(C, 1, 0), np.roll(C, -1, 0) - C
+        turn = np.degrees(np.arctan2(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0], (a * b).sum(1)))
+        for i in np.flatnonzero(turn > 25):
+            u, v = -a[i] / np.hypot(*a[i]), b[i] / np.hypot(*b[i])
+            m = (u + v) / max(1e-9, np.hypot(*(u + v)))
+            own = own.union(Point(C[i] + m * r * 0.75).buffer(r, quad_segs=16))
+    return own
+
+
+def openings(job):
+    """Where the part is open at its underside: a drill or a cutter may come out there. What carries the part has room below it."""
+    lo = float(job.mesh.lo[2])
+    low = job.mesh.slab(lo - 1e-3, lo + 0.05)
+    g = filled(low).difference(low)
+    return union([grow(p, 1.0) for p in polys(g) if p.area > 1])
 
 
 def spans(g, u):
@@ -81,17 +105,25 @@ def solids(job, hold):
         out += [{"name": "Paralel altlık", "P": rect(u, v, *q, lm - L, lm + L), "z0": lo - 30, "z1": lo} for q in ((w0 + 0.5, w0 + 0.5 + p), (w1 - 0.5 - p, w1 - 0.5))]
     elif k == "soft":
         L, t, cut = max(val(hold, "b", 125) / 2, (l1 - l0) / 2 + 8), val(hold, "t", 20), max(3.0, val(hold, "gap", 4)) / 2
-        wm, own = (w0 + w1) / 2, grow(g, SPARE)
+        wm, own, free = (w0 + w1) / 2, pocket(g), openings(job)
         for name, q in (("Sabit yumuşak çene", (w0 - t, wm - cut)), ("Hareketli yumuşak çene", (wm + cut, w1 + t))):
             B = rect(u, v, *q, lm - L, lm + L)
-            out += [{"name": name, "P": B.difference(own), "z0": lo, "z1": z1}, {"name": name, "P": B, "z0": lo - val(hold, "foot", 12), "z1": lo}]
+            out += [{"name": name, "P": B.difference(own), "z0": lo, "z1": z1}, {"name": name, "P": B, "z0": lo - val(hold, "foot", 12), "z1": lo - (0 if free.is_empty else DEEP)}]
+            if not free.is_empty:
+                out.append({"name": name, "P": B.difference(free), "z0": lo - DEEP, "z1": lo})
     elif k in ("nest", "clamp", "vac", "mag"):
         e = val(hold, "edge", 45 if k in ("nest", "clamp") else 10)
         B, t = rect(u, v, w0 - e, w1 + e, l0 - e, l1 + e), val(hold, "foot", 20)
-        out = [{"name": {"nest": "Yuvalı plaka", "vac": "Vakum tablası", "mag": "Mıknatıslı tabla"}.get(k, "Tabla"), "P": B, "z0": lo - t, "z1": lo}]
+        name, free = {"nest": "Yuvalı plaka", "vac": "Vakum tablası", "mag": "Mıknatıslı tabla"}.get(k, "Tabla"), openings(job) if k in ("nest", "clamp") else EMPTY
+        deep = 0 if free.is_empty else DEEP
+        out = [{"name": name, "P": B, "z0": lo - t - deep, "z1": lo - deep}]
+        if deep and k == "nest":
+            out.append({"name": name, "P": B.difference(free), "z0": lo - deep, "z1": lo})
+        elif deep:  # the part stands on blocks, so that nothing cuts into the table
+            out.append({"name": "Altlık", "P": g.difference(grow(free, 2)).intersection(union([Point(p).buffer(18) for p in strap_places(job, hold)])), "z0": lo - deep, "z1": lo})
         if k == "nest":
-            out.append({"name": "Yuvalı plaka", "P": B.difference(grow(g, SPARE)), "z0": lo, "z1": z1})
-        out += straps(job, hold, z1 if k == "nest" else lo)
+            out.append({"name": name, "P": B.difference(pocket(g)), "z0": lo, "z1": z1})
+        out += straps(job, hold, z1 if k == "nest" else lo - deep)
     elif k == "vblock":
         z, r = lo + val(hold, "d", 20) / 2, val(hold, "d", 20) / 2
         for s in hold.get("at") or []:
@@ -106,12 +138,13 @@ def solids(job, hold):
 
 def jaws(job, hold, lo, z1, R0):
     """Three jaws closing on a round place, or three wide ones that carry the outline of the part; and the chuck behind them."""
-    x, y = hold.get("c") or (0.0, 0.0)
+    x, y = (middle(job) + turnback(job, hold["c"])) if hold.get("c") else (0.0, 0.0)
     g = outline(job, z1 - lo)
     if hold["k"] == "chuck":
         g = Point(x, y).buffer(val(hold, "d", 2 * np.hypot(*job.mesh.hi[:2])) / 2, quad_segs=48)
     rg = float(max(np.hypot(*(np.array(p.exterior.coords) - (x, y)).T).max() for p in polys(g)))
     R1, foot = max(rg + val(hold, "t", 30), 0), val(hold, "foot", 12)
+    free = openings(job)
     wide, out = (118.0 if hold["k"] == "pie" else 0.0), []
     for i in range(3):
         m = math.radians(120 * i + 90)
@@ -123,19 +156,23 @@ def jaws(job, hold, lo, z1, R0):
             n, s = np.array((math.cos(m), math.sin(m))), np.array((-math.sin(m), math.cos(m)))
             B = Polygon([np.array((x, y)) + n * a + s * b for a, b in ((0.0, -w), (R1, -w), (R1, w), (0.0, w))])
             B = B.difference(Point(x, y).buffer(max(rg - 6, 0.3 * rg)))
-        out += [{"name": "Yumuşak ayak", "P": B.difference(g if wide else Point(x, y).buffer(rg, quad_segs=48)), "z0": lo, "z1": z1}, {"name": "Yumuşak ayak", "P": B, "z0": lo - foot, "z1": lo}]
+        out += [{"name": "Yumuşak ayak", "P": B.difference(g if wide else Point(x, y).buffer(rg, quad_segs=48)), "z0": lo, "z1": z1}, {"name": "Yumuşak ayak", "P": B.difference(free), "z0": lo - foot, "z1": lo}]
     R0 = max(R0, R1)
-    return out + [{"name": "Ayna", "P": Point(x, y).buffer(R0, quad_segs=24), "z0": lo - foot - 60, "z1": lo - foot}]
+    return out + [{"name": "Ayna", "P": Point(x, y).buffer(R0, quad_segs=24).difference(Point(x, y).buffer(0.26 * R0)), "z0": lo - foot - 60, "z1": lo - foot}]
+
+
+def strap_places(job, hold):
+    """Where the clamps press, seen from above in the turned setup"""
+    a, o = -math.radians(val(job.setup, "rot", 0)), middle(job)
+    c, s = math.cos(a), math.sin(a)
+    return [np.array((q["x"] * c - q["y"] * s, q["x"] * s + q["y"] * c)) + o for q in hold.get("C") or []]
 
 
 def straps(job, hold, foot):
     """Clamps on the part: C = [{x, y, a, z}] from the middle of the outline, a: where the clamp comes from, z above the lowest place"""
     rot, out, lo = math.radians(val(job.setup, "rot", 0)), [], float(job.mesh.lo[2])
-    o = middle(job)
-    for q in hold.get("C") or []:
+    for q, p in zip(hold.get("C") or [], strap_places(job, hold)):
         a = math.radians(q["a"]) - rot
-        c, s = math.cos(-rot), math.sin(-rot)
-        p = np.array((q["x"] * c - q["y"] * s, q["x"] * s + q["y"] * c)) + o
         n = np.array((math.cos(a), math.sin(a)))
         s = (-n[1], n[0])
         at = lambda d0, d1, w: rect(n, s, float(p @ n) + d0, float(p @ n) + d1, float(p @ s) - w, float(p @ s) + w)  # noqa: B023,E731
@@ -143,6 +180,12 @@ def straps(job, hold, foot):
         out += [{"name": "Pabuç", "P": at(-r, r + 36, 10), "z0": z, "z1": z + 14, "up": True}, {"name": "Saplama", "P": Point(p + n * (r + 14)).buffer(9), "z0": foot, "z1": z + 28, "up": True},
                 {"name": "Topuk desteği", "P": at(r + 26, r + 36, 10), "z0": foot, "z1": z, "up": True}]
     return out
+
+
+def turnback(job, p):
+    """A place kept from the middle of the part in the setup before it is turned → in the turned one"""
+    a = -math.radians(val(job.setup, "rot", 0))
+    return np.array((p[0] * math.cos(a) - p[1] * math.sin(a), p[0] * math.sin(a) + p[1] * math.cos(a)))
 
 
 def middle(job):
@@ -330,8 +373,12 @@ def ways(job, faces, steel=True):
     def put(k, score, **p):
         if rot and "a" in p:  # kept as seen in the setup before it is turned
             p["a"] = (p["a"] + rot) % 360
-        out.append({"k": k, "name": NAMES[k], "score": round(score, 3), "special": k in CARVED, **{q: (round(v, 3) if isinstance(v, float) else v) for q, v in p.items()}})
+        out.append({"k": k, "name": NAMES[k], "score": round(score, 3), "special": k in CARVED, **{q: (round(float(v), 3) if isinstance(v, float) else v) for q, v in p.items()}})
     g_all = filled(M.shadow(lo - 1))
+
+    def kept(p):
+        q, a = np.array(p[:2], float) - middle(job), math.radians(rot)
+        return [round(float(v), 3) for v in (q[0] * math.cos(a) - q[1] * math.sin(a), q[0] * math.sin(a) + q[1] * math.cos(a))]
     C = cylinders(job)
     if job.kind == "turn":
         for d, o, r, hollow, a, b, part in C:
@@ -388,7 +435,7 @@ def ways(job, faces, steel=True):
         top = min(b, zmax)
         g = outline(job, max(0.05, top - lo))
         if top - a >= LEAST and not g.is_empty and Point(o[0], o[1]).buffer(r + 0.03).contains(g):
-            put("chuck", 0.6 + 0.2 * min(1, (top - a) / max(8, 0.35 * H)) + 0.1 * stands, h=top - lo, d=2 * r, c=[float(o[0]), float(o[1])], area=2 * math.pi * r * (top - a) * 0.35, w=2 * r, grip=top - a, part=part)
+            put("chuck", 0.6 + 0.2 * min(1, (top - a) / max(8, 0.35 * H)) + 0.1 * stands, h=top - lo, d=2 * r, c=kept(o), area=2 * math.pi * r * (top - a) * 0.35, w=2 * r, grip=top - a, part=part)
     # lying round part in V blocks
     for d, o, r, hollow, a, b, part in C:
         if hollow or abs(d[2]) > 1e-6 or part < 0.7 or b - a < 50 or abs((o[2] - r) - lo) > 0.05:
@@ -478,6 +525,40 @@ def clamps(job, faces):
 
 # ---------- the drawing of what is made for the part ----------
 
+def fixture(job, hold):
+    """What is needed to make the jaws or the plate for a part, in their own coordinates: x along the closing of the jaws, zero in the
+    middle of the outline (chucks: on the axis) and on the underside of the part."""
+    k, lo = hold["k"], float(job.mesh.lo[2])
+    if k not in CARVED:
+        raise ValueError("Bu bağlama standart parçalarla yapılır, parçaya özel aparat gerekmez")
+    h = val(hold, "h", 10)
+    a = 0.0 if k in ("chuck", "pie") else val(hold, "a", 0) - val(job.setup, "rot", 0)
+    g = outline(job, h)
+    if k == "chuck":
+        c = middle(job) + turnback(job, hold["c"]) if hold.get("c") else np.zeros(2)
+        g = Point(c).buffer(val(hold, "d", 10) / 2, quad_segs=90)
+    elif k == "pie":
+        c = np.zeros(2)
+    else:
+        t = math.radians(a)
+        u = np.array((math.cos(t), math.sin(t))), np.array((-math.sin(t), math.cos(t)))
+        c = sum(sum(spans(g, q)) / 2 * q for q in u)
+    own = lambda s: shapely.affinity.rotate(shapely.affinity.translate(s, -c[0], -c[1]), -a, origin=(0, 0))  # noqa: E731
+    g, free = own(g), own(openings(job))
+    if k in ("chuck", "pie"):
+        r = float(max(np.hypot(*np.array(p.exterior.coords).T).max() for p in polys(g)))
+    else:
+        r = 0.0
+    M = np.array([[math.cos(math.radians(a)), math.sin(math.radians(a)), 0], [-math.sin(math.radians(a)), math.cos(math.radians(a)), 0], [0, 0, 1]])
+    T = M @ np.c_[job.mesh.T[:, :3], job.mesh.T[:, 3] - np.array((*c, lo))]
+    x0, y0, x1, y1 = g.bounds
+    C = [{**q, "x": round(float(p[0]), 3), "y": round(float(p[1]), 3), "a": round((q["a"] - val(job.setup, "rot", 0) - a) % 360, 3)}
+         for q, w in zip(hold.get("C") or [], strap_places(job, hold)) for p in [M[:2, :2] @ (w - c)]]
+    zero = M @ (-np.array((*c, lo)))  # where the program has its zero
+    return {"k": k, "h": round(h, 3), "size": [round(float(v), 3) for v in (x1 - x0, y1 - y0, job.mesh.hi[2] - lo)], "box": [round(float(v), 3) for v in (x0, y0, x1, y1)], "r": round(r, 3),
+            "own": curves(g if k == "chuck" else pocket(g)), "free": curves(free), "C": C, "zero": [round(float(v), 3) + 0.0 for v in zero], "T": T}
+
+
 def curves(g):
     """The outline of a region as lines and arcs, one list per closed line."""
     out = []
@@ -494,16 +575,20 @@ def curves(g):
             for s in fit(C, 0.01):
                 b = np.array(s[1])
                 if s[0] == "l":
-                    L.append({"t": "line", "p1": [round(float(v), 4) for v in at], "p2": [round(float(v), 4) for v in b]})
+                    L.append({"t": "line", "p1": [round(float(v), 8) for v in at], "p2": [round(float(v), 8) for v in b]})
                 else:
-                    cx, cy = s[2]
+                    # the centre is moved so that the arc ends exactly where its neighbours begin
+                    c0, m, d = np.array(s[2], float), (at + b) / 2, b - at
+                    r = max((math.dist(at, c0) + math.dist(b, c0)) / 2, np.hypot(*d) / 2 + 1e-9)
+                    n = np.array((-d[1], d[0])) / np.hypot(*d)
+                    cx, cy = (float(v) for v in m + n * math.copysign(math.sqrt(r * r - (d @ d) / 4), (c0 - m) @ n))
                     a0, a1 = math.atan2(at[1] - cy, at[0] - cx), math.atan2(b[1] - cy, b[0] - cx)
                     if s[3] < 0:
                         a0, a1 = a1, a0
-                    L.append({"t": "arc", "c": [round(cx, 5), round(cy, 5)], "r": round((math.dist(at, (cx, cy)) + math.dist(b, (cx, cy))) / 2, 5), "a0": a0, "a1": a1, **({"rev": 1} if s[3] < 0 else {})})
+                    L.append({"t": "arc", "c": [round(cx, 8), round(cy, 8)], "r": round(float(r), 8), "a0": a0, "a1": a1, **({"rev": 1} if s[3] < 0 else {})})
                 at = b
             out.append(L)
     return out
 
 
-__all__ = ["CARVED", "NAMES", "clash", "curves", "limit", "outline", "over", "shown", "solids", "ways"]
+__all__ = ["CARVED", "NAMES", "clash", "curves", "fixture", "limit", "outline", "over", "shown", "solids", "ways"]

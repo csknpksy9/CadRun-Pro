@@ -156,6 +156,10 @@ class Clamping:
             return False
         return M["tilt"] > 1 or abs(t[machine.rotary(self.mach)]) < FLAT
 
+    def under(self, Q, N):
+        """The face the part stands on, or where it hangs together with the raw stock"""
+        return (Q[:, 2] < self.job.mesh.lo[2] + 0.05) & (N @ self.R[2] < -1 + FLAT)
+
     def reached(self, sight, S, dirs):
         P, N, _, K = S
         ok = np.zeros(len(P), bool)
@@ -165,6 +169,7 @@ class Clamping:
         if self.turns:
             job = self.job
             ok |= turned(job, Sight(job.mesh.tris), Q, N @ self.R.T, K)
+        ok &= ~self.under(Q, N)
         if self.cuts:
             ok |= (np.abs(Q[:, 2] - self.job.mesh.lo[2]) < 0.05) & (N @ self.R[2] < -1 + FLAT)
         if self.job.held:
@@ -247,8 +252,7 @@ def remaining(feats, groups, mach=None, options=True, steel=True):
             dirs = list(c.ways) if any(k for k in g.get("ops") or []) else []
             for t in g.get("on") or []:
                 if t.get("ops"):
-                    f = Job(job.st, {**t["setup"], "base": None, "kind": "mill", "stock": {"k": "box"}}).frame if False else direction(job, t["setup"])
-                    dirs.append(Job.matrix(first.frame)[:, :3] @ np.array(f))
+                    dirs.append(Job.matrix(first.frame)[:, :3] @ np.array(direction(job, t["setup"])))
             done |= c.reached(sight, S, dirs)
             C.append(c)
         faces = np.unique(K)
@@ -268,9 +272,11 @@ def remaining(feats, groups, mach=None, options=True, steel=True):
         near = np.zeros(len(P), bool)
         for i in more:
             near |= seen[i]
+        near &= ~last.under(last.here(P), N)
         if last.job.held:
             near &= ~held(last.job, last.here(P))
-        res["same"] = rows({k for k in lost if A[(K == k) & (near | done)].sum() / A[K == k].sum() >= 0.8 and A[(K == k) & near & miss].sum() > 0})
+        same = {k for k in lost if A[(K == k) & (near | done)].sum() / A[K == k].sum() >= 0.8 and A[(K == k) & near & miss].sum() > 0}
+        res["same"] = rows(same)
         anyway = np.any([*seen.values(), done], 0)
         if first.kind == "turn":
             anyway |= turned(first, sight, P, N, K) | (N[:, 2] < -1 + FLAT)
@@ -294,11 +300,12 @@ def remaining(feats, groups, mach=None, options=True, steel=True):
             axes = tilts(machine.of(mach), D, i, turn)
             for j in axes:
                 got |= seen[j] & miss
+            z = P @ d
+            got &= ~((z < z.min() + 0.05) & (N @ d < -1 + FLAT))  # it stands on this
             cand.append([float(A[got].sum()), i, q, got, len(axes)])
         cand = sorted((c for c in cand if c[0] > 1e-3 * whole or c[0] > 0.2 * A[miss].sum()), key=lambda c: (-round(c[0] / whole, 3), c[1]))
-        if turn and not cand:  # the back of a turned part is always reached from there
-            cand = []
-        for area, i, q, got, extra in cand[:4]:
+        found = []
+        for area, i, q, got, _ in cand[:4]:
             try:
                 job = job_of(feats, q)[1]
                 machine.check(job, mach)
@@ -308,10 +315,25 @@ def remaining(feats, groups, mach=None, options=True, steel=True):
                 got = got | (turned(job, Sight(job.mesh.tris), at(job, first, P), (N @ Job.matrix(first.frame)[:, :3]) @ np.array(Job.matrix(job.frame))[:, :3].T, K) & miss)
                 area = float(A[got].sum())
             mine = [k for k in lost if A[(K == k) & (got | done)].sum() / A[K == k].sum() >= 0.8]
-            if not mine:
-                continue
-            res["ways"].append({"setup": q, "n": [round(float(v), 6) for v in D[i]], "flip": bool(D[i][2] < -1 + 1e-6), "area": round(area, 2), "share": round(area / max(1e-9, float(A[miss].sum())), 4), "faces": rows(mine), "holds": hold.ways(job, mine, steel)})
+            if not mine or any(set(mine) <= w and len(mine) < 0.9 * len(w) for w in found):
+                continue  # nothing, or clearly less than another way
+            found.append(set(mine))
+            need = [k for k in mine if k not in same]  # the rest can be cut before the part is turned over, so the jaws may cover it
+            res["ways"].append({"setup": q, "n": [round(float(v), 6) for v in D[i]], "flip": bool(D[i][2] < -1 + 1e-6), "area": round(area, 2), "share": round(area / max(1e-9, float(A[miss].sum())), 4), "faces": rows(mine), "need": len(need), "holds": covered(job, first, S, mine, hold.ways(job, need or mine, steel))})
         return res
+
+
+def covered(job, first, S, mine, L):
+    """Each way of holding with the faces (their places in the list) that it hides"""
+    P, _, A, K = S
+    m = np.isin(K, mine)
+    Q, own = at(job, first, P[m]), sorted(k for k in mine if holes.refs(first)[k])
+    for h in L:
+        job.held = hold.solids(job, h)
+        hid = held(job, Q)
+        h["cover"] = [i for i, k in enumerate(own) if A[m][hid & (K[m] == k)].sum() > 0.2 * A[K == k].sum()]
+    job.held = []
+    return L
 
 
 def tilts(M, D, i, turn):
@@ -362,10 +384,29 @@ def holding(feats, setup, faces=None, steel=True, mach=None):
         return hold.ways(job, [k for k, r in enumerate(holes.refs(job)) if r and (r["f"], r.get("i", 0)) in want], steel)
 
 
+def fixture(feats, setup, hold_=None):
+    """The jaws or the plate for a clamping, with the part where it lies in them"""
+    import cadquery as cq
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+    from OCP.gp import gp_Trsf
+
+    from .job import job_of
+    with cad_engine._lock:
+        job = job_of(feats, setup)[1]
+        q = hold.fixture(job, hold_ or setup.get("hold") or {})
+        t = gp_Trsf()
+        t.SetValues(*(float(v) for v in q.pop("T").reshape(-1)))
+        L = [cq.Shape(BRepBuilderAPI_Transform(b.shape, t, True).Shape()) for b in job.bodies.values()]
+        s = L[0] if len(L) == 1 else cq.Compound.makeCompound(L)
+        q["volume"] = round(float(s.Volume()), 1)
+        q["brep"] = cad_engine._brep_text(s)
+        return q
+
+
 def raw(job):
     """Holding the raw stock by what it has below the part"""
-    low = job.part_bottom - job.bottom
-    x0, y0, x1, y1 = job.stock.bounds
+    low = float(job.part_bottom - job.bottom)
+    x0, y0, x1, y1 = (float(v) for v in job.stock.bounds)
     round_ = abs(job.stock.area - math.pi * ((x1 - x0) / 2) ** 2) < 0.02 * job.stock.area
     if low < hold.LEAST + 1:
         return []
@@ -379,4 +420,4 @@ def raw(job):
 
 from .job import Job  # noqa: E402
 
-__all__ = ["holding", "remaining"]
+__all__ = ["fixture", "holding", "remaining"]
