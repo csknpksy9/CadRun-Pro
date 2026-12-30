@@ -38,3 +38,6 @@ class Rest(Finder):
 
 sys.meta_path.insert(0, Finder())
 sys.meta_path.append(Rest())
+import OCP  # noqa: E402
+
+OCP.__path__ = []  # a single file holds all its modules; only a "package" is asked for more

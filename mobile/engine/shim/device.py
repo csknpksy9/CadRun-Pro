@@ -49,7 +49,7 @@ _solve = simulate.solve
 tell_page = None
 
 
-def _solved(st, study, names, tell):
+def _solved(st, study, names=None, tell=lambda part, text: None):
     def told(part, text):
         for j in jobs._jobs.values():
             j["seen"] = float("inf")  # the page can not ask while this runs; it stops an analysis by ending the engine
