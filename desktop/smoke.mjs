@@ -297,7 +297,7 @@ try {
   fs.writeFileSync(page0, before.replace("<head>", '<head><meta name="smoke" content="updated">'));
   app = await start();
   check(await app.page.evaluate(() => !!document.querySelector("meta[name=smoke]")), "after an update the new program is on screen");
-  }
+  } else app = await start();
   if (MAC) {
     const { page } = app, keys = async (k) => { await page.keyboard.down("Control"); await page.keyboard.press(k); await page.keyboard.up("Control"); await sleep(400); };
     const drawn = async () => (await page.$eval("[data-testid=status-counts]", (e) => e.textContent)).split(" ")[0];
