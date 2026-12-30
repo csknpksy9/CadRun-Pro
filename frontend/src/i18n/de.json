@@ -11117,5 +11117,15 @@
   "Dikey, {0}°": "Quer, {0}°",
   "Açılı, {0}°": "Schräg, {0}°",
   "Bu yerleşimde bir büküm bandın hadde yönüyle {0}° yapıyor; 45°'den küçükse büküm çatlamaya yatkın olur. Sonra bükülecek parçada başka bir açı seçin ya da büküm yarıçapını büyütün": "In dieser Anordnung liegt eine Biegung unter {0}° zur Walzrichtung des Streifens; unter 45° neigt eine Biegung zum Reißen. Wählen Sie für ein später gebogenes Teil einen anderen Winkel oder einen größeren Biegeradius",
-  "Parçanın bantta duruşu ve malzemeden yararlanma": "Lage des Teils auf dem Streifen und Werkstoffausnutzung"
+  "Parçanın bantta duruşu ve malzemeden yararlanma": "Lage des Teils auf dem Streifen und Werkstoffausnutzung",
+  "SolidWorks teknik resmi (son görüntüsüyle)": "SolidWorks-Zeichnung (in der zuletzt angezeigten Form)",
+  "Çizim, SolidWorks'te son kaydedildiği andaki görüntüsüyle açılır: ölçüler kâğıt üzerindeki yerlerinde çizgi ve yazıdır, modele bağlı değildir": "Die Zeichnung öffnet sich so, wie sie zuletzt in SolidWorks gespeichert wurde: Maße sind Linien und Texte an ihrer Stelle auf dem Papier und nicht mit dem Modell verknüpft",
+  "{0} görünüşün çizgileri (dosyada yok ya da başka bir düzende yazılmış)": "die Linien von {0} Ansicht(en) (nicht in der Datei oder in einem anderen Aufbau geschrieben)",
+  "görünüş çizgileri (dosyada yok)": "Linien der Ansichten (nicht in der Datei)",
+  "SolidWorks çizimi okunamadı": "Die SolidWorks-Zeichnung konnte nicht gelesen werden",
+  "bu dosyada SolidWorks çiziminin görüntüsü yok": "diese Datei enthält kein Bild einer SolidWorks-Zeichnung",
+  "çizimin görüntüsü boş ya da başka bir düzende yazılmış": "das Bild der Zeichnung ist leer oder in einem anderen Aufbau geschrieben",
+  "slddrw import: %r": "slddrw import: %r",
+  "sizes and tolerances of a sldprt": "sizes and tolerances of a sldprt",
+  "too deep": "too deep"
 }
