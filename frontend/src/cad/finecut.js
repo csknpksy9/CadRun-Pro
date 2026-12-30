@@ -2,21 +2,9 @@
 // calculation; finecutmodel.js builds the die from `out`. A V ring pressed into the strip and a counter punch under pressure hold the sheet while it
 // is cut with almost no clearance. For presses with three forces: the V ring from below, the counter punch from above, the main ram.
 import { need, num, roundUp, say, sel } from "./machfields";
+import { LAYS, layOf } from "./striplay";
 import { CAPS, DIESCREWS, EDGE, HOLDERS, PRESSES, TOOLS, plateFor, postFor, row, stopAt } from "./diecalc";
-import {
-  SAMPLE,
-  along,
-  boxOfPts,
-  gap,
-  inside,
-  layouts,
-  moved,
-  points,
-  roundOf,
-  toEdge,
-  turnedOver,
-  within,
-} from "./dieshape";
+import { SAMPLE, along, boxOfPts, gap, inside, moved, points, roundOf, toEdge, turnedOver, within } from "./dieshape";
 import { SCREWS } from "./diecomp";
 import { spread } from "./rimcut";
 import { shifted } from "./trim";
@@ -91,11 +79,7 @@ export const FINEDIES = {
       { k: "mat", l: "Sac malzemesi", t: "mat", d: "Çelik" },
       num("Rm", "Çekme dayanımı", "MPa", 360, { when: (v) => !v.mat }),
       { k: "flip", l: "Parçayı ters çevir (çapak öbür yüze)", t: "bool", d: 0 },
-      sel("lay", "Banda yerleştirme", "auto", [
-        ["auto", "En az fire"],
-        ["own", "Açıyı ben vereceğim"],
-      ]),
-      num("th", "Yerleştirme açısı", "°", 0, { when: (v) => v.lay === "own" }),
+      ...LAYS,
       num("pc", "Bir yandaki kesme boşluğu", "% kalınlık", 0.5),
       num("kc", "Karşı kuvvet, kesme kuvvetinin yüzdesi", "%", 20),
       num("es", "Parçanın esneme payı", "mm", 0.01),
@@ -122,8 +106,8 @@ export const FINEDIES = {
       // ---------- strip: room for the V ring on every side ----------
       const room = ring.A + ring.h + 1;
       const margins = () => [Math.max(2 * S, room), Math.max(1.5 * S, room)];
-      const all = layouts(part, S, margins);
-      const lay = v.lay === "own" ? layouts(part, S, margins, [v.th % 360])[0] : all[0];
+      const { lay, all, options, say: askew } = layOf({ part, S, margins, v });
+      warn.push(...askew);
       const { th, step, B, web } = lay;
       const at = (loop) => moved(loop, th, lay.o);
       const outer = at(part.loops[0]);
@@ -304,6 +288,7 @@ export const FINEDIES = {
       };
       return {
         warn,
+        options,
         strip,
         out: {
           S,
