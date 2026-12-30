@@ -121,6 +121,8 @@ Her bölümün kapsamı: [docs/OZELLIKLER.md](docs/OZELLIKLER.md).
 
 Programda ölçüm, reklam ya da izleme kodu yoktur; çizimleriniz bilgisayarınızda kalır. Masaüstü programının motoru yalnız kendi penceresine yanıt verir, sayfa kendi sunucusundan başka bir adrese bağlanamaz (Content-Security-Policy). Tek istisna, sunucuyu kendisi kuranların açabildiği [isteğe bağlı bulut kaydıdır](docs/GELISTIRME.md#isteğe-bağlı-bulut-kaydı); Windows programında kapalıdır.
 
+Windows'ta pencereyi Microsoft'un WebView2 bileşeni çizer. Bu bileşen kendi başına Microsoft'a ayar ve güncelleme sorar, çökerse döküm gönderir; CADRUN bunları kapatır ([`desktop/quiet.py`](desktop/quiet.py)) ve her kurulum paketi, bileşenin dışarıya istek göndermediği denenerek hazırlanır. WebView2'nin güncelleyicisi ve Windows'un tanılama verisi Windows'a aittir, CADRUN onları değiştirmez.
+
 ## Katkı
 
 Hata bildirmek, öneri yapmak ya da kod göndermek için [katkı rehberine](CONTRIBUTING.md) bakın. En değerli katkı, programı kendi parçanızla deneyip sonucu yazmanızdır: [hata bildir](https://github.com/csknpksy9/CadRun-Pro/issues/new?template=hata.yml) · [öneri yaz](https://github.com/csknpksy9/CadRun-Pro/issues/new?template=oneri.yml).

@@ -46,6 +46,7 @@ def go(n, name, why):
 
 for folder in ("backend", "backend/cam", "desktop"):
     for f in sorted((ROOT / folder).glob("*.py")):
-        go(ast.parse(f.read_text(encoding="utf-8")), f.name, "")
+        if f.name != "net_audit.py":  # measures the program from outside, no user sees it
+            go(ast.parse(f.read_text(encoding="utf-8")), f.name, "")
 sys.stdout.reconfigure(encoding="utf-8")
 json.dump(found, sys.stdout, ensure_ascii=False)

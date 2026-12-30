@@ -17,9 +17,12 @@ async function until(fn, what, ms = 60000) {
   throw new Error(`TIMEOUT: ${what}`);
 }
 
+// WebView2 writes down every address it asks for: also those that are not of the page
+const nets = [], foreign = (f) => [...new Set([...fs.readFileSync(f, "utf8").matchAll(/"url":"((?:https?|wss?):[^"]+)"/g)].map((m) => m[1]).filter((u) => new URL(u).hostname !== "127.0.0.1"))];
 async function start(...files) {
   const t0 = Date.now();
-  const proc = spawn(exe, files, { env: { ...process.env, CADRUN_DEBUG_PORT: "9222", CADRUN_TEST_SAVE_DIR: out }, stdio: "inherit" });
+  if (!MAC) nets.push(path.join(out, `net-${nets.length}.json`));
+  const proc = spawn(exe, files, { env: { ...process.env, CADRUN_DEBUG_PORT: "9222", CADRUN_TEST_SAVE_DIR: out, CADRUN_TEST_WEBVIEW: MAC ? "" : `--log-net-log="${nets.at(-1)}"` }, stdio: "inherit" });
   proc.once("exit", (code, signal) => console.log(`program ended: ${signal || code}`));
   const browser = await until(() => puppeteer.connect({ browserURL: "http://127.0.0.1:9222", defaultViewport: null }), "program window", 120000);
   const page = await until(async () => (await browser.pages()).find((p) => p.url().startsWith("http://127.0.0.1")), "program page");
@@ -304,6 +307,13 @@ try {
     await keys("q").catch(() => {});
     check((await Promise.race([end, sleep(20000).then(() => "still open")])) === 0, "Cmd+Q ends the program");
     check(!wrong.length, wrong.join("; "));
+  }
+  if (!MAC) {
+    await stop(app, (await app.page.$eval("[data-testid=doc-title]", (e) => e.textContent)).includes("*") ? "ask-drop" : undefined);
+    check(nets.every((f) => fs.readFileSync(f, "utf8").includes("http://127.0.0.1")), `WebView2 kept a net log at each of ${nets.length} starts`);
+    const asked = [...new Set(nets.flatMap(foreign))];
+    check(!asked.length, `WebView2 itself asked for nothing outside this computer (${asked.join(" ").slice(0, 600)})`);
+    for (const f of nets) fs.rmSync(f);
   }
 } finally {
   app.proc.kill();

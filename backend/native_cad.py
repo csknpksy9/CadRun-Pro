@@ -7,6 +7,7 @@ import io
 import json
 import logging
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -23,6 +24,7 @@ import kernel
 import matdata
 import native_display
 import native_mend
+import swpmi
 
 PARTS = ("sldprt", "catpart", "prt", "ipt", "par", "psm", "3dm", "x_t", "x_b", "xmt_txt", "xmt_bin", "sat", "sab")
 ASSEMBLIES = ("sldasm", "iam", "asm", "catproduct")
@@ -71,10 +73,25 @@ def _run(*args):
 
 def _store(folder, name, data):
     ext = ext_of(name)
+    if ext in ("x_t", "xmt_txt"):
+        data = flagged(data)
     path = os.path.join(folder, f"in{len(os.listdir(folder))}.{RENAMED.get(ext, ext)}")
     with open(path, "wb") as fh:
         fh.write(data)
     return path
+
+
+FLAG = re.compile(rb"(\d{1,2}) ([A-Za-z_][A-Za-z_]*)(?:0 1 \d+ [a-zA-Z]+|[1-9]\d* 1 )([TF])")
+
+
+def flagged(data):
+    """A Parasolid text file as cadmpeg takes it: where new kinds of records are declared (Parasolid 37 and others), it expects a
+    number for a flag that the file writes as T or F, and stops reading there"""
+    i = data.find(b"\n", data.find(b"**END_OF_HEADER")) + 1
+    if not i or not data[i:i + 1] == b"T":
+        return data
+    text = data[i:].replace(b"\r", b"").replace(b"\n", b"")  # lines break anywhere, also within a word
+    return data[:i] + FLAG.sub(lambda m: m[0][:-1] + (b"1 " if m[3] == b"T" else b"0 ") if len(m[2]) == int(m[1]) else m[0], text)
 
 
 def _step(path, name):
@@ -166,10 +183,24 @@ class Reader:
         # sizes and tolerances that the file ties to faces come with the STEP; everything else that it says is read apart
         only = next(iter(got["parts"].values())) if len(got["parts"]) == 1 else {}
         pmi = _moved(only.get("pmi"), only["features"][0]["id"], feats[0]["id"], shapes[0][1]) if len(shapes) == 1 and only.get("pmi") else []
+        rest, own = [], []
+        if ext_of(name) == "sldprt":
+            try:
+                own = swpmi.read(data, says)
+                if own and len(shapes) == 1:
+                    pmi, rest = swpmi.attached(own, says, kernel.Body(shapes[0][1], fid=feats[0]["id"]))
+                else:
+                    rest = [(e.get("k") or "dist", e["text"]) for e in own]
+            except Exception:  # the form of these pieces is not published
+                logging.getLogger(__name__).exception("sizes and tolerances of a sldprt")
+                own = []
         if pmi:
             self.asm.parts[pid]["pmi"] = pmi
         try:
-            info = embedded.native(ext_of(name), data, says, embedded.known(pmi))
+            # what SolidWorks itself says of its sizes stands above what cadmpeg makes of them
+            info = embedded.native(ext_of(name), data, {**says, "model": {**(says.get("model") or {}), "pmi": []}} if own and says else says, embedded.known(pmi))
+            if rest:
+                info["tols"] = [{"k": k, "t": t} for k, t in rest] + info.get("tols", [])
         except Exception:  # what stands beside the shape may be of any form; the shape counts
             logging.getLogger(__name__).exception("properties of %s", ext_of(name))
             info = {}
@@ -186,7 +217,7 @@ class Reader:
             out = path + ".cadir.json"
             self.trees[key] = None
             if ext_of(name) == "catproduct":
-                self.trees[key] = _catia(catproduct.read(data))
+                self.trees[key] = _catia(catproduct.read(data), catproduct.links(data))
                 return self.trees[key]
             r = _run("dump", path, "-o", out)
             if r.returncode == 0 and os.path.exists(out):
@@ -211,6 +242,11 @@ class Reader:
             for k in (n.lower(), *(f"{n.lower()}.{x}" for x in ("prt", "catpart", "catproduct"))):
                 if k in self.files:
                     return self.files[k][0], k
+        plain = lambda k: re.sub(r"[ _+]+", "_", k.lower())  # on their way through the internet names lose their spaces
+        for n in names:
+            near = [k for k in self.files if plain(k) == plain(n)]
+            if len(near) == 1:
+                return self.files[near[0]][0], near[0]
         # Pack and Go gives the copies of library parts their configuration's name too: "M12x40_<configuration>.sldprt"
         for n in names:
             near = [k for k in self.files if ext_of(k) == ext_of(n) and k.startswith(stem(n).lower() + "_")]
@@ -292,15 +328,17 @@ class Reader:
         return out
 
 
-def _catia(placed):
+def _catia(placed, links=()):
     """What a CATProduct says in the form cadmpeg gives other assemblies"""
     if not placed:
         return None
-    ids = {n: f"part{i}" for i, n in enumerate(dict.fromkeys(p for p, _, _ in placed))}
+    files = catproduct.files(placed, list(links)) or [None] * len(placed)
+    keys = [(p, f) for (p, _, _), f in zip(placed, files)]
+    ids = {k: f"part{i}" for i, k in enumerate(dict.fromkeys(keys))}
     # one of two names is the part's: CATIA writes the part number, and people often name the instance after the file
-    defs = {k: {"id": k, "storage": {"kind": "external"}, "source_name": f"{n}.CATPart", "label": n,
-                "also": [own for p, own, _ in placed if p == n]} for n, k in ids.items()}
-    occs = {f"o{i}": {"id": f"o{i}", "prototype": ids[p], "name": own, "transform": [m[k:k + 4] for k in (0, 4, 8)]} for i, (p, own, m) in enumerate(placed)}
+    defs = {i: {"id": i, "storage": {"kind": "external"}, "source_name": f or f"{n}.CATPart", "label": n if keys.count((n, f)) == sum(p == n for p, _ in keys) else None,
+                "also": [own for (p, own, _), k in zip(placed, keys) if k == (n, f)]} for (n, f), i in ids.items()}
+    occs = {f"o{i}": {"id": f"o{i}", "prototype": ids[k], "name": own, "transform": [m[j:j + 4] for j in (0, 4, 8)]} for i, ((_, own, m), k) in enumerate(zip(placed, keys))}
     return {"root": {"id": "root", "occurrences": list(occs)}, "defs": defs, "occs": occs}
 
 
