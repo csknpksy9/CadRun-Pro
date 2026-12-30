@@ -175,8 +175,8 @@ class Api:
                 if not picked:
                     return {"path": None}
                 path = picked if isinstance(picked, str) else picked[0]
-                if sys.platform == "darwin" and ext and not os.path.splitext(path)[1] and not os.path.exists(path + ext):
-                    path += ext  # its window lets the ending be deleted; Windows puts it back by itself
+                if sys.platform != "win32" and ext and not os.path.splitext(path)[1] and not os.path.exists(path + ext):
+                    path += ext  # the windows of macOS and Linux let the ending be deleted; Windows puts it back by itself
             write_whole(path, data)
             path = composed(path)
             if path.lower().endswith(OWN):
@@ -213,8 +213,8 @@ class Api:
                 import subprocess
                 subprocess.run(["open", str(path)], check=True)
             else:
-                import webbrowser
-                webbrowser.open(path.as_uri())
+                import linux
+                linux.show(path)
             return {"path": str(path)}
         except Exception as e:
             logging.exception("open_manual")
@@ -271,13 +271,19 @@ class OwnPageOnly:
 
 def main():
     data = data_dir()
-    mac, debug_port = sys.platform == "darwin", os.environ.get("CADRUN_DEBUG_PORT")
-    if sys.stdout is None or sys.stderr is None or (mac and FROZEN and not debug_port):  # windowed programs have no console
+    mac, tux, debug_port = sys.platform == "darwin", sys.platform.startswith("linux"), os.environ.get("CADRUN_DEBUG_PORT")
+    if sys.stdout is None or sys.stderr is None or ((mac or tux) and FROZEN and not debug_port):  # windowed programs have no console
         sys.stdout = sys.stderr = open(data / "cadrun.log", "w", encoding="utf-8", buffering=1)
 
-    if mac:  # where the engine was, should it bring the program down
+    if mac or tux:  # where the engine was, should it bring the program down
         import faulthandler
         faulthandler.enable(sys.stderr)
+
+    words, look = {}, {}
+    if tux:
+        import linux
+        words, look = linux.WORDS, {"gui": "qt", "icon": str(BUNDLE / "cadrun.png" if FROZEN else BUNDLE / "desktop" / "cadrun.png")}
+        linux.prepare(data, first_page(BUNDLE / "frontend" / "build")[1], debug_port)
 
     sock = listen()
     url = f"http://127.0.0.1:{sock.getsockname()[1]}"
@@ -315,12 +321,13 @@ def main():
     if sys.platform == "win32":
         import quiet
         quiet.webview2()
-    if debug_port and not mac:
+    if debug_port and not mac and not tux:
         webview.settings["REMOTE_DEBUGGING_PORT"] = int(debug_port)
     start, version = first_page(BUNDLE / "frontend" / "build")
     window = webview.create_window(f"CADRUN {version}".strip(), url + start, js_api=api, width=1440, height=900, min_size=(1000, 640), maximized=not debug_port and not mac, background_color="#0B0D10")
     window.events.closing += api.closing
-    words = {}
+    if tux:
+        linux.watch(window, data, version)
     if mac:
         import mac as system
         words = system.WORDS
@@ -328,7 +335,7 @@ def main():
         if debug_port:
             import mac_trial
             mac_trial.serve(int(debug_port), window)
-    webview.start(private_mode=False, storage_path=str(data / "web"), localization=words)
+    webview.start(private_mode=False, storage_path=str(data / "web"), localization=words, **look)
     # The window is gone. Leave at once: a slow shutdown would keep the port, and a quick restart would then
     # open on another address where unsaved work is not found.
     logging.shutdown()
