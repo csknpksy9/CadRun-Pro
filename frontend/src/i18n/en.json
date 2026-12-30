@@ -11117,5 +11117,15 @@
   "Dikey, {0}°": "Upright, {0}°",
   "Açılı, {0}°": "At an angle, {0}°",
   "Bu yerleşimde bir büküm bandın hadde yönüyle {0}° yapıyor; 45°'den küçükse büküm çatlamaya yatkın olur. Sonra bükülecek parçada başka bir açı seçin ya da büküm yarıçapını büyütün": "In this layout a bend lies at {0}° to the rolling direction of the strip; below 45° a bend tends to crack. For a part that is bent later choose another angle or a larger bend radius",
-  "Parçanın bantta duruşu ve malzemeden yararlanma": "How the part lies on the strip, and use of the sheet"
+  "Parçanın bantta duruşu ve malzemeden yararlanma": "How the part lies on the strip, and use of the sheet",
+  "SolidWorks teknik resmi (son görüntüsüyle)": "SolidWorks drawing (as last displayed)",
+  "Çizim, SolidWorks'te son kaydedildiği andaki görüntüsüyle açılır: ölçüler kâğıt üzerindeki yerlerinde çizgi ve yazıdır, modele bağlı değildir": "The drawing opens as it looked when last saved in SolidWorks: dimensions are lines and texts at their places on the paper and are not linked to the model",
+  "{0} görünüşün çizgileri (dosyada yok ya da başka bir düzende yazılmış)": "the lines of {0} view(s) (not in the file, or written in another layout)",
+  "görünüş çizgileri (dosyada yok)": "lines of the views (not in the file)",
+  "SolidWorks çizimi okunamadı": "The SolidWorks drawing could not be read",
+  "bu dosyada SolidWorks çiziminin görüntüsü yok": "this file does not contain the picture of a SolidWorks drawing",
+  "çizimin görüntüsü boş ya da başka bir düzende yazılmış": "the picture of the drawing is empty or written in another layout",
+  "slddrw import: %r": "slddrw import: %r",
+  "sizes and tolerances of a sldprt": "sizes and tolerances of a sldprt",
+  "too deep": "too deep"
 }

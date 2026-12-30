@@ -27,6 +27,8 @@ Mac paketini `macos` işi Apple Silicon üzerinde üretir, disk görüntüsünde
 
 Linux paketlerini (`.deb` ve AppImage) `linux` işi Ubuntu 22.04 üzerinde üretir; Ubuntu 24.04 ve 26.04'te kurup dener, Debian 12 ve Fedora'da açar. Pencere Qt WebEngine ile çizilir. Linux'a özgü kod `desktop/linux.py`, paketleme `desktop/linux-package.sh` içindedir. Pencere bir ekran kartı sürücüsü yüzünden boş kalırsa program bunu görür, kartı pencere için kullanmadan yeniden açılır ve bunu `~/.local/share/CADRUN/graphics.txt` dosyasında o sürüm için hatırlar.
 
+Programın ve WebView2'nin hangi adreslere bağlandığını `ag-denetimi` işi (elle başlatılır) son yayımlanan kurulumla ölçer: `desktop/net_audit.py`.
+
 Sürüm numaralarının anlamı ve her sürümün getirdikleri: [SURUMLER.md](../SURUMLER.md).
 
 Kendiniz derlemek için, `frontend` klasöründe `yarn build` çalıştırdıktan sonra:

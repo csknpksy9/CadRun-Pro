@@ -1,0 +1,45 @@
+# Which addresses do CADRUN and WebView2 reach on a real Windows? Measures the newest public installer, see desktop/net_audit.py.
+name: ag-denetimi
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: { mode: [idle, crash] }
+    name: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sysmon
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://download.sysinternals.com/files/Sysmon.zip -OutFile $env:RUNNER_TEMP\s.zip
+          Expand-Archive $env:RUNNER_TEMP\s.zip $env:RUNNER_TEMP\sysmon
+          '<Sysmon schemaversion="4.50"><EventFiltering><ProcessCreate onmatch="exclude"/><NetworkConnect onmatch="exclude"/><DnsQuery onmatch="exclude"/></EventFiltering></Sysmon>' | Set-Content $env:RUNNER_TEMP\s.xml
+          & $env:RUNNER_TEMP\sysmon\Sysmon64.exe -accepteula -i $env:RUNNER_TEMP\s.xml
+          wevtutil sl Microsoft-Windows-Sysmon/Operational /ms:268435456
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - name: Like a computer at home (GitHub's machines have diagnostic data turned off by policy)
+        shell: pwsh
+        run: |
+          Remove-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection -Name AllowTelemetry -ErrorAction SilentlyContinue
+          Set-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection -Name AllowTelemetry -Value 3 -Type DWord
+          Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting","HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Error Reporting","HKCU:\SOFTWARE\Microsoft\Windows\Windows Error Reporting" -ErrorAction SilentlyContinue
+      - name: Install the newest public version
+        shell: pwsh
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download --repo $env:GITHUB_REPOSITORY --pattern "CADRUN-Kurulum-*.exe" --dir $env:RUNNER_TEMP
+          Start-Process (Get-ChildItem $env:RUNNER_TEMP\CADRUN-Kurulum-*.exe).FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/DIR=$env:RUNNER_TEMP\app" -Wait
+      - name: Measure
+        shell: pwsh
+        env: { PYTHONUTF8: "1" }
+        run: python desktop\net_audit.py "$env:RUNNER_TEMP\app\CADRUN.exe" olcum ${{ matrix.mode }} 480
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "${{ matrix.mode }}", path: olcum }
