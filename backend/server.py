@@ -261,7 +261,7 @@ class ClampIn(FeaturesIn):
 @api_router.post("/cam/remain")
 async def cam_remain(body: ClampIn):
     """What the clampings leave uncut, and from which side another one would reach it"""
-    return await cam_answer(remain.remaining, body.features, body.groups, body.mach, body.options, body.steel)
+    return await cam_answer(remain.remaining, body.features, body.groups, body.mach, body.options, body.steel, body.setup)
 
 
 @api_router.post("/cam/holds")
