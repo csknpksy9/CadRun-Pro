@@ -76,6 +76,7 @@ function addStrip({ o, q, S, r, step, es, gn, Nb, Nc, dx, dy, X, at, z, last }) 
   const flat0 = -X - 15;
   const half = neat((Nb - 0.5) * step + dx);
   const end = neat((Nc + 0.5) * step + dx);
+  const late = o.late; // the lower notch comes a station later
   const sheet = (key, name, x0, x1, A, G, more) => ({
     key,
     name,
@@ -88,7 +89,9 @@ function addStrip({ o, q, S, r, step, es, gn, Nb, Nc, dx, dy, X, at, z, last }) 
           "sk",
           `${name} taslağı`,
           XY(0),
-          box4(x0, -o.edge[1] + dy, x1, o.edge[0] + dy).map((p, i, L) => line(`r${i}`, p, L[(i + 1) % 4])),
+          box4(x0, -o.edge[1] + dy, x1, o.edge[0] + (more?.trim || 0) + dy).map((p, i, L) =>
+            line(`r${i}`, p, L[(i + 1) % 4]),
+          ),
         ),
         op: "new",
         h: S,
@@ -121,15 +124,17 @@ function addStrip({ o, q, S, r, step, es, gn, Nb, Nc, dx, dy, X, at, z, last }) 
         .map((i) => at(p.loop, i)),
     );
   const notched = (from, to) =>
-    Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i)
-      .filter((g) => g >= gn)
-      .flatMap((g) => o.notch.map((L) => at(L, g)));
+    o.notch.flatMap((L, i) =>
+      Array.from({ length: Math.max(0, to - from + 1) }, (_, j) => from + j)
+        .filter((g) => g >= gn + i * late)
+        .map((g) => at(L, g)),
+    );
   const web = neat((o.y0 + o.y1) / 2 + dy);
-  const b0 = boxOfPts(points(at(o.loops[0], gn + 1), 4));
+  const b0 = boxOfPts(points(at(o.loops[0], gn + 1 + late), 4));
   const planned = {
     views: [{ ...TOP, id: "front", at: undefined, hidden: false }],
     dims: [
-      { v: "front", k: "v", a: [flat0, -o.edge[1] + dy], b: [flat0, o.edge[0] + dy], side: -1, tol: "0/-0,1" },
+      { v: "front", k: "v", a: [flat0, -o.edge[1] + dy], b: [flat0, o.edge[0] + o.trim + dy], side: -1, tol: "0/-0,1" },
       { v: "front", k: "h", a: [b0[0], b0[1]], b: [b0[2], b0[1]], side: -1 },
       { v: "front", k: "v", a: [half, o.y0 + dy], b: [half, o.y1 + dy], side: 1 },
     ],
@@ -141,12 +146,17 @@ function addStrip({ o, q, S, r, step, es, gn, Nb, Nc, dx, dy, X, at, z, last }) 
     notes: [
       `Besleme yönü: soldan sağa, adım ${f3(step)} mm`,
       `Parçalar arası ${f3(step - o.w)} mm, malzemeden yararlanma %${f3(Math.round(o.use * 1000) / 10)}`,
-      `İstasyonlar: ${gn ? "delme" : "delme ve"} ${gn ? `1-${gn}, ` : ""}çentik ${gn + 1}, dayama ${gn + 2}, boş ${gn + 3}, bükme ${Nb + 1}, ayırma ${Nc + 1}`,
+      late
+        ? `İstasyonlar: ${gn ? "delme" : "delme ve"} ${gn ? `1-${gn}, ` : ""}arka çentik ${gn + 1}, ön çentik ve dayama ${gn + 2}, boş ${gn + 3}, bükme ${Nb + 1}, ayırma ${Nc + 1}`
+        : `İstasyonlar: ${gn ? "delme" : "delme ve"} ${gn ? `1-${gn}, ` : ""}çentik ${gn + 1}, dayama ${gn + 2}, boş ${gn + 3}, bükme ${Nb + 1}, ayırma ${Nc + 1}`,
       "Hadde yönü bant boyuncadır",
     ],
   };
   q.add(
-    sheet("strip", "Bant, düz bölüm", flat0, half, pierced(0, Nb - 1), notched(gn, Nb - 1), { spec: planned }),
+    sheet("strip", "Bant, düz bölüm", flat0, half, pierced(0, Nb - 1), notched(gn, Nb - 1), {
+      spec: planned,
+      trim: o.trim,
+    }),
     place([0, 0, z.sheet]),
   );
   q.add(
@@ -201,6 +211,7 @@ function addStripper({
   shaped,
   pilots,
   stop,
+  block,
   cuts,
   all,
   spots,
@@ -234,7 +245,7 @@ function addStripper({
       holes: [
         ...spots.map((p) => ({ ...p, d: neat(st * 0.85), text: `M${st}` })),
         ...passes,
-        { x: stop.x, y: stop.y, d: neat(2 * stop.r + 1) },
+        ...(stop ? [{ x: stop.x, y: stop.y, d: neat(2 * stop.r + 1) }] : []),
         ...guides.map((p) => ({ ...p, d: 7 })),
       ],
       notes: [
@@ -243,6 +254,7 @@ function addStripper({
       ],
       extra: (m, b) => {
         sink(m, b, "win", "Zımba geçişleri", cuts, 0, ts, slack);
+        if (block) sink(m, b, "stopwin", "Yan çakı dayaması geçişi", [block.loop], 0, ts, 1);
         sink(
           m,
           b,
@@ -323,6 +335,7 @@ function addPunches({
   shaped,
   pilots,
   cop,
+  halt,
 }) {
   const headOf = (p) => +(p.sh + 3).toFixed(3);
   const kinds = new Map();
@@ -360,7 +373,7 @@ function addPunches({
       ...L.map((w) => downwards([w.c[0], w.c[1], z.back])),
     );
   }
-  const profiled = (key, name, loop, off, notes) => {
+  const profiled = (key, name, loop, off, notes, heel) => {
     // held by screws from above where they fit in, else riveted
     const P = points(loop, 4);
     const tie = [8, 6, 5].find((d) => gripsOf(P, d, [], clear).length) || 0;
@@ -383,6 +396,19 @@ function addPunches({
             h: l,
             ...(off ? { off } : {}),
           });
+          if (heel)
+            m.add("heel", "extrude", "Ökçe", {
+              sketch: m.sketch(
+                "heelsk",
+                "Ökçe taslağı",
+                XY(0),
+                heel.map((p, i, L) => line(`h${i}`, p, L[(i + 1) % 4])),
+              ),
+              op: "add",
+              h: S + 3,
+              flip: 1,
+              target: w,
+            });
           sinkRound(
             m,
             w,
@@ -415,7 +441,22 @@ function addPunches({
       place([0, 0, z.back - l]),
     );
   };
-  profiled("notch1", "Çentik zımbası, arka", notches[0], 0, ["Parçanın kenarını bu zımba verir"]);
+  if (halt) {
+    const b = boxOfPts(points(notches[0], 4));
+    const y = o.edge[0] + o.trim + dy;
+    profiled(
+      "notch1",
+      "Yan çakı, çentik zımbasıyla bir",
+      notches[0],
+      0,
+      [
+        "Parçanın kenarını verir ve bandı bir adım boyunca keser; kalan omuz sert dayamaya gelir",
+        `Boyu ${f3(o.step + o.ex)} mm; dayamaya sürtünen yüzü Ra 0,2`,
+        `Bandın dışında kalan ökçe ${f3(S + 3)} mm uzundur; kesmeden önce dişiye girer ve yan itmeyi alır`,
+      ],
+      box4(b[0], neat(y + 0.5), b[2], b[3]),
+    );
+  } else profiled("notch1", "Çentik zımbası, arka", notches[0], 0, ["Parçanın kenarını bu zımba verir"]);
   profiled("notch2", "Çentik zımbası, ön", notches[1], 0, ["Parçanın kenarını bu zımba verir"]);
   profiled("cutoff", "Ayırma zımbası", last, 0, ["Parçayı banttan son istasyonda ayırır"]);
   shaped.forEach((p, i) =>
@@ -715,6 +756,9 @@ function addUpper({
   const whole = [
     ...WHOLE,
     "stop",
+    "stopblock",
+    "stopscr",
+    "stoppin",
     "guide",
     "shoulder",
     "notch1",
@@ -779,7 +823,7 @@ export function dieProg(o) {
   z.top = z.back + tb;
   z.end = z.top + t2;
   // ---------- what cuts ----------
-  const notches = o.notch.map((L) => at(L, gn));
+  const notches = o.notch.map((L, i) => at(L, gn + i * o.late));
   const last = at(o.last, Nc);
   const holes = o.punches.map((p) => ({ ...p, at: at(p.loop, p.st), c: here(p.c) }));
   const round = holes.filter((p) => p.d);
@@ -787,7 +831,9 @@ export function dieProg(o) {
   const pilots = o.pilots.map((p) => ({ ...p, c: here(p.c) }));
   const rel = Math.min(1, 0.4 + 0.2 * S);
   const low = h - land;
-  const stop = { ...o.stop, x: o.stop.x + dx, y: o.stop.y + dy };
+  const stop = o.stop && { ...o.stop, x: o.stop.x + dx, y: o.stop.y + dy };
+  // the hard block behind the side cutter: a screw and two pins hold it on the die
+  const block = o.block && blockOf(o.block, dx, dy, S);
   const cuts = [...notches, last];
   const all = (off, holeOff, tol, loc) => [
     ...cuts.flatMap((L) => placed(points(L, 6), corner, off, tol, loc)),
@@ -841,12 +887,7 @@ export function dieProg(o) {
     { x: neat(-xs + 2.4 * ds), y: ys },
     { x: neat(xw - 2.4 * ds), y: -ys },
   ];
-  const guides = [-X + 8, (gn + 1) * step + dx]
-    .flatMap((x) => [
-      [x, o.edge[0] + dy + 3.1],
-      [x, -o.edge[1] + dy - 3.1],
-    ])
-    .map(spot);
+  const guides = pad.guides.map((p) => spot(here(p)));
   const guideL = PINS.find((x) => x >= S + 4 + 11);
   const slugs = round.map((p) => ({ x: p.c[0], y: p.c[1], d: Math.ceil(p.d + 2 * Sp + 2 * rel + 1) }));
   const profile = (m, b) => {
@@ -905,7 +946,8 @@ export function dieProg(o) {
             text: `Ø${f3(p.d + 2 * Sp)}`,
           })),
           ...pilots.map((p) => ({ x: p.c[0], y: p.c[1], d: +(p.hole + 0.4).toFixed(2) })),
-          { x: stop.x, y: stop.y, d: 2 * stop.r, fit: "H7" },
+          ...(stop ? [{ x: stop.x, y: stop.y, d: 2 * stop.r, fit: "H7" }] : []),
+          ...(block ? block.pins.map((p) => ({ ...p, d: 4, fit: "H7" })) : []),
           ...guides.map((p) => ({ ...p, d: 6, fit: "H7" })),
         ],
         notes: [
@@ -913,6 +955,9 @@ export function dieProg(o) {
           `Bükme adasının üst kenarları R${f3(r)}, yan yüzleri ${f3(Math.round((o.da * 1800) / Math.PI) / 10)}° içeri taşlanacak (geri yaylanma)`,
           `Altta ${under.length}×M${ds}, derinlik ${f3(into - 2)}`,
           "Kesme profilleri 2B çizimden aktarılıp tel erozyonla kesilecek, Ra 0,8",
+          ...(block
+            ? ["Yan çakı dayaması için üstte M5, derinlik 12 ve 2×Ø4 H7; dayama yerine alıştırılıp delinecek"]
+            : []),
           `Sertleştirme: ${hard}, sonra taşlama`,
         ],
         extra: (m, b) => {
@@ -926,6 +971,7 @@ export function dieProg(o) {
             0,
             into,
           );
+          if (block) sinkRound(m, b, "stoptap", "Yan çakı dayamasının dişi", [{ ...block.scr, d: 4.2 }], h - 14, 14);
           sink(m, b, "cut", "Çentik ve ayırma ağızları", cuts, low, land, Sp);
           sink(m, b, "relief", "Boşaltma", cuts, 0, low, Sp + rel);
           sink(
@@ -962,14 +1008,48 @@ export function dieProg(o) {
     ),
     place([0, 0, z.die]),
   );
-  const stopL = +(S + 3 + Math.min(h - 3, 14)).toFixed(1);
-  q.add(
-    cylPart("stop", `Dayama pimi Ø${f3(2 * stop.r)}×${f3(stopL)}`, neat(2 * stop.r), stopL, {
-      mat: STEEL,
-      text: "1.2842, 58 HRC",
-    }),
-    downwards([stop.x, stop.y, z.strip + 3]),
-  );
+  if (stop) {
+    const stopL = +(S + 3 + Math.min(h - 3, 14)).toFixed(1);
+    q.add(
+      cylPart("stop", `Dayama pimi Ø${f3(2 * stop.r)}×${f3(stopL)}`, neat(2 * stop.r), stopL, {
+        mat: STEEL,
+        text: "1.2842, 58 HRC",
+      }),
+      downwards([stop.x, stop.y, z.strip + 3]),
+    );
+  }
+  if (block) {
+    const [L, W] = [neat(o.block.x1 - o.block.x), neat(o.block.y1 - o.block.y0)];
+    const own = (p) => [neat(p.x - block.x), neat(p.y - block.y)];
+    q.add(
+      platePart({
+        key: "stopblock",
+        name: "Yan çakı dayaması",
+        mat: STEEL,
+        text: "1.2842, 58 HRC",
+        t: block.t,
+        P: box4(0, 0, L, W),
+        holes: [
+          { x: own(block.scr)[0], y: own(block.scr)[1], d: 5.5, text: "Ø5,5, havşa Ø10 derinlik 6" },
+          ...block.pins.map((p) => ({ x: own(p)[0], y: own(p)[1], d: 4, fit: "H7" })),
+        ],
+        notes: ["Bandın omzunun geldiği yüz ve yan çakıya bakan yüz taşlanacak, Ra 0,4"],
+        extra: (m, b) =>
+          sinkRound(
+            m,
+            b,
+            "head",
+            "Cıvata başı havşası",
+            [{ x: own(block.scr)[0], y: own(block.scr)[1], d: 10 }],
+            block.t - 6,
+            6,
+          ),
+      }),
+      place([block.x, block.y, z.sheet]),
+    );
+    q.add(capScrew("stopscr", 5, 16, SMALL[5]), downwards([block.scr.x, block.scr.y, neat(z.sheet + block.t - 6)]));
+    q.add(pin("stoppin", 4, 20), ...block.pins.map((p) => downwards([p.x, p.y, neat(z.sheet + block.t - 1)])));
+  }
   q.add(pin("guide", 6, guideL), ...xy(guides).map(([x, y]) => downwards([x, y, z.strip + 4])));
   const { heels } = addHeels({ o, q, ds, tapped, dowel, dx, dy, z, xn });
 
@@ -992,6 +1072,7 @@ export function dieProg(o) {
     shaped,
     pilots,
     stop,
+    block,
     cuts,
     all,
     spots,
@@ -1024,6 +1105,7 @@ export function dieProg(o) {
     shaped,
     pilots,
     cop,
+    halt: block,
   });
 
   const { dims, whole } = addUpper({
@@ -1088,6 +1170,24 @@ export function dieProg(o) {
     ],
   });
   return q;
+}
+// Where the block of the side cutter stands on the die, and what holds it
+function blockOf(b, dx, dy, S) {
+  const [x, y] = [neat(b.x + dx + 0.01), neat(b.y0 + dy)];
+  const mid = neat(b.y1 - 6 + dy);
+  const X = neat((b.x + b.x1) / 2 + dx);
+  return {
+    x,
+    y,
+    t: Math.ceil(S) + 10,
+    scr: { x: X, y: neat(mid - 1) },
+    pins: [-1, 1].map((i) => ({ x: neat(X + i * 10), y: mid })),
+    loop: box4(neat(x + 0.5), y, neat(b.x1 + dx), neat(b.y1 + dy)).map((p, k, L) => ({
+      t: "line",
+      p1: p,
+      p2: L[(k + 1) % 4],
+    })),
+  };
 }
 // Circles that together cover an opening, for gripsOf
 function ringed(loop, ds) {
