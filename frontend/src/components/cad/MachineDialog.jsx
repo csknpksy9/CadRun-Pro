@@ -11,7 +11,7 @@ import { reportHtml } from "@/cad/machreport";
 import { material, materialNames } from "@/cad/materials";
 import { canJoin, forget, isBlank, keep, placeOf, sendFit } from "@/cad/commandsMach";
 import { DLG, Head, MAIN, inputCls } from "./DraftDialogs";
-import { BendPicture, FigurePicture, PartField, StripPicture } from "./DiePictures";
+import { BendPicture, FigurePicture, LayOptions, PartField, StripPicture } from "./DiePictures";
 import { Icon } from "./Icon";
 import { trHtml } from "@/i18n";
 
@@ -117,6 +117,7 @@ export const MachineDialog = () => {
             {!!all.length && <div data-testid="mach-verdict" className={`mb-2 flex items-center gap-1.5 text-[12.5px] ${bad ? "text-[#FF6B6B]" : "text-[#4cd07d]"}`}><Icon name={bad ? "TriangleAlert" : "Check"} size={14} />{bad ? `${all.length} denetimin ${bad} tanesi sağlanmıyor` : all.length > 1 ? `${all.length} denetimin hepsi sağlanıyor` : "Denetim sağlanıyor"}</div>}
             <div className="mb-2 flex gap-1">{[["res", "Sonuç"], ["steps", "Hesap adımları"], ...(r.table ? [["table", "Seçenekler"]] : [])].map(([k, l]) => <button key={k} data-testid={`mach-tab-${k}`} onClick={() => setTab(k)} className={`h-7 rounded border px-2.5 ${tab === k ? "border-[#00E5FF] text-white" : "border-[#2F3746] text-[#8C97A7]"}`}>{l}</button>)}</div>
             {tab === "res" && <>
+              {r.options && <LayOptions all={r.options} onPick={(q) => Object.entries(q.set).forEach(([k, x]) => put(k, x))} />}
               {r.strip && <StripPicture s={r.strip} />}{r.section && <BendPicture s={r.section} />}{r.figure && <FigurePicture s={r.figure} />}
               <table className="w-full" data-testid="mach-results"><tbody>{r.rows.map(([l, x, u, ok]) => <tr key={l} className="border-t border-[#232936]"><td className="w-[42%] py-1 pr-2 text-[#8C97A7]">{l}</td><td className="whitespace-nowrap py-1 pr-2 text-right font-mono text-[12.5px] text-white">{say(x)}</td><td className="py-1 text-[#8C97A7]">{u}</td><td className={`w-[84px] py-1 text-right ${ok ? "text-[#4cd07d]" : "text-[#FF6B6B]"}`}>{ok === true ? "uygun" : ok === false ? "uygun değil" : ""}</td></tr>)}</tbody></table>
               {r.warn.map((w) => <div key={w} className="mt-1.5 text-[#FFB300]" data-testid="mach-warn">{w}</div>)}
