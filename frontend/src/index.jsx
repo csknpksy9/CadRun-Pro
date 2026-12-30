@@ -13,7 +13,7 @@ import { setLang, startLang, useLang } from "@/i18n";
 // The language comes first: names given while the program loads are in it already. Another one draws everything anew.
 const Root = ({ App }) => <App key={useLang()} />;
 const root = ReactDOM.createRoot(document.getElementById("root"));
-setLang(startLang()).catch(() => {}).then(() => process.env.REACT_APP_DEVICE && import("@/device/engine")).then(() => import("@/App")).then(({ default: App }) => root.render(
+setLang(startLang()).catch(() => {}).then(() => process.env.REACT_APP_DEVICE && import("@/device/engine").then(() => import("@/device/shell"))).then(() => import("@/App")).then(({ default: App }) => root.render(
   <React.StrictMode>
     <Root App={App} />
   </React.StrictMode>,
