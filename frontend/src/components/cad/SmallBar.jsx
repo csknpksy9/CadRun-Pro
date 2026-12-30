@@ -34,7 +34,7 @@ export const SmallBar = () => {
       <Key id="small-save" icon="Save" label="Kaydet" onClick={() => run("QSAVE")} />
       <Key id="small-panel" icon="PanelRight" label="Özellikler" on={panel} onClick={() => setState({ panel: !panel })} />
       {open && (
-        <div data-testid="small-menus" className="fixed inset-x-0 bottom-0 top-[calc(42px+env(safe-area-inset-top))] z-50 overflow-y-auto overscroll-contain bg-[#1E222B] pb-6 text-[14px]">
+        <div data-testid="small-menus" className="fixed inset-x-0 bottom-0 top-[calc(42px+var(--safe-area-inset-top,env(safe-area-inset-top,0px)))] z-50 overflow-y-auto overscroll-contain bg-[#1E222B] pb-6 text-[14px]">
           {menusOf(MENUS, { area, allTabs, sketch }).map((m) => (
             <div key={m.id} className="border-b border-[#2B3240]">
               <button data-testid={`menu-${m.id}`} aria-expanded={menu === m.id} onClick={() => setMenu(menu === m.id ? null : m.id)} className="flex h-[46px] w-full items-center justify-between px-4 text-left font-semibold">{m.label}<Icon name={menu === m.id ? "ChevronUp" : "ChevronDown"} size={16} /></button>

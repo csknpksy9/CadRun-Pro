@@ -16,10 +16,6 @@
   "charset-normalizer"
  ],
  "wheels": {
-  "cadquery_ocp_novtk_ocp_wasm-7.9.3.1.post202609191800-cp314-cp314-pyemscripten_2026_0_wasm32.whl": {
-   "url": "https://files.pythonhosted.org/packages/7e/0c/b3cd8223432500f4562c4153d4d150ccd9f9693fd2e99cd5936b669e25de/cadquery_ocp_novtk_ocp_wasm-7.9.3.1.post202609191800-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
-   "sha": "73bc4d5cea0dfe643f4b90b4d2e444690e8ea9652f9404aba33fa44889e27ce1"
-  },
   "cadquery-2.8.0-py3-none-any.whl": {
    "url": "https://files.pythonhosted.org/packages/42/3c/57a6c1683576c9a626207399972c2e83420dc6f87c239446190021d649db/cadquery-2.8.0-py3-none-any.whl",
    "sha": "0acaddf36415551c26c3f8237907980ba86c277e211c32398121c839f719c81f"
