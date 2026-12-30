@@ -38,6 +38,8 @@ def prepare(data, version, debug_port):
         os.environ["QTWEBENGINE_DISABLE_SANDBOX"] = "1"
     # drivers the engine does not know well, such as those of virtual computers, are left without 3D otherwise, and the program needs it
     flags = [os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", ""), "--ignore-gpu-blocklist"]
+    # only the program's own page from this computer: no errands of the engine and no search for a proxy, as in quiet.py
+    flags += ["--disable-background-networking", "--disable-component-update", "--no-proxy-server", os.environ.get("CADRUN_TEST_WEBVIEW", "").replace('"', "")]
     if plain_graphics(data, version):
         flags.append("--disable-gpu-compositing")
     os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = " ".join(flags).strip()

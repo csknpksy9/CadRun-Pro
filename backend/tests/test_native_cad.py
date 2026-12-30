@@ -118,3 +118,39 @@ def test_api():
     if r.status_code == 400 and "kurulu değil" in r.text:
         pytest.skip("the server has no cadmpeg")
     assert r.status_code == 200 and len(r.json()["components"]) == 1
+
+
+def wide(*paths, own="C:\\is\\Montaj.CATProduct"):
+    """Links as a CATProduct keeps them"""
+    text = lambda s: b"".join(b"\1" + bytes([c]) + b";" for c in s)[:-1]
+    return b"\x9f".join(text(head + b"\x04File\x07CAT" + p.rsplit("CAT", 1)[1].encode() + bytes([len(p) % 256, 0]) + p.encode())
+                        for head, p in [(b"\1o GenericLocate", own), *((b"\x11 CATIA", p) for p in paths)])
+
+
+def test_catia_assembly_names_its_files():
+    same = [("Part1", f"Part1.{i}", None) for i in (1, 2, 3)]
+    names = catproduct_reader.links(b"x" + wide("E:\\a b\\orta.CATPart", "E:\\a b\\üst kat.CATPart", "E:\\a b\\orta.CATPart", "E:\\a b\\alt.CATPart") + b"y")
+    assert names == ["orta.CATPart", "üst kat.CATPart", "alt.CATPart"]
+    files = catproduct_reader.files
+    assert files(same, names) == names  # three files that all call themselves Part1
+    assert files([("Part1", "1", 0), ("Part3", "kol1", 0), ("Part3", "3", 0), ("Part2", "2", 0), ("Part4", "somun11", 0), ("somun1", "somun1", 0)],
+                 ["govde.CATPart", "kol.CATPart", "kapak.CATPart", "mil.CATPart", "somun.CATPart"]) == ["govde.CATPart", "kol.CATPart", "kapak.CATPart", "mil.CATPart", "somun.CATPart", "somun.CATPart"]
+    assert files([("a", "a.1", 0), ("b", "b.1", 0), ("a", "a.2", 0)], ["a.CATPart", "b.CATPart"]) == ["a.CATPart", "b.CATPart", "a.CATPart"]
+    assert files([("x", "x.1", 0), ("y", "y.1", 0), ("z", "z.1", 0)], ["k.CATPart", "l.CATPart"]) is None  # any of them could be the one used twice
+    assert files(same, []) is None and files(same[:1], ["k.CATPart", "l.CATPart"]) is None
+
+
+def test_catia_assembly_takes_the_files_it_names(monkeypatch):
+    read, TURN = [], (1, 0, 0, 0, 1, 0, 0, 0, 1)
+    monkeypatch.setattr(native_cad.Reader, "part", lambda self, key: read.append(key) or self.used.add(key) or self.asm.part(key, []))
+    placed = [("Part1", "Part1.1", TURN, (0, 0, 0)), ("Part1", "Part1.2", TURN, (0, 0, 1))]
+    r = native_cad.read([("m.CATProduct", catproduct(placed) + wide("E:\\alt.CATPart", "E:\\üst kat.CATPart")), ("alt.CATPart", b""), ("üst_kat.CATPart", b"")])
+    assert read == ["alt.catpart", "üst_kat.catpart"] and not r["notes"]
+
+
+def test_parasolid_text_flags():
+    """Kinds of records that a file declares itself have a flag T or F where cadmpeg reads a number"""
+    head = b"**PART3;\r\n**END_OF_HEADER*****\r\n"
+    t = native_cad.flagged(head + b"T51 : x 204 2 9 SOME_DATA9 Some data7 uv_type0 0 1 u6 val\r\nues0 1 1 fT20 323 5 other0 1 1 dF6 child12 1 T7 6 wrong0 1 1 fT")
+    assert t == head + b"T51 : x 204 2 9 SOME_DATA9 Some data7 uv_type0 0 1 u6 values0 1 1 f1 20 323 5 other0 1 1 d0 6 child12 1 T7 6 wrong0 1 1 fT"
+    assert native_cad.flagged(b"B" + bytes(50)) == b"B" + bytes(50)

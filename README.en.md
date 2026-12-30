@@ -130,6 +130,10 @@ CADRUN is young and moving fast, which is why its version starts with 0.
 - Analysis results are checked automatically against examples that can be worked out by hand; three published NAFEMS benchmarks are met within 1.5%. A side by side comparison with a commercial program is still to be done.
 - Machine element and die calculations are preliminary designs. A qualified engineer should check them before anything is made.
 
+## Privacy
+
+There is no measuring, advertising or tracking code in the program; your drawings stay on your computer. On Windows the window is drawn by Microsoft's WebView2. By itself that component asks Microsoft for settings and updates and sends a dump if it crashes; CADRUN turns this off ([`desktop/quiet.py`](desktop/quiet.py)), and every installer is tried to make sure the component sends no request out. The component that draws the window on Linux (Qt WebEngine) is tried the same way. The updater of WebView2 and the diagnostic data of Windows belong to Windows; CADRUN does not change them.
+
 ## Run from source
 
 You need Python 3.13, Node.js (22.22.2 or later in the 22 series, or 24.15.0 and later; `yarn install` stops on older ones) and Yarn 1.
