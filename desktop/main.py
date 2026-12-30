@@ -312,6 +312,9 @@ def main():
             raise RuntimeError("The local engine did not start")
         time.sleep(0.05)
 
+    if sys.platform == "win32":
+        import quiet
+        quiet.webview2()
     if debug_port and not mac:
         webview.settings["REMOTE_DEBUGGING_PORT"] = int(debug_port)
     start, version = first_page(BUNDLE / "frontend" / "build")
