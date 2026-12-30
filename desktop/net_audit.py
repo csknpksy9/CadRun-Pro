@@ -1,6 +1,7 @@
 """Which addresses do the installed program and its WebView2 reach? Windows only, as administrator, with Sysmon installed.
 Usage: python net_audit.py <CADRUN.exe> <output folder> <idle|used|crash> <seconds> [extra browser arguments]
 Sysmon tells every connection and every name asked for, with the program that did it; the net log of WebView2 tells what was sent."""
+import base64
 import collections
 import json
 import os
@@ -75,5 +76,9 @@ print("\n===== COMMAND LINES =====", *[c for c in started.values() if "--type=" 
 (out / "sysmon.txt").write_text("\n".join([*lines, "", *started.values()]), encoding="utf-8")
 for f in sorted(out.glob("net-*.json")):
     text = f.read_text(encoding="utf-8", errors="replace")
+    sent = [base64.b64decode(b) for b in re.findall(r'"bytes":"((?:[A-Za-z0-9+/]{4}){8,}(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?)"', text)]
+    for b in [b for b in sent if b.startswith(b'{"request"')][:2]:
+        print("\nSENT:", b[:2500].decode("utf-8", "replace"))
+    print("HEADERS:", *sorted(set(re.findall(r'"((?:cookie|x-|sec-mesh|user-agent)[^"]{0,200})"', text, re.I))), sep="\n  ")
     asked = collections.Counter(u for u in re.findall(r'"url":"([^"]+)"', text) if not u.startswith(("http://127.0.0.1", "data:", "blob:")))
     print(f"\n===== NET LOG {f.name}: {len(text)} bytes, own page seen: {'http://127.0.0.1' in text} =====", *[f"{n:4} {u[:600]}" for u, n in asked.most_common()], sep="\n")

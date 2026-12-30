@@ -14,11 +14,6 @@ jobs:
       matrix:
         include:
           - { name: base, set: '{"args": ["--disable-features=ElasticOverscroll"], "own_crashes": false, "reputation": true}' }
-          - { name: settings, set: '{"args": ["--disable-features=ElasticOverscroll"]}' }
-          - { name: all, set: '{}' }
-          - { name: no-oneauth, set: '{"args": ["--disable-background-networking", "--disable-component-update", "--no-proxy-server", "--disable-features=ElasticOverscroll,msSmartScreenProtection"]}' }
-          - { name: no-feature, set: '{"args": ["--disable-background-networking", "--disable-component-update", "--no-proxy-server", "--disable-features=ElasticOverscroll"]}' }
-          - { name: net-only, set: '{"args": ["--disable-background-networking", "--disable-features=ElasticOverscroll"]}' }
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v7
