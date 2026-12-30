@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.59 | 30 Aralık | Linux masaüstü programı: Ubuntu, Debian, Pardus ve Mint için kurulum paketi (.deb), diğer dağıtımlar için AppImage; menüde simgesi, dosyayı çift tıklayıp açma |
 | 0.58 | 29 Aralık | 3B modeldeki ölçü, tolerans, referans, yüzey ve kaynak işaretleri ile notlar teknik resme kendiliğinden gelir ve modelle yenilenir. Seçilen yere göre geometrik tolerans önerisi (3B'de ve modelden yapılmış paftada), yüzeye not, parça notu |
 | 0.57 | 29 Aralık | Arayüz Türkçe, İngilizce ve Almanca: menüler, komut soruları, hesaplar, raporlar ve otomatik teknik resimler seçilen dilde. Dil başlangıç ekranından, Görünüm menüsünden ya da `DIL` komutuyla değişir; başlangıçta Türkçedir |
 | 0.56 | 29 Aralık | Kokil ve alçak basınçlı döküm kalıbında yan delikli parça: maçayı, kalıp açılmadan önce yandaki hidrolik silindir çeker; silindir, ayakları ve kızağı hesaplanıp kurulur |

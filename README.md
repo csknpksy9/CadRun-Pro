@@ -9,7 +9,7 @@
 [![Sürüm](https://img.shields.io/github/v/release/csknpksy9/CadRun-Pro?label=s%C3%BCr%C3%BCm&color=00b8d4)](https://github.com/csknpksy9/CadRun-Pro/releases/latest)
 [![GPL-3.0](https://img.shields.io/badge/lisans-GPL--3.0-blue)](LICENSE)
 
-**[Windows ve Mac için indir](https://github.com/csknpksy9/CadRun-Pro/releases/latest)** · [Kullanım kılavuzu](frontend/public/manual/cadrun-tr.pdf) · [Özellikler](docs/OZELLIKLER.md) · [Sürüm geçmişi](SURUMLER.md) · [English](README.en.md)
+**[Windows, Mac ve Linux için indir](https://github.com/csknpksy9/CadRun-Pro/releases/latest)** · [Kullanım kılavuzu](frontend/public/manual/cadrun-tr.pdf) · [Özellikler](docs/OZELLIKLER.md) · [Sürüm geçmişi](SURUMLER.md) · [English](README.en.md)
 
 <img src="docs/resimler/freze-simulasyonu.gif" alt="CADRUN'da bir flanşın freze simülasyonu: ham blok adım adım işleniyor" width="880">
 
@@ -92,7 +92,22 @@ Apple Silicon işlemcili (M1 ve sonrası) bir Mac ve macOS 14 veya sonrası gere
 
 ### Linux
 
-Hazır paketi yoktur; program [kaynak koddan](docs/GELISTIRME.md) tarayıcıda çalıştırılır.
+[Son sürüm](https://github.com/csknpksy9/CadRun-Pro/releases/latest) sayfasında iki paket vardır (64 bit, x86). Yeni sürüme Windows'tan bir süre sonra eklenirler; henüz yoksa [önceki sürümlere](https://github.com/csknpksy9/CadRun-Pro/releases) bakın.
+
+**Ubuntu 22.04, Debian 12, Pardus 23, Linux Mint 21 ve sonrası:** `CADRUN-Kurulum-…-Linux.deb` dosyasını indirip çift tıklayın ya da indirdiğiniz klasörde şunu çalıştırın:
+
+```bash
+sudo apt install ./CADRUN-Kurulum-*-Linux.deb
+```
+
+Program menüde CADRUN adıyla görünür. Yeni sürüm aynı yolla üstüne kurulur; `sudo apt remove cadrun` kaldırır.
+
+**Fedora, openSUSE, Arch ve diğerleri:** `CADRUN-Kurulum-…-Linux.AppImage` dosyası kurulmadan da çalışır. İlk satır çalıştırma izni verir, ikincisi programı menüye ekler (`--uninstall` çıkarır):
+
+```bash
+chmod +x CADRUN-Kurulum-*-Linux.AppImage
+./CADRUN-Kurulum-*-Linux.AppImage --install
+```
 
 Arayüz Türkçe, İngilizce ve Almancadır. Kılavuz dört dildedir: [Türkçe](frontend/public/manual/cadrun-tr.pdf), [English](frontend/public/manual/cadrun-en.pdf), [Deutsch](frontend/public/manual/cadrun-de.pdf), [Español](frontend/public/manual/cadrun-es.pdf).
 
@@ -119,7 +134,7 @@ Her bölümün kapsamı: [docs/OZELLIKLER.md](docs/OZELLIKLER.md).
 
 ## Gizlilik
 
-Programda ölçüm, reklam ya da izleme kodu yoktur; çizimleriniz bilgisayarınızda kalır. Masaüstü programının motoru yalnız kendi penceresine yanıt verir, sayfa kendi sunucusundan başka bir adrese bağlanamaz (Content-Security-Policy). Tek istisna, sunucuyu kendisi kuranların açabildiği [isteğe bağlı bulut kaydıdır](docs/GELISTIRME.md#isteğe-bağlı-bulut-kaydı); Windows programında kapalıdır.
+Programda ölçüm, reklam ya da izleme kodu yoktur; çizimleriniz bilgisayarınızda kalır. Masaüstü programının motoru yalnız kendi penceresine yanıt verir, sayfa kendi sunucusundan başka bir adrese bağlanamaz (Content-Security-Policy). Tek istisna, sunucuyu kendisi kuranların açabildiği [isteğe bağlı bulut kaydıdır](docs/GELISTIRME.md#isteğe-bağlı-bulut-kaydı); masaüstü programında kapalıdır.
 
 ## Katkı
 

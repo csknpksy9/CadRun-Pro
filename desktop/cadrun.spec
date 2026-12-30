@@ -11,16 +11,20 @@ reader = [(str(p), "bin") for p in (ROOT / "backend" / "bin").glob("cadmpeg*")] 
 LIB = {"win32": "gmsh-4.15.dll", "darwin": "libgmsh.4.15.dylib"}.get(sys.platform, "libgmsh.so.4.15")
 mesher = [(str(Path(f.locate()).resolve()), ".") for f in files("gmsh") if f.name == LIB]
 assert mesher, "the gmsh library was not found"
-MAC = sys.platform == "darwin"
+MAC, LINUX = sys.platform == "darwin", sys.platform.startswith("linux")
 a = Analysis(
     [str(ROOT / "desktop" / "main.py")],
     pathex=[str(ROOT / "backend"), str(ROOT / "desktop")],
     binaries=reader + mesher,
-    datas=[(str(ROOT / "frontend" / "build"), "frontend/build"), (str(ROOT / "frontend" / "src" / "fonts"), "fonts"), (str(ROOT / "LICENSE"), "."), (str(ROOT / "backend" / "cadmpeg-LICENSE"), "."), *collect_data_files("pdfminer"), *copy_metadata("pyamg")],
-    hiddenimports=["server", "cad_engine", "clerk_auth", *(["mac", "mac_trial"] if MAC else []), *collect_submodules("uvicorn"), *collect_submodules("pyamg", filter=lambda n: ".tests" not in n)],
-    excludes=["tkinter", "matplotlib", "IPython", "pytest", "PyQt5", "PyQt6", "PySide6"],
+    datas=[(str(ROOT / "frontend" / "build"), "frontend/build"), (str(ROOT / "frontend" / "src" / "fonts"), "fonts"), (str(ROOT / "LICENSE"), "."), (str(ROOT / "backend" / "cadmpeg-LICENSE"), "."), *collect_data_files("pdfminer"), *copy_metadata("pyamg"), *([(str(ROOT / "desktop" / "cadrun.png"), ".")] if LINUX else [])],
+    hiddenimports=["server", "cad_engine", "clerk_auth", *(["mac", "mac_trial"] if MAC else ["linux", "webview.platforms.qt", *(f"PySide6.Qt{m}" for m in "Core Gui Widgets Network PrintSupport WebChannel WebEngineCore WebEngineWidgets".split())] if LINUX else []), *collect_submodules("uvicorn"), *collect_submodules("pyamg", filter=lambda n: ".tests" not in n)],
+    excludes=["tkinter", "matplotlib", "IPython", "pytest", "PyQt5", "PyQt6", "gi" if LINUX else "PySide6"],
 )
-exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="CADRUN", console=False, icon=str(ROOT / "desktop" / ("cadrun.icns" if MAC else "cadrun.ico")))
+if LINUX:
+    # These come from the user's computer (packages in desktop/linux-package.sh): its graphics drivers need them at least as new as they were built with
+    HOST = ("libstdc++.so", "libgcc_s.so", "libdrm.so", "libgbm.so", "libwayland-", "libX11", "libxcb.so", "libxcb-dri", "libxcb-glx", "libexpat.so", "libfontconfig.so", "libfreetype.so", "libz.so", "libasound.so", "libglib-2", "libgobject-2", "libgio-2", "libgmodule-2", "libgthread-2")
+    a.binaries = [b for b in a.binaries if not Path(b[0]).name.startswith(HOST)]
+exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="CADRUN", console=False, icon=None if LINUX else str(ROOT / "desktop" / ("cadrun.icns" if MAC else "cadrun.ico")))
 folder = COLLECT(exe, a.binaries, a.datas, name="CADRUN")
 if MAC:
     version = json.loads((ROOT / "frontend" / "package.json").read_text())["version"]
