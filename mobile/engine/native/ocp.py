@@ -1,7 +1,7 @@
 """The part of the Python bindings of OpenCASCADE that the engine names: python3 ocp.py <sources of OCP> <folder> <Python code>...
 
 Writes <folder>/OCP.cpp, which registers only the modules needed, and <folder>/modules.txt. Needed are those named in the code,
-those with the base classes of their classes, and a few whose types appear in signatures."""
+those with the base classes of their classes or with values they give to arguments, and a few whose types appear in signatures."""
 import glob
 import os
 import re
@@ -26,7 +26,7 @@ def top_level(text):
 
 def modules(src, code):
     every = {re.sub(r"_pre\.cpp$", "", os.path.basename(f)) for f in glob.glob(f"{src}/*_pre.cpp")}
-    home, bases = {}, {}
+    home, bases, given = {}, {}, {}
     for m in every:
         text = "".join(open(f, errors="replace").read() for x in ("_pre.cpp", ".cpp", "_tmpl.hxx") if os.path.exists(f := f"{src}/{m}{x}"))
         bases[m] = set()
@@ -34,6 +34,8 @@ def modules(src, code):
             first, *more = top_level(c)
             home.setdefault(first.split()[-1] if first else "", m)
             bases[m] |= {b.split()[-1] for b in more if b and not re.match(r"(opencascade::handle|std::|py::nodelete|shared_ptr|unique_ptr)", b)}
+        # a value given to an argument beforehand is made when the module registers itself
+        given[m] = {n for v in re.findall(r'py::arg\("[^"]*"\) *= *([^;"]*)', text) for n in re.findall(r"\b([A-Z][A-Za-z0-9]*)_[A-Z]\w*", v)} & every
     need = set(SIGNATURES)
     for r in code:
         for f in glob.glob(f"{r}/**/*.py", recursive=True):
@@ -43,8 +45,8 @@ def modules(src, code):
     need = (need & every) - PICTURES
     todo = list(need)
     while todo:
-        for b in bases[todo.pop()]:
-            h = home.get(b)
+        m = todo.pop()
+        for h in {home.get(b) for b in bases[m]} | given[m]:
             if h and h not in need:
                 need.add(h)
                 todo.append(h)
