@@ -26,8 +26,10 @@ jobs:
       - run: git config --global --add safe.directory '*'
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
-      - uses: actions/setup-python@v7
-        with: { python-version: "3.13", cache: pip, cache-dependency-path: "*/requirements.txt" }
+      - name: Python (setup-python would take the one of the newer system around this container)
+        run: |
+          curl -fsSL https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh
+          uv venv --python 3.13 --managed-python --seed /opt/python && echo /opt/python/bin >> "$GITHUB_PATH"
       - uses: actions/cache/restore@v6
         id: cadmpeg
         with: { path: backend/bin, key: "cadmpeg-glibc-2.35-${{ hashFiles('backend/cadmpeg.sh') }}" }
@@ -39,7 +41,7 @@ jobs:
       - uses: actions/cache/save@v6
         if: steps.cadmpeg.outputs.cache-hit != 'true'
         with: { path: backend/bin, key: "${{ steps.cadmpeg.outputs.cache-primary-key }}" }
-      - run: pip install -r desktop/requirements.txt
+      - run: uv pip install --python /opt/python/bin/python -r desktop/requirements.txt
       - name: Version (as in windows.yml)
         working-directory: frontend
         run: |
