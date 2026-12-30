@@ -160,7 +160,7 @@ register("CAMFEATURES", async () => {
 // a hole in the middle is turned on a lathe, whatever a mill would do with it
 const withTurned = (table, T) => [...table.filter((q) => !T.some((t) => t.id === q.id)), ...T];
 export const matText = (M, now) => (M.use ? `Parçanın malzemesi ${M.name}, kesme değerleri ise ${now} için. Yanlış hız takımı kırabilir; CAM malzemesini ${M.use} yapın` : `${M.name} için kesme değeri bilinmiyor, ${now} değerleri kullanılıyor. Takım üreticisinin değerlerini girin veya listeden yakın bir malzeme seçin`);
-export const leftText = (c) => `${leftOut(c).join(", ")}: frezeleme Mazatrol dosyasına yazılmaz, program yalnızca tornalamayı içerir. Hepsini tek programda almak için kumandayı Mazak (EIA/ISO) seçin; tezgahınızda EIA/ISO programlamanın açık olması gerekir`;
+export const leftText = (c) => `${leftOut(c).join(", ")}: frezeleme Mazatrol birimi olarak yazılamıyor; tornadan sonra çalışacak ayrı bir EIA programı olarak verilir. Hepsini tek programda almak için kumandayı Mazak (EIA/ISO) seçin; tezgahınızda EIA/ISO programlamanın açık olması gerekir`;
 const facesNow = () => getState().bodies.flatMap((b) => b.faces || []);
 export async function makePlan(sid, tbm) {
   const s = cam().setups.find((q) => q.id === sid), rows = await find(s), c = cam(), d = doc();

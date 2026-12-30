@@ -77,7 +77,7 @@ class Job:
         k = q.get("k") or ("cyl" if self.kind == "turn" else "box")
         lo, hi = M.lo.copy(), M.hi.copy()
         side, top, low = num(q, "side", 2), num(q, "top", 1), num(q, "low", 0)
-        z0, z1 = lo[2] - low, hi[2] + top
+        z0, z1, skin = lo[2] - low, hi[2] + top, []
         if self.base:  # the stock is the one of the clamping, seen from here
             B = self.base
             seen = lambda L: np.array([B.frame.at(*p).toTuple() for p in L]) @ M.T[:, :3].T + M.T[:, 3]  # noqa: E731
@@ -89,6 +89,12 @@ class Job:
                         if max(ra, rb) > 1e-6:
                             L.append(seen([(r * math.cos(a), r * math.sin(a), z) for z, r in ((za, ra), (zb, rb)) for a in u]))
                 P, shape = np.concatenate(L), union([shapely.MultiPoint(q[:, :2]).convex_hull for q in L])
+                i = np.arange(72)
+                j, out = (i + 1) % 72, 1 / math.cos(math.pi / 72)  # the facets lie outside the round surface
+                axis = seen([(0, 0, 0), (0, 0, 1)])
+                for q in L:
+                    q = q + (q - axis[0] - np.outer((q - axis[0]) @ (axis[1] - axis[0]), axis[1] - axis[0])) * (out - 1)
+                    skin += [q[np.c_[i, j, j + 72]], q[np.c_[i, j + 72, i + 72]]]
                 shape = union([shapely.Polygon(q.exterior) for q in polys(shape)])
             else:
                 C = np.array(shapely.convex_hull(B.stock).exterior.coords)
@@ -137,9 +143,30 @@ class Job:
         self.box = [box[0] - o[0], box[1] - o[1], z0 - o[2], box[2] - o[0], box[3] - o[1], z1 - o[2]]
         self.bottom, self.top = z0 - o[2], z1 - o[2]
         self.part_bottom, self.part_top = float(M.lo[2]), float(M.hi[2])
+        self.skin = np.concatenate(skin) - o if skin else None
         self.top_now, self.clear = self.top, self.top + num(s, "clear", 10)
         M.region_line = lambda k: union([LineString(t[[0, 1, 2, 0], :2]) for t in M.tris[M.own == k]])
         self.avoid = union([q for sid in s.get("avoid") or [] for q in polys(shapely.polygonize([LineString(c[:, :2]) for c in self.sketch_lines(sid)]))]) if s.get("avoid") else EMPTY
+
+    def height(self, region):
+        """How high the raw stock stands inside a region: a turned part seen from the side is lower beside its largest diameter."""
+        if self.skin is None or region.is_empty:
+            return self.top_now
+        x0, y0, x1, y1 = region.bounds
+        T = self.skin
+        T = T[(T[:, :, 0].min(1) <= x1) & (T[:, :, 0].max(1) >= x0) & (T[:, :, 1].min(1) <= y1) & (T[:, :, 1].max(1) >= y0)]
+        T = T[np.argsort(-T[:, :, 2].max(1))]
+        best = -math.inf
+        for t in T:
+            if t[:, 2].max() <= best:
+                break
+            n = np.cross(t[1] - t[0], t[2] - t[0])
+            if abs(n[2]) < 1e-6 * np.linalg.norm(n) or np.linalg.norm(n) < 1e-12:
+                continue  # upright: its upper edge belongs to a neighbour as well
+            C = shapely.get_coordinates(shapely.Polygon(t[:, :2]).intersection(region))
+            if len(C):
+                best = max(best, float((t[0, 2] - ((C - t[0, :2]) @ n[:2]) / n[2]).max()))
+        return min(self.top_now, best) if best > -math.inf else self.top_now
 
     def turned(self):
         if self._prof is None:
