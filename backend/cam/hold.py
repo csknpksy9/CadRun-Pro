@@ -29,6 +29,20 @@ def val(h, k, d):
     return float(d if v in (None, "") else v)
 
 
+def sizes(job, hold, g):
+    """The dimensions of what is made for a part, the same for the picture and for the model: b width of the jaws, t material outside of the
+    part, foot under it, gap between the jaws, edge around it"""
+    k, h = hold["k"], val(hold, "h", 10)
+    q = {"foot": val(hold, "foot", max(24.0, 40 - h) if k == "soft" else 12.0 if k in ("chuck", "pie") else 20.0)}
+    if k == "soft":
+        q |= {"t": val(hold, "t", 20), "gap": max(3.0, val(hold, "gap", 4)), "b": val(hold, "b", 125)}
+    elif k in ("chuck", "pie"):
+        q |= {"t": val(hold, "t", 50), "dc": val(hold, "dc", 200)}
+    else:
+        q |= {"edge": val(hold, "edge", 45 if k in ("nest", "clamp") else 10)}
+    return q
+
+
 def rect(u, v, w0, w1, l0, l1):
     """A rectangle in the directions u and v (at right angles)"""
     return Polygon([np.array(u) * a + np.array(v) * b for a, b in ((w0, l0), (w1, l0), (w1, l1), (w0, l1))])
@@ -95,7 +109,7 @@ def solids(job, hold):
         g, lo = job.stock, job.bottom
         z1 = lo + h
     (w0, w1), (l0, l1) = spans(g, u), spans(g, v)
-    lm, out = (l0 + l1) / 2, []
+    lm, out, D = (l0 + l1) / 2, [], sizes(job, hold, g)
     if k == "vise":
         L, t = max(val(hold, "b", 125), 1) / 2, 25.0
         # what the part lies on; it stays inside the jaws
@@ -104,16 +118,16 @@ def solids(job, hold):
         p = min(10.0, (w1 - w0) * 0.2)
         out += [{"name": "Paralel altlık", "P": rect(u, v, *q, lm - L, lm + L), "z0": lo - 30, "z1": lo} for q in ((w0 + 0.5, w0 + 0.5 + p), (w1 - 0.5 - p, w1 - 0.5))]
     elif k == "soft":
-        L, t, cut = max(val(hold, "b", 125) / 2, (l1 - l0) / 2 + 8), val(hold, "t", 20), max(3.0, val(hold, "gap", 4)) / 2
+        L, t, cut = max(D["b"] / 2, (l1 - l0) / 2 + 8), D["t"], D["gap"] / 2
         wm, own, free = (w0 + w1) / 2, pocket(g), openings(job)
         for name, q in (("Sabit yumuşak çene", (w0 - t, wm - cut)), ("Hareketli yumuşak çene", (wm + cut, w1 + t))):
             B = rect(u, v, *q, lm - L, lm + L)
-            out += [{"name": name, "P": B.difference(own), "z0": lo, "z1": z1}, {"name": name, "P": B, "z0": lo - val(hold, "foot", 12), "z1": lo - (0 if free.is_empty else DEEP)}]
+            out += [{"name": name, "P": B.difference(own), "z0": lo, "z1": z1}, {"name": name, "P": B, "z0": lo - D["foot"], "z1": lo - (0 if free.is_empty else DEEP)}]
             if not free.is_empty:
                 out.append({"name": name, "P": B.difference(free), "z0": lo - DEEP, "z1": lo})
     elif k in ("nest", "clamp", "vac", "mag"):
-        e = val(hold, "edge", 45 if k in ("nest", "clamp") else 10)
-        B, t = rect(u, v, w0 - e, w1 + e, l0 - e, l1 + e), val(hold, "foot", 20)
+        e = D["edge"]
+        B, t = rect(u, v, w0 - e, w1 + e, l0 - e, l1 + e), D["foot"]
         name, free = {"nest": "Yuvalı plaka", "vac": "Vakum tablası", "mag": "Mıknatıslı tabla"}.get(k, "Tabla"), openings(job) if k in ("nest", "clamp") else EMPTY
         deep = 0 if free.is_empty else DEEP
         out = [{"name": name, "P": B, "z0": lo - t - deep, "z1": lo - deep}]
@@ -143,7 +157,8 @@ def jaws(job, hold, lo, z1, R0):
     if hold["k"] == "chuck":
         g = Point(x, y).buffer(val(hold, "d", 2 * np.hypot(*job.mesh.hi[:2])) / 2, quad_segs=48)
     rg = float(max(np.hypot(*(np.array(p.exterior.coords) - (x, y)).T).max() for p in polys(g)))
-    R1, foot = max(rg + val(hold, "t", 30), 0), val(hold, "foot", 12)
+    D = sizes(job, hold, g)
+    R1, foot = rg + D["t"], D["foot"]
     free = openings(job)
     wide, out = (118.0 if hold["k"] == "pie" else 0.0), []
     for i in range(3):
@@ -467,8 +482,9 @@ def ways(job, faces, steel=True):
             s = e0 if np.hypot(*e0) <= np.hypot(*e1) + 1e-6 else e1  # the jaws close over the shorter side
             w = float(np.hypot(*s))
             put("soft", 0.52 + 0.15 * min(1, h / max(8, 0.35 * H)) - (0.4 if w > 200 else 0), h=h, a=math.degrees(math.atan2(s[1], s[0])) % 180, area=g.length * h * 0.35, w=w, grip=h, ok=w <= 200, why="" if w <= 200 else "Mengene bu kadar açılmaz")
-            if len(K) >= 2:
-                put("nest", 0.48 + 0.1 * min(1, len(K) / 4), h=min(h, 20.0), a=0.0, C=K, area=160.0 * len(K), w=w, grip=min(h, 20.0))
+            deep = min(h, 20.0, min((q["z"] - 8 for q in K), default=0))  # the clamps stand on the plate
+            if len(K) >= 2 and deep >= LEAST:
+                put("nest", 0.48 + 0.1 * min(1, len(K) / 4), h=deep, a=0.0, C=K, area=160.0 * len(K), w=w, grip=deep)
     return best(out)
 
 
@@ -556,7 +572,7 @@ def fixture(job, hold):
          for q, w in zip(hold.get("C") or [], strap_places(job, hold)) for p in [M[:2, :2] @ (w - c)]]
     zero = M @ (-np.array((*c, lo)))  # where the program has its zero
     return {"k": k, "h": round(h, 3), "size": [round(float(v), 3) for v in (x1 - x0, y1 - y0, job.mesh.hi[2] - lo)], "box": [round(float(v), 3) for v in (x0, y0, x1, y1)], "r": round(r, 3),
-            "own": curves(g if k == "chuck" else pocket(g)), "free": curves(free), "C": C, "zero": [round(float(v), 3) + 0.0 for v in zero], "T": T}
+            **sizes(job, hold, g), "own": curves(g if k == "chuck" else pocket(g)), "free": curves(free), "C": C, "zero": [round(float(v), 3) + 0.0 for v in zero], "T": T}
 
 
 def curves(g):

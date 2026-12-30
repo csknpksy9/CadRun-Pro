@@ -164,3 +164,12 @@ def test_a_first_clamping_needs_material_below_the_part():
     assert not remain.holding(BOX, {**FIRST, "stock": {"k": "box", "low": 0}})
     assert remain.holding(SHAFT, TURNED)[0]["k"] == "chuck"
     assert BY
+
+
+def test_what_the_jaws_cover_is_told():
+    r = after(BOX, [{"setup": FIRST, "ops": TOP}], options=False, then={**BACK, "hold": {"k": "vise", "h": 15, "a": 90}})
+    assert r["left"] and not any(q.get("hid") for q in r["left"])
+    r = after(SHAFT, [{"setup": TURNED, "ops": ["tface", "trough", "tfinish"]}], "mt", options=False, then={**TURNED, "flip": 1, "hold": {"k": "pie", "h": 30}})
+    assert "e4/s/h" in {q["ref"]["f"] for q in r["left"] if q.get("hid")} and "e1/start" not in {q["ref"]["f"] for q in r["left"] if q.get("hid")}
+    r = after(SHAFT, [{"setup": TURNED, "ops": ["tface", "trough", "tfinish"]}], "mt", options=False, then={**TURNED, "flip": 1, "hold": {"k": "chuck", "h": 15, "d": 30}})
+    assert not any(q.get("hid") for q in r["left"])  # the cross hole stays above the jaws

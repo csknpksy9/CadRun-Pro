@@ -86,6 +86,27 @@ def held(job, P):
     return out
 
 
+def shaded(job, P, d):
+    """Places that a tool coming from a direction (both in the coordinates of the clamping) can not get to because of what holds the part"""
+    out = held(job, P)
+    side = math.hypot(d[0], d[1])
+    if side < 1e-6 or not job.held:
+        return out
+    for q in job.held:
+        # the part of the way that lies between the heights of the jaw
+        if abs(d[2]) < 1e-6:
+            t0, t1 = np.zeros(len(P)), np.where((P[:, 2] > q["z0"]) & (P[:, 2] < q["z1"]), 500.0, -1.0)
+        else:
+            a, b = (q["z0"] - P[:, 2]) / d[2], (q["z1"] - P[:, 2]) / d[2]
+            t0, t1 = np.maximum(0, np.minimum(a, b)), np.minimum(500, np.maximum(a, b))
+        i = np.flatnonzero(t1 > t0)
+        if len(i):
+            u = np.array(d[:2])
+            L = shapely.linestrings(np.stack([P[i, :2] + u * t0[i, None], P[i, :2] + u * t1[i, None]], 1))
+            out[i[shapely.intersects(L, q["P"])]] = True
+    return out
+
+
 def turned(job, sight, P, N, K):
     """Places that a turning tool makes: on faces that run around the axis, from outside or through the hole at the front"""
     r = np.hypot(P[:, 0], P[:, 1])
@@ -164,16 +185,14 @@ class Clamping:
         P, N, _, K = S
         ok = np.zeros(len(P), bool)
         for d in dirs:
-            ok |= sight(P, N, d)
+            ok |= sight(P, N, d) & ~shaded(self.job, self.here(P), self.R @ d)
         Q = self.here(P)
         if self.turns:
             job = self.job
-            ok |= turned(job, Sight(job.mesh.tris), Q, N @ self.R.T, K)
+            ok |= turned(job, Sight(job.mesh.tris), Q, N @ self.R.T, K) & ~held(job, Q)
         ok &= ~self.under(Q, N)
         if self.cuts:
             ok |= (np.abs(Q[:, 2] - self.job.mesh.lo[2]) < 0.05) & (N @ self.R[2] < -1 + FLAT)
-        if self.job.held:
-            ok &= ~held(self.job, Q)
         return ok
 
 
@@ -234,8 +253,9 @@ def stock(first, group, d, side_done):
     return {"k": "box", "side": float(q.get("side", 2) or 0), "top": low if flip else 0, "low": 0}
 
 
-def remaining(feats, groups, mach=None, options=True, steel=True):
+def remaining(feats, groups, mach=None, options=True, steel=True, then=None):
     """groups: the clampings of the part in their order, [{setup, ops: [kinds], on: [{setup, ops}]}].
+    then: a clamping that comes next; what its jaws cover is marked in `left` (hid).
     → {left: [{ref, area}], share, same: faces that another direction of the same clamping would reach, ways: [{setup, n, area, faces, holds}]}"""
     from .job import job_of
     if not groups:
@@ -267,14 +287,20 @@ def remaining(feats, groups, mach=None, options=True, steel=True):
             return res
         D, _ = spread(first, S, miss)
         seen = {i: sight(P, N, d) for i, d in enumerate(D)}
+        if then:
+            job = job_of(feats, then)[1]
+            to = Job.matrix(job.frame)[:, :3] @ Job.matrix(first.frame)[:, :3].T
+            up = max(range(len(D)), key=lambda i: (to @ D[i])[2])
+            hid = hidden(job, first, S, seen, D, [up, *tilts(machine.of(mach), D, up, job.kind == "turn")])
+            for q, k in zip(res["left"], [k for k in sorted(lost) if R[k]]):
+                if A[hid & (K == k)].sum() > 0.2 * A[K == k].sum():
+                    q["hid"] = 1
         last = C[-1]
         more = [i for i, d in enumerate(D) if last.allows(d)]
         near = np.zeros(len(P), bool)
         for i in more:
-            near |= seen[i]
+            near |= seen[i] & ~shaded(last.job, last.here(P), last.R @ D[i])
         near &= ~last.under(last.here(P), N)
-        if last.job.held:
-            near &= ~held(last.job, last.here(P))
         same = {k for k in lost if A[(K == k) & (near | done)].sum() / A[K == k].sum() >= 0.8 and A[(K == k) & near & miss].sum() > 0}
         res["same"] = rows(same)
         anyway = np.any([*seen.values(), done], 0)
@@ -302,10 +328,10 @@ def remaining(feats, groups, mach=None, options=True, steel=True):
                 got |= seen[j] & miss
             z = P @ d
             got &= ~((z < z.min() + 0.05) & (N @ d < -1 + FLAT))  # it stands on this
-            cand.append([float(A[got].sum()), i, q, got, len(axes)])
+            cand.append([float(A[got].sum()), i, q, got, axes])
         cand = sorted((c for c in cand if c[0] > 1e-3 * whole or c[0] > 0.2 * A[miss].sum()), key=lambda c: (-round(c[0] / whole, 3), c[1]))
         found = []
-        for area, i, q, got, _ in cand[:4]:
+        for area, i, q, got, axes in cand[:4]:
             try:
                 job = job_of(feats, q)[1]
                 machine.check(job, mach)
@@ -319,19 +345,32 @@ def remaining(feats, groups, mach=None, options=True, steel=True):
                 continue  # nothing, or clearly less than another way
             found.append(set(mine))
             need = [k for k in mine if k not in same]  # the rest can be cut before the part is turned over, so the jaws may cover it
-            res["ways"].append({"setup": q, "n": [round(float(v), 6) for v in D[i]], "flip": bool(D[i][2] < -1 + 1e-6), "area": round(area, 2), "share": round(area / max(1e-9, float(A[miss].sum())), 4), "faces": rows(mine), "need": len(need), "holds": covered(job, first, S, mine, hold.ways(job, need or mine, steel))})
+            res["ways"].append({"setup": q, "n": [round(float(v), 6) for v in D[i]], "flip": bool(D[i][2] < -1 + 1e-6), "area": round(area, 2), "share": round(area / max(1e-9, float(A[miss].sum())), 4), "faces": rows(mine), "need": len(need), "holds": covered(job, first, S, mine, hold.ways(job, need or mine, steel), seen, D, [i, *axes])})
         return res
 
 
-def covered(job, first, S, mine, L):
+def hidden(job, first, S, seen, D, ways):
+    """Places that would be reached in a clamping from its directions (their numbers in D) if nothing held the part"""
+    P, N, _, K = S
+    Q, T = at(job, first, P), Job.matrix(job.frame)[:, :3] @ Job.matrix(first.frame)[:, :3].T
+    free, left, near = np.zeros(len(P), bool), np.zeros(len(P), bool), held(job, Q)
+    for j in ways:
+        free |= seen[j]
+        left |= seen[j] & ~shaded(job, Q, T @ D[j])
+    if job.kind == "turn":
+        t = turned(job, Sight(job.mesh.tris), Q, N @ T.T, K)
+        free, left = free | t, left | t & ~near
+    return free & ~left
+
+
+def covered(job, first, S, mine, L, seen, D, ways):
     """Each way of holding with the faces (their places in the list) that it hides"""
-    P, _, A, K = S
-    m = np.isin(K, mine)
-    Q, own = at(job, first, P[m]), sorted(k for k in mine if holes.refs(first)[k])
+    A, K = S[2], S[3]
+    own = [k for k in sorted(mine) if holes.refs(first)[k]]
     for h in L:
         job.held = hold.solids(job, h)
-        hid = held(job, Q)
-        h["cover"] = [i for i, k in enumerate(own) if A[m][hid & (K[m] == k)].sum() > 0.2 * A[K == k].sum()]
+        hid = hidden(job, first, S, seen, D, ways)
+        h["cover"] = [i for i, k in enumerate(own) if A[hid & (K == k)].sum() > 0.2 * A[K == k].sum()]
     job.held = []
     return L
 
