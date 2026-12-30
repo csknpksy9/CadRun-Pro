@@ -11081,5 +11081,15 @@
   "Modeldeki ölçü, tolerans ve notları getir": "Bring dimensions, tolerances and notes of the model",
   "Kalan ölçüleri de ekle (ön görünüş)": "Add the remaining dimensions too (front view)",
   "Modelden resme": "From model to drawing",
-  "MODELITEMS (modeldeki ölçü, tolerans, sembol ve notları açık paftaya alır; yeni teknik resimde kendiliğinden gelir), TOLERANCEAUTO (görünüşte seçilen yere uyan geometrik tolerans ve referansı), PMIGTOLAUTO (aynısı 3B modelde), PMINOTE (yüzeye not), PMIWELD (3B kaynak sembolü), PARTNOTE (parçanın genel notu)": "MODELITEMS (takes the dimensions, tolerances, symbols and notes of the model onto the open sheet; they come by themselves on a new drawing), TOLERANCEAUTO (geometric tolerance and datum that suit the place picked in a view), PMIGTOLAUTO (the same on the 3D model), PMINOTE (note on a face), PMIWELD (3D weld symbol), PARTNOTE (general note of the part)"
+  "MODELITEMS (modeldeki ölçü, tolerans, sembol ve notları açık paftaya alır; yeni teknik resimde kendiliğinden gelir), TOLERANCEAUTO (görünüşte seçilen yere uyan geometrik tolerans ve referansı), PMIGTOLAUTO (aynısı 3B modelde), PMINOTE (yüzeye not), PMIWELD (3B kaynak sembolü), PARTNOTE (parçanın genel notu)": "MODELITEMS (takes the dimensions, tolerances, symbols and notes of the model onto the open sheet; they come by themselves on a new drawing), TOLERANCEAUTO (geometric tolerance and datum that suit the place picked in a view), PMIGTOLAUTO (the same on the 3D model), PMINOTE (note on a face), PMIWELD (3D weld symbol), PARTNOTE (general note of the part)",
+  "SolidWorks teknik resmi (son görüntüsüyle)": "SolidWorks drawing (as last displayed)",
+  "Çizim, SolidWorks'te son kaydedildiği andaki görüntüsüyle açılır: ölçüler kâğıt üzerindeki yerlerinde çizgi ve yazıdır, modele bağlı değildir": "The drawing opens as it looked when last saved in SolidWorks: dimensions are lines and texts at their places on the paper and are not linked to the model",
+  "{0} görünüşün çizgileri (dosyada yok ya da başka bir düzende yazılmış)": "the lines of {0} view(s) (not in the file, or written in another layout)",
+  "görünüş çizgileri (dosyada yok)": "lines of the views (not in the file)",
+  "SolidWorks çizimi okunamadı": "The SolidWorks drawing could not be read",
+  "bu dosyada SolidWorks çiziminin görüntüsü yok": "this file does not contain the picture of a SolidWorks drawing",
+  "çizimin görüntüsü boş ya da başka bir düzende yazılmış": "the picture of the drawing is empty or written in another layout",
+  "slddrw import: %r": "slddrw import: %r",
+  "sizes and tolerances of a sldprt": "sizes and tolerances of a sldprt",
+  "too deep": "too deep"
 }

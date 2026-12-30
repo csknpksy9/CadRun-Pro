@@ -33,6 +33,24 @@ export function fromPDF({ pages, more }, width) {
   return { entities, layers: [...layers.values()], notes };
 }
 
+// A SolidWorks drawing: { items, views, left } from the server, in mm on the paper
+const SW = { view: ["SW_GORUNUS", "#ffffff"], hidden: ["SW_GIZLI", "#a0a0a0", "Dashed"], note: ["SW_OLCU_NOT", "#00c853"], frame: ["SW_CERCEVE", "#8a8a8a"] };
+export function fromSLDDRW({ items, views, left }, width) {
+  const used = new Set(), entities = items.map((q) => {
+    used.add(q.l);
+    const E = (type, o) => ({ id: uid(), type, layer: SW[q.l][0], color: "BYLAYER", ...o });
+    if (q.t === "line") return E("line", { p1: q.p[0], p2: q.p[1] });
+    if (q.t === "circle") return E("circle", { c: q.c, r: q.r });
+    if (q.t === "arc") return E("arc", { c: q.c, r: q.r, a0: q.a[0], a1: q.a[1] });
+    if (q.t === "poly") return E("polyline", { pts: q.p, closed: false });
+    if (q.t === "fill") return E("hatch", { pattern: "SOLID", loops: [q.p] });
+    const w = width?.(q.s, q.h), wf = w > 0 && q.w > 0 ? Math.round((q.w / w) * 1000) / 1000 : 1;
+    return E("text", { p: q.p, h: q.h, rot: q.turn, text: q.s, ...(wf > 0.3 && wf < 3 && Math.abs(wf - 1) > 0.02 ? { wf } : {}) });
+  });
+  const layers = Object.keys(SW).filter((k) => used.has(k)).map((k) => ({ name: SW[k][0], color: SW[k][1], ltype: SW[k][2] || "Continuous", on: true, locked: false }));
+  return { entities, layers, notes: left ? [`${left} görünüşün çizgileri (dosyada yok ya da başka bir düzende yazılmış)`] : !views ? ["görünüş çizgileri (dosyada yok)"] : [] };
+}
+
 const MM = { mm: 1, cm: 10, in: 25.4, pt: 25.4 / 72, pc: 25.4 / 6, px: 25.4 / 96, "": 25.4 / 96 };
 // Millimetres of one unit of the file, from its width and view box
 export function svgScale(root) {

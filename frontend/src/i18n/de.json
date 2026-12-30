@@ -11081,5 +11081,15 @@
   "Modeldeki ölçü, tolerans ve notları getir": "Maße, Toleranzen und Notizen des Modells übernehmen",
   "Kalan ölçüleri de ekle (ön görünüş)": "Auch die übrigen Maße hinzufügen (Vorderansicht)",
   "Modelden resme": "Vom Modell zur Zeichnung",
-  "MODELITEMS (modeldeki ölçü, tolerans, sembol ve notları açık paftaya alır; yeni teknik resimde kendiliğinden gelir), TOLERANCEAUTO (görünüşte seçilen yere uyan geometrik tolerans ve referansı), PMIGTOLAUTO (aynısı 3B modelde), PMINOTE (yüzeye not), PMIWELD (3B kaynak sembolü), PARTNOTE (parçanın genel notu)": "MODELITEMS (übernimmt Maße, Toleranzen, Symbole und Notizen des Modells auf das offene Blatt; bei einer neuen Zeichnung kommen sie von selbst), TOLERANCEAUTO (geometrische Toleranz mit Bezug passend zur gewählten Stelle einer Ansicht), PMIGTOLAUTO (dasselbe am 3D-Modell), PMINOTE (Notiz an einer Fläche), PMIWELD (3D-Schweißsymbol), PARTNOTE (allgemeine Notiz zum Teil)"
+  "MODELITEMS (modeldeki ölçü, tolerans, sembol ve notları açık paftaya alır; yeni teknik resimde kendiliğinden gelir), TOLERANCEAUTO (görünüşte seçilen yere uyan geometrik tolerans ve referansı), PMIGTOLAUTO (aynısı 3B modelde), PMINOTE (yüzeye not), PMIWELD (3B kaynak sembolü), PARTNOTE (parçanın genel notu)": "MODELITEMS (übernimmt Maße, Toleranzen, Symbole und Notizen des Modells auf das offene Blatt; bei einer neuen Zeichnung kommen sie von selbst), TOLERANCEAUTO (geometrische Toleranz mit Bezug passend zur gewählten Stelle einer Ansicht), PMIGTOLAUTO (dasselbe am 3D-Modell), PMINOTE (Notiz an einer Fläche), PMIWELD (3D-Schweißsymbol), PARTNOTE (allgemeine Notiz zum Teil)",
+  "SolidWorks teknik resmi (son görüntüsüyle)": "SolidWorks-Zeichnung (in der zuletzt angezeigten Form)",
+  "Çizim, SolidWorks'te son kaydedildiği andaki görüntüsüyle açılır: ölçüler kâğıt üzerindeki yerlerinde çizgi ve yazıdır, modele bağlı değildir": "Die Zeichnung öffnet sich so, wie sie zuletzt in SolidWorks gespeichert wurde: Maße sind Linien und Texte an ihrer Stelle auf dem Papier und nicht mit dem Modell verknüpft",
+  "{0} görünüşün çizgileri (dosyada yok ya da başka bir düzende yazılmış)": "die Linien von {0} Ansicht(en) (nicht in der Datei oder in einem anderen Aufbau geschrieben)",
+  "görünüş çizgileri (dosyada yok)": "Linien der Ansichten (nicht in der Datei)",
+  "SolidWorks çizimi okunamadı": "Die SolidWorks-Zeichnung konnte nicht gelesen werden",
+  "bu dosyada SolidWorks çiziminin görüntüsü yok": "diese Datei enthält kein Bild einer SolidWorks-Zeichnung",
+  "çizimin görüntüsü boş ya da başka bir düzende yazılmış": "das Bild der Zeichnung ist leer oder in einem anderen Aufbau geschrieben",
+  "slddrw import: %r": "slddrw import: %r",
+  "sizes and tolerances of a sldprt": "sizes and tolerances of a sldprt",
+  "too deep": "too deep"
 }
