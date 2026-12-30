@@ -1,20 +1,8 @@
 // Sheet metal dies ("Kalıp Araçları > Sac Metal"): the calculation. Same form as in machcalc.js; diemodel.js builds the die from `out`.
 // Rules and tables after S. Ataşimşek, Sac Kalıpları (1977), which gives forces in kilograms; here they are newtons.
 import { need, num, roundUp, say, sel, upTo } from "./machfields";
-import {
-  SAMPLE,
-  along,
-  boxOfPts,
-  gap,
-  inside,
-  layouts,
-  moved,
-  points,
-  roundOf,
-  toEdge,
-  turnedOver,
-  within,
-} from "./dieshape";
+import { LAYS, layOf } from "./striplay";
+import { SAMPLE, along, boxOfPts, gap, inside, moved, points, roundOf, toEdge, turnedOver, within } from "./dieshape";
 
 const G = 9.80665;
 const PI = Math.PI;
@@ -90,7 +78,7 @@ export const PULL = [
   [99, 0.2, 0.33],
 ]; // stripping force as a share of the cutting force: blanking, piercing
 // Side cutter: strip that it takes off by thickness; width of the cutter by the length of the step
-const TRIM = [
+export const TRIM = [
   [1, 1.5],
   [1.25, 1.8],
   [1.5, 2.2],
@@ -242,11 +230,7 @@ export const DIES = {
       num("Rm", "Çekme dayanımı", "MPa", 360, { when: (v) => !v.mat }),
       { k: "flip", l: "Parçayı ters çevir (çapak öbür yüze)", t: "bool", d: 0 },
       sel("guide", "Kalıp tipi", "pillar", GUIDES),
-      sel("lay", "Banda yerleştirme", "auto", [
-        ["auto", "En az fire"],
-        ["own", "Açıyı ben vereceğim"],
-      ]),
-      num("th", "Yerleştirme açısı", "°", 0, { when: (v) => v.lay === "own" }),
+      ...LAYS,
       sel("gapby", "Kesme boşluğu", "clean", [
         ["clean", "Temiz kenar (c = 0,005)"],
         ["life", "Uzun kalıp ömrü (c = 0,01)"],
@@ -304,8 +288,8 @@ export const DIES = {
               (a, b) => Math.round(b.use * 250) - Math.round(a.use * 250),
             )
           : L; // the side cutters make waste too
-      const all = real(layouts(part, S, margins));
-      const lay = v.lay === "own" ? real(layouts(part, S, margins, [v.th % 360]))[0] : all[0];
+      const { lay, all, options, say: askew } = layOf({ part, S, margins, v, real });
+      warn.push(...askew);
       const { th, step, B, web } = lay;
       const at = (loop, i) => moved(loop, th, [lay.o[0] + i * step, lay.o[1]]);
       // stations: holes that come too close in the die go into different ones, and the outline waits until it has room
@@ -522,6 +506,7 @@ export const DIES = {
       const pass = (x) => x === true;
       return {
         warn,
+        options,
         strip: {
           lay,
           N,
