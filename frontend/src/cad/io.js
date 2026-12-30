@@ -307,6 +307,13 @@ const READ = {
     fd.append("file", file, "a.pdf");
     return fromPDF((await axios.post(`${API}/pdf/import`, fd)).data, (t, h) => textWidth(t, h));
   },
+  slddrw: async (file) => {
+    const { fromSLDDRW } = await import("./readers"), { textWidth } = await import("./font"), fd = new FormData();
+    fd.append("file", file, "a.slddrw");
+    const r = fromSLDDRW((await axios.post(`${API}/slddrw/import`, fd)).data, (t, h) => textWidth(t, h));
+    log("Çizim, SolidWorks'te son kaydedildiği andaki görüntüsüyle açılır: ölçüler kâğıt üzerindeki yerlerinde çizgi ve yazıdır, modele bağlı değildir.");
+    return r;
+  },
   svg: async (file) => (await import("./readers")).fromSVG(await file.text()),
   plt: async (file) => (await import("./plt")).readPLT(new TextDecoder("latin1").decode(await file.arrayBuffer())),
   points: async (file) => (await import("./readers")).fromPoints(await file.text()),
