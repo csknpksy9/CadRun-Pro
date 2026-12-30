@@ -20,6 +20,12 @@ export const PartField = ({ part, id, kind }) => {
     </div>
   );
 };
+// The ways the part can lie on the strip, side by side, with the share of the sheet that becomes part
+export const LayOptions = ({ all, onPick }) => (
+  <div className="mb-3" data-testid="die-lays"><div className="mb-1 text-[11px] text-[#8C97A7]">Parçanın bantta duruşu ve malzemeden yararlanma</div>
+    <div className="flex flex-wrap gap-1.5">{all.map((q) => <button key={q.key} type="button" data-testid={`die-lay-${q.key}`} disabled={!!q.bad} aria-pressed={!!q.on} onClick={() => onPick(q)} className={`max-w-[190px] rounded border px-2 py-1 text-left leading-tight ${q.on ? "border-[#00E5FF] text-white" : q.bad ? "border-dashed border-[#2F3746] text-[#8C97A7]" : "border-[#2F3746] text-[#C9D1D9] hover:border-[#00E5FF]"}`}><span className="block text-[11px]">{q.l}</span>{q.use > 0 && <span className="block font-mono text-[13px]">{`% ${size(q.use)}`}</span>}<span className="block text-[10.5px] text-[#8C97A7]">{q.t}</span></button>)}</div>
+  </div>
+);
 export const StripPicture = ({ s }) => {
   const { lay, N, at, stop, side, pilots, xm, LP, WP, cop } = s, set = (loop, i) => pathOf(moved(loop, lay.th, [lay.o[0] + i * lay.step, lay.o[1]])), X0 = Math.min(xm - LP / 2, -lay.step), X1 = Math.max(xm + LP / 2, (N + 1) * lay.step + lay.w / 2), cuts = side ? side.K : [], half = lay.B / 2, edge = (q) => { const k = cuts.find((c) => c.s === q); return k ? [[X0, q * (half + side.trim)], [k.x0, q * (half + side.trim)], [k.x0, q * half], [X1, q * half]] : [[X0, q * half], [X1, q * half]]; }, m = (X1 - X0) * 0.03, u = (X1 - X0) / 440, fine = { vectorEffect: "non-scaling-stroke" };
   const gone = []; for (let i = 0; i <= N + 1; i++) { if (i >= N) gone.push([set(at.outer, i), i === N]); if (s.both && i === N) at.holes.forEach((h) => gone.push([set(h.loop, i), true])); at.holes.forEach((h) => { if (i >= h.st && i < N) gone.push([set(h.loop, i), i === h.st]); }); }
