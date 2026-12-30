@@ -40,6 +40,8 @@ export function suggest(b, f, pmi = [], bodies = [b]) {
     const d = 2 * f.r; if (!fullRound(b, f)) return [option(() => [row("⌓", geoTol(d, 9))])];
     const P = pairOn(f.ax, f), own = P.includes(f) && P.length > 1, axis = by(P);
     if (own) return [option((l) => [row("⌭", geoTol(d, 5, 0.5)), row("↗", geoTol(d, 5), axis(l))]), option((l) => [row("⌰", geoTol(d, 5), axis(l))]), option((l) => [row("↗", geoTol(d, 5), axis(l))]), option(() => [row("⌭", geoTol(d, 5, 0.5))])];
+    // the only toleranced seat is what the others go by
+    if (P.length && tight(f) && !tight(P[0])) return [option(() => [row("⌭", geoTol(d, 5, 0.5))]), option((l) => [row("↗", geoTol(d, 6), axis(l))]), option((l) => [row("⌰", geoTol(d, 7), axis(l))])];
     if (P.length) return [option((l) => [row("↗", geoTol(d, 6), axis(l))]), option((l) => [row("⌰", geoTol(d, 7), axis(l))]), option((l) => [row("◎", `Ø${geoTol(d, 6)}`, axis(l))]), option(() => [row("⌭", geoTol(d, 6, 0.5))])];
     const foot = mainPlane((q) => along(q.fr.n, f.ax.n)); return [option(() => [row("⌭", geoTol(d, 7))]), option(() => [row("○", geoTol(d, 7))]), ...(foot ? [option((l) => [row("⊥", `Ø${geoTol(d, 7)}`, l(foot))])] : [])];
   }

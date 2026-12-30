@@ -101,7 +101,9 @@ export function quickDims(ents, vert, c, { mk, gap, there = [], round = () => fa
     for (let i = S.length - 1; i >= 0; i--) if (Math.abs(S[i].at - hub.c[k]) > 1e-3 && S[i].pts.length && onRim(S[i].pts) && !hole(S[i])) S.splice(i, 1);
     const i = S.findIndex((s) => Math.abs(s.at - hub.c[k]) < 1e-3), [a, b] = [S[i - 1], S[i + 1]];
     if (i > 0 && b && !hole(a) && !hole(b) && !hole(S[i]) && Math.abs(a.at + b.at - 2 * hub.c[k]) < 2e-3) S.splice(i, 1);
-    if (S.length < 2) return [];
+    // a closed keyway is hidden from the end, its mouth is not: the width is given there
+    const walls = mine.filter((e) => isHidden(e) && e.type === "line" && along([e.p1, e.p2], 1 - k)).map((e) => ({ at: e.p1[k], top: [e.p1, e.p2].sort((p, q) => dist(q, hub.c) - dist(p, hub.c))[0] })), pair = S.length < 2 && walls.flatMap((x) => walls.filter((y) => y.at > x.at + 1e-3 && Math.abs(x.at + y.at - 2 * hub.c[k]) < 2e-3 && Math.abs(x.top[1 - k] - y.top[1 - k]) < 2e-3).map((y) => line(x.top, y.top))).filter((d) => !drawnAs(d));
+    if (pair) return inRows(pair.slice(0, 1), k, side, gap, old);
   }
   const axes = endOn ? [] : mine.filter((e) => isAxis(e) && e.type === "line" && along([e.p1, e.p2], 1 - k)).map((e) => e.p1[k]);
   for (const x of axes) {
