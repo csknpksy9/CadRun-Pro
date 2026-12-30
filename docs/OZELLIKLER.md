@@ -48,7 +48,7 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 
 - Model değişince pafta açıldığında bunlar da yenilenir. Elle taşınan ya da toleransı elle değiştirilen ölçü öyle kalır, silinen geri gelmez. **Modelden Al** (`MODELITEMS`) hepsini, silinenleri de yeniden getirir.
 - Parça Bilgileri'ndeki notlar "Notlar" listesi olarak paftaya yazılır. Dosyadan okunan notlar da buna girer.
-- **Yere Göre Tolerans** seçilen yüze uyan geometrik toleransları referanslarıyla önerir: 3B'de `PMIGTOLAUTO`, modelden yapılmış paftada `TOLERANCEAUTO`. Değerler ölçünün tolerans derecesinden hesaplanan öneridir, işe göre denetlenmelidir.
+- **Yere Göre Tolerans** seçilen yüze uyan geometrik toleransları referanslarıyla önerir: 3B'de `PMIGTOLAUTO`, modelden yapılmış paftada ve düz 2B çizimde `TOLERANCEAUTO`. Düz 2B çizimde parça çizgilerden okunur: boydan boya eksen çizgisi olan görünüş mil sayılır, daireler delik, çizgiler kenar sayılır. Değerler ölçünün tolerans derecesinden hesaplanan öneridir, işe göre denetlenmelidir.
 - **Yüzeye Not** (`PMINOTE`) ve **Kaynak** (`PMIWELD`) modele işaret koyar, **Parça Notu** (`PARTNOTE`) genel not ekler.
 - Hiçbir görünüşte görünmeyen ölçüler sayılarıyla bildirilir; uygun görünüş ya da kesit eklenince gelirler. İzometrik ve detay görünüşlere ölçü gelmez.
 
@@ -114,6 +114,8 @@ Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir;
 - Adım: dayama pimi, tek yan çakı (`YANCAKILIKALIP`) ya da karşılıklı iki yan çakı; yan çakı kesme payı, ökçe ve sertleştirilmiş bant dayaması hesaba ve kalıba girer (4 mm kalınlığa kadar)
 - Kolonlu, kılavuz plakalı veya serbest kalıp: plakalar, zımbalar, pilotlar, dayama, sap, kolon ve burçlar, cıvata ve pimler ayrı parçalar olarak; montaj ve parça resimleri "Teknik resim" düğmesiyle
 
+Parçanın bantta duruşu kesme, kombine kesme ve hassas kesme kalıplarında seçilir: en az fire, yatay, dikey ya da verdiğiniz açı. Seçeneklerin malzemeden yararlanma yüzdesi, adımı ve bant genişliği yan yana görünür, birine basınca kalıp ona göre hesaplanır. Bükümlü parçada büküm çizgisi hadde yönüyle 45°'den küçük açı yapıyorsa uyarı gelir.
+
 **Kombine Kesme Kalıbı** (`KOMBINEKALIP`) delikleri ve çevreyi aynı vuruşta keser:
 
 - Altta delik dişilerini de taşıyan alt çakı, üstte kesme plakası ve delme zımbaları; lastik yaylı sıyırıcı, yaylı bant pimleri, presin düşürücü çubuğuyla çalışan itici
@@ -164,6 +166,8 @@ Hesaplar yayımlanmış bağıntılardan yazılmıştır ve tasarım tahminidir;
 **Bükmeli Adımlı Kalıp** (`BUKMELIADIMLIKALIP`) L ve U biçimli parçayı banttan tek kalıpta bitirir:
 
 - İstasyonlar sırayla delikleri deler, parçaların arasını çentikle açar, bandı dayar, kolları aşağı büker ve köprüyü keserek parçayı ayırır
+- Karşılıklı iki çentik zımbası birer adım şaşırtmalı ya da aynı istasyonda; adımı dayama pimi ya da çentik zımbasıyla bir yapılan, ökçeli yan çakı ve sertleştirilmiş dayaması sağlar
+- Bükümler bant boyunca yatmak zorundadır; başka duruşların yararlanma yüzdesi, burada neden kullanılamadığıyla birlikte gösterilir
 - Adım, bant genişliği, köprü ve malzeme verimi; kesme, bükme ve sıyırma kuvveti, basınç merkezi, pres seçimi
 - Bükme adası, bükme zımbaları ve arkalarındaki karşı dayamalar, bandı da tutan yaylı sıyırıcı, arama pimleri; bandın istasyonlardaki hali 3B montajda görünür
 - 0,3 ile 3 mm arası sac, tek 90° büküm ya da karşılıklı iki 90° büküm, en çok 70 mm kol
