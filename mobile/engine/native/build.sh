@@ -51,12 +51,14 @@ fi
 # ---------- OpenCASCADE ----------
 got occt.tar.gz https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V7_9_3.tar.gz "$(cat "$HERE/occt.sha256")"
 [ -d OCCT-7_9_3 ] || tar xzf occt.tar.gz
+py/bin/python "$HERE/occt.py" OCCT-7_9_3
 OFF=$(for m in ApplicationFramework DETools DataExchange Draw Visualization; do printf -- '-DBUILD_MODULE_%s=OFF ' $m; done; for u in FFMPEG FREEIMAGE FREETYPE OPENVR TBB TCL XLIB; do printf -- '-DUSE_%s=OFF ' $u; done)
 emcmake cmake -S OCCT-7_9_3 -B occt -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_LIBRARY_TYPE=Static -DBUILD_CPP_STANDARD=C++17 -DBUILD_RESOURCES=OFF \
   -DBUILD_RELEASE_DISABLE_EXCEPTIONS=ON -DBUILD_DOC_Overview=OFF -DBUILD_USE_PCH=OFF $OFF "-DBUILD_ADDITIONAL_TOOLKITS=TKDESTEP TKDEIGES TKXCAF TKDESTL" \
   -DCMAKE_CXX_FLAGS_RELEASE="-O2 -DNDEBUG -DNo_Exception" -DCMAKE_CXX_FLAGS="$FLAGS" -DCMAKE_C_FLAGS="$FLAGS" >occt.log
 ninja -C occt -j "$JOBS" >>occt.log || { grep -A20 FAILED occt.log | head -40; exit 1; }
 LIBS=$(dirname "$(find occt -name libTKernel.a | head -1)")
+rm -f "$LIBS/libTKXMesh.a" # an empty plugin with a name that TKMesh has too
 
 # ---------- gmsh ----------
 at gmsh https://github.com/live-clones/gmsh 29726e7237db13ff77ef3f2db2d7fb9499c4e65c # 5.0.0
