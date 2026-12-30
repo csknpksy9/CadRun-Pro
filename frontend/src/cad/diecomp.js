@@ -2,6 +2,7 @@
 // Built as in S. Ataşimşek, Sac Kalıpları (1977), figures 615 and 701: the die ring and the piercing punches above, the punch that is a
 // die for the holes at the same time below. Rubber springs lift the strip off it, the knock-out bar of the press pushes the part out of the ring.
 import { need, num, roundUp, say, sel, upTo } from "./machfields";
+import { LAYS, layOf } from "./striplay";
 import {
   CAPS,
   DIESCREWS,
@@ -23,20 +24,7 @@ import {
   stopAt,
   webs,
 } from "./diecalc";
-import {
-  SAMPLE,
-  along,
-  boxOfPts,
-  gap,
-  inside,
-  layouts,
-  moved,
-  points,
-  roundOf,
-  toEdge,
-  turnedOver,
-  within,
-} from "./dieshape";
+import { SAMPLE, along, boxOfPts, gap, inside, moved, points, roundOf, toEdge, turnedOver, within } from "./dieshape";
 
 const G = 9.80665;
 const PI = Math.PI;
@@ -103,11 +91,7 @@ export const COMPDIES = {
       { k: "mat", l: "Sac malzemesi", t: "mat", d: "Çelik" },
       num("Rm", "Çekme dayanımı", "MPa", 360, { when: (v) => !v.mat }),
       { k: "flip", l: "Parçayı ters çevir (çapak öbür yüze)", t: "bool", d: 0 },
-      sel("lay", "Banda yerleştirme", "auto", [
-        ["auto", "En az fire"],
-        ["own", "Açıyı ben vereceğim"],
-      ]),
-      num("th", "Yerleştirme açısı", "°", 0, { when: (v) => v.lay === "own" }),
+      ...LAYS,
       sel("gapby", "Kesme boşluğu", "clean", [
         ["clean", "Temiz kenar (c = 0,005)"],
         ["life", "Uzun kalıp ömrü (c = 0,01)"],
@@ -144,8 +128,8 @@ export const COMPDIES = {
         const e = webs(S, w, h)[1];
         return [webs(S, h, h + 2 * e)[0], e];
       };
-      const all = layouts(part, S, margins);
-      const lay = v.lay === "own" ? layouts(part, S, margins, [v.th % 360])[0] : all[0];
+      const { lay, all, options, say: askew } = layOf({ part, S, margins, v });
+      warn.push(...askew);
       const { th, step, B, web } = lay;
       const at = (loop) => moved(loop, th, lay.o);
       const outer = at(part.loops[0]);
@@ -427,6 +411,7 @@ export const COMPDIES = {
       };
       return {
         warn,
+        options,
         strip,
         out: {
           S,

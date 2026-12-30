@@ -3,11 +3,15 @@
 import { register, run } from "./engine";
 import { commit, getState, log, runtime, setState } from "./store";
 import { add, gctx, uid } from "./geom";
+import { isAxis } from "./features2d";
 import { pick } from "./commandsSketch";
 import { place, put } from "./commandsPmi";
 import { modelOf, renew, saysOf } from "./commandsView";
 import { besides, faceOfPick, said, suggest } from "./geotol";
 import { anchorOf, contentOf, elements, faceUnder, viewOf } from "./pmiview";
+import { arrowOf, datumEnts, suggest2d } from "./geotol2d";
+import { entById } from "./lookup";
+import { pieceAt } from "./paths";
 import { layoutsOf, outOfSpace } from "./spaces";
 import { hasViews, viewNear } from "./views";
 
@@ -39,9 +43,21 @@ export function withPmi(d, part, L) {
   if (part) return { ...d, parts: { ...d.parts, [part]: more(d.parts[part]) } };
   const top = (u) => (u.up ? { ...u, up: top(u.up) } : more(u)); return { ...d, up: top(d.up) };
 }
+// In a plain drawing the place is read from the lines around it
+function* inPlain() {
+  const r = yield { kind: "entity", msg: "Tolerans verilecek çizgiyi, daireyi veya çap ölçüsünü seçin" }; if (r.type !== "entity") return;
+  const d = doc(), whole = entById(d.entities, r.id), e = whole && pieceAt(whole, r.p), got = e && ["line", "arc", "circle", "ellipse", "spline", "dim"].includes(e.type) && !isAxis(e) && suggest2d(d.entities, e, r.p);
+  if (!got) return log("Bu nesneye uyan bir tolerans bulunamadı. Bir kenar çizgisi, daire veya çap ölçüsü seçin", "err");
+  const o = yield* chosen(got.list); if (!o) return;
+  const T = d.settings.dimtxt, base = { type: "sym", anno: true, th: T, layer: d.layers.some((x) => x.name === "Ölçü") ? "Ölçü" : d.currentLayer, color: "BYLAYER" }, at = arrowOf(got, o, e, r.p), make = (q) => ({ ...base, id: uid(), kind: "fcf", rows: o.rows, ...(o.note ? { note: o.note } : {}), p: at, q });
+  const c = yield { kind: "point", msg: "Tolerans çerçevesinin yeri", base: at, preview: (x) => [make(x)] }; if (!["point", "enter"].includes(c.type)) return;
+  const frame = make(c.type === "point" ? c.p : add(at, [12 * gctx.anno, 14 * gctx.anno])), near = [...got.V.ents, ...d.entities.filter((x) => ["dim", "sym", "text", "leader"].includes(x.type)), frame];
+  const D = datumEnts(got, o, T, near).map((x) => ({ ...x, layer: base.layer }));
+  commit((now) => ({ ...now, entities: [...now.entities, frame, ...D] })); tell(o);
+}
 register("TOLERANCEAUTO", function* () {
   const d = doc(), id = d.space?.kind === "layout" ? d.space.id : null, l = id && layoutsOf(d).find((x) => x.id === id);
-  if (!l || !hasViews(d.entities)) return log("Bu komut 3B modelden yapılmış bir teknik resim paftasında yer seçerek çalışır. Düz 2B çizimde Geometrik Tolerans komutunu kullanın", "err");
+  if (!l || !hasViews(d.entities)) return yield* inPlain();
   const flat = outOfSpace(d), kept = runtime.sheetModel, same = kept && kept.part === l.part && kept.features === flat.features && kept.parts === flat.parts;
   if (!same) { // the bodies of the model are needed first
     log("Modelin yüzleri okunuyor...");
