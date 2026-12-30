@@ -1,5 +1,5 @@
 // Files of other programs as drawing objects
-import { fromPDF, fromPoints, fromSVG } from "./readers";
+import { fromPDF, fromPoints, fromSLDDRW, fromSVG } from "./readers";
 import { readPLT, writePLT } from "./plt";
 import { parseOFF } from "./meshfiles";
 import { strokeOf } from "./curvepath";
@@ -62,4 +62,12 @@ test("OFF and names of files", () => {
   expect(parseOFF("OFF\n4 1 0\n0 0 0\n1 0 0\n1 1 0\n0 1 0\n4 0 1 2 3 255 0 0\n")).toHaveLength(18);
   expect(kindOf("a.b.DWT")).toBe("drawing"); expect(kindOf("part.SLDPRT")).toBe("brep"); expect(kindOf("a.CATProduct")).toBe("brep");
   expect(refusal("a.jt")).toMatch("STEP"); expect(refusal("x.CATDrawing")).toMatch("DWG"); expect(IMPORT_ACCEPT).toMatch(".fcstd");
+});
+
+test("a SolidWorks drawing keeps its views, sizes and frame on layers of their own", () => {
+  const r = fromSLDDRW({ views: 2, left: 0, items: [{ t: "line", l: "hidden", p: [[0, 0], [5, 0]] }, { t: "circle", l: "view", c: [1, 2], r: 3 }, { t: "arc", l: "view", c: [0, 0], r: 2, a: [0, 1] }, { t: "poly", l: "view", p: [[0, 0], [1, 1], [2, 0]] }, { t: "fill", l: "note", p: [[0, 0], [1, 0], [1, 1]] }, { t: "text", l: "note", p: [4, 5], h: 3.5, turn: 0.5, s: "57", w: 5 }] }, () => 10);
+  expect(r.entities.map((e) => e.type)).toEqual(["line", "circle", "arc", "polyline", "hatch", "text"]);
+  expect(r.entities[5]).toMatchObject({ layer: "SW_OLCU_NOT", text: "57", rot: 0.5, wf: 0.5 }); expect(r.entities[2]).toMatchObject({ a0: 0, a1: 1 });
+  expect(r.layers.map((l) => l.name)).toEqual(["SW_GORUNUS", "SW_GIZLI", "SW_OLCU_NOT"]); expect(r.layers[1].ltype).toBe("Dashed"); expect(r.notes).toEqual([]);
+  expect(fromSLDDRW({ views: 0, left: 3, items: [] }).notes[0]).toMatch("3 görünüş");
 });

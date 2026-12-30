@@ -23,16 +23,19 @@ Bu sayfa her bölümün ne yaptığını, neyle denendiğini ve neyi yapmadığ�
 | 2B | CADRUN (eski KADRAN ve OCAD), DWG, DXF, DWT, DWS, yedekler (BAK, SV$), PDF, AI (PDF uyumlu), SVG, PLT/HPGL, nokta listesi (CSV, TXT, XYZ), PNG/JPG/BMP/GIF/WebP | CADRUN, DWG ve DWT (2000-2018), DXF (R12-2018), PDF, SVG, PLT, PNG |
 | 3B | STEP (parça ve montaj), IGES, BREP, FreeCAD (FCStd) | STEP, IGES, BREP |
 | Başka programların 3B dosyaları | SolidWorks (SLDPRT, SLDASM), CATIA V5 (CATPart, CATProduct), NX (PRT), Parasolid (X_T, X_B), Inventor, Solid Edge, Rhino, ACIS | |
+| Başka programların teknik resimleri | SolidWorks (SLDDRW), son kaydedilen görüntüsüyle | |
 | Üçgen ağ | STL, 3MF, OBJ, PLY, GLTF/GLB, AMF, DAE, FBX, 3DS, WRL, VTK, OFF | STL, 3MF, OBJ, PLY, GLB, USD (.usda) |
 
 Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [cadmpeg](https://crates.io/crates/cadmpeg) ile okunur ve her dosya açılmayabilir. Ölçülü katılar gelir, komut geçmişi (ağaç) gelmez.
 
 - GLB ve USD (`backend/scenefile.py`) sunum, web ve görselleştirme içindir. Montaj ağacı, parça adları ve yerleri, gövde ve yüz renkleri, malzemenin parlaklığı ve saydamlığı yazılır; aynı parça dosyada bir kez durur, yuvarlak yüzeyler pürüzsüz görünür. Ahşap ve fırça deseni gibi dokular yazılmaz.
-- Gerçek dosyalarla denenenler: üç SolidWorks montajı, iki NX parçası, on dört CATIA parçası (biri üç yüzeyi eksik açılıyor) ve üç CATIA montajı. Parasolid yalnız üretilmiş deneme dosyalarıyla denendi. Inventor, Solid Edge, Rhino ve ACIS denenmedi.
+- Gerçek dosyalarla denenenler: üç SolidWorks montajı, iki NX parçası, on yedi CATIA parçası (biri üç yüzeyi eksik açılıyor), dört CATIA montajı, bir Parasolid metin dosyası (X_T) ve bir SolidWorks çizimi. X_B yalnız üretilmiş deneme dosyalarıyla denendi. Inventor, Solid Edge, Rhino ve ACIS denenmedi.
 - Okuyucunun eksik bıraktığı yüzeyleri `backend/native_mend.py` tamamlar. Yalnız çevresinden hesaplanan yüzey varsa program bunu açılışta söyler. Yüzeyleri okunan ama birleştirilemeyen CATIA parçalarını `backend/native_display.py`, dosyadaki görüntü üçgenlerinden yararlanarak katıya çevirir.
-- CATIA montajının (CATProduct) düzeni üç örnekten çözüldü (biri 2002, ikisi V5R21); başka sürümlerin montajları açılmayabilir. O zaman STEP olarak alınmalıdır.
+- CATIA montajının (CATProduct) düzeni dört örnekten çözüldü; başka sürümlerin montajları açılmayabilir. O zaman STEP olarak alınmalıdır.
 - Montajın parçaları ayrı dosyalardaysa montajla birlikte seçilmeli ya da hepsi bir ZIP'e konmalıdır.
-- Açılmayanlar: CATIA çizimleri (CATDrawing), SolidWorks çizimi (SLDDRW), eski NX biçimleri. Bunlar STEP, DWG ya da DXF olarak alınmalıdır.
+- SolidWorks parçasına yazılmış ölçü, tolerans, referans ve geometrik toleranslar (`backend/swpmi.py`) ait oldukları yüzeylere bağlanır, modelin üzerinde görünür ve teknik resme gelir. Yüzeyi bulunamayanlar Parça Bilgileri'nde yazı olarak durur. Bir gerçek parçayla denendi.
+- SolidWorks çizimi (`backend/swdrw.py`), SolidWorks'te son kaydedildiği andaki görüntüsüyle açılır: görünüşlerin görünen ve gizli çizgileri, ölçüler, notlar, kaynak işaretleri ve antet ayrı katmanlara gelir. Kâğıt ölçüsündedir; ölçüler çizgi ve yazıdır, modele bağlı değildir. Düzeni tek bir örnekten çözüldü, başka sürümlerin çizimleri eksik açılabilir.
+- Açılmayanlar: CATIA çizimleri (CATDrawing), eski NX biçimleri. Bunlar STEP, DWG ya da DXF olarak alınmalıdır.
 
 ## Ölçülendirme
 

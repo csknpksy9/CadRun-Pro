@@ -2,7 +2,8 @@
 
 cadmpeg does not read these files. Two layouts were worked out: that of 2002 (`_old`, from one assembly) and that of V5R21, 2011
 (`_new`, from two). Others may well differ: everything is checked as it is read, and what does not fit is refused instead of guessed.
-The file names no part files, only part numbers."""
+A component names its part by number only. The files behind them stand apart, in the order in which the components first use them
+(`links`, seen in four assemblies), and `files` brings the two together."""
 import re
 import struct
 
@@ -141,6 +142,58 @@ def _new(d):
 def read(data):
     """→ [(part number, instance name, 3x4 matrix row by row in mm)], or None where the file is laid out in another way"""
     return _old(data) or _new(data)
+
+
+WIDE = re.compile(rb"(?:\x01[\s\S];){20,}\x01[\s\S]")  # a text among the links: each byte stands between 1 and a semicolon
+
+
+def links(data):
+    """The names of the files that the components stand for, each once, in the order they are first named"""
+    out = {}
+    for m in WIDE.finditer(data):
+        s = m[0][1::3]
+        g = re.search(rb"\x04File.CAT(?:Part|Product).\0([\s\S]+\.CAT(?:Part|Product))$", s, re.S)
+        if g and b"GenericLocate" not in s:  # that is how the assembly names itself
+            out[re.split(r"[\\/]", g[1].decode("utf-8", "replace"))[-1]] = None
+    return list(out)
+
+
+def _bare(s):
+    return re.sub(r"[\W_]+", "", s.lower())
+
+
+def files(placed, names):
+    """The file of every component, or None where it is not certain which one belongs to it.
+
+    A component stands either for the next file or for one that came before; its number or its own name may say which."""
+    stems = [_bare(re.sub(r"\.\w+$", "", n)) for n in names]
+    known = []
+    for number, own, _ in placed:
+        words = [w for t in (_bare(number), _bare(own)) for w in (t, t.rstrip("0123456789"))]
+        known.append(next((stems.index(w) for w in words if w in stems), None))
+    if len(placed) < len(names):  # what is named beyond the components belongs to none of them
+        fit = sum(k == i for i, k in enumerate(known))
+        return names[:len(placed)] if fit * 2 >= len(placed) else None
+    ways = [[1] + [0] * len(names)]  # how many ways lead to so many files after each component
+    for k in known:
+        w = ways[-1]
+        ways.append([0] + [(w[n - 1] if k in (None, n - 1) else 0) + (w[n] * n if k is None else w[n] if k < n else 0) for n in range(1, len(names) + 1)])
+    if ways[-1][-1] == 1:
+        out, n = [], len(names)
+        for i in range(len(placed) - 1, -1, -1):
+            k = known[i]
+            if ways[i][n - 1] and k in (None, n - 1):
+                n -= 1
+                out.append(names[n])
+            else:
+                out.append(names[0 if k is None else k])
+        return out[::-1]
+    numbers = list(dict.fromkeys(n for n, _, _ in placed))
+    if names and len(names) == len(numbers):  # one file for each part number, where most names bear it out and none speaks against it
+        of = {n: i for i, n in enumerate(numbers)}
+        if all(k in (None, of[n]) for (n, _, _), k in zip(placed, known)) and sum(k is not None for k in known) * 2 >= len(placed):
+            return [names[of[n]] for n, _, _ in placed]
+    return None
 
 
 def _old(data):
