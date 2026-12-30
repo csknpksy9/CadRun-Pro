@@ -3,7 +3,7 @@
 name: linux
 on:
   push:
-    branches: [main, claude/project-thread-wyunwh]
+    branches: [main]
 permissions:
   contents: read
 jobs:
