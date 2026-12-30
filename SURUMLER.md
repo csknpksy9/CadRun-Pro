@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.61 | 30 Aralık | Linux masaüstü programı: Ubuntu, Debian, Pardus ve Mint için kurulum paketi (.deb), diğer dağıtımlar için AppImage; menüde simgesi, dosyayı çift tıklayıp açma |
 | 0.60 | 30 Aralık | SolidWorks teknik resmi (SLDDRW) açılır: görünüşler, ölçüler, notlar ve antet, dosyanın son kaydedildiği andaki görüntüsüyle. SolidWorks parçasındaki ölçü, tolerans ve referanslar modelin üzerinde görünür ve teknik resme gelir. Daha çok Parasolid (X_T) dosyası ve parçaları aynı adı taşıyan CATIA montajları açılır |
 | 0.59 | 30 Aralık | Kesme kalıplarında parça banda yatay, dikey ya da açılı yerleştirilebilir, yararlanma yüzdeleri yan yana görünür. Bükmeli adımlı kalıpta çentik zımbaları şaşırtmalı; biri yan çakı görevi de görebilir |
 | 0.58 | 29 Aralık | 3B modeldeki ölçü, tolerans, referans, yüzey ve kaynak işaretleri ile notlar teknik resme kendiliğinden gelir ve modelle yenilenir. Seçilen yere göre geometrik tolerans önerisi (3B'de ve modelden yapılmış paftada), yüzeye not, parça notu |

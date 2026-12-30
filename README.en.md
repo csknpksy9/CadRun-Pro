@@ -9,7 +9,7 @@
 [![Release](https://img.shields.io/github/v/release/csknpksy9/CadRun-Pro?label=release&color=00b8d4)](https://github.com/csknpksy9/CadRun-Pro/releases/latest)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-**[Download for Windows and Mac](https://github.com/csknpksy9/CadRun-Pro/releases/latest)** · [User manual](frontend/public/manual/cadrun-en.pdf) · [Türkçe](README.md)
+**[Download for Windows, Mac and Linux](https://github.com/csknpksy9/CadRun-Pro/releases/latest)** · [User manual](frontend/public/manual/cadrun-en.pdf) · [Türkçe](README.md)
 
 <img src="docs/resimler/freze-simulasyonu.gif" alt="Milling simulation of a flange in CADRUN: the stock is machined step by step" width="880">
 
@@ -94,7 +94,22 @@ A Mac with Apple silicon (M1 or later) and macOS 14 or later is required. There 
 
 ### Linux
 
-There is no ready package; the program runs in the browser [from source](#run-from-source).
+The [latest release](https://github.com/csknpksy9/CadRun-Pro/releases/latest) has two packages (64-bit, x86). They join a new release some time after the Windows one; if they are not there yet, look at the [earlier releases](https://github.com/csknpksy9/CadRun-Pro/releases).
+
+**Ubuntu 22.04, Debian 12, Pardus 23, Linux Mint 21 and later:** get `CADRUN-Kurulum-…-Linux.deb` and double-click it, or run this in the folder it is in:
+
+```bash
+sudo apt install ./CADRUN-Kurulum-*-Linux.deb
+```
+
+The program is in the menu as CADRUN. A newer version installs over it the same way; `sudo apt remove cadrun` removes it.
+
+**Fedora, openSUSE, Arch and others:** `CADRUN-Kurulum-…-Linux.AppImage` runs without being installed. The first line allows it to run, the second adds it to the menu (`--uninstall` takes it out):
+
+```bash
+chmod +x CADRUN-Kurulum-*-Linux.AppImage
+./CADRUN-Kurulum-*-Linux.AppImage --install
+```
 
 ## File types
 
@@ -117,7 +132,7 @@ CADRUN is young and moving fast, which is why its version starts with 0.
 
 ## Privacy
 
-There is no measuring, advertising or tracking code in the program; your drawings stay on your computer. On Windows the window is drawn by Microsoft's WebView2. By itself that component asks Microsoft for settings and updates and sends a dump if it crashes; CADRUN turns this off ([`desktop/quiet.py`](desktop/quiet.py)), and every installer is tried to make sure the component sends no request out. The updater of WebView2 and the diagnostic data of Windows belong to Windows; CADRUN does not change them.
+There is no measuring, advertising or tracking code in the program; your drawings stay on your computer. On Windows the window is drawn by Microsoft's WebView2. By itself that component asks Microsoft for settings and updates and sends a dump if it crashes; CADRUN turns this off ([`desktop/quiet.py`](desktop/quiet.py)), and every installer is tried to make sure the component sends no request out. The component that draws the window on Linux (Qt WebEngine) is tried the same way. The updater of WebView2 and the diagnostic data of Windows belong to Windows; CADRUN does not change them.
 
 ## Run from source
 
