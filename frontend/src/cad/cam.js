@@ -285,7 +285,7 @@ export function threadOf(hole, feats) {
 const slotted = (r) => r.corner > 0 && Math.abs(r.room - 2 * r.corner) < 0.02 * r.room + 0.01;
 export function plan(rows, setup, cam, o = {}) {
   const crib = new Crib(cam.tools, o.own), feats = o.features || [], ways = o.ways || new Map(), ops = [], add = (k, tool, p) => { const q = newOp(k, tool, p); ops.push(q); return q; }, notes = [], left = rows.filter((r) => r.fit?.why).map((r) => ({ refs: r.refs, why: r.fit.why, t: unreached(r) }));
-  rows = rows.filter((r) => !r.fit?.why && !r.fit?.done);
+  rows = rows.filter((r) => !r.fit?.why && !r.fit?.done).map((r) => (r.fit?.near ? { ...r, refs: r.fit.near, depth: r.fit.depth, wall: r.fit.depth } : r)); // of two walls in line only the near one
   if (setup.kind === "turn") { turning(rows, crib, add, notes, o, setup); return { ops, tools: crib.tools, notes, left }; }
   // a tilted plane is only there for what is square to it: the rest belongs to the clamping
   const tilt = !!setup.on, of = (k) => rows.filter((r) => r.k === k && !(tilt && ["top", "outline", "surface"].includes(k))), slots = o.noY ? of("pocket").filter(slotted) : [], pockets = o.noY ? [] : of("pocket"), steps = o.noY ? [] : of("step"), holes = of("hole"), C = cutOf(cam.mat);
@@ -323,9 +323,9 @@ export function plan(rows, setup, cam, o = {}) {
   spots(crib, add, drilled.map((j) => j.h), "Punta");
   const exact = (j) => j.way === "ream" && j.pos && j.h.d >= 8; // a reamer follows the drill, a boring bar goes where it is told
   const pre = (j) => (exact(j) ? j.h.d - 1 : j.way === "ream" ? j.h.d - (j.h.d < 5 ? 0.1 : j.h.d < 14 ? 0.2 : 0.3) : j.way === "bore" ? j.h.d - 0.5 : j.way === "helix" ? j.h.d - Math.min(1, j.h.d * 0.15) : j.h.d);
-  for (const [d, L] of groupBy(drilled, (j) => R2(pre(j), 1 + (R2(pre(j), 1) !== R2(pre(j), 2)))).sort((a, b) => a[0] - b[0])) {
-    const deep = L.some((j) => j.h.depth > 3 * d);
-    add("drill", drillFor(crib, d, L.map((j) => j.h)), { cycle: deep ? "peck" : "drill", refs: L.flatMap((j) => j.h.refs), name: `Delme Ø${mm(d)}` });
+  for (const [, L] of groupBy(drilled, (j) => `${R2(pre(j), 1 + (R2(pre(j), 1) !== R2(pre(j), 2)))}|${j.h.wall || 0}`).sort((a, b) => parseFloat(a[0]) - parseFloat(b[0]))) {
+    const d = R2(pre(L[0]), 1 + (R2(pre(L[0]), 1) !== R2(pre(L[0]), 2))), deep = L.some((j) => j.h.depth > 3 * d);
+    add("drill", drillFor(crib, d, L.map((j) => j.h)), { cycle: deep ? "peck" : "drill", refs: L.flatMap((j) => j.h.refs), ...(L[0].h.wall ? { depth: L[0].h.wall } : {}), name: `Delme Ø${mm(d)}` });
   }
   const round = (L, p) => { // milled round, with the largest tool that leaves room for the helix
     for (const [, G] of groupBy(L, (x) => `${x.d}|${x.dep ?? ""}|${x.allow ?? ""}`)) {
@@ -405,7 +405,7 @@ function turning(rows, crib, add, notes, o, setup) {
   // holes beside the axis, with a driven tool and the spindle as a C axis
   const ways = o.ways || new Map(), of1 = (h) => (ways.get(h)?.way === "ream" ? "ream" : "drill");
   spots(crib, add, beside, "Punta (canlı takım)");
-  for (const [d, L] of groupBy(beside, (h) => R2(h.d - (of1(h) === "ream" ? (h.d < 14 ? 0.2 : 0.3) : 0), 2)).sort((a, b) => a[0] - b[0])) add("drill", drillFor(crib, d, L), { cycle: L.some((h) => h.depth > 3 * d) ? "peck" : "drill", refs: refsOf(L), name: `Delme Ø${mm(d)} (canlı takım)` });
+  for (const [d, M] of groupBy(beside, (h) => R2(h.d - (of1(h) === "ream" ? (h.d < 14 ? 0.2 : 0.3) : 0), 2)).sort((a, b) => a[0] - b[0])) for (const [w, L] of groupBy(M, (h) => h.wall || 0)) add("drill", drillFor(crib, d, L), { ...(w ? { depth: w } : {}), cycle: L.some((h) => h.depth > 3 * d) ? "peck" : "drill", refs: refsOf(L), name: `Delme Ø${mm(d)} (canlı takım)` });
   for (const [d, L] of groupBy(beside.filter((h) => of1(h) === "ream"), (h) => h.d)) add("drill", crib.sized("ream", d), { cycle: "ream", refs: refsOf(L), below: 2, note: ways.get(L[0]).note, name: `Raybalama Ø${mm(d)} (canlı takım)` });
   if (beside.some((h) => ways.get(h) && ["bore", "helix"].includes(ways.get(h).way))) notes.push("Eksen dışındaki bir deliğin toleransı baralama ister; torna planı onu yalnızca deler");
   if (beside.some((h) => h.bore || h.sink || threadOf(h, o.features || []))) notes.push("Eksen dışındaki deliklerin havşası ve dişi torna planında yok; onları freze bağlamasında işleyin");

@@ -8,7 +8,7 @@ import { payload } from "./solid";
 import { number, pick } from "./commandsSketch";
 import { Crib, OPS, autoValues, camOf, dropSetup, featureText, mapSetup, newCam, newOp, newSetup, newTilt, newSub, handedOver, leftFor, blank, R2, opName, plan, postName, putTilt, leftOut, machining, otherMaterial, ready, suits, fitsMachine, spindleOf, toolName, machineOf } from "./cam";
 import { sentTool } from "./camtools";
-import { caution, isMade, sameMade } from "./toolfit";
+import { caution, farText, isMade, sameMade } from "./toolfit";
 import { asks, demands, feedForRa, lensOn, sizesOn, turnedTo } from "./tbm";
 
 // every command of CAM opens its tab: paths and simulation are only shown there
@@ -187,9 +187,11 @@ export async function makePlan(sid, tbm) {
   log(`${s.name}: ${ops.length} işlem oluşturuldu${s.ops.length ? `. Önceki ${s.ops.length} işlemin yerine geçti; Ctrl+Z geri alır` : ""}`, "result");
   ops.forEach((q, i) => log(`${i + 1}. ${opName(q)}: ${toolName(tools.find((t) => t.id === q.tool))}`));
   notes.forEach((n) => log(n, "warn"));
-  left.forEach((q) => log(q.t, "warn"));
+  if (s.on) left.forEach((q) => log(q.t, "warn"));
   if (table) setState({ camTbm: { setup: sid, table, left: (d.pmi || []).filter(asks).length - new Set(table.map((q) => q.id)).size, done: ops.length } });
-  if (!s.on) await planSides(sid);
+  const far = rows.flatMap((r) => (r.fit?.far ? [r] : []));
+  if (!s.on) await planSides(sid, far);
+  if (!s.on) settleLeft(sid, far);
   keepMade();
   const L = machining(cam(), sid);
   if (L.length > 1 && L[L.length - 1].last) log("Parçayı kesme en son yapılır: aynı bağlamadaki bütün frezelemeden sonra", "result");
@@ -224,10 +226,19 @@ function keepMade() {
   if (fresh.length && keepTools([...own, ...fresh])) log(`${fresh.length} takım parçadan hesaplandı ve kitaplığınıza (Kendi takımlarım) eklendi`, "result");
   for (const t of L) { const c = caution(t); if (c) log(`T${t.n} ${toolName(t)}: ${c}`, "warn"); }
 }
-async function planSides(sid) {
+const faceKey = (q) => `${q.f}|${q.i ?? 0}`;
+const drilledIn = (sid) => new Set(cam().setups.filter((s) => s.id === sid || s.on === sid).flatMap((s) => s.ops.filter((o) => o.k === "drill" && o.cycle !== "spot").flatMap((o) => (o.refs || []).map(faceKey))));
+// What one direction could not drill and another one did is done; the far one of two walls in line that no direction got to is named
+function settleLeft(sid, far) {
+  const D = drilledIn(sid), done = (L) => L.length > 0 && L.every((q) => D.has(faceKey(q))), open = [];
+  for (const r of far) if (!done(r.fit.far) && !open.some((q) => q.d === r.d && faceKey(q.fit.far[0]) === faceKey(r.fit.far[0]))) open.push(r);
+  setCam((x) => ({ ...x, setups: x.setups.map((s) => (s.id !== sid && s.on !== sid ? s : { ...s, left: [...(s.left || []).filter((q) => !done(q.refs)), ...(s.id === sid ? open.map((r) => ({ refs: r.fit.far, why: "yon", t: farText(r) })) : [])] })) }));
+  for (const s of cam().setups.filter((q) => q.id === sid || q.on === sid)) s.left.forEach((q) => log(`${s.name}: ${q.t}`, "warn"));
+}
+async function planSides(sid, far) {
   for (const t of cam().setups.filter((q) => q.on === sid && q.auto && !q.ops.length)) {
-    const rows = await find(t, cam(), true), front = cam().setups.find((q) => q.id === sid).kind === "turn", { ops, tools, notes, left } = plan(front ? rows.filter((r) => !(r.k === "hole" && Math.abs(rows.frame.n[0] * rows.base.n[0] + rows.frame.n[1] * rows.base.n[1] + rows.frame.n[2] * rows.base.n[2] - 1) < 1e-6)) : rows, t, cam(), { features: doc().features, own: ownTools(), noY: front && !machineOf(cam()).y && Math.abs(rows.frame.n.reduce((a, v, i) => a + v * rows.base.n[i], 0)) < 1e-6 });
-    left.forEach((q) => log(`${t.name}: ${q.t}`, "warn"));
+    const D = drilledIn(sid), all = await find(t, cam(), true), rows = all.filter((r) => r.k !== "hole" || !(r.fit?.near || r.refs).length || !(r.fit?.near || r.refs).every((q) => D.has(faceKey(q)))), front = cam().setups.find((q) => q.id === sid).kind === "turn", { ops, tools, notes, left } = plan(front ? rows.filter((r) => !(r.k === "hole" && Math.abs(all.frame.n[0] * all.base.n[0] + all.frame.n[1] * all.base.n[1] + all.frame.n[2] * all.base.n[2] - 1) < 1e-6)) : rows, t, cam(), { features: doc().features, own: ownTools(), noY: front && !machineOf(cam()).y && Math.abs(all.frame.n.reduce((a, v, i) => a + v * all.base.n[i], 0)) < 1e-6 });
+    far.push(...rows.filter((r) => r.fit?.far));
     if (!ops.length && !left.length) { setCam((x) => dropSetup(x, t.id)); continue; }
     setCam((x) => ({ ...mapSetup(x, t.id, (q) => ({ ...q, ops, left })), tools }));
     log(`${t.name}: ${ops.length} işlem`, "result");
