@@ -91,7 +91,7 @@ export const FeatureProps = ({ f }) => {
         {f.params.target && <Row k="Hedef">{features.find((x) => x.id === f.params.target)?.name}</Row>}
         {f.params.tools && <Row k="Araçlar">{f.params.tools.map((t) => features.find((x) => x.id === t)?.name).join(", ")}</Row>}
         {f.params.profiles && <Row k="Profil">{f.params.link ? "2B çizimdeki şekiller (çizimle birlikte değişir)" : `${f.params.profiles.length} kapalı profil`}</Row>}
-        {f.params.format && <Row k="Biçim">{f.params.format}{f.params.triangles ? ` · ${f.params.triangles} üçgen` : ""}</Row>}
+        {f.params.format && <Row k="Dosya biçimi">{f.params.format}{f.params.triangles ? ` · ${f.params.triangles} üçgen` : ""}</Row>}
         {paramsOf(f.type).map(([k, label, def]) => <Row key={k} k={label}><NumIn testid={`feature-param-${k}`} value={f.params[k] ?? def} onChange={(v) => upd(k, v)} /></Row>)}
       </>}
       {REFGEO.has(f.type) && <RefInfo f={f} />}

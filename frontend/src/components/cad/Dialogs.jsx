@@ -76,7 +76,7 @@ const LayerDialog = () => {
       <div className="overflow-hidden rounded border border-[#2F3746]">
         <table className="w-full text-[11.5px]">
           <thead className="bg-[#151820] text-[10.5px] uppercase tracking-wider text-[#6B7585]">
-            <tr>{["", "Ad", "Açık", "Dondur", "Kilit", "Yazdır", "Renk", "Çizgi tipi", "Kalınlık", "Saydam %", "Nesne", ""].map((h, i) => <th key={i} className="px-2 py-1.5 text-left font-semibold">{h}</th>)}</tr>
+            <tr>{["", "Ad", "Görünür", "Dondur", "Kilit", "Yazdır", "Renk", "Çizgi tipi", "Kalınlık", "Saydam %", "Nesne", ""].map((h, i) => <th key={i} className="px-2 py-1.5 text-left font-semibold">{h}</th>)}</tr>
           </thead>
           <tbody>
             {doc.layers.map((l) => (

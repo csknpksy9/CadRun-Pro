@@ -19,7 +19,7 @@ import { CamPanel } from "./CamPanel";
 
 const H = ({ children }) => <div className="border-b border-[#2B3240] bg-[#151820] px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[#6B7585]">{children}</div>;
 const ENT_FIELDS = { circle: [["r", "Yarıçap"]], arc: [["r", "Yarıçap"]], text: [["h", "Yükseklik"], ["text", "Metin"]], ellipse: [["rx", "Yarıçap X"], ["ry", "Yarıçap Y"]], dim: [["pre", "Ön ek (örn. 4×)"], ["text", "Metin (<> = ölçü)"], ["tol", "Tolerans"], ["suf", "Son ek"], ["prec", "Ondalık"]], hatch: [["pattern", "Desen"], ["scale", "Aralık (mm)"], ["angle", "Ek açı°"]] };
-const TYPE_TR = { line: "Çizgi", polyline: "Çoklu çizgi", circle: "Daire", arc: "Yay", ellipse: "Elips", spline: "Spline", point: "Nokta", text: "Metin", hatch: "Tarama", dim: "Ölçü", leader: "Kılavuz", sym: "Teknik resim sembolü", insert: "Blok", table: "Tablo", xline: "Yapı çizgisi", ray: "Işın", viewport: "Görünüm penceresi", image: "Resim", attdef: "Öznitelik tanımı", wipeout: "Örtü" };
+const TYPE_TR = { line: "Çizgi", polyline: "Çoklu çizgi", circle: "Daire", arc: "Çember yayı", ellipse: "Elips", spline: "Spline", point: "Nokta", text: "Metin", hatch: "Tarama", dim: "Ölçü", leader: "Kılavuz çizgisi", sym: "Teknik resim sembolü", insert: "Blok", table: "Tablo", xline: "Yapı çizgisi", ray: "Işın", viewport: "Görünüm penceresi", image: "Resim", attdef: "Öznitelik tanımı", wipeout: "Örtü" };
 
 const num = (v) => +String(v).replace(",", ".");
 const EntityProps = () => {
@@ -62,7 +62,7 @@ const EntityProps = () => {
       {one && e.type === "viewport" && <>
         <Row k="Ölçek 1:"><NumIn testid="props-vpscale" value={1 / e.scale} onChange={(v) => num(v) > 0 && !e.locked && upd({ scale: 1 / num(v), auto: false })} /></Row>
         <Row k="Kilitli"><input type="checkbox" data-testid="props-vplock" checked={!!e.locked} onChange={(ev) => upd({ locked: ev.target.checked || undefined, auto: false })} /></Row>
-        <Row k="Açık"><input type="checkbox" checked={e.on !== false} onChange={(ev) => upd({ on: ev.target.checked ? undefined : false, auto: false })} /></Row>
+        <Row k="Görünür"><input type="checkbox" checked={e.on !== false} onChange={(ev) => upd({ on: ev.target.checked ? undefined : false, auto: false })} /></Row>
         <Row k="Donuk katman">{(e.frozen || []).join(", ") || "yok"}</Row>
       </>}
       {one && e.type === "insert" && <Row k="Blok">{e.name}{doc.blocks[e.name]?.xref ? " (dış referans)" : ""}</Row>}
