@@ -141,7 +141,7 @@ const FaceBar = ({ q }) => {
 };
 
 export const OnModel = () => {
-  const edit = useStore((s) => s.edit3d), picks = useStore((s) => s.pick3d), free = useStore((s) => s.mode === "3d" && !s.prompt && !s.markup && !s.lookPanel && !s.sim.view && !["cam", "sim", "hazirlik"].includes(s.ribbon));
+  const edit = useStore((s) => s.edit3d), picks = useStore((s) => s.pick3d), free = useStore((s) => s.mode === "3d" && !s.prompt && !s.markup && !s.lookPanel && !s.stdPanel && !s.sim.view && !["cam", "sim", "hazirlik"].includes(s.ribbon));
   const instant = useStore((s) => s.instant), feats = useStore((s) => s.doc.features);
   if (!free) return null;
   if (edit) return <Edit3D id={edit} />;

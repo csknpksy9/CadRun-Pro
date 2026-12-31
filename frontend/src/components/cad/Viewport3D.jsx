@@ -25,6 +25,7 @@ import { isComp } from "@/cad/placing";
 import { lookOfBody, paintsOf } from "@/cad/looks";
 import { makeStudio } from "@/cad/studio";
 import { LookPanel } from "./LookPanel";
+import { StandardsPanel } from "./StandardsPanel";
 import { faceOf } from "@/cad/pmi";
 import { canvasMap, lookingAt, makeOverlay } from "@/cad/overlay3d";
 import { addMark, dropMark, markAt } from "@/cad/marks";
@@ -890,6 +891,7 @@ export const Viewport3D = () => {
       <AnalysisBar />
       <MarkupBar />
       <LookPanel />
+      <StandardsPanel />
       <OnModel />
       <ResultBar />
       <ViewCube ref={cubeRef} onPick={(v) => runtime.view3d?.pickView(v)} />
