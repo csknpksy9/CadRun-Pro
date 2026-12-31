@@ -7,9 +7,10 @@ import { along, cross, dot, fullRound, holesOf, hollow, len, plus, refOf, sameAx
 import { DIMS, find, measure, touch } from "./pmi";
 import { annotate, endOf, spot } from "./autodraw";
 import { quickDims } from "./quickdim";
-import { isAxis, isHidden, spineOf } from "./features2d";
+import { isAxis, isHidden, isThread, spineOf } from "./features2d";
 import { sheetGeom, titleBlock } from "./sheet";
 import { viewEntities } from "./views";
+import { threadGroups, threadSpot, threadText } from "./threadnotes";
 import { word } from "@/i18n";
 
 const NONE = 9, HID = 4;
@@ -124,6 +125,9 @@ export function elements(M, views, prefer = new Map()) {
     else if (e.k === "note") put(e, "words", b.V, { ...at, text: e.text });
     else left.push(e.id);
   }
+  if (M.threads) for (const g of threadGroups(flatViews.find((V) => V.got.rows)?.got.rows || [])) {
+    const e = { id: g.id }, b = best(e, (V) => threadSpot(g, V)); if (b) put(e, "words", b.V, { p: b.p, dir: b.dir, text: threadText(g.q, g.L.length) });
+  }
   return { els, left };
 }
 
@@ -177,28 +181,42 @@ export function diameters(V, E, bodies, have = [], tols = []) {
   const round = roundIn(bodies, V, E, k), c = k ? [0, 1e4] : [1e4, 0], L = quickDims(E, !k, c, { mk: (e) => e, gap: 1, round }).filter((d) => d.pre === "Ø");
   return L.flatMap((d) => {
     const v = dist2(d, 1 - k) / V.k; if (have.some((x) => Math.abs(x - v) < 1e-3)) return [];
-    const y = d.p2[1 - k], S = E.filter((e) => e.type === "line" && !isAxis(e) && Math.abs(e.p1[1 - k] - y) < 1e-3 && Math.abs(e.p2[1 - k] - y) < 1e-3 && !/:s\d/.test(e.id)).sort((a, b) => dist(b.p1, b.p2) - dist(a.p1, a.p2))[0], x = S ? (S.p1[k] + S.p2[k]) / 2 : d.p2[k];
+    const y = d.p2[1 - k], S = E.filter((e) => e.type === "line" && !isAxis(e) && Math.abs(e.p1[1 - k] - y) < 1e-3 && Math.abs(e.p2[1 - k] - y) < 1e-3 && !/:s\d/.test(e.id) && !isThread(e)).sort((a, b) => dist(b.p1, b.p2) - dist(a.p1, a.p2))[0], x = S ? (S.p1[k] + S.p2[k]) / 2 : d.p2[k];
     const P = (z) => mul(sub(k ? [z, x] : [x, z], V.p), 1 / V.k), T = tols.filter((p) => Math.abs(p.v - v) < 1e-3), same = new Set(T.map((t) => JSON.stringify(t.tol)));
     return [{ kind: "dims", v: V.id, k: k ? "h" : "v", a: P(d.p1[1 - k]), b: P(y), side: 0, clear: 1, pre: "Ø", ...(T.length && same.size === 1 ? { tol: T[0].tol } : {}) }];
   });
 }
 // The projection of a view as far as its objects show it
-export const gotOf = (E, V) => { const Q = (p) => mul(sub(p, V.p), 1 / V.k), S = (e) => (e.type === "line" ? { t: "line", p1: Q(e.p1), p2: Q(e.p2) } : e.pts ? { t: "poly", pts: e.pts.map(Q) } : e.r ? { t: e.type, c: Q(e.c), r: e.r / V.k, a0: e.a0, a1: e.a1 } : null), real = E.filter((e) => !isAxis(e) && e.type !== "sym"), b = real.map((e) => boxOf(e)).reduce((a, c) => [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[2], c[2]), Math.max(a[3], c[3])]); return { visible: real.filter((e) => !isHidden(e)).map(S).filter(Boolean), hidden: real.filter(isHidden).map(S).filter(Boolean), hatches: [], bbox: [...Q([b[0], b[1]]), ...Q([b[2], b[3]])] }; };
+export const gotOf = (E, V) => { const Q = (p) => mul(sub(p, V.p), 1 / V.k), S = (e) => (e.type === "line" ? { t: "line", p1: Q(e.p1), p2: Q(e.p2) } : e.pts ? { t: "poly", pts: e.pts.map(Q) } : e.r ? { t: e.type, c: Q(e.c), r: e.r / V.k, a0: e.a0, a1: e.a1 } : null), real = E.filter((e) => !isAxis(e) && !isThread(e) && e.type !== "sym"), b = real.map((e) => boxOf(e)).reduce((a, c) => [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[2], c[2]), Math.max(a[3], c[3])]); return { visible: real.filter((e) => !isHidden(e)).map(S).filter(Boolean), hidden: real.filter(isHidden).map(S).filter(Boolean), hatches: [], bbox: [...Q([b[0], b[1]]), ...Q([b[2], b[3]])] }; };
 // The view of a sheet that an object belongs to, or null
 export const viewOf = (ents, id) => { const s = ents.find((e) => e.type === "sym" && e.kind === "view" && e.view === id && e.n), E = s && ents.filter((e) => e.view === id && e.type !== "sym"); if (!E?.length) return null; const V = { id, role: s.role || "", n: s.n, x: s.x, y: s.y, p: s.p, k: s.k || 1 }; return { ...V, got: gotOf(E, V), ents: E }; };
 const dist2 = (d, i) => Math.abs(d.p2[i] - d.p1[i]);
 export const placeDiameters = (els, V, T, there, sheet) => placed(els, [V], T, there, sheet);
 // vs: the scale of the view, without it a size would say its length on the paper
 const base = (T, V) => (e) => ({ id: uid(), layer: "Ölçü", color: "BYLAYER", type: "dim", anno: true, th: T, vs: V.k, ...e });
+// The round faces of the model whose axes lie in the view, for quickDims: vert, the measured direction is upwards
+export function roundsIn(bodies, V, vert) {
+  const of = (k) => { // axes along the paper direction k
+    const L = []; for (const b of bodies) for (const f of b.faces || []) {
+      if (f.t !== "cylinder" || !flat(V, f.ax.n) || Math.abs(to(V, f.ax.n)[1 - k]) > 1e-6 || !fullRound(b, f)) continue;
+      const hole = hollow(b, f), o = f.ax.o, n = f.ax.n, t = dot(o, n), c = minus(o, n.map((v) => v * t)), q = L.find((x) => Math.abs(x.d - 2 * f.r) < 1e-3 && x.hole === hole); if (!q) L.push({ d: 2 * f.r, hole, at: [c] }); else if (!q.at.some((p) => dist3(p, c) < 1e-2)) q.at.push(c);
+    }
+    return L.map(({ d, hole, at }) => ({ d, hole, n: at.length }));
+  };
+  return { along: of(vert ? 1 : 0), across: of(vert ? 0 : 1) };
+}
+const dist3 = (a, b) => len(minus(a, b));
 function lengths(V, E, bodies, T) {
-  const k = turnedAlong(E), b = V.got.bbox.map((v) => v * V.k), run = (vert, there) => { const c = vert ? [b[2] + 9, b[3]] : [(b[0] + b[2]) / 2, b[1] - 9]; return quickDims(E, vert, c, { mk: base(T, V), gap: 3 * T, there, round: roundIn(bodies, V, E, vert ? 0 : 1) }); };
+  const k = turnedAlong(E), b = V.got.bbox.map((v) => v * V.k), run = (vert, there) => { const c = vert ? [b[2] + 9, b[3]] : [(b[0] + b[2]) / 2, b[1] - 9]; return quickDims(E, vert, c, { mk: base(T, V), gap: 3 * T, there, round: roundIn(bodies, V, E, vert ? 0 : 1), rounds: roundsIn(bodies, V, vert) }); };
   if (k >= 0) return run(k === 1, []);
   const H = run(false, []); return [...H, ...run(true, H)];
 }
 
+// Diameters that a thread note already says: of tapped holes, and of shafts threaded all along
+const threadSizes = (M, views, inner) => (M.threads ? (views.find((V) => V.got.rows)?.got.rows || []).filter((q) => q.inner === inner && !q.placed && (inner || q.len > q.deep - 1e-2)).map((q) => 2 * q.r) : []);
 // The holes of a turned part that have no diameter on the model: one size for each diameter, with their number, in the view that shows it best
 function bores(M, views) {
-  const has = (b, r) => (M.pmi || []).some((e) => e.k === "dia" && e.refs.some((x) => { const q = find([b], x); return q && Math.abs((q.r || 0) - r) < 1e-4; }));
+  const own = threadSizes(M, views, true), has = (b, r) => own.some((d) => Math.abs(d / 2 - r) < 1e-3) || (M.pmi || []).some((e) => e.k === "dia" && e.refs.some((x) => { const q = find([b], x); return q && Math.abs((q.r || 0) - r) < 1e-4; }));
   const pmi = M.bodies.filter((b) => b.edgeGroups).flatMap((b) => { const G = []; for (const f of holesOf(b)) { const g = G.find((x) => Math.abs(x[0].r - f.r) < 1e-4); if (g) { if (!g.some((q) => sameAxis(q.ax, f.ax))) g.push(f); } else G.push([f]); } return G.filter((g) => !has(b, g[0].r)).map((g, i) => ({ id: `rest:${b.id}:${i}`, k: "dia", refs: [refOf(g[0])], at: g[0].p, ...(g.length > 1 ? { pre: `${g.length}× ` } : {}) })); });
   return elements({ pmi, bodies: M.bodies }, views).els.map(({ tag, id, name, ...e }) => e);
 }
@@ -208,13 +226,13 @@ function bores(M, views) {
 const kept = new WeakMap();
 export function itemsFor(M, projected, k, T, { rest } = {}) {
   let C = kept.get(projected); if (!C) kept.set(projected, (C = new Map()));
-  const id = JSON.stringify([k, T, !!rest, M.pmi, M.info?.draw?.length || 0]), hit = C.get(id); if (hit && hit.bodies === M.bodies) return hit.r;
+  const id = JSON.stringify([k, T, !!rest, !!M.threads, M.pmi, M.info?.draw?.length || 0]), hit = C.get(id); if (hit && hit.bodies === M.bodies) return hit.r;
   const views = projected.map((got) => ({ id: got.id, role: got.id, n: got.n, x: got.x, y: got.y, p: [0, 0], k, got })), { els, left } = elements(M, views), art = drawnOn(M, views), ents = {}, room = {};
   const main = rest && views.find((V) => V.role === "front"), turned = main && turnedAlong(viewEntities(main.id, main.got, [0, 0], [], 1, k)) >= 0, holes = turned ? bores(M, views) : [];
   for (const V of views) {
     if (V.role === "iso") continue;
     const E = viewEntities(V.id, V.got, [0, 0], [], 1, k), more = [], own = els.filter((e) => e.v === V.id), lines = art.ents.filter((e) => e.pv === V.id);
-    if (rest && V.role === "front") { more.push(...lengths(V, E, M.bodies, T)); own.push(...diameters(V, E, M.bodies, els.filter((e) => e.kind === "dims" && e.range).map((e) => dist(e.a, e.b)))); }
+    if (rest && V.role === "front") { more.push(...lengths(V, E, M.bodies, T)); own.push(...diameters(V, E, M.bodies, [...els.filter((e) => e.kind === "dims" && e.range).map((e) => dist(e.a, e.b)), ...threadSizes(M, views, true), ...threadSizes(M, views, false)])); }
     own.push(...holes.filter((e) => e.v === V.id)); const { fresh, ents: adopted } = adopt(own, V, more), L = [...adopted, ...lines, ...placed(fresh, [V], T, [...adopted, ...lines])];
     ents[V.id] = L; const b = V.got.bbox.map((v) => v * k), B = L.map((e) => boxOf(e)).reduce((a, c) => [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[2], c[2]), Math.max(a[3], c[3])], b);
     room[V.id] = L.length ? [b[0] - B[0], b[1] - B[1], B[2] - b[2], B[3] - b[3]] : [0, 0, 0, 0];

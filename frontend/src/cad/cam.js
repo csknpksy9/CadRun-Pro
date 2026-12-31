@@ -1,5 +1,6 @@
 // CAM: tools, cutting values and the operations made from what was recognised on a part. Pure functions; the commands are in
 // commandsCam.js, the paths come from the server (backend/cam). doc.cam = { mat, post, prog, mach, tools, setups: [{ …, ops }], tbm }.
+import { threadOf as namedThread } from "./threads";
 import { uid } from "./geom";
 import { COARSE, LIBRARY, TOOL_FIELDS, TOOL_KINDS, kindOf, mm, newTool, toolName, widest } from "./camtools";
 import { lensOn, sizesOn } from "./tbm";
@@ -52,7 +53,7 @@ export class Crib {
   constructor(tools, own = []) { this.tools = [...tools]; this.all = [...tools, ...own, ...LIBRARY.filter(usual)]; }
   put(t) {
     if (this.tools.includes(t)) return t;
-    const same = this.tools.find((q) => ["k", "d", "rc", "ang", "pitch", "w", "name", "d1", "taper", "kr", "tip", "ins", "left"].every((f) => (q[f] ?? null) === (t[f] ?? null)));
+    const same = this.tools.find((q) => ["k", "d", "rc", "ang", "pitch", "w", "name", "d1", "taper", "kr", "tip", "ins", "left", "th"].every((f) => (q[f] ?? null) === (t[f] ?? null)));
     if (same) return same;
     const q = newTool(this.tools, t);
     this.tools.push(q);
@@ -62,6 +63,9 @@ export class Crib {
   most(k, ok = () => true) { const t = this.all.filter((q) => q.k === k && ok(q)).sort((a, b) => (b.d || 0) - (a.d || 0))[0]; return t && this.put(t); }
   first(k, ok = () => true) { const t = this.all.find((q) => q.k === k && ok(q)); return t && this.put(t); }
   drill(d) { return this.put(this.tools.find((q) => q.k === "drill" && Math.abs(q.d - d) < 1e-3) || drillOf(d)); }
+  // The tap of a thread, and the insert that cuts one on a lathe
+  tap(m) { const own = (q) => q.k === "tap" && Math.abs(q.d - m.d) < 0.01 && Math.abs((q.pitch || 1) - m.pitch) < 2e-3 && !q.left === !m.left && (q.a || 60) === m.a && !q.t === !m.t; return this.put(this.all.find(own) || { k: "tap", d: R2(m.d, 3), pitch: m.pitch, ...(/^M/.test(m.n) ? {} : { th: m.n, a: m.a }), ...(m.t ? { t: m.t } : {}), ...(m.left ? { left: 1 } : {}), l: R2(Math.max(20, m.d * 2.5), 1), mat: "hss" }); }
+  insert(m) { return this.put(this.all.find((q) => q.k === "thread" && (q.ang || 60) === m.a && Math.abs(q.pitch - m.pitch) < 2e-3) || { k: "thread", pitch: m.pitch, ang: m.a, mat: "carb" }); }
   sized(k, d, o) { return this.put(this.tools.find((q) => q.k === k && Math.abs(q.d - d) < 5e-4) || { k, d: R2(d, 3), l: R2(Math.max(20, d * 4), 1), mat: k === "ream" ? "hss" : "carb", ...o }); }
 }
 
@@ -84,7 +88,7 @@ export const OPS = {
   contour: { l: "Kontur", icon: "Spline", tools: ["flat", "bull", "ball"], p: [{ ...T.refs, l: "Tabanlar / duvarlar", none: "Parçanın dışı" }, T.ap, T.allow, T.allowz, T.way, { k: "entry", l: "Dalış", t: "sel", d: "ramp", o: [["ramp", "Rampa"], ["plunge", "Düz"]] }, T.below, T.comp, T.spring, T.top, T.bot, { k: "lead", l: "Giriş yayı", none: "kendiliğinden" }] },
   drill: { l: "Delme", icon: "CircleDot", both: 1, tools: ["drill", "spot", "tap", "ream", "bore", "flat", "chamfer"], need: "Deliklerin yüzlerini seçin", p: [{ k: "cycle", l: "Çevrim", t: "sel", d: "drill", o: [["spot", "Punta"], ["drill", "Delme"], ["peck", "Gagalama"], ["chip", "Talaş kırma"], ["ream", "Raybalama"], ["bore", "Baralama"], ["tap", "Kılavuz"]] }, ...HOLE, { k: "q", l: "Gaga boyu", none: "yarıçap", when: (o) => ["peck", "chip"].includes(o.cycle) }, { k: "w", l: "Punta çapı", none: "delik + 0,5", when: (o) => o.cycle === "spot" }] },
   helix: { l: "Helisel delik", icon: "Tornado", tools: ["flat", "bull"], need: "Deliklerin yüzlerini seçin", p: [T.holes, { k: "d", l: "Bitiş çapı", none: "modelden" }, { ...T.ap, l: "Tur başına iniş" }, T.allow, { k: "solid", l: "Dolu malzemeden", t: "bool" }, T.depth, T.top, { ...T.below, d: 0.5 }] },
-  threadmill: { l: "Diş frezeleme", icon: "Tornado", tools: ["tmill"], need: "Deliklerin yüzlerini seçin", p: [T.holes, { k: "d", l: "Diş çapı", none: "delikten" }, { k: "left", l: "Sol diş", t: "bool" }, T.depth, T.top] },
+  threadmill: { l: "Diş frezeleme", icon: "Tornado", tools: ["tmill"], need: "Deliklerin yüzlerini seçin", p: [T.holes, { k: "std", l: "Diş", t: "thread" }, { k: "d", l: "Diş çapı", none: "delikten" }, { k: "pitch", l: "Hatve", none: "takımdan" }, { k: "left", l: "Sol diş", t: "bool" }, T.depth, T.top] },
   under: { l: "Alttan kesme (T-kanal, kırlangıç)", icon: "AlignVerticalJustifyEnd", tools: ["tslot", "dove", "lolli", "saw"], need: "Alttan kesilecek kanalın tabanını veya duvarlarını seçin", p: [{ ...T.refs, l: "Taban / duvarlar" }, T.ap, T.ae, { k: "wide", l: "Duvardan içeri genişlik", none: "tek geçiş" }, T.allow, T.allowz, T.way] },
   engrave: { l: "Çizgi izleme / kazıma", icon: "PenTool", tools: ["flat", "ball", "chamfer", "bull"], need: "Kenarları veya taslağı seçin", p: [{ ...T.refs, l: "Kenarlar", acc: ["edge"] }, T.sketches, { k: "side", l: "Taraf", t: "sel", d: "on", o: [["on", "Çizginin üstü"], ["out", "Dışı"], ["in", "İçi"]] }, { k: "depth", l: "Derinlik", d: 0.5 }, T.ap, T.allow, T.top] },
   chamfer: { icon: "TriangleRight", l: "Pah kırma / kenar yuvarlatma", tools: ["chamfer", "spot"], need: "Kenarları seçin", p: [{ ...T.refs, l: "Kenarlar", acc: ["edge"] }, { k: "w", l: "Pah (yuvarlatmada takımdan)", d: 0.5 }, { k: "extra", l: "Ucun altta kalması", d: 0.5 }] },
@@ -103,7 +107,7 @@ export const OPS = {
   borefin: { l: "Finiş delik tornalama", icon: "Circle", turn: 1, tools: ["tid"], p: [T.pilot, { ...T.allow, l: "Talaş payı" }, T.spring, T.bot] },
   groove: { l: "Kanal açma", icon: "AlignVerticalSpaceAround", turn: 1, tools: ["groove"], p: [{ k: "z0", l: "Sol Z", d: 0 }, { k: "z1", l: "Sağ Z", d: 0 }, { k: "inside", l: "Delik içinde", t: "bool" }, { ...T.allow, l: "Talaş payı" }, { k: "q", l: "Gaga boyu", d: 0 }] },
   fgroove: { l: "Alın kanalı", icon: "AlignHorizontalSpaceAround", turn: 1, tools: ["gface"], p: [{ k: "d0", l: "İç çap", d: 20 }, { k: "d1", l: "Dış çap", d: 30 }, { k: "depth", l: "Derinlik", d: 3 }, { k: "top", l: "Başlangıç Z", none: "alın" }, { k: "q", l: "Gaga boyu", d: 0 }] },
-  thread: { l: "Diş çekme", icon: "Tornado", turn: 1, tools: ["thread"], p: [{ k: "d", l: "Diş çapı", none: "dış çap" }, { k: "pitch", l: "Hatve", d: 1.5 }, { k: "z1", l: "Bitiş Z", none: "arka" }, { k: "z0", l: "Başlangıç Z", none: "alın" }, { k: "inside", l: "İç diş", t: "bool" }, { ...T.pilot, when: (o) => o.inside }, { k: "ap", l: "İlk paso", d: 0.25 }, { k: "last", l: "Son paso", d: 0.05 }, { k: "starts", l: "Ağız sayısı", d: 1 }, { ...T.spring, l: "Boş paso" }] },
+  thread: { l: "Diş çekme", icon: "Tornado", turn: 1, tools: ["thread"], p: [{ k: "std", l: "Diş", t: "thread" }, { k: "d", l: "Diş çapı", none: "dış çap" }, { k: "pitch", l: "Hatve", d: 1.5 }, { k: "h", l: "Diş derinliği", none: "hatveden" }, { k: "z1", l: "Başlangıç Z", none: "alın" }, { k: "z0", l: "Bitiş Z", none: "omuzdan önce" }, { k: "inside", l: "İç diş", t: "bool" }, { ...T.pilot, when: (o) => o.inside }, { k: "ap", l: "İlk paso", d: 0.25 }, { k: "last", l: "Son paso", d: 0.05 }, { k: "starts", l: "Ağız sayısı", d: 1 }, { ...T.spring, l: "Boş paso" }] },
   partoff: { l: "Kesme (kopartma)", icon: "Scissors", turn: 1, tools: ["groove"], p: [T.bot, { k: "q", l: "Gaga boyu", d: 0 }, { k: "pilot", l: "Ön delik çapı", d: 0 }] },
 };
 
@@ -227,7 +231,7 @@ export function handedOver(cam, s) {
 // What is left for the second spindle of what was found from its side
 export function leftFor(cam, s, rows) {
   const done = handedOver(cam, s), refs = new Set(cam.setups.filter((q) => q.id === s.sub || q.on === s.sub).flatMap((q) => q.ops).filter((o) => !o.off).flatMap((o) => o.refs || []).map((r) => r.f));
-  return rows.filter((r) => !(done && ["outside", "groove", "behind"].includes(r.k)) && !(done === 2 && r.k === "inside") && !(r.k === "hole" && r.refs?.length && r.refs.every((q) => refs.has(q.f))));
+  return rows.filter((r) => !(done && ["outside", "groove", "behind"].includes(r.k)) && !(done && r.k === "thread" && r.rear) && !(done === 2 && r.k === "inside") && !(r.k === "hole" && r.refs?.length && r.refs.every((q) => refs.has(q.f))));
 }
 // Tilted planes stay behind the setup that they belong to
 export function putTilt(cam, tilt) { const L = [...cam.setups], k = L.reduce((m, s, i) => (s.id === tilt.on || s.on === tilt.on ? i : m), -1); L.splice(k + 1, 0, tilt); return { ...cam, setups: L }; }
@@ -260,9 +264,10 @@ export function suits(k, crib, op = {}) {
 // ---------- from features to operations ----------
 const groupBy = (L, f) => [...L.reduce((m, x) => m.set(f(x), [...(m.get(f(x)) || []), x]), new Map()).entries()];
 const refsOf = (L) => L.flatMap((x) => x.refs || []);
-// Which screw a hole was made for, from the hole feature that its faces are named after
+// Which thread a hole is to get: what the server says of its faces, or the screw of the hole feature that they are named after
 export function threadOf(hole, feats) {
-  for (const r of hole.refs) { const f = feats.find((x) => x.id === r.f.split("/")[0]); if (f?.type === "hole" && f.params.kind === "tap" && /^M\d+$/.test(f.params.size || "")) return +f.params.size.slice(1); }
+  if (hole.th) return hole.th;
+  for (const r of hole.refs) { const f = feats.find((x) => x.id === r.f.split("/")[0]); if (f?.type === "hole" && f.params.kind === "tap" && namedThread(f.params.size)) { const t = namedThread(f.params.size); return { n: t.n, d: t.d, pitch: t.P, a: t.a, t: t.t, h: t.hi, left: !!f.params.left }; } }
   return null;
 }
 // ways: Map(hole row → { way, d, note }) from the tolerances (tbm.js); fine: { walls, surface } the same for the rest
@@ -325,7 +330,13 @@ export function plan(rows, setup, cam, o = {}) {
     add("drill", crib.sized(way, d, way === "ream" && L[0].code ? { name: `Rayba Ø${mm(d)} ${L[0].code}` } : {}), { cycle: way, refs: L.flatMap((j) => j.h.refs), below: way === "ream" ? 2 : 0.5, note: L[0].note, name: `${way === "ream" ? "Raybalama" : "Baralama"} Ø${mm(d)}` });
   round(holes.filter((h) => h.bore).map((h) => ({ refs: h.bore.refs, d: h.bore.d, dep: h.bore.depth - (level({ refs: h.bore.floors || [] }).shift || 0), note: level({ refs: h.bore.floors || [] }).note, full: 1, name: `Silindirik havşa Ø${mm(h.bore.d)}` })));
   for (const [d, L] of groupBy(holes.filter((h) => h.sink), (h) => h.sink.d)) { const t = crib.all.find((q) => ["spot", "chamfer"].includes(q.k) && Math.abs(q.ang - L[0].sink.ang) < 0.5 && q.d >= d) || { k: "spot", d: Math.ceil(d), ang: L[0].sink.ang, l: 20, mat: "hss" }; add("drill", crib.put(t), { cycle: "spot", w: d, refs: refsOf(L), name: `Konik havşa Ø${mm(d)}` }); }
-  for (const [m, L] of groupBy(jobs.filter((j) => j.m), (j) => j.m)) add("drill", crib.first("tap", (t) => t.d === m) || crib.sized("tap", m, { pitch: COARSE[m] || 1 }), { cycle: "tap", refs: L.flatMap((j) => j.h.refs), name: `Kılavuz M${m}` });
+  // threads: tapped up to M24 and G 3/4, larger ones milled; a thread that ends in the hole is cut to its own depth
+  for (const [, L] of groupBy(jobs.filter((j) => j.m), ({ h, m }) => [m.n, !!m.left, m.part ? R2(h.top - m.z0, 3) : ""].join())) {
+    const { h, m } = L[0], p = { refs: L.flatMap((j) => j.h.refs), ...(m.part ? { depth: R2(h.top - m.z0, 3) } : {}) }, name = `${m.n}${m.left ? " sol" : ""}`;
+    if (m.d <= 27 && !(m.a === 30 && m.d > 24)) { add("drill", crib.tap(m), { cycle: "tap", ...p, name: `Kılavuz ${name}` }); if (m.t) notes.push(`${m.n} konik diştir; kılavuzun ineceği derinliği diş mastarına göre ayarlayın`); }
+    else if (m.t || m.a === 30) notes.push(`${m.n} dişi freze planına eklenmedi; ${m.t ? "konik diş frezesi" : "tornada diş çekme"} ister`);
+    else { const t = crib.most("tmill", (q) => q.d <= 0.7 * h.d && (q.ang || 60) === m.a && ((q.rows || 1) === 1 || Math.abs(q.pitch - m.pitch) < 1e-3)) || crib.put({ k: "tmill", d: Math.min(16, Math.floor(0.6 * h.d)), pitch: m.pitch, rows: 1, z: 3, ang: m.a, l: R2(Math.max(20, h.depth + 5), 1), mat: "carb" }); add("threadmill", t, { ...p, std: m.n, a: m.a, d: m.d, pitch: m.pitch, ...(m.left ? { left: 1 } : {}), name: `Diş frezeleme ${name}` }); }
+  }
   // finishing of walls
   const allow = (L) => o.walls?.(L) || {}, held = ({ slow, clash, ...p }, t) => {
     if (clash) notes.push("Bir cebin duvarlarındaki toleransların ortaları farklı; anma ölçüsüne işlenir");
@@ -377,6 +388,13 @@ function turning(rows, crib, add, notes, o, setup) {
     const t = crib.all.filter((q) => q.k === "groove" && q.w <= g.w + 1e-6).sort((a, b) => b.w - a.w)[0];
     add("groove", crib.put(t || { k: "groove", w: Math.max(0.5, Math.floor(g.w * 2) / 2), rc: 0, mat: "carb" }), { z0: shifted(g.z0, g.z0), z1: shifted(g.z1, g.z1), name: `Kanal ${mm(g.w)} mm`, ...lensOn(o.lens || {}, sizesOn((o.grooves || []).filter((s) => Math.abs(s.d - g.d) < 1e-3))) });
   }
+  // threads on the axis, each with an insert of its own angle
+  for (const q of of("thread")) {
+    const name = `${q.inner ? "İç" : "Dış"} diş ${q.n}${q.left ? " sol" : ""}`;
+    if (!q.clear) { notes.push(`${name}: önünde daha ${q.inner ? "dar" : "büyük"} bir çap var, bu yönden çekilemez; parçayı çevirip ikinci bağlamada çekin`); continue; }
+    add("thread", crib.insert(q), { std: q.n, a: q.a, d: q.d, pitch: q.pitch, h: q.h, z1: q.z1, z0: q.z0, auto: 1, ...(q.inner ? { inside: 1, pilot: R2(2 * q.r, 3) } : {}), ...(q.t ? { t: q.t, g: q.g } : {}), ...(q.left ? { left: 1 } : {}), name });
+    if (q.left) notes.push(`${name}: sol diş için iş mili dönüş yönünü ve takımın duruşunu kumandada denetleyin`);
+  }
   // holes beside the axis, with a driven tool and the spindle as a C axis
   const ways = o.ways || new Map(), of1 = (h) => (ways.get(h)?.way === "ream" ? "ream" : "drill");
   if (beside.length) add("drill", crib.first("spot"), { cycle: "spot", refs: refsOf(beside), name: "Punta (canlı takım)" });
@@ -397,10 +415,11 @@ function turning(rows, crib, add, notes, o, setup) {
   }
 }
 // ---------- what is said about it ----------
-export const FEATURE_NAMES = { top: "Üst yüz", hole: "Delik", pocket: "Cep", step: "Kademe", outline: "Dış kontur", surface: "Eğri yüzey", front: "Alın", outside: "Dış çap", groove: "Kanal", behind: "Aynaya bakan omuz", inside: "Delik (eksende)" };
+export const FEATURE_NAMES = { top: "Üst yüz", hole: "Delik", pocket: "Cep", step: "Kademe", outline: "Dış kontur", surface: "Eğri yüzey", front: "Alın", outside: "Dış çap", groove: "Kanal", behind: "Aynaya bakan omuz", inside: "Delik (eksende)", thread: "Diş" };
 export function featureText(r) {
   const n = FEATURE_NAMES[r.k] || r.k;
-  if (r.k === "hole") return `${n} Ø${mm(r.d)}, ${r.through ? "boydan boya" : `derinlik ${mm(r.depth)}`}${r.bore ? `, havşa Ø${mm(r.bore.d)}` : r.sink ? `, konik havşa Ø${mm(r.sink.d)}` : ""}`;
+  if (r.k === "thread") return `${r.inner ? "İç" : "Dış"} diş ${r.n}, boy ${mm(R2(r.z1 - r.z0, 2))}`;
+  if (r.k === "hole") return `${n} Ø${mm(r.d)}${r.th ? ` (${r.th.n})` : ""}, ${r.through ? "boydan boya" : `derinlik ${mm(r.depth)}`}${r.bore ? `, havşa Ø${mm(r.bore.d)}` : r.sink ? `, konik havşa Ø${mm(r.sink.d)}` : ""}`;
   if (r.k === "pocket" || r.k === "step") return `${n}, derinlik ${mm(r.h)}${r.corner ? `, köşe R${mm(r.corner)}` : ""}`;
   if (r.k === "behind") return `${n} Z${mm(r.z)}, yükseklik ${mm(r.h)}`;
   if (r.k === "groove") return `${n} Ø${mm(r.d)}, genişlik ${mm(r.w)}`;

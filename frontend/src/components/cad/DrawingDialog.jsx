@@ -1,10 +1,11 @@
 // A technical drawing of the 3D model: paper, title block, scale and views, with the sheet as it will be.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DialogContent } from "@/components/ui/dialog";
-import { commit, getState, useStore } from "@/cad/store";
+import { commit, getState, setState, useStore } from "@/cad/store";
 import { PAPERS, SCALES, scaleLabel } from "@/cad/sheet";
 import { VIEW_NAMES, drawingSheet, offSheet, viewEntities } from "@/cad/views";
 import { leftText, newName, openDrawing, projectViews } from "@/cad/commandsView";
+import { proposals } from "@/cad/commandsStandards";
 import { newItems, speaks, turnedAlong } from "@/cad/pmiview";
 import { layoutSheet, layoutsOf, modelName, pack } from "@/cad/spaces";
 import { materialNames } from "@/cad/materials";
@@ -50,8 +51,9 @@ export const DrawingDialog = () => {
     return () => { live = false; };
   }, [list, part, front, turns, hidden, smooth]);
   // a turned part gets its remaining sizes too, unless the person chose otherwise
+  const likely = useMemo(() => proposals().filter((q) => q.sure).length, [doc, bodies]); // eslint-disable-line react-hooks/exhaustive-deps
   const front3 = got?.find((v) => v.id === "front"), says = speaks(doc), turned = useMemo(() => !!front3 && turnedAlong(viewEntities("front", front3, [0, 0], [], 1, 1)) >= 0, [front3]), rest = o.rest ?? turned;
-  const made = useMemo(() => { if (!got) return null; const base = pack(doc), M = { pmi: doc.pmi, info: doc.info, marks: doc.marks, bodies }, r = drawingSheet({ ...o, sheet }, got, base, (o.items && says) || rest ? newItems(o.items ? M : { bodies }, got, sheet, doc.settings.dimtxt, { rest }) : null); if (o.items) r.layout.items ||= { seen: [] }; else delete r.layout.items; const d = { ...base, layouts: [r.layout] }; return { ...r, doc: d, tight: !r.fits && offSheet(r.layout.entities, layoutSheet(d, r.layout)) }; }, [doc, got, o, sheet, bodies, rest, says]);
+  const made = useMemo(() => { if (!got) return null; const base = pack(doc), M = { pmi: doc.pmi, info: doc.info, marks: doc.marks, threads: true, bodies }, r = drawingSheet({ ...o, sheet }, got, base, (o.items && (says || got.some((v) => v.threads?.length))) || rest ? newItems(o.items ? M : { bodies }, got, sheet, doc.settings.dimtxt, { rest }) : null); if (o.items) r.layout.items ||= { seen: [] }; else delete r.layout.items; const d = { ...base, layouts: [r.layout] }; return { ...r, doc: d, tight: !r.fits && offSheet(r.layout.entities, layoutSheet(d, r.layout)) }; }, [doc, got, o, sheet, bodies, rest, says]);
   useEffect(() => {
     let live = true;
     const draw = () => {
@@ -114,6 +116,7 @@ export const DrawingDialog = () => {
             </div>
             <div className="mt-1.5 flex flex-col gap-y-1 text-[#B8C2CF]">
               <Tick id="drawing-items" on={o.items} set={(v) => put({ items: v })}>Modeldeki ölçü, tolerans ve notları getir</Tick>
+              {likely > 0 && <button data-testid="drawing-standards" onClick={() => setState({ dialog: null, stdPanel: true, lookPanel: null, mode: "3d" })} className="self-start text-left text-[11px] text-[#FFB300] hover:underline">{`Standart ölçülere uyan ${likely} yer daha var. Önce onları inceleyin`}</button>}
               <Tick id="drawing-rest" on={rest} set={(v) => put({ rest: v })}>Kalan ölçüleri de ekle (ön görünüş)</Tick>
             </div>
           </div>

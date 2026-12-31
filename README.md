@@ -9,7 +9,7 @@
 [![Sürüm](https://img.shields.io/github/v/release/csknpksy9/CadRun-Pro?label=s%C3%BCr%C3%BCm&color=00b8d4)](https://github.com/csknpksy9/CadRun-Pro/releases/latest)
 [![GPL-3.0](https://img.shields.io/badge/lisans-GPL--3.0-blue)](LICENSE)
 
-**[Windows, Mac ve Linux için indir](https://github.com/csknpksy9/CadRun-Pro/releases/latest)** · [Eğitim kitabı](frontend/public/manual/cadrun-tr.pdf) · [Videolar](https://github.com/csknpksy9/CadRun-Pro/tree/videolar) · [Özellikler](docs/OZELLIKLER.md) · [Sürüm geçmişi](SURUMLER.md) · [English](README.en.md)
+**[Windows, Mac, Linux ve Android için indir](https://github.com/csknpksy9/CadRun-Pro/releases/latest)** · [Eğitim kitabı](frontend/public/manual/cadrun-tr.pdf) · [Videolar](https://github.com/csknpksy9/CadRun-Pro/tree/videolar) · [Özellikler](docs/OZELLIKLER.md) · [Sürüm geçmişi](SURUMLER.md) · [English](README.en.md)
 
 <img src="docs/resimler/freze-simulasyonu.gif" alt="CADRUN'da bir flanşın freze simülasyonu: ham blok adım adım işleniyor" width="880">
 
@@ -84,7 +84,7 @@ Windows 10 veya 11 (64 bit) gerekir.
 
 ### Mac
 
-1. [Son sürüm](https://github.com/csknpksy9/CadRun-Pro/releases/latest) sayfasından `CADRUN-Kurulum-…-Mac.dmg` dosyasını indirip açın, CADRUN'u yanındaki Applications klasörüne sürükleyin. Mac paketi yeni sürüme Windows'tan bir süre sonra eklenir; henüz yoksa [önceki sürümlere](https://github.com/csknpksy9/CadRun-Pro/releases) bakın.
+1. [Son sürüm](https://github.com/csknpksy9/CadRun-Pro/releases/latest) sayfasından `CADRUN-Kurulum-…-Mac.dmg` dosyasını indirip açın, CADRUN'u yanındaki Applications klasörüne sürükleyin.
 2. CADRUN'u açın. Apple'ın ücretli geliştirici imzası olmadığı için macOS ilk seferde programı açmaz. "Bitti" ile kapatın (çöp sepetine taşımayın).
 3. Sistem Ayarları > Gizlilik ve Güvenlik sayfasının altında CADRUN satırındaki "Yine de Aç" düğmesine basın ve parolanızla onaylayın. Bu yalnız bir kez gerekir.
 
@@ -92,7 +92,7 @@ Apple Silicon işlemcili (M1 ve sonrası) bir Mac ve macOS 14 veya sonrası gere
 
 ### Linux
 
-[Son sürüm](https://github.com/csknpksy9/CadRun-Pro/releases/latest) sayfasında iki paket vardır (64 bit, x86). Yeni sürüme Windows'tan bir süre sonra eklenirler; henüz yoksa [önceki sürümlere](https://github.com/csknpksy9/CadRun-Pro/releases) bakın.
+[Son sürüm](https://github.com/csknpksy9/CadRun-Pro/releases/latest) sayfasında iki paket vardır (64 bit, x86).
 
 **Ubuntu 22.04, Debian 12, Pardus 23, Linux Mint 21 ve sonrası:** `CADRUN-Kurulum-…-Linux.deb` dosyasını indirip çift tıklayın ya da indirdiğiniz klasörde şunu çalıştırın:
 
@@ -108,6 +108,15 @@ Program menüde CADRUN adıyla görünür. Yeni sürüm aynı yolla üstüne kur
 chmod +x CADRUN-Kurulum-*-Linux.AppImage
 ./CADRUN-Kurulum-*-Linux.AppImage --install
 ```
+
+### Android
+
+1. Telefon ya da tabletinizde [son sürüm](https://github.com/csknpksy9/CadRun-Pro/releases/latest) sayfasından `CADRUN-…-Android.apk` dosyasını indirip açın. Dosya sayfada yoksa ilk imzalı paket henüz hazırlanıyor demektir.
+2. Android, mağaza dışından gelen dosya için bir kez izin ister: "Ayarlar" düğmesiyle tarayıcınıza izin verip geri dönün, "Yükle"ye basın.
+
+Android 8 ve sonrası, güncel "Android System WebView" ve en az 4 GB bellek gerekir. 3B motoru cihazın içinde çalışır; programın internete çıkma izni yoktur. SolidWorks, CATIA ve NX dosyaları telefonda henüz açılmaz. Ayrıntılar: [telefon ve tablet](docs/OZELLIKLER.md#telefon-ve-tablet).
+
+iPhone ve iPad sürümü aynı koddan derlenir, hazır paketi henüz yoktur: Apple, dağıtım için ücretli geliştirici üyeliği ister. Mac'i olanlar [kendisi derleyebilir](mobile/README.md).
 
 Arayüz Türkçe, İngilizce ve Almancadır. Bütün modülleri anlatan resimli ve videolu [eğitim kitabı](frontend/public/manual/cadrun-tr.pdf) Türkçedir ([videolar](https://github.com/csknpksy9/CadRun-Pro/tree/videolar)). Kısa kılavuz öteki dillerdedir: [English](frontend/public/manual/cadrun-en.pdf), [Deutsch](frontend/public/manual/cadrun-de.pdf), [Español](frontend/public/manual/cadrun-es.pdf).
 

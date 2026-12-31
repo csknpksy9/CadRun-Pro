@@ -124,15 +124,18 @@ export function dimGeom(ent) {
     const d1 = slant == null ? add(e.p1, mul(n, off)) : polar(e.p1, slant, e.obl), d2 = add(d1, mul(dir, dot(sub(e.p2, e.p1), dir))), value = dist(d1, d2);
     const L = label(e.ch && !e.text ? { ...e, text: chamferText(e) } : e, "", value), w = L.w * T, u = value > EPS ? norm(sub(d2, d1)) : dir, tight = value < 2.6 * A;
     const ext = (p, d) => { const v = sub(d, p), l = len(v); if (l < EPS) return; const k = mul(v, 1 / l); out.lines.push([add(p, mul(k, Math.min(e.exo ?? T * 0.25, l))), add(d, mul(k, e.exe ?? T * 0.8))]); };
-    ext(e.p1, d1); ext(e.p2, d2);
+    const one = tight || e.tad === "center" ? 0 : e.one || 0; // a half section shows only one end: the line runs a little past the middle (ISO 129-1)
+    if (one !== 1) ext(e.p1, d1);
+    if (one !== 2) ext(e.p2, d2);
     const rot = readable(Math.atan2(u[1], u[0])), ur = [Math.cos(rot), Math.sin(rot)], fwd = dot(u, ur) > 0, end = fwd ? d2 : d1, start = fwd ? d1 : d2;
-    const outside = w > value - T * 0.2, tail = tight ? 2 * A : 0, reach = outside && !e.tOff ? tail + w + T * 0.8 : tail;
-    arrow(start, mul(ur, tight ? 1 : -1)); arrow(end, mul(ur, tight ? -1 : 1));
+    const outside = !!e.out || w > value - T * 0.2, tail = tight ? 2 * A : 0, reach = outside && !e.tOff ? tail + w + T * 0.8 : tail;
+    if (!one || (one === 1) !== (start === d1)) arrow(start, mul(ur, tight ? 1 : -1));
+    if (!one || (one === 1) !== (end === d1)) arrow(end, mul(ur, tight ? -1 : 1));
     if (tight) out.lines.push([start, sub(start, mul(ur, 2 * A))]);
     if (reach) out.lines.push([end, add(end, mul(ur, reach))]);
     out.dl = [d1, d2];
     const central = e.tad === "center" && !outside && !e.tOff && !L.boxed;
-    if (central) { const m = mid(d1, d2), k = mul(u, w / 2 + T * 0.3); out.lines.push([d1, sub(m, k)], [add(m, k), d2]); } else out.lines.push([d1, d2]);
+    if (central) { const m = mid(d1, d2), k = mul(u, w / 2 + T * 0.3); out.lines.push([d1, sub(m, k)], [add(m, k), d2]); } else if (one) { const m = mid(d1, d2), k = mul(u, Math.min(value / 2, Math.max(w / 2 + T, value * 0.12))); out.lines.push(one === 1 ? [sub(m, k), d2] : [d1, add(m, k)]); } else out.lines.push([d1, d2]);
     const c = outside ? add(end, mul(ur, tail + T * 0.4 + w / 2)) : mid(d1, d2);
     place(add(c, mul(perp(ur), central ? -T / 2 : gap)), rot, L, value);
   } else if (e.kind === "radius" || e.kind === "diameter" || e.kind === "jogged") {

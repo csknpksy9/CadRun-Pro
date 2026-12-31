@@ -1,7 +1,7 @@
 // Application-level commands (file, view, settings) and the background 3D rebuild loop.
 import axios from "axios";
 import { register, run } from "./engine";
-import { getState, setState, subscribe, log, selectable, layerOf } from "./store";
+import { runtime, getState, setState, subscribe, log, selectable, layerOf } from "./store";
 import { API, exportSolid, exportDXF, exportDWG, openFiles, pickFiles, pickOpen, saveDrawing, savePLT, savePart, saveProject } from "./io";
 import { IMPORT_ACCEPT } from "./formats";
 import { closeDoc, save, startNew } from "./session";
@@ -27,7 +27,9 @@ import "./commandsPlane";
 import "./commandsMesh";
 import "./commandsDirect";
 import "./commandsPmi";
+import "./commandsSection";
 import "./commandsGeotol";
+import "./commandsStandards";
 import "./commandsMark";
 import "./commandsInk";
 import "./predict";
@@ -127,7 +129,7 @@ subscribe(() => followCut());
 let told = "", unmet = "";
 export async function rebuild() {
   const { before3d, doc: { features: builtFor } } = getState(), built = placesOf(getState().doc), features = payload(getState().doc, before3d ? { upTo: before3d } : {}), my = ++seq;
-  if (!features.length) return setState({ bodies: [], buildErrors: [], frames: {}, owners: {}, paths: {}, axes: {}, refs3d: {}, freedom: null, building: false, builtFor });
+  if (!features.length) return setState({ bodies: [], buildErrors: [], frames: {}, owners: {}, paths: {}, axes: {}, refs3d: {}, threads3d: [], freedom: null, building: false, builtFor });
   setState({ building: true });
   try {
     const data = await build(features, (some) => {
@@ -137,14 +139,15 @@ export async function rebuild() {
       return true;
     });
     if (!data || my !== seq) return;
-    if (before3d) return setState({ bodies: data.bodies, built, live: null, frames: data.frames || {}, paths: data.paths || {}, axes: data.axes || {}, refs3d: data.refs || {}, building: false, builtFor });
-    setState({ bodies: data.bodies, built, live: null, buildErrors: data.errors, mates: data.mates || {}, frames: data.frames || {}, owners: data.owners || {}, paths: data.paths || {}, axes: data.axes || {}, refs3d: data.refs || {}, building: false, builtFor });
+    if (before3d) return setState({ bodies: data.bodies, built, live: null, frames: data.frames || {}, paths: data.paths || {}, axes: data.axes || {}, refs3d: data.refs || {}, threads3d: data.threads || [], building: false, builtFor });
+    setState({ bodies: data.bodies, built, live: null, buildErrors: data.errors, mates: data.mates || {}, frames: data.frames || {}, owners: data.owners || {}, paths: data.paths || {}, axes: data.axes || {}, refs3d: data.refs || {}, threads3d: data.threads || [], building: false, builtFor });
     const say = JSON.stringify(data.errors);
     if (say !== told) data.errors.forEach((e) => {
       const f = getState().doc.features.find((x) => x.id === e.id);
       log(`${e.warn ? "Uyarı" : "Özellik hatası"} (${f?.name || e.id}): ${e.message}`, e.warn ? "warn" : "err");
     });
     told = say;
+    if (!data.errors.some((e) => !e.warn)) runtime.modelReady?.();
     // edges copied into sketches come along with the model; the next round builds what stands on them
     const doc = getState().doc, next = data.ext && followModel(doc, data.ext, (e) => !!layerOf(doc, e.layer).locked);
     if (next) return setState({ doc: next, dirty: true });

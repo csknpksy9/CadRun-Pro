@@ -9,7 +9,7 @@
 [![Release](https://img.shields.io/github/v/release/csknpksy9/CadRun-Pro?label=release&color=00b8d4)](https://github.com/csknpksy9/CadRun-Pro/releases/latest)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-**[Download for Windows, Mac and Linux](https://github.com/csknpksy9/CadRun-Pro/releases/latest)** · [User manual](frontend/public/manual/cadrun-en.pdf) · [Videos (Turkish)](https://github.com/csknpksy9/CadRun-Pro/tree/videolar) · [Türkçe](README.md)
+**[Download for Windows, Mac, Linux and Android](https://github.com/csknpksy9/CadRun-Pro/releases/latest)** · [User manual](frontend/public/manual/cadrun-en.pdf) · [Videos (Turkish)](https://github.com/csknpksy9/CadRun-Pro/tree/videolar) · [Türkçe](README.md)
 
 <img src="docs/resimler/freze-simulasyonu.gif" alt="Milling simulation of a flange in CADRUN: the stock is machined step by step" width="880">
 
@@ -86,7 +86,7 @@ Windows 10 or 11 (64-bit) is required.
 
 ### Mac
 
-1. Get `CADRUN-Kurulum-…-Mac.dmg` from the [latest release](https://github.com/csknpksy9/CadRun-Pro/releases/latest), open it and drag CADRUN onto the Applications folder beside it. The Mac package joins a new release some time after the Windows one; if it is not there yet, look at the [earlier releases](https://github.com/csknpksy9/CadRun-Pro/releases).
+1. Get `CADRUN-Kurulum-…-Mac.dmg` from the [latest release](https://github.com/csknpksy9/CadRun-Pro/releases/latest), open it and drag CADRUN onto the Applications folder beside it.
 2. Open CADRUN. It does not carry Apple's paid developer signature, so macOS refuses the first time. Close the message with "Done" (do not move the program to the Bin).
 3. At the bottom of System Settings > Privacy & Security, press "Open Anyway" beside CADRUN and confirm with your password. This is needed only once.
 
@@ -94,7 +94,7 @@ A Mac with Apple silicon (M1 or later) and macOS 14 or later is required. There 
 
 ### Linux
 
-The [latest release](https://github.com/csknpksy9/CadRun-Pro/releases/latest) has two packages (64-bit, x86). They join a new release some time after the Windows one; if they are not there yet, look at the [earlier releases](https://github.com/csknpksy9/CadRun-Pro/releases).
+The [latest release](https://github.com/csknpksy9/CadRun-Pro/releases/latest) has two packages (64-bit, x86).
 
 **Ubuntu 22.04, Debian 12, Pardus 23, Linux Mint 21 and later:** get `CADRUN-Kurulum-…-Linux.deb` and double-click it, or run this in the folder it is in:
 
@@ -110,6 +110,15 @@ The program is in the menu as CADRUN. A newer version installs over it the same 
 chmod +x CADRUN-Kurulum-*-Linux.AppImage
 ./CADRUN-Kurulum-*-Linux.AppImage --install
 ```
+
+### Android
+
+1. On your phone or tablet, get `CADRUN-…-Android.apk` from the [newest release](https://github.com/csknpksy9/CadRun-Pro/releases/latest) and open it. If the file is not on the page, the first signed package is still being prepared.
+2. Android asks once for a file from outside its store: allow your browser through "Settings", go back and tap "Install".
+
+It needs Android 8 or later, an up to date "Android System WebView" and at least 4 GB of memory. The 3D engine runs inside the device; the program has no permission to reach the internet. SolidWorks, CATIA and NX files do not open on a phone yet. Details (in Turkish): [phones and tablets](docs/OZELLIKLER.md#telefon-ve-tablet).
+
+The iPhone and iPad version is built from the same code but has no ready package yet: Apple asks for a paid developer membership to give one out. With a Mac you can [build it yourself](mobile/README.md).
 
 ## File types
 

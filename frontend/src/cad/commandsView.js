@@ -1,6 +1,6 @@
 // Drawing views of the 3D model: base views, sections, details and their update.
 import axios from "axios";
-import { register } from "./engine";
+import { register, respond, run } from "./engine";
 import { getState, setState, setEntities, log, commit, goSpace, setSheet, subscribe } from "./store";
 import { uid, add, sub, mul, dist, dot, norm, perp, gctx } from "./geom";
 import { API } from "./io";
@@ -10,10 +10,12 @@ import { fieldsOf } from "./titleblock";
 import { closeParts, openPart } from "./parts";
 import { payload } from "./solid";
 import { asDrawn } from "./machteeth";
+import { hasThread } from "./threads";
 import { facts, followed } from "./modeldata";
 import { onPaper, renewItems, speaks } from "./pmiview";
 import { build } from "./link";
-import { VIEW_NAMES, detailEntities, hasViews, renewViews, sectionFrame, viewDirs, viewEntities, viewNear, viewSym } from "./views";
+import { deepFrom, localOf, moved, outOf, placeOn, rim, sectionOf, square, stepLine } from "./sections";
+import { VIEW_NAMES, detailEntities, hasViews, renewViews, viewDirs, viewEntities, viewNear, viewSym } from "./views";
 
 const doc = () => getState().doc;
 const annoLayer = () => (doc().layers.find((l) => l.name === "Ölçü") ? "Ölçü" : "0");
@@ -39,7 +41,7 @@ export async function projectOne(features, views, exact) {
   try {
     const whole = exact && JSON.stringify(exact) !== JSON.stringify(features) ? ask(exact, []) : null, [data, full] = await Promise.all([ask(features, views), whole]);
     data.errors.filter((e) => !e.warn).forEach((e) => log(`Model özelliği atlandı: ${e.message}`, "warn"));
-    return data.views.map((v) => ({ ...v, bodies: (full || data).bodies }));
+    return data.views.map((v) => ({ ...v, ...(data.threads ? { rows: data.threads } : {}), bodies: (full || data).bodies }));
   } catch (e) { throw new Error(e.response?.data?.detail || e.message); }
 }
 async function project(views) {
@@ -105,31 +107,162 @@ register("VIEWADD", function* () {
 const bring = () => { const id = doc().space?.id; if (layoutsOf(doc()).find((l) => l.id === id)?.items) renew().catch((e) => log(`Görünüşler güncellenemedi: ${e.message}`, "err")); };
 const viewAt = (p) => viewNear(doc().entities.filter((e) => e.view), p, false)?.sym;
 
-register("SECTIONVIEW", function* () {
-  const p = yield* pt("Kesit çizgisi başlangıcı (bir görünüşün üzerinde)");
-  if (!p) return;
-  const parent = viewAt(p);
-  if (!parent) return log("Önce VIEWBASE ile 3B modelden görünüş oluşturun", "err");
-  const letter = nextLetter();
-  const q0 = yield* pt("Kesit çizgisi bitişi", { base: p, preview: (c) => [sym({ kind: "cut", letter, p, q: square(p, c) })] });
-  if (!q0 || dist(p, q0) < 1e-6) return;
-  const q = square(p, q0), n = perp(norm(sub(q, p))), flip = (c) => dot(sub(c, p), n) < 0;
-  const at = yield* pt("Kesit görünüşün yeri (bakış yönü bu tarafa olur)", { preview: (c) => [sym({ kind: "cut", letter, p, q, flip: flip(c) })] });
-  if (!at) return;
-  const look = mul(n, flip(at) ? -1 : 1), f = sectionFrame(parent, p, q, look);
+// ---------- sections ----------
+const boxOfView = (id) => viewNear(doc().entities.filter((e) => e.view === id), [0, 0], false).box;
+const cutSym = (o) => { const pts = o.pts.length > 2 ? { pts: o.pts } : {}; return sym({ kind: "cut", letter: o.letter, p: o.pts[0], q: o.pts[o.pts.length - 1], ...pts, flip: !!o.flip, ...(o.half ? { half: true } : {}) }); };
+const need = () => log("Önce VIEWBASE ile 3B modelden görünüş oluşturun", "err");
+function* onView(msg) { const p = yield* pt(msg); if (!p) return null; const parent = viewAt(p); return parent ? [p, parent] : void need(); }
+// The view of a section, aligned with its parent across the viewing direction and centred on the picked point along it
+function addSection({ parent, kind, line, pts, look, at, inside }) {
+  const f = sectionOf(kind, parent, pts, look), space = doc().space?.id; if (!f) return;
+  const slice = kind === "slice", k = parent.k || null;
   log("Kesit hesaplanıyor...");
-  project([{ id: "s", n: f.n, x: f.x, cut: f.cut, hidden: false, smooth: !!parent.smooth, ...sourceOf(parent) }]).then(([v]) => {
-    // aligned with the parent across the viewing direction, centred on the picked point along it
-    const k = parent.k || null, c = mul([(v.bbox[0] + v.bbox[2]) / 2, (v.bbox[1] + v.bbox[3]) / 2], k || 1), free = sub(at, c), o = f.upright ? [free[0], parent.p[1]] : [parent.p[0], free[1]], id = uid("v");
-    setEntities((l) => [...l, sym({ kind: "cut", letter, p, q, flip: flip(at) }), ...viewEntities(id, v, o, doc().layers, gctx.anno, k, parent.centers !== false), sym(viewSym(id, v, o, gctx.anno, { label: `${letter}-${letter}`, cut: f.cut, hidden: false, ...sourceOf(parent), ...(k ? { k, smooth: !!parent.smooth, centers: parent.centers !== false } : {}) }))]);
-    log(`${letter}-${letter} kesiti eklendi`, "result"); bring();
+  return project([{ id: "s", n: f.n, x: f.x, cut: f.cut, hidden: false, smooth: !!parent.smooth, ...(slice ? { slice: true } : {}), ...(parent.whole ? { whole: parent.whole } : {}), ...sourceOf(parent) }]).then(([v]) => {
+    if (doc().space?.id !== space) return log("Görünüş eklenmedi: pafta kapatıldı", "warn");
+    const c = mul([(v.bbox[0] + v.bbox[2]) / 2, (v.bbox[1] + v.bbox[3]) / 2], k || 1), free = sub(at, c), id = uid("v"), rest = { ...(k ? { k, smooth: !!parent.smooth, centers: parent.centers !== false } : {}), ...(slice ? { slice: true } : {}), ...(parent.whole ? { whole: parent.whole } : {}), ...sourceOf(parent) };
+    // a slice drawn on the view itself lies on its line with thin outlines (ISO 128-3) and needs neither letters nor arrows
+    const o = slice ? free : f.upright ? [free[0], parent.p[1]] : [parent.p[0], free[1]];
+    setEntities((l) => [...l, ...(inside ? [] : [line]), ...viewEntities(id, v, o, doc().layers, gctx.anno, k, parent.centers !== false, inside), sym(viewSym(id, v, o, gctx.anno, { cut: f.cut, hidden: false, ...rest, ...(inside ? { thin: true } : { label: `${line.letter}-${line.letter}`, line: line.id, on: parent.view, at: placeOn(parent, pts) }) }))]);
+    log(inside ? "Profil kesiti görünüşün üzerine çizildi" : `${line.letter}-${line.letter} kesiti eklendi`, "result"); bring();
   }).catch((e) => log(`Kesit alınamadı: ${e.message}`, "err"));
-}, { alias: ["VIEWSECTION", "KESITGORUNUS"] });
-// Cutting lines are horizontal or vertical unless clearly oblique.
-function square(p, c) {
-  const d = sub(c, p), k = 0.12;
-  return Math.abs(d[1]) < k * Math.abs(d[0]) ? [c[0], p[1]] : Math.abs(d[0]) < k * Math.abs(d[1]) ? [p[0], c[1]] : c;
 }
+// Which side the arrows look at, from the place of the new view. main: the leg that stays in place
+const lookAt = (pts, main, c) => { const n = perp(norm(sub(main[1], main[0]))), s = dot(sub(c, main[0]), n) < 0 ? -1 : 1, first = perp(norm(sub(pts[1], pts[0]))); return { look: mul(n, s), flip: dot(first, mul(n, s)) < 0 }; };
+const WHERE = "Kesit görünüşün yeri (bakış yönü bu tarafa olur)";
+
+function* straight(kind) {
+  const got = yield* onView("Kesit çizgisi başlangıcı (bir görünüşün üzerinde)"); if (!got) return;
+  const [p, parent] = got, letter = nextLetter(), q0 = yield* pt("Kesit çizgisi bitişi", { base: p, preview: (c) => [cutSym({ letter, pts: [p, square(p, c)] })] });
+  if (!q0 || dist(p, q0) < 1e-6) return;
+  const pts = [p, square(p, q0)], show = (c) => cutSym({ letter, pts, flip: lookAt(pts, pts, c).flip });
+  if (kind === "slice") {
+    const r = yield { kind: "point", msg: "Profil kesitinin yeri (Enter = görünüşün üzerine, kesit çizgisinin olduğu yere)", preview: (c) => [show(c)] };
+    if (r.type !== "point" && r.type !== "enter") return;
+    const mid = mul(add(...pts), 0.5), at = r.type === "enter" ? mid : r.p, w = r.type === "enter" ? { look: perp(norm(sub(pts[1], pts[0]))), flip: false } : lookAt(pts, pts, at);
+    return void addSection({ parent, kind, pts, look: w.look, at, inside: r.type === "enter", line: cutSym({ letter, pts, flip: w.flip }) });
+  }
+  const at = yield* pt(WHERE, { preview: (c) => [show(c)] }); if (!at) return;
+  addSection({ parent, kind, pts, at, look: lookAt(pts, pts, at).look, line: show(at) });
+}
+register("SECTIONVIEW", () => straight("full"), { alias: ["VIEWSECTION", "KESITGORUNUS", "TAMKESIT"] });
+register("SECTIONSLICE", () => straight("slice"), { alias: ["PROFILKESITI", "REMOVEDSECTION", "REVOLVEDSECTION"] });
+register("SECTIONHALF", function* () {
+  const got = yield* onView("Yarım kesitin ortası: parçanın simetri ekseninde bir nokta"); if (!got) return;
+  const [c, parent] = got, letter = nextLetter(), box = boxOfView(parent.view), G = 8 * gctx.anno;
+  const end = (q) => { const s = square(c, q), d = sub(s, c), u = Math.abs(d[0]) >= Math.abs(d[1]) ? [Math.sign(d[0]) || 1, 0] : [0, Math.sign(d[1]) || 1]; return outOf(box, c, u, G); };
+  const s = yield* pt("Açılacak yarının tarafı", { base: c, preview: (q) => [cutSym({ letter, pts: [end(q), c], half: true })] }); if (!s) return;
+  const a = end(s), line = (q) => { const w = lookAt([a, c], [a, c], q); return { ...w, pts: [a, c, outOf(box, c, mul(w.look, -1), G)] }; };
+  const at = yield* pt(WHERE, { preview: (q) => { const w = line(q); return [cutSym({ letter, pts: w.pts, flip: w.flip, half: true })]; } }); if (!at) return;
+  const w = line(at); addSection({ parent, kind: "half", pts: w.pts, look: w.look, at, line: cutSym({ letter, pts: w.pts, flip: w.flip, half: true }) });
+}, { alias: ["YARIMKESIT", "HALFSECTION"] });
+register("SECTIONSTEP", function* () {
+  const got = yield* onView("Kesitin geçeceği ilk nokta (örneğin bir deliğin merkezi)"); if (!got) return;
+  const [p, parent] = got, letter = nextLetter(), box = boxOfView(parent.view), G = 8 * gctx.anno, P = [p]; let dir = null;
+  const line = (L) => stepLine(L, box, G, dir);
+  for (;;) {
+    const r = yield { kind: "point", msg: P.length < 2 ? "Geçeceği sonraki nokta [Yatay (Y) / Dikey (D)]" : "Geçeceği sonraki nokta, Enter = bitir [Yatay (Y) / Dikey (D)]", options: opts("Y:Yatay_çizgi D:Dikey_çizgi"), preview: (c) => [cutSym({ letter, pts: line([...P, c]) })] };
+    if (r.type === "keyword") { dir = r.key === "Y" ? "h" : "v"; continue; }
+    if (r.type === "enter" && P.length > 1) break;
+    if (r.type !== "point") return;
+    P.push(r.p);
+  }
+  const pts = line(P); if (pts.length < 4) return log("Noktalar aynı doğru üzerinde. Bu kesit için Tam Kesit yeterli", "warn");
+  const main = [pts[0], pts[1]], at = yield* pt(WHERE, { preview: (c) => [cutSym({ letter, pts, flip: lookAt(pts, main, c).flip })] }); if (!at) return;
+  const w = lookAt(pts, main, at); addSection({ parent, kind: "step", pts, look: w.look, at, line: cutSym({ letter, pts, flip: w.flip }) });
+}, { alias: ["KADEMELIKESIT", "OFFSETSECTION"] });
+register("SECTIONALIGNED", function* () {
+  const got = yield* onView("İki kesit düzleminin kesiştiği eksen (örneğin flanşın merkezi)"); if (!got) return;
+  const [c, parent] = got, letter = nextLetter(), box = boxOfView(parent.view), G = 8 * gctx.anno;
+  const a0 = yield* pt("Yerinde kalan kolun geçeceği nokta (yatay veya dikey)", { base: c, preview: (q) => [cutSym({ letter, pts: [c, square(c, q)] })] }); if (!a0) return;
+  const d = sub(a0, c), u = Math.abs(d[0]) >= Math.abs(d[1]) ? [Math.sign(d[0]) || 1, 0] : [0, Math.sign(d[1]) || 1], a = outOf(box, c, u, G);
+  const b0 = yield* pt("Döndürülecek kolun geçeceği nokta", { base: c, preview: (q) => (dist(q, c) > 1e-6 ? [cutSym({ letter, pts: [a, c, outOf(box, c, norm(sub(q, c)), G)] })] : []) }); if (!b0) return;
+  const v = norm(sub(b0, c)); if (dot(u, v) > 1e-6) return log("İki kol arasındaki açı en az 90° olmalı", "err");
+  const pts = [a, c, outOf(box, c, v, G)], main = [a, c], at = yield* pt(WHERE, { preview: (q) => [cutSym({ letter, pts, flip: lookAt(pts, main, q).flip })] }); if (!at) return;
+  const w = lookAt(pts, main, at); addSection({ parent, kind: "aligned", pts, look: w.look, at, line: cutSym({ letter, pts, flip: w.flip }) });
+}, { alias: ["DONDURULMUSKESIT", "ALIGNEDSECTION"] });
+
+// Takes one view anew with other settings; nothing changes when the model refuses it
+async function retake(id, patch) {
+  const s = doc().entities.find((e) => e.kind === "view" && e.view === id), space = doc().space?.id; if (!s) return false;
+  const now = { ...s, ...patch }; for (const k in now) if (now[k] === undefined) delete now[k];
+  const [v] = await project([request(now)]); if (doc().space?.id !== space) return false;
+  setEntities((l) => renewViews(l.map((e) => (e.id === s.id ? now : e)), new Map([[id, v]]), doc().layers, gctx.anno)); bring(); return true;
+}
+register("SECTIONLOCAL", function* () {
+  const got = yield* onView("Kısmi kesitin sınırı: ilk nokta (açılacak yerin çevresine tıklayın)"); if (!got) return;
+  const [p, view] = got, P = [p]; if (view.cut) return log("Bu görünüş zaten kesit. Kısmi kesit kesilmemiş bir görünüşe açılır", "err");
+  const shown = (L) => (L.length > 2 ? [{ type: "polyline", pts: rim(L), closed: true }] : [{ type: "polyline", pts: L, closed: false }]);
+  for (;;) {
+    const r = yield { kind: "point", msg: P.length < 3 ? "Sınırın sonraki noktası" : "Sınırın sonraki noktası, Enter = kapat", base: P[P.length - 1], preview: (c) => shown([...P, c]) };
+    if (r.type === "enter" && P.length > 2) break;
+    if (r.type !== "point") return;
+    P.push(r.p);
+  }
+  let deep = null;
+  while (!deep) {
+    const r = yield { kind: "point", msg: "Derinlik: başka bir görünüşte kesitin geçeceği nokta, örneğin delik merkezi (Enter = parçanın ortası)", preview: () => shown(P) };
+    if (r.type === "enter") { deep = "mid"; break; }
+    if (r.type !== "point") return;
+    const o = viewAt(r.p); deep = o && o.view !== view.view ? deepFrom(view, o, r.p) : null;
+    if (!deep) log("Derinlik bu görünüşte belli değil. Parçayı yandan, üstten ya da alttan gösteren görünüşe tıklayın", "warn");
+  }
+  log("Kesit hesaplanıyor...");
+  (async () => {
+    if (deep === "mid") { const [v] = await project([request(view)]), B = v.bodies.map((b) => b.bbox); deep = [0, 1, 2].map((i) => (Math.min(...B.map((b) => b[i])) + Math.max(...B.map((b) => b[i + 3]))) / 2); }
+    if (await retake(view.view, { cut: localOf(view, rim(P), deep) })) log("Kısmi kesit açıldı. Kaldırmak için Kesit Ayarları", "result");
+  })().catch((e) => log(`Kesit alınamadı: ${e.message}`, "err"));
+}, { alias: ["KISMIKESIT", "BROKENOUT"] });
+register("SECTIONQUARTER", function* () {
+  if (!onSheet()) return;
+  const base = doc().entities.find((e) => e.kind === "view" && e.role === "front") || doc().entities.find((e) => e.kind === "view" && e.n), space = doc().space.id;
+  const at = yield* pt("Çeyreği açık izometrik görünüşün merkezi"); if (!at) return;
+  const D = viewDirs([base.n, base.x]).iso, k = base.k || 1, src = { ...sourceOf(base), ...(base.whole ? { whole: base.whole } : {}) };
+  log("Kesit hesaplanıyor...");
+  (async () => {
+    const [w] = await project([{ id: "v", n: D.n, x: D.x, hidden: false, ...src }]), B = w.bodies.map((b) => b.bbox), o = [0, 1, 2].map((i) => (Math.min(...B.map((b) => b[i])) + Math.max(...B.map((b) => b[i + 3]))) / 2);
+    const cut = { kind: "half", o, along: "x", side: 1, n: base.n, x: base.x }, [v] = await project([{ id: "v", n: D.n, x: D.x, hidden: false, cut, ...src }]); if (doc().space?.id !== space) return;
+    const id = uid("v"), p = sub(at, mul([(v.bbox[0] + v.bbox[2]) / 2, (v.bbox[1] + v.bbox[3]) / 2], k));
+    setEntities((l) => [...l, ...viewEntities(id, v, p, doc().layers, 1, k, false), sym(viewSym(id, v, p, 1, { k, role: "iso", hidden: false, centers: false, cut, ...src }))]);
+    log("Çeyreği açık izometrik görünüş eklendi", "result");
+  })().catch((e) => log(`Kesit alınamadı: ${e.message}`, "err"));
+}, { alias: ["CEYREKKESIT"] });
+// Settings of a section: bodies left whole, what is seen behind it, giving a local section up
+register("SECTIONEDIT", function* () {
+  const picked = doc().entities.filter((e) => getState().selection.includes(e.id)), one = picked.find((e) => e.view)?.view || doc().entities.find((e) => e.kind === "view" && e.line && picked.some((q) => q.id === e.line))?.view;
+  const id = one || (yield* onView("Ayarları değişecek kesit görünüşü"))?.[1]?.view, v = id && doc().entities.find((e) => e.kind === "view" && e.view === id); if (!v) return;
+  if (!v.cut) return log("Bu görünüş kesit değil. Kesitin kendisine tıklayın", "warn");
+  setState({ dialog: "section", sectionOf: id });
+}, { alias: ["KESITAYARLARI"] });
+// turn: the view upside down, around its middle; the cut keeps the frame it was made in
+export function turned(v) {
+  const neg = (a) => a.map((c) => 0 - c), cut = Array.isArray(v.cut) ? v.cut : { ...v.cut, n: v.cut.n || v.n, x: v.cut.x || v.x }, B = boxOfView(v.view), m = [B[0] + B[2], B[1] + B[3]];
+  return { x: neg(v.x), y: neg(v.y), cut, p: sub(m, v.p), turned: v.turned ? undefined : true };
+}
+export const editSection = (id, patch) => retake(id, patch).catch((e) => { log(`Kesit alınamadı: ${e.message}`, "err"); return false; });
+// The bodies a view may leave whole: { id, name }
+export function bodiesOf(v) {
+  const d = v.part ? openPart(closeParts(outOfSpace(doc())), v.part) : outOfSpace(doc()), ids = new Set(shownBy(doc(), sourceOf(v)).map((f) => f.id));
+  const L = d.features.filter((f) => f.type === "component" && ids.has(f.id)); if (L.length) return L.map((f) => ({ id: f.id, name: f.name }));
+  return [...new Set(getState().bodies.map((b) => b.id.split("/")[0]))].map((id) => d.features.find((f) => f.id === id)).filter((f) => f && ids.has(f.id)).map((f) => ({ id: f.id, name: f.name }));
+}
+// A section made in the 3D model goes onto the open sheet, or the last one of the model. def: { name, kind, n, x, o, along, side, line, loop, whole }
+export function placeSection(def, at = null) {
+  const L = drawingsOf(doc()).filter((l) => l.part === doc().part);
+  if (!(doc().space?.kind === "layout" && hasViews(doc().entities))) { if (!L.length) { log("Kesit için önce bir teknik resim oluşturun, sonra yeniden aktarın", "warn"); setState({ dialog: "drawing" }); return false; } goSpace({ kind: "layout", id: L[L.length - 1].id }); }
+  setState({ mode: "2d", ribbon: "teknik", dialog: null, placing3d: def });
+  run("SECTIONPLACE"); if (at) respond({ type: "point", p: at }); return true;
+}
+register("SECTIONPLACE", function* () {
+  const def = getState().placing3d; if (!def) return; setState({ placing3d: null });
+  const base = doc().entities.find((e) => e.kind === "view" && e.role === "front") || doc().entities.find((e) => e.kind === "view" && e.n), space = doc().space?.id, at = yield* pt(`${def.name || "Kesit"} görünüşün merkezi`); if (!at || !base) return;
+  const { name, n, x, whole, kind, o, along, side, line, loop } = def, cut = { kind, o, along, side, line, loop, ...(def.cut || {}) }; for (const k in cut) if (cut[k] === undefined) delete cut[k];
+  const slice = cut.kind === "slice", q = { n, x, hidden: false, cut: slice || cut.kind === "full" ? cut.o : cut, ...(slice ? { slice: true } : {}), ...(whole?.length ? { whole } : {}), ...sourceOf(base) }, letter = nextLetter(), k = base.k || 1;
+  project([{ id: "s", ...q }]).then(([v]) => {
+    if (doc().space?.id !== space) return log("Görünüş eklenmedi: pafta kapatıldı", "warn");
+    const id = uid("v"), p = sub(at, mul([(v.bbox[0] + v.bbox[2]) / 2, (v.bbox[1] + v.bbox[3]) / 2], k));
+    setEntities((l) => [...l, ...viewEntities(id, v, p, doc().layers, 1, k, base.centers !== false), sym(viewSym(id, v, p, 1, { ...q, k, smooth: !!base.smooth, centers: base.centers !== false, label: name || `${letter}-${letter}` }))]); log(`${name || `${letter}-${letter}`} kesiti eklendi`, "result"); bring();
+  }).catch((e) => log(`Kesit alınamadı: ${e.message}`, "err"));
+}, {});
 
 register("DETAILVIEW", function* () {
   const c = yield* pt("Detay dairesinin merkezi");
@@ -155,28 +288,36 @@ function weighed(d, l, got) {
 }
 // The model of a sheet with its bodies: those on the screen, or built for it
 export async function modelOf(d, part, all) {
-  const says = saysOf(d, part), s = getState(); if (!all && !speaks(says)) return { ...says, bodies: [] };
-  if ((s.doc.part || undefined) === (part || undefined) && !s.building && s.bodies.length && s.doc.features === d.features) return { ...says, bodies: s.bodies };
-  return { ...says, bodies: (await build(payload(owner(d, part)))).bodies };
+  const says = saysOf(d, part), s = getState(); if (!all && !speaks(says)) return { ...says, threads: true, bodies: [] };
+  if ((s.doc.part || undefined) === (part || undefined) && !s.building && s.bodies.length && s.doc.features === d.features) return { ...says, threads: true, bodies: s.bodies };
+  return { ...says, threads: true, bodies: (await build(payload(owner(d, part)))).bodies };
+}
+const request = (v) => ({ id: v.view, n: v.n, x: v.x, cut: v.cut, hidden: v.hidden, smooth: !!v.smooth, ...(v.slice ? { slice: true } : {}), ...(v.whole ? { whole: v.whole } : {}), ...sourceOf(v) });
+// Sections whose line was moved by hand follow it; when a moved line misses the model they stay as they were
+async function takeAll(vs, moves) {
+  if (!moves.size) return project(vs.map(request));
+  try { return await project(vs.map((v) => request({ ...v, ...moves.get(v.view) }))); }
+  catch (e) { moves.clear(); log(`Taşınan kesit çizgisi kullanılamadı: ${e.message}`, "warn"); return project(vs.map(request)); }
 }
 // Takes every view of the model anew, on all sheets, with the sizes and tolerances that come from the model. open: the sheet that gets them from now on
 export async function renew(open) {
   const d = outOfSpace(doc()), places = [d.entities, ...layoutsOf(d).map((l) => l.entities || [])];
   const vs = places.flat().filter((e) => e.type === "sym" && e.kind === "view" && e.n);
   if (!vs.length) return 0;
-  const got = new Map((await project(vs.map((v) => ({ id: v.view, n: v.n, x: v.x, cut: v.cut, hidden: v.hidden, smooth: !!v.smooth, ...(v.slice ? { slice: true } : {}), ...(v.whole ? { whole: v.whole } : {}), ...sourceOf(v) })))).map((v) => [v.id, v]));
+  const moves = new Map(); for (const L of places) for (const v of L) { const m = v.kind === "view" && moved(v, L); if (m) moves.set(v.view, m); }
+  const got = new Map((await takeAll(vs, moves)).map((v) => [v.id, v]));
   const stamps = new Map(); // one for each part that has sheets
   layoutsOf(d).forEach(({ part }) => stamps.has(part) || stamps.set(part, stampOf(d, part)));
   const models = new Map(); for (const l of layoutsOf(d)) if ((l.items || l.id === open) && hasViews(l.entities) && !models.has(l.part)) models.set(l.part, await modelOf(d, l.part));
-  const T = d.settings.dimtxt, told = [];
+  const shifted = (E) => (moves.size ? E.map((e) => (e.kind === "view" && moves.has(e.view) ? { ...e, ...moves.get(e.view) } : e)) : E), T = d.settings.dimtxt, told = [];
   const said = (now, q, l) => {
-    const entities = renewViews(l.entities, got, q.layers, 1), M = models.get(l.part); if (!M || !(l.items || l.id === open)) return { entities };
+    const entities = renewViews(shifted(l.entities), got, q.layers, 1), M = models.get(l.part); if (!M || !(l.items || l.id === open)) return { entities };
     const r = onPaper(() => renewItems(l.entities, entities, got, M, { T, sheet: layoutSheet(q, l), seen: l.id === open ? [] : l.items?.seen || [] })); told.push({ id: l.id, ...r });
     return { entities: r.ents, items: { seen: r.seen } };
   };
   commit((now) => {
     const q = outOfSpace(now), anno = 1 / (q.sheet?.scale || 1);
-    return enter({ ...q, entities: renewViews(q.entities, got, q.layers, anno), ...(q.layouts ? { layouts: q.layouts.map((l) => (hasViews(l.entities) ? { ...l, model: stamps.get(l.part), sheet: weighed(now, l, got), ...said(now, q, l) } : l)) } : {}) }, now.space);
+    return enter({ ...q, entities: renewViews(shifted(q.entities), got, q.layers, anno), ...(q.layouts ? { layouts: q.layouts.map((l) => (hasViews(l.entities) ? { ...l, model: stamps.get(l.part), sheet: weighed(now, l, got), ...said(now, q, l) } : l)) } : {}) }, now.space);
   });
   const r = told.find((x) => x.id === (open || doc().space?.id)); if (r) tell(r);
   return got.size;
@@ -192,7 +333,7 @@ export const leftText = (n) => `Modeldeki ${n} ölçü veya işaret bu görünü
 register("MODELITEMS", () => {
   if (!onSheet()) return;
   const id = doc().space.id, l = layoutsOf(doc()).find((x) => x.id === id);
-  if (!speaks(saysOf(doc(), l.part))) return log("Modelde ölçü, tolerans veya not yok. 3B bölümünde MBD Ölçüler sekmesinden ekleyebilirsiniz", "warn");
+  if (!speaks(saysOf(doc(), l.part)) && !owner(doc(), l.part).features.some(hasThread)) return log("Modelde ölçü, tolerans, diş veya not yok. 3B bölümünde MBD Ölçüler sekmesinden ekleyebilirsiniz", "warn");
   const n = doc().entities.length;
   renew(id).then(() => doc().space?.id === id && doc().entities.length === n && log("Modeldeki ölçü, tolerans ve notlar bu paftada zaten var; değerleri yenilendi", "result")).catch((e) => log(`Modelden alınamadı: ${e.message}`, "err"));
 }, { alias: ["MODELDENAL", "MODELOLCULERI"] });

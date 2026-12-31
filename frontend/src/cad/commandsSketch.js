@@ -7,7 +7,8 @@ import { faceOf } from "./pmi";
 import { uid } from "./geom";
 import { addFeature, extrudeDrawing, revolveDrawing } from "./commands3d";
 import { makeCon } from "./constrain";
-import { CURVES, SOLID, screwed } from "./featuredefs";
+import { CURVES, SCREWS, SOLID, screwed } from "./featuredefs";
+import { clearanceOf, familiesFor, threadOf } from "./threads";
 import { CONSTRUCTION, areasOf, mended, extEntity, fromFrame, sketchLines, pointIn, isGuide, needs, payload, sameRef, sketchData, STD_FRAMES, toFrame } from "./solid";
 import { sketchOf } from "./spaces";
 import { API } from "./io";
@@ -360,11 +361,13 @@ export function* holePlace(what) {
 register("HOLE", function* () {
   const where = yield* holePlace("Deliğin");
   if (!where) return;
-  const r = yield { kind: "text", msg: "Delik çapı veya vida (örn. 10 ya da M8) <10>" };
-  const t = (r.s || "").trim().toUpperCase().replace(",", "."), size = SOLID.hole.params.find((p) => p.k === "size").o.some((o) => o[0] && o[0] === t) ? t : "";
-  if (r.type === "cancel" || (t && !size && !(+t > 0))) return t && log(`"${t}" anlaşılamadı`, "err");
-  const kind = size ? yield* choose(`${size} için delik`, [["G", "Geçiş deliği", "simple"], ["K", "Kılavuz (diş dibi)", "tap"], ["S", "Silindirik havşa", "cbore"], ["H", "Konik havşa", "csink"]]) : "simple";
-  if (kind) addFeature("hole", screwed({ ...where, kind, size, d: +t || 10, depth: 0 }));
+  const r = yield { kind: "text", msg: "Delik çapı, vida veya diş (örn. 10, M8, G 3/8, 1/4-20 UNC) <10>" }, t = (r.s || "").trim();
+  if (r.type === "cancel") return;
+  const n = +t.replace(",", "."), th = t && !(n > 0) ? threadOf(t) : null;
+  if (t && !(n > 0) && (!th || !familiesFor(true).includes(th.f))) return log(`"${t}" anlaşılamadı`, "err");
+  const kind = !th ? "simple" : SCREWS[th.n] ? yield* choose(`${th.n} için delik`, [["G", "Geçiş deliği", "simple"], ["K", "Kılavuz (diş dibi)", "tap"], ["S", "Silindirik havşa", "cbore"], ["H", "Konik havşa", "csink"]]) : clearanceOf(th) ? yield* choose(`${th.n} için delik`, [["K", "Kılavuz (diş dibi)", "tap"], ["G", "Geçiş deliği", "simple"]]) : "tap";
+  if (kind) addFeature("hole", screwed({ ...where, kind, size: th?.n || "", d: n || 10, depth: 0 }));
+  if (kind === "tap") log(`${th.n}: ön delik Ø${String(th.drill).replace(".", ",")} mm. Kör delikte derinliği ve diş boyunu sağdaki panelden verin`);
 }, { alias: ["DELIK"], mode: "3d" });
 
 register("MOVEFACE", function* () {
@@ -476,15 +479,3 @@ export function* repick(f, def) {
   setState({ selectedFeature: f.id, pick3d: [] });
 }
 register("REPICK", function* () { const { repickFor } = getState(), f = repickFor && doc().features.find((x) => x.id === repickFor.id); if (f) yield* repick(f, repickFor.def); }, {});
-
-
-// Cutting the picture open to look inside; the model itself is not changed
-register("SECTION3D", function* () {
-  if (getState().section) return setState({ section: null });
-  const q = yield* pick("Kesit düzlemini veya düz yüzü seçin", ["plane"], { options: [{ key: "Y", label: "Ortadan, Ön Düzleme paralel" }] });
-  if (!q) return;
-  const B = getState().bodies, mid = [0, 1, 2].map((i) => (Math.min(...B.map((b) => b.bbox[i])) + Math.max(...B.map((b) => b.bbox[i + 3]))) / 2);
-  if (!B.length) return log("Kesilecek gövde yok", "err");
-  const F = q === "Y" ? { ...STD_FRAMES.XZ, o: mid } : q.frame || STD_FRAMES[q.ref.std] || getState().frames[q.ref.plane];
-  setState({ section: { F, d: 0, flip: false }, pick3d: [] });
-}, { alias: ["KESIT3B"], mode: "3d" });
