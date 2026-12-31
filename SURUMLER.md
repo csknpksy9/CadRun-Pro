@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.66 | 1 Ocak 2027 | Teknik Resim'de kesit türleri: yarım, kademeli, döndürülmüş, kısmi, profil ve çeyrek kesit; taşınan kesit çizgisi kesiti yeniler. Hızlı Ölçü kesitlerde delikleri, eksen aralıklarını ve çapları doğru ölçülendirir. Program ölçülerden cıvata yuvası, segman ve O-ring kanalı, kama yuvası, rulman yeri ve dişi tanıyıp önerir, onaylananı yazar |
 | 0.65 | 31 Aralık | Telefon ve tablet sürümü: Android paketi ve aynı yapıdan iOS projesi. 3B motoru, teknik resim, analiz ve CAM cihazın içinde, internetsiz çalışır. Parmakla çizme, seçme, döndürme ve yakınlaştırma; telefona sığan menü, panel ve pencereler. Çok mesnetli analizler daha az bellek kullanır |
 | 0.64 | 31 Aralık | Metrik dışı dişler: G, Rp, Rc, R, NPT, UNC, UNF, UNEF, BSW, BSF, Tr ve Pg. Delik, Diş, Saplama ve Gelişmiş Delik'te ölçü listeden seçilir ya da yazılır (G 3/8, NPT 1/2); program yüzün çapına uyan dişleri önerir. Teknik Resim dişi ISO 6410'a göre ince çizgi ve notuyla çizer; CAM uygun matkabı, kılavuzu, diş frezesini ya da 55°, 60°, 30° diş ucunu seçer |
 | 0.63 | 31 Aralık | Resimli ve videolu eğitim kitabı: 2B çizimden kalıba bütün modüller, adım adım örnekler, 34 kısa video ve bütün araçların listesi. Yardım > Kullanım Kılavuzu'ndan açılır, videolar GitHub'dadır |
