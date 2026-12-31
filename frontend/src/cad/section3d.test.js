@@ -47,7 +47,7 @@ describe("3D sections", () => {
     for (const k of ["full", "half", "step", "aligned", "local"]) for (const flip of [false, true]) for (const along of ["x", "y"]) {
       const s = q({ kind: k, flip, along, d: 3 }), d = forDrawing(s), { o, line, side, loop } = d.cut, y = [d.n[1] * d.x[2] - d.n[2] * d.x[1], d.n[2] * d.x[0] - d.n[0] * d.x[2], d.n[0] * d.x[1] - d.n[1] * d.x[0]];
       for (let i = 0; i < 300; i++) {
-        const p = [(i * 37.3) % 100, (i * 23.7) % 60, (i * 7.93 + 0.013) % 20], r = p.map((v, j) => v - o[j]), u = dot(r, d.x), v = dot(r, y), w = dot(r, d.n), a = d.cut.along === "y" ? v : u;
+        const p = [(i * 37.3) % 100, (i * 23.71 + 0.007) % 60, (i * 7.93 + 0.013) % 20], r = p.map((v, j) => v - o[j]), u = dot(r, d.x), v = dot(r, y), w = dot(r, d.n), a = d.cut.along === "y" ? v : u;
         let g = w > 0;
         if (k === "half") g = g && a * side > 0;
         if (k === "local") g = g && Math.abs(u) < Math.max(...loop.map((l) => l[0])) && Math.abs(v) < Math.max(...loop.map((l) => l[1]));

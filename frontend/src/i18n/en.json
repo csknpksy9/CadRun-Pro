@@ -11402,6 +11402,6 @@
   "Kısmi": "Broken-out",
   "3B Kesiti Teknik Resme Aktar": "Send 3D Section to Drawing",
   "Teknik Resme Aktar": "Send to Drawing",
-  "Köşe kesiti yalnız 3B görünüş içindir. Teknik resme yarım kesiti aktarabilirsiniz.": "The corner section is for the 3D view only. You can send a half section to the drawing.",
+  "Köşe kesiti yalnız 3B görünüş içindir. Teknik resme yarım kesiti aktarabilirsiniz": "The corner section is for the 3D view only. You can send a half section to the drawing",
   "Bu kesiti paftada görünüş olarak açar": "Puts this section on a sheet as a view"
 }
