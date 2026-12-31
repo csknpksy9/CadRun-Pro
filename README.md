@@ -29,7 +29,8 @@ Bu dal yalnız kitabın videolarını ve resimlerini tutar; program [ana daldad�
 
 <table>
 <tr><td width="33%"><a href="v15.mp4"><img src="kucuk/v15.jpg" alt=""><br><b>Modelden teknik resim</b></a><br>0:33</td><td width="33%"><a href="v16.mp4"><img src="kucuk/v16.jpg" alt=""><br><b>3B ölçü ve tolerans (MBD)</b></a><br>0:29</td><td width="33%"><a href="v17.mp4"><img src="kucuk/v17.jpg" alt=""><br><b>Doğrudan düzenleme ve görüntü</b></a><br>0:42</td></tr>
-<tr><td width="33%"><a href="v18.mp4"><img src="kucuk/v18.jpg" alt=""><br><b>Mesh modelleme</b></a><br>0:34</td><td width="33%"><a href="v19.mp4"><img src="kucuk/v19.jpg" alt=""><br><b>Hesapla ve denetle</b></a><br>0:31</td></tr>
+<tr><td width="33%"><a href="v18.mp4"><img src="kucuk/v18.jpg" alt=""><br><b>Mesh modelleme</b></a><br>0:34</td><td width="33%"><a href="v19.mp4"><img src="kucuk/v19.jpg" alt=""><br><b>Hesapla ve denetle</b></a><br>0:31</td><td width="33%"><a href="v35.mp4"><img src="kucuk/v35.jpg" alt=""><br><b>Teknik resimde kesit türleri</b></a><br>0:42</td></tr>
+<tr><td width="33%"><a href="v36.mp4"><img src="kucuk/v36.jpg" alt=""><br><b>3B modelde kesit</b></a><br>0:30</td></tr>
 </table>
 
 ## Hesap ve analiz
