@@ -131,9 +131,12 @@ const MANY = 4000; // faces: beyond that the search would hold up the screen
 export function propose(bodies, doc, L = finders) {
   const B = bodies.filter((b) => b.edgeGroups && b.faces?.length); if (B.reduce((s, b) => s + b.faces.length, 0) > MANY) return [];
   const done = new Set([...(doc.pmi || []).map((e) => e.std).filter(Boolean), ...(doc.stdNo || [])]);
-  const all = B.flatMap((b) => L.flatMap((find) => find(b, doc))).filter((q) => q.choices.length && !done.has(q.id)), out = [];
+  const all = B.flatMap((b) => L.flatMap((find) => find(b, doc))).filter((q) => q.choices.length), out = [];
+  // a face of a groove, keyway, seat or screw head is no thread; a whole size is asked about only where a common tapping hole has it
+  const taken = all.filter((q) => (q.sure || q.id.startsWith("groove")) && !q.id.startsWith("thread")).flatMap((q) => q.faces);
+  const free = all.filter((q) => !q.id.startsWith("thread") || ((q.sure || (q.inner && /^M\d+$/.test(q.choices[0].label))) && !q.faces.some((r) => taken.some((s) => same(r, s))))).filter((q) => !done.has(q.id));
   // the same hole seen by two finders is one line with all choices
-  for (const q of all) {
+  for (const q of free) {
     const twin = out.find((x) => x.faces.some((r) => q.faces.some((s) => same(r, s))) && !/^(groove|key|seat)/.test(x.id + q.id));
     if (!twin) { out.push({ ...q, ids: [q.id] }); continue; }
     const [a, z] = q.sure && !twin.sure ? [q, twin] : [twin, q]; Object.assign(twin, { what: a.what, sure: a.sure || z.sure, choices: [...a.choices, ...z.choices], ids: [...twin.ids, q.id] });

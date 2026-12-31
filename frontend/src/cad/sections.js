@@ -17,7 +17,7 @@ export function outOf(box, p, u, more) {
 // A cutting line with steps through the picked points: one leg for each, the steps half way between them. dir: "h" | "v" | null (as the points lie)
 export function stepLine(P, box, more, dir = null) {
   const d = sub(P[P.length - 1], P[0]), h = dir ? dir === "h" : Math.abs(d[0]) >= Math.abs(d[1]), i = h ? 0 : 1, j = 1 - i, at = (a, b) => (h ? [a, b] : [b, a]);
-  const L = [...P].sort((a, b) => a[i] - b[i]).reduce((l, p) => { const q = l[l.length - 1]; if (q && Math.abs(q[j] - p[j]) < 1e-6) q.end = p[i]; else l.push({ a: p[i], end: p[i], b: p[j] }); return l; }, []);
+  const L = [...P].sort((a, b) => a[i] - b[i]).reduce((l, p) => { const q = l[l.length - 1]; if (q && Math.abs(q.b - p[j]) < 1e-6) q.end = p[i]; else l.push({ a: p[i], end: p[i], b: p[j] }); return l; }, []);
   const out = [at(Math.min(box[i], L[0].a) - more, L[0].b)];
   L.forEach((q, k) => { const next = L[k + 1]; if (next) { const m = (q.end + next.a) / 2; out.push(at(m, q.b), at(m, next.b)); } });
   out.push(at(Math.max(box[i + 2], L[L.length - 1].end) + more, L[L.length - 1].b));
