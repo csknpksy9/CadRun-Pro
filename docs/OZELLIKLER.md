@@ -55,6 +55,15 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 - **Yüzeye Not** (`PMINOTE`) ve **Kaynak** (`PMIWELD`) modele işaret koyar, **Parça Notu** (`PARTNOTE`) genel not ekler.
 - Hiçbir görünüşte görünmeyen ölçüler sayılarıyla bildirilir; uygun görünüş ya da kesit eklenince gelirler. İzometrik ve detay görünüşlere ölçü gelmez.
 
+### Ölçüden standart özellik tanıma
+
+Dışarıdan açılan bir parçada yalnız şekil vardır, neyin ne için yapıldığı yazmaz. **Standartları Bul** (`STANDARDS`, 3B Ölçü menüsü) ölçüleri standart tablolarla karşılaştırır ve uyan yerleri liste halinde önerir. Katı dosya açılınca kaç yer bulunduğu komut satırında, teknik resim penceresinde de yazar.
+
+- Tanınanlar: silindir başlı (ISO 4762) ve havşa başlı (ISO 10642) cıvata yuvaları, geçiş delikleri (ISO 273), segman kanalları (DIN 471 ve DIN 472), O-ring kanalları, kama yuvaları (DIN 6885), rulman oturan mil ve yuva yüzeyleri.
+- Adına tıklanan önerinin yeri modelde renklenir. Birden çok olasılık varsa listeden seçilir. Az kesin olanlar ayrı ve işaretsiz durur.
+- Hiçbir şey onaysız yazılmaz. **Seçilenleri ekle** denince ölçüsü, toleransı ve notu modele, oradan teknik resme gelir ve geri alınabilir. Çarpıyla kapatılan öneri o dosyada bir daha çıkmaz.
+- Öneriler yalnız ölçüye bakar, parçanın görevini bilmez; tolerans yaygın değerdir, tasarımcı denetlemelidir. O-ring kesiti kanalın derinliğinden yaklaşık bulunur. Sırt boşlukları (DIN 509), punta delikleri ve eğik delikteki yuvalar tanınmaz. Montajda her parça kendi dosyasında incelenir.
+
 ## Analiz
 
 **Simülasyon** sekmesi 3B parçayı veya montajı sonlu elemanlarla (on düğümlü dörtyüzlü, ince parçalarda istenirse kabuk, profil çerçevelerinde kiriş) çözer:
