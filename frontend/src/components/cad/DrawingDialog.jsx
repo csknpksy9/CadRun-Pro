@@ -53,7 +53,7 @@ export const DrawingDialog = () => {
   // a turned part gets its remaining sizes too, unless the person chose otherwise
   const likely = useMemo(() => proposals().filter((q) => q.sure).length, [doc, bodies]); // eslint-disable-line react-hooks/exhaustive-deps
   const front3 = got?.find((v) => v.id === "front"), says = speaks(doc), turned = useMemo(() => !!front3 && turnedAlong(viewEntities("front", front3, [0, 0], [], 1, 1)) >= 0, [front3]), rest = o.rest ?? turned;
-  const made = useMemo(() => { if (!got) return null; const base = pack(doc), M = { pmi: doc.pmi, info: doc.info, marks: doc.marks, bodies }, r = drawingSheet({ ...o, sheet }, got, base, (o.items && says) || rest ? newItems(o.items ? M : { bodies }, got, sheet, doc.settings.dimtxt, { rest }) : null); if (o.items) r.layout.items ||= { seen: [] }; else delete r.layout.items; const d = { ...base, layouts: [r.layout] }; return { ...r, doc: d, tight: !r.fits && offSheet(r.layout.entities, layoutSheet(d, r.layout)) }; }, [doc, got, o, sheet, bodies, rest, says]);
+  const made = useMemo(() => { if (!got) return null; const base = pack(doc), M = { pmi: doc.pmi, info: doc.info, marks: doc.marks, threads: true, bodies }, r = drawingSheet({ ...o, sheet }, got, base, (o.items && (says || got.some((v) => v.threads?.length))) || rest ? newItems(o.items ? M : { bodies }, got, sheet, doc.settings.dimtxt, { rest }) : null); if (o.items) r.layout.items ||= { seen: [] }; else delete r.layout.items; const d = { ...base, layouts: [r.layout] }; return { ...r, doc: d, tight: !r.fits && offSheet(r.layout.entities, layoutSheet(d, r.layout)) }; }, [doc, got, o, sheet, bodies, rest, says]);
   useEffect(() => {
     let live = true;
     const draw = () => {

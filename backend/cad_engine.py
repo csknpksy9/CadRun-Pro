@@ -37,6 +37,7 @@ import kernel
 import members
 import meshwork
 import sheet
+import threads
 from kernel import Body, Frame, boolean, mirroring, rotation, transformed, translation
 
 
@@ -434,7 +435,7 @@ def picture(feats, have=(), wait=None):
 
 def _beside(st, feats):
     """What a model says apart from its bodies."""
-    return {"frames": {k: v.json() for k, v in st.frames.items()}, "owners": {f["id"]: st.owner(f["id"]) for f in feats if st.owner(f["id"])}, "ext": every_ext(st), "refs": refgeo.listed(st), "mates": st.mates, "paths": {k: v["pts"] for k, v in st.paths.items()}, "axes": {k: {"o": list(o.toTuple()), "n": list(d.toTuple())} for k, (o, d) in st.lines.items()}}
+    return {"frames": {k: v.json() for k, v in st.frames.items()}, "owners": {f["id"]: st.owner(f["id"]) for f in feats if st.owner(f["id"])}, "ext": every_ext(st), "refs": refgeo.listed(st), "mates": st.mates, "threads": threads.listed(st), "paths": {k: v["pts"] for k, v in st.paths.items()}, "axes": {k: {"o": list(o.toTuple()), "n": list(d.toTuple())} for k, (o, d) in st.lines.items()}}
 
 
 def every_ext(st):

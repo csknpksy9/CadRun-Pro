@@ -885,6 +885,8 @@ class Mill:
         """A thread cut with a circling tool: one turn per pitch, from the bottom up for a right-hand thread."""
         pitch = more(self.op, "pitch", num(self.tool, "pitch", 1), "Hatve")
         teeth = max(1, int(num(self.tool, "rows", 1)))
+        if num(self.op, "a") and abs(num(self.op, "a") - (num(self.tool, "ang", 60) or 60)) > 1:
+            self.path.note(f"{self.op.get('std') or 'Bu diş'} {num(self.op, 'a'):g}° uç ister, seçili takım {num(self.tool, 'ang', 60) or 60:g}°")
         for h in self.holes():
             D = more(self.op, "d", h["d"] + 1.0825 * pitch, "Diş çapı")
             R = D / 2 - self.r

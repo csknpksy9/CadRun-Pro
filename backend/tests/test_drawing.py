@@ -237,3 +237,18 @@ def test_slice_and_bodies_left_whole():
     for kind in ({"kind": "step", "line": [[0, -30], [60, -30], [60, -45], [100, -45]], "o": [0, 0, 0]}, {"kind": "half", "o": [50, 30, 0]}):
         a, b = views(two, {**SEC, "cut": kind}, {**SEC, "cut": kind, "whole": ["p"]})
         assert len(a["hatches"]) == 2 and len(b["hatches"]) == 1
+
+
+def test_threads_are_drawn_where_each_section_shows_them():
+    model = [{**f, "params": {**f["params"], "kind": "tap", "size": "M12", "d": 10.2, "depth": 0}} if f["type"] == "hole" else f for f in _plate((50, 30), (70, 50))]
+    got = lambda cut: views(model, {**SEC, "cut": cut})[0]["threads"]  # noqa: E731
+    us = lambda t: sorted({round(p, 2) for c in t["curves"] if c["s"]["t"] == "line" for p in (c["s"]["p1"][0], c["s"]["p2"][0])})  # noqa: E731
+    full = got([0, 30, 0])
+    assert [us(t) for t in full][0] == [44, 56]
+    half = got({"kind": "half", "o": [50, 30, 0], "along": "x", "side": 1})
+    assert 56 in us(half[0]) and 44 not in us(half[0])
+    step = {t["i"]: us(t) for t in got({"kind": "step", "o": [0, 0, 0], "along": "x", "line": [[0, -30], [60, -30], [60, -50], [100, -50]]})}
+    assert step == {0: [44, 56], 1: [64, 76]}
+    r = 20 * math.sqrt(2)
+    turned = {t["i"]: us(t) for t in got({"kind": "aligned", "o": [50, 30, 0], "along": "x", "line": [[-50, 0], [0, 0], [20, -20]]})}
+    assert turned[1] == [pytest.approx(50 + r - 6, abs=0.02), pytest.approx(50 + r + 6, abs=0.02)]

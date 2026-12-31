@@ -16,17 +16,19 @@ import { fmt } from "@/cad/geom";
 import { profName } from "@/cad/profiles";
 import { Icon } from "./Icon";
 import { NumIn, Row, inCls } from "./PanelBits";
+import { ThreadPick } from "./ThreadPick";
 
 const patch = (id, f) => setFeatures((l) => l.map((x) => (x.id === id ? { ...x, params: f(x.params) } : x)));
 
 const Value = ({ f, def }) => {
   const doc = useStore((s) => s.doc), box = def.in ? f.params[def.in] || {} : f.params, v = box[def.k] ?? def.d, set = (x) => void patch(f.id, (p) => {
     const next = def.in ? { ...p, [def.in]: { ...p[def.in], [def.k]: x } } : { ...p, [def.k]: x };
-    return f.type === "hole" && (def.k === "size" || (def.k === "kind" && next.size)) ? screwed(next) : next;
+    return f.type === "hole" && (def.k === "size" || (def.k === "kind" && next.size)) ? screwed(next, def.k) : next;
   });
   const id = `feature-param-${def.k}`, prompt = useStore((s) => s.prompt), picking = useStore((s) => s.repickFor);
   if (def.t === "prof") return <button data-testid={id} onClick={() => setState({ profFor: f.id, dialog: "profiles" })} className="w-full truncate rounded border border-[#5AB0FF]/50 px-2 py-0.5 text-left text-[11px] text-[#5AB0FF] hover:bg-[#5AB0FF]/15">{profName(v, doc)}</button>;
   if (def.t === "sel") return <select data-testid={id} value={v} onChange={(e) => set(e.target.value)} className={inCls}>{def.o.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>;
+  if (def.t === "thread") return <ThreadPick id={id} value={v} inner={def.inner ?? null} onChange={set} />;
   if (def.t === "bool") return <input type="checkbox" data-testid={id} checked={!!v} onChange={(e) => set(e.target.checked ? 1 : 0)} />;
   if (def.t === "at") return <NumIn testid={id} value={+(f.params.m || ONE)[def.k].toFixed(4)} onChange={(raw) => { const x = +String(raw).replace(",", "."); if (raw === "" || isNaN(x)) return false; return void patch(f.id, (p) => ({ ...p, m: (p.m || ONE).map((q, i) => (i === def.k ? x : q)) })); }} />;
   if (def.t === "table") return <button data-testid={id} onClick={() => setState({ table3d: { id: f.id, type: f.type, name: f.name, params: f.params, keys: def.with ? SOLID[f.type].params.filter((d) => d.t === "table").map((d) => d.k) : [def.k] }, dialog: "grid" })} className="w-full rounded border border-[#5AB0FF]/50 px-2 py-0.5 text-left text-[11px] text-[#5AB0FF] hover:bg-[#5AB0FF]/15">{(v || []).length} satır, tabloyu aç</button>;

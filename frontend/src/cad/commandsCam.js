@@ -1,11 +1,12 @@
 // CAM: setups, operations, tool paths, simulation and programs for the machine. What a plan is made of lives in cam.js and tbm.js.
+import { matching, threadOf, threadOp } from "./threads";
 import { partName } from "./partname";
 import axios from "axios";
 import { register as add, run } from "./engine";
 import { getState, setState, commit, log, subscribe } from "./store";
 import { API, download, pickFile } from "./io";
 import { payload } from "./solid";
-import { number, pick } from "./commandsSketch";
+import { choose, number, pick } from "./commandsSketch";
 import { Crib, OPS, autoValues, camOf, dropSetup, featureText, mapSetup, newCam, newOp, newSetup, newTilt, newSub, handedOver, leftFor, blank, R2, opName, plan, postName, putTilt, leftOut, machining, otherMaterial, ready, suits, fitsMachine, spindleOf, toolName, machineOf } from "./cam";
 import { sentTool } from "./camtools";
 import { chain, groupsOf, leftSet, onlyLeft, windowed } from "./camleft";
@@ -278,7 +279,7 @@ for (const [name, [k, p = {}]] of Object.entries(STARTS)) register(name, functio
     if (!refs.length && !sketches.length && D.need) return log(`${D.need}. Seçim yapılmadığı için işlem eklenmedi`, "err");
     if (refs.length) o.refs = refs;
     if (sketches.length) o.sketches = sketches;
-    if (k === "drill" && sizes.length && ["drill", "ream", "bore"].includes(o.cycle)) o.dia = 2 * sizes[0];
+    if (k === "drill" && sizes.length && ["drill", "ream", "bore", "tap"].includes(o.cycle)) o.dia = 2 * sizes[0];
     if (["helix", "threadmill"].includes(k)) o.dia = 2 * Math.min(...sizes);
   }
   if (k === "groove") {
@@ -294,11 +295,16 @@ for (const [name, [k, p = {}]] of Object.entries(STARTS)) register(name, functio
     Object.assign(o, { d0, d1, depth: h });
   }
   if (k === "thread") {
-    const d = yield* number("Diş çapı", 20), q = d && (yield* number("Hatve", 1.5));
-    if (!d || !(q > 0)) return;
-    Object.assign(o, { d, pitch: q });
+    const r = yield { kind: "text", msg: "Diş (örn. M20×1,5, G 3/8, NPT 1/2, Tr 20×4) veya çap <M20>" }, s0 = (r.s || "").trim() || "M20", th = threadOf(s0), d = th ? th.d : +s0.replace(",", ".");
+    if (r.type === "cancel") return;
+    if (!(d > 0)) return log(`"${s0}" anlaşılamadı`, "err");
+    const inside = yield* choose("Diş", [["D", "Dış diş", 0], ["I", "İç diş", 1]]), q = inside == null ? 0 : th ? th.P : yield* number("Hatve", 1.5);
+    if (!(q > 0)) return;
+    Object.assign(o, { d, pitch: q, ...(inside ? { inside: 1 } : {}), ...(th ? threadOp(th, inside) : {}) });
   }
-  const { dia, ...rest } = o, crib = new Crib(cam().tools, ownTools()), t = dia && k === "drill" ? (o.cycle === "drill" ? crib.drill(+dia.toFixed(3)) : crib.sized(o.cycle, +dia.toFixed(3))) : suits(k, crib, { ...o, dia: Number.isFinite(dia) ? dia : 0 }), q = newOp(k, t, rest);
+  const { dia, ...rest } = o, crib = new Crib(cam().tools, ownTools()), near = dia && o.cycle === "tap" ? matching(dia, true)[0] : null, own = o.cycle === "tap" && (getState().camFound[s.id] || []).find((r) => r.th && r.refs?.some((q) => o.refs?.some((x) => x.f === q.f)))?.th, said = own || (near && { n: near.n, d: near.d, pitch: near.P, a: near.a, t: near.t });
+  if (said) log(`Kılavuz: ${said.n}${own ? "" : " (delik çapından; başka bir diş istiyorsanız takımı değiştirin)"}`, "info");
+  const t = said ? crib.tap(said) : k === "thread" && o.std ? crib.insert({ a: o.a, pitch: o.pitch }) : dia && k === "drill" && o.cycle !== "tap" ? (o.cycle === "drill" ? crib.drill(+dia.toFixed(3)) : crib.sized(o.cycle, +dia.toFixed(3))) : suits(k, crib, { ...o, dia: Number.isFinite(dia) ? dia : 0 }), q = newOp(k, t, rest);
   setCam((c) => ({ ...mapSetup(c, s.id, (x) => ({ ...x, ops: k === "probe" && q.act !== "check" ? [q, ...x.ops] : [...x.ops, q] })), tools: crib.tools }));
   selCam(s.id, q.id);
 }, { mode: "3d" });
