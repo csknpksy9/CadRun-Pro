@@ -4,6 +4,7 @@ worker.js calls `answer` for every request of the page. An analysis starts after
 (`work`), and tells the page how far it is through `tell_page`; meanwhile nothing else is answered."""
 import sys
 import threading
+from pathlib import Path
 from urllib.parse import unquote
 
 import absent  # noqa: F401  first: the imports below name what it stands in for
@@ -22,6 +23,10 @@ async def _here(work, *a, **k):
 
 
 anyio.to_thread.run_sync = _here  # before the server is loaded: everything it hands to a thread is done at once
+
+from ezdxf.fonts import fonts as _fonts  # noqa: E402
+
+_fonts.font_manager.build([str(Path(__file__).parents[1] / "fonts")])  # a device shows no fonts of its own: DXF R12 measures texts with ours
 
 import jobs  # noqa: E402
 import server  # noqa: E402
