@@ -11343,5 +11343,8 @@
   "Yeni kesit": "New section",
   "Kesit {0}": "Section {0}",
   "Kesit düzlemini veya düz yüzü seçin <ortadan, Ön Düzleme paralel>": "Pick the section plane or a flat face <through the middle, parallel to the Front Plane>",
-  "Kesitin geçeceği delikleri sırayla tıklayın, sonra Enter": "Click the holes the section passes through one after another, then Enter"
+  "Kesitin geçeceği delikleri sırayla tıklayın, sonra Enter": "Click the holes the section passes through one after another, then Enter",
+  "Yarım": "Half",
+  "Kademeli": "Offset",
+  "Kısmi": "Broken-out"
 }

@@ -11343,5 +11343,8 @@
   "Yeni kesit": "Neuer Schnitt",
   "Kesit {0}": "Schnitt {0}",
   "Kesit düzlemini veya düz yüzü seçin <ortadan, Ön Düzleme paralel>": "Schnittebene oder ebene Fläche wählen <durch die Mitte, parallel zur Vorderebene>",
-  "Kesitin geçeceği delikleri sırayla tıklayın, sonra Enter": "Die Bohrungen, durch die der Schnitt geht, nacheinander anklicken, dann Enter"
+  "Kesitin geçeceği delikleri sırayla tıklayın, sonra Enter": "Die Bohrungen, durch die der Schnitt geht, nacheinander anklicken, dann Enter",
+  "Yarım": "Halb",
+  "Kademeli": "Stufen",
+  "Kısmi": "Ausbruch"
 }
