@@ -84,7 +84,7 @@ Windows 10 veya 11 (64 bit) gerekir.
 
 ### Mac
 
-1. [Son sürüm](https://github.com/csknpksy9/CadRun-Pro/releases/latest) sayfasından `CADRUN-Kurulum-…-Mac.dmg` dosyasını indirip açın, CADRUN'u yanındaki Applications klasörüne sürükleyin. Mac paketi yeni sürüme Windows'tan bir süre sonra eklenir; henüz yoksa [önceki sürümlere](https://github.com/csknpksy9/CadRun-Pro/releases) bakın.
+1. [Son sürüm](https://github.com/csknpksy9/CadRun-Pro/releases/latest) sayfasından `CADRUN-Kurulum-…-Mac.dmg` dosyasını indirip açın, CADRUN'u yanındaki Applications klasörüne sürükleyin.
 2. CADRUN'u açın. Apple'ın ücretli geliştirici imzası olmadığı için macOS ilk seferde programı açmaz. "Bitti" ile kapatın (çöp sepetine taşımayın).
 3. Sistem Ayarları > Gizlilik ve Güvenlik sayfasının altında CADRUN satırındaki "Yine de Aç" düğmesine basın ve parolanızla onaylayın. Bu yalnız bir kez gerekir.
 
@@ -92,7 +92,7 @@ Apple Silicon işlemcili (M1 ve sonrası) bir Mac ve macOS 14 veya sonrası gere
 
 ### Linux
 
-[Son sürüm](https://github.com/csknpksy9/CadRun-Pro/releases/latest) sayfasında iki paket vardır (64 bit, x86). Yeni sürüme Windows'tan bir süre sonra eklenirler; henüz yoksa [önceki sürümlere](https://github.com/csknpksy9/CadRun-Pro/releases) bakın.
+[Son sürüm](https://github.com/csknpksy9/CadRun-Pro/releases/latest) sayfasında iki paket vardır (64 bit, x86).
 
 **Ubuntu 22.04, Debian 12, Pardus 23, Linux Mint 21 ve sonrası:** `CADRUN-Kurulum-…-Linux.deb` dosyasını indirip çift tıklayın ya da indirdiğiniz klasörde şunu çalıştırın:
 

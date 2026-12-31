@@ -39,7 +39,9 @@ pyinstaller desktop/cadrun.spec      # sonuç: dist/CADRUN, Mac'te dist/CADRUN.a
 bash desktop/linux-package.sh         # yalnız Linux: dist/ içinde .deb ve AppImage
 ```
 
-Kurulumu herkese açık sürüm olarak yayımlamak için Actions sayfasındaki `yayim` işi, denemelerden geçmiş bir `windows` çalışmasının numarasıyla elle başlatılır. Aynı değişikliğin `macos` ve `linux` çalışmaları da geçmişse paketleri sürüme eklenir; sonradan geçerlerse paketler kendiliğinden eklenir.
+Sürümler elle yayımlanmaz. Ana daldaki bir değişikliğin `windows`, `macos` ve `linux` çalışmaları (varsa `mobile` da) geçince `yayim` işi hepsini aynı anda tek sürüm olarak çıkarır; kuralları `.github/yayim.py` içindedir. Biri geçmezse hiçbiri çıkmaz. Bir değişiklik Mac sırasında beklerken yenisi gelirse onun yerine yenisi çıkar ve ikisini de içerir. Yalnız belge ya da deneme değişmişse yeni sürüm çıkmaz.
+
+Acil bir düzeltmede `yayim` elle, `windows` çalışmasının numarası ve "hemen" seçeneğiyle başlatılır: hazır paketler hemen çıkar, ötekiler geçince eklenir.
 
 ## Eğitim kitabı ve videoları
 
