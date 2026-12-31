@@ -46,6 +46,25 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 - SolidWorks çizimi (`backend/swdrw.py`), SolidWorks'te son kaydedildiği andaki görüntüsüyle açılır: görünüşlerin görünen ve gizli çizgileri, ölçüler, notlar, kaynak işaretleri ve antet ayrı katmanlara gelir. Kâğıt ölçüsündedir; ölçüler çizgi ve yazıdır, modele bağlı değildir. Düzeni tek bir örnekten çözüldü, başka sürümlerin çizimleri eksik açılabilir.
 - Açılmayanlar: CATIA çizimleri (CATDrawing), eski NX biçimleri. Bunlar STEP, DWG ya da DXF olarak alınmalıdır.
 
+## 3B modelde kesit
+
+3B sekmelerindeki **Kesit** düğmesi (`SECTION3D`) modelin görüntüsünü açar; modelin kendisi değişmez. Türü soldaki panelden değiştirilir:
+
+| Tür | Komut | Ne yapar |
+| --- | --- | --- |
+| Tam | `SECTION3DFULL` | Bir düzlemle boydan boya keser |
+| Yarım | `SECTION3DHALF` | Bir çeyreği açar, öbür yan dışarıdan görünür |
+| Köşe | `SECTION3DCORNER` | Üç düzlemle bir köşeyi çıkarır (yalnız 3B) |
+| Kademeli | `SECTION3DSTEP` | Tıklanan deliklerin hepsinden basamaklı geçer |
+| Döndürülmüş | `SECTION3DALIGNED` | Ortadaki eksenden ve açılı duran bir delikten geçer |
+| Kısmi | `SECTION3DLOCAL` | Dikdörtgen veya daire biçimli bir bölgeyi istenen derinliğe kadar açar |
+| Profil | `SECTION3DSLICE` | Yalnız kesilen yerdeki ince dilimi gösterir |
+
+- Düzlem Sağ, Ön, Üst, herhangi bir referans düzlemi veya düz yüz olabilir; kaydırılır, iki yönde eğilir, ters çevrilir. **Delikten geçir** (`SECTIONPASS`) kesiti tıklanan deliğin veya milin ekseninden geçirir.
+- Kesilen yüzler taranır, komşu parçaların taraması farklıdır. **Kesilmeyecekler** (`SECTIONWHOLE`) mil ve cıvata gibi gövdeleri bütün bırakır.
+- **Kaydet** (`SECTIONSAVE`) kesiti dosyayla birlikte saklar. **Teknik Resme Aktar** (`SECTIONTODRAWING`) aynı kesiti paftaya görünüş olarak koyar.
+- Sınırlar: analiz sonuçlarında yalnız tam kesit vardır. 40'tan çok gövdede tarama ortaktır ve kısmi kesitin yan duvarları doldurulmaz.
+
 ## Ölçülendirme
 
 **Hızlı Ölçü** (`QDIM`) seçilen görünüşü ya da 2B şekli tek seferde ölçülendirir; ölçü çizgileri ve yazılar üst üste binmez.
