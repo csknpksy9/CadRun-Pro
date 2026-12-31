@@ -69,7 +69,7 @@ const hollow = (h, b, t) => { const r = Math.min(bend(t), Math.min(h, b) / 2 - 1
 const beam = ([h, b, tw, tf, r]) => { const x = b / 2, y = h / 2, w = tw / 2; return outline([[-x, -y], [x, -y], [x, tf - y], [w, tf - y, r], [w, y - tf, r], [x, y - tf], [x, y], [-x, y], [-x, y - tf], [-w, y - tf, r], [-w, tf - y, r], [-x, tf - y]]); };
 // A channel; the flanges of UPN get thinner outward: 8% up to 300, 5% above, with the flange thickness given in between
 const channel = ([h, b, tw, tf, r1, r2], taper) => {
-  const slope = !taper ? 0 : h <= 300 ? 0.08 : 0.05, at = h <= 300 ? b / 2 : (b - tw) / 2, y = h / 2, x0 = -b / 2, toe = tf - slope * (b - at), root = tf + slope * (b - at - tw);
+  const slope = !taper ? 0 : h <= 300 ? 0.08 : 0.05, at = h <= 300 ? b / 2 : (b - tw) / 2, y = h / 2, x0 = -b / 2, toe = tf - slope * at, root = tf + slope * (b - at - tw);
   const end = taper ? toe : tf, web = taper ? root : tf, out = [b / 2, end - y, taper ? r2 : 0], up = [b / 2, y - end, taper ? r2 : 0];
   return outline([[x0, -y], [b / 2, -y], out, [x0 + tw, web - y, r1], [x0 + tw, y - web, r1], up, [b / 2, y], [x0, y]]);
 };

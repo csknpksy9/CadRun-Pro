@@ -30,7 +30,7 @@ const disc = (m, role, name, x, D, h, op, target, hole) => m.add(role, "extrude"
 // A hexagon bolt through what is clamped from x = 0 to `clamp`, a washer on both sides and a nut.
 // taper: slope of the face under the nut towards +Y (flange of a channel): a wedge washer DIN 434 instead of the second one
 export function through(key, M, clamp, { cls = "8.8", washers = 2, taper = 0, fit = 0 } = {}) {
-  const [s, k, n, D, h, dh] = SCREWS[M], wide = taper ? roundUp(1.9 * M + 4, 2) : 0, a = washers && !fit ? h : 0, b = taper ? Math.ceil(Math.abs(taper) * (wide / 2) + 3.5) : washers > 1 || (fit && washers) ? h : 0, l = boltLen(a + clamp + b + n + 2 * pitchOf(M));
+  const [s, k, n, D, h, dh] = SCREWS[M], wide = taper ? (M < 16 ? roundUp(2.1 * M, 2) : 2 * M) : 0, a = washers && !fit ? h : 0, b = taper ? Math.ceil(Math.abs(taper) * (wide / 2) + 3.5) : washers > 1 || (fit && washers) ? h : 0, l = boltLen(a + clamp + b + n + 2 * pitchOf(M));
   return { key, name: `${fit ? "Pasolu cıvata" : "Cıvata"} M${M}×${l}, somun${washers ? `, ${taper ? "düz ve eğik pul" : `${washers} pul`}` : ""}`, mat: "Çelik", text: `Çelik ${cls}`, std: `${fit ? "DIN 609" : "ISO 4014"} / ISO 4032${washers ? " / ISO 7089" : ""}${taper ? " / DIN 434" : ""}`, fix: { M, l, clamp, nut: l - a - clamp - b },
     build: (m) => {
       const body = disc(m, "body", `Cıvata M${M}`, -a, M, l, "new"); m.add("head", "extrude", "Cıvata başı", { sketch: m.sketch("hsk", "Baş taslağı", YZ(-a), hex(s)), op: "add", h: k, flip: 1, target: body });
@@ -62,7 +62,7 @@ export const setScrew = (key, M, l) => ({ key, name: `Tespit vidası M${M}×${l}
 const LOCKS = [[28, 20, 5, 60, 36, 9, 8, 4], [44, 25, 6, 80, 50, 11, 10, 5], [68, 30, 8, 100, 70, 13, 12, 7], [105, 40, 10, 140, 100, 17, 16, 10], [170, 50, 12, 190, 140, 21, 20, 14], [260, 60, 16, 250, 200, 25, 24, 18]];
 export function lockOf(d) { const [, a, b, L, c, dh, M, f] = LOCKS.find((r) => d <= r[0]); return { a, b, L, c, dh, M, f, z: d / 2 - f + a / 2 }; }
 // Its middle at the origin, lying on the plane x = 0, long side along Y
-export const lockPart = (key, k) => ({ key, name: `Pim kilidi ${k.a}×${k.b}`, mat: "S235 çelik", text: "S235", std: `DIN 15058 ${k.a}×${k.b}`, build: (m) => m.add("body", "extrude", "Pim kilidi", { sketch: m.sketch("sk", "Pim kilidi taslağı", YZ(), [...outline(corners(box4(-k.L / 2, -k.a / 2, k.L / 2, k.a / 2))), ...[-1, 1].map((i) => circle(`c${i + 1}`, [(i * k.c) / 2, 0], k.dh / 2))]), op: "new", h: k.b }) });
+export const lockPart = (key, k) => ({ key, name: `Pim kilidi ${k.a}×${k.b}`, mat: "Çelik", text: "S235", std: `DIN 15058 ${k.a}×${k.b}`, build: (m) => m.add("body", "extrude", "Pim kilidi", { sketch: m.sketch("sk", "Pim kilidi taslağı", YZ(), [...outline(corners(box4(-k.L / 2, -k.a / 2, k.L / 2, k.a / 2))), ...[-1, 1].map((i) => circle(`c${i + 1}`, [(i * k.c) / 2, 0], k.dh / 2))]), op: "new", h: k.b }) });
 
 // ---------- plain rings, washers at the end of a shaft ----------
 export const tube = (key, name, D, di, L, o = {}) => ({ ...discPart({ key, name, bore: [{ L, d: di }], S: [{ L, d: D }], faces: false, ...o }) });

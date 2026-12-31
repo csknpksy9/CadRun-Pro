@@ -39,8 +39,8 @@ export function carriage({ R, gauge, wide, Ls, k, ss, m, v, ta, least = 140, buf
   for (const size of sizesOf("UPN")) {
     const [h, b, tw, tf, r] = measuresOf("UPN", size); if (h < least) continue;
     const Rw = R + 1500, D = upTo(Math.max(Rw / (5.6 * k), h + 40), WHEELS), wb = roundUp(Math.max(Ls / 6, gauge + wide + D + 60), 100), A = 2 * b * tf + (h - 2 * tf) * tw, I = (b * h ** 3 - (b - tw) * (h - 2 * tf) ** 3) / 12, M = (Rw * (wb - gauge)) / 2, sg = M / ((4 * I) / h), n = (v * 1000) / (PI * D);
-    const pre = travel({ m, v, ta, D, d: 60, wheels: 4, driven: 2, motors: 2 }), dmin = shaftFor((Rw * (gap + 30)) / 4, pre.T, 90) - 10, br = rollerFor(dmin, Rw / 2, n), house = br.D + 24, flange = house + 62;
-    if (sg > 0.7 * ss || flange > h - 2 * tf - 2 * r + 4 || D < Rw / (5.6 * k)) continue;
+    const pre = travel({ m, v, ta, D, d: 60, wheels: 4, driven: 2, motors: 2 }), dmin = shaftFor((Rw * (gap + 30)) / 4, pre.T, 90) - 10, br = rollerFor(dmin, Rw / 2, n), house = br.D + 24, flange = house + 60, root = tf + (h > 300 ? 0.05 * ((b - tw) / 2) : 0.08 * (b / 2 - tw));
+    if (sg > 0.7 * ss || flange > h - 2 * root - 2 * r + 2 || D < Rw / (5.6 * k)) continue;
     const t = travel({ m, v, ta, D, d: br.d, wheels: 4, driven: 2, motors: 2 });
     return { s: { k: "UPN", s: size, h, b, tw, tf, r, A }, w, gap, k, D, wb, gauge, Rw, sg, M, br, house, flange, L: wb + D + 160, t, buffer, ds: roundUp(br.d + 8, 5) };
   }

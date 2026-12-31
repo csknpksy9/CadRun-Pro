@@ -54,7 +54,9 @@ export function upperOf({ d, Dm, n, a = 1, F, P, v = 6, mid = 0 }) {
   return { ...s, P, R, S, sock, t: Math.max(12, s.lock.M, roundUp((2 * S * xs.length) / (2 * s.pin * 80), 2)) };
 }
 // The equalizing lever between two rope ends: a plate with three holes between two hangers. e: arm, pin, th: thickness of a hanger
-export function leverOf(S, sock) { const t = sock.plate, M = (2 * S * (2 * t)) / 8, pin = Math.max(sock.pin, shaftFor(M, 0, C45B), roundUp((2 * S) / (t * 110), 5)), e = roundUp(Math.max(0.75 * sock.w + 3, (sock.w + pin) / 2 + 10), 1), h = roundUp(Math.max(2.4 * pin, pin + (6 * S * e) / (t * 120 * pin)), 5); let H = h; while ((6 * S * e) / (t * (H * H - (pin * pin * pin) / H)) > 120) H += 5; return { e, t, pin, H, th: Math.max(12, roundUp(S / (pin * 90), 2)), lock: lockOf(pin) }; }
+// Half the length of a lever of the height H: its thick middle must stay between the forks of the sockets
+export const leverArm = (H, pin, w) => Math.max(Math.max(0.75 * w + 3, (w + pin) / 2 + 10), 0.58 * w + Math.max(0, H / 2 - 0.8 * w) + 0.65 * pin + 3);
+export function leverOf(S, sock) { const t = sock.plate, M = (2 * S * (2 * t)) / 8, pin = Math.max(sock.pin, shaftFor(M, 0, C45B), roundUp((2 * S) / (t * 110), 5)); let H = roundUp(2.4 * pin, 5), e = 0; for (;; H += 5) { e = roundUp(leverArm(H, pin, sock.w), 1); if ((6 * S * e) / (t * (H * H - (pin * pin * pin) / H)) <= 120) break; if (H > 900) throw new Error("Denge kolu bu halat kuvvetini taşımıyor; kol sayısını artırın"); } return { e, t, pin, H, th: Math.max(12, roundUp(S / (pin * 90), 2)), lock: lockOf(pin) }; }
 
 // ---------- drum ----------
 // a rope ends with the force S, each with zt turns: those of the lift, three dead ones and two under the clamps.
@@ -65,8 +67,8 @@ export function drumOf({ d, Dt, S, a, len, gap = 0, wall, P, n, plain, L: given,
   const g = gearmotor(P, n), Tm = Math.max(T, 1000 * g.T);
   // the geared motor sits on the shaft and leans on its torque pin: that force bends the shaft beside the bearing
   let dd = shaftFor(0, Tm, 80), z, r, Fm; for (let i = 0; i < 12; i++) { z = motorSize(g, dd); r = roundUp(0.6 * z.s, 5); Fm = Tm / r; const next = shaftFor((Fm * z.w) / 2, Tm, 80); if (next <= dd) break; dd = next; }
-  const Lmid = z.w / 2 + 60, dbA = Math.max(dd + 5, shaftFor(Fm * Lmid, Tm, 80)), bA = rollerFor2(dbA, S + 1.3 * Fm, n), bB = rollerFor2(Math.max(40, shaftFor(S * 90, 0, 80)), S, n), dA = Math.max(roundUp(bA.d + 2, 5), bB.d + 10), dc = dA + 10, k = keyFor(dA), kp = (l) => (2 * Tm) / (dA * (k.h - k.t1) * (l - k.b) * 1.5), kl = KEY_LENGTHS.find((l) => l > 1.5 * k.b && kp(l) <= 110); need(kl, "Tambur torku kama ile iletilemiyor; tambur çapını küçültün veya kol sayısını artırın");
-  const ks = kp(kl), lA = roundUp(Math.max(0.9 * dA, kl + 12), 5), dB = dA - 5, lB = Math.max(roundUp(0.7 * dB, 5), 40);
+  const Lmid = z.w / 2 + 60, dbA = Math.max(dd + 5, shaftFor(Fm * Lmid, Tm, 80)), bB = rollerFor2(Math.max(40, shaftFor(S * 90, 0, 80)), S, n), hubA = (b) => Math.max(roundUp(b.d + 2, 5), bB.d + 10), roomy = (d0) => { const b = rollerFor2(d0, S + 1.3 * Fm, n); return b.D - Math.max(8, 0.1 * b.D) >= hubA(b) + 12 ? b : roomy(b.d + 1); }, bA = roomy(dbA), dA = hubA(bA), dc = dA + 10, k = keyFor(dA), kp = (l) => (2 * Tm) / (dA * (k.h - k.t1) * (l - k.b) * 1.5), kl = KEY_LENGTHS.find((l) => l > 1.5 * k.b && kp(l) <= 110); need(kl, "Tambur torku kama ile iletilemiyor; tambur çapını küçültün veya kol sayısını artırın");
+  const ks = kp(kl), lA = roundUp(Math.max(0.9 * dA, kl + 12), 5), dB = Math.min(dA - 5, 5 * Math.floor((bB.D - Math.max(8, 0.1 * bB.D) - 2) / 5)), lB = Math.max(roundUp(0.7 * dB, 5), 40);
   const pinT = Math.max(20, shaftFor(Fm * 70, 0, 140)), hk = 20; // hk: how far the hubs stand out of the end plates
   const box = (b) => ({ b, h: b.B + 12, wall: b.D < 60 ? 20 : 24, od: b.D + 2 * (b.D < 60 ? 20 : 24) }), A = box(bA), B = box(bB), rows = [...base(out), ["Tambur mili", `Ø${dd} / Ø${bA.d} / Ø${dA}`, "mm (motor / yatak / göbek, 80 MPa ile)"], ["Tambur yatakları", `${bA.name} ve ${bB.name}`, `(${say(Math.min(bA.h, bB.h, 1e6))} saat, en az 6300)`, true], ["Tambur kaması", `2 × ${k.b}×${k.h}×${kl}`, `(${say(ks)} MPa, en çok 110)`, ks <= 110], ["Redüktör tork pimi", `Ø${pinT}`, `(${say(Fm)} N, kol ${say(r)} mm)`], ["Kaldırma freni", (1.6 * Tm) / 1000 / g.i, "N·m (motor milinde en az, 1,6 kat)"]];
   // whole length over the hubs; distance from a hub to the middle of its bearing: cover, its screw heads and some air
@@ -88,6 +90,8 @@ export function drumAt(D, R, clear = 0) {
   const xa = xb - D.L; return { xa, xb, xB: xa - D.tf - D.hk - D.B.off, xA: xb + D.tf + D.hk + D.A.off, lead: D.a === 2 ? D.gap / 2 + D.p / 2 : xb - 1.5 * D.p };
 }
 // Angle of the rope between drum and hook sheave over the whole lift, z0: height of the drum over the block at the top
+// The hook stops this far below the drum, so that the rope does not run aslant onto its sheave: 3.5 degrees where the headroom allows it
+export function highest(D, R, at, least) { const h = R.h[0]?.x ?? 0, top = D.a === 2 ? at.lead - Math.abs(h) : at.lead - h; return Math.min(2 * least, Math.max(least, roundUp(Math.abs(top) / Math.tan((3.5 * PI) / 180), 10))); }
 export function fleetOf(D, R, at, H, z0) { const h0 = Math.abs(R.h[0]?.x ?? 0), top = Math.abs(D.a === 2 ? at.lead - h0 : at.lead - (R.h[0]?.x ?? 0)), run = (D.zt - 5) * D.p, low = D.a === 2 ? at.lead + run - h0 : run - top; const deg = (x, z) => (Math.atan2(Math.abs(x), z) * 180) / PI; return Math.max(deg(top, z0), deg(low, z0 + H * 1000)); }
 
 const upn = (size) => { const [h, b, tw, tf, r] = measuresOf("UPN", size); return { k: "UPN", s: size, h, b, tw, tf, r, W: (b * h ** 3 - (b - tw) * (h - 2 * tf) ** 3) / 6 / h }; };
@@ -97,16 +101,18 @@ export const drumMass = (D) => ({ drum: 7.85e-6 * (PI * (D.Dt - D.wall) * D.wall
 const over = (D, B, h) => (B.R.u.length ? roundUp(B.Ro + D.Df / 2 + 20 - h / 2, 5) : 0);
 // Where the two channels stand (backs inside, at yr and yf) between which the fixed sheaves (axis at yu) and the dead ends (y1) hang.
 // The lead ropes sweep the whole length of the drum in the plane y = Dm/2, so the front channel with the flange b stays behind them
-export function frameOf(B, b) {
-  const yf = Math.floor(B.Dm / 2 - B.d / 2 - 10 - b), w = 0.75 * B.sock.w + 12, e = B.lev?.e || 0, some = B.R.u.length > 0, yu = yf - B.Ro - 10, yr = Math.ceil(some ? yu - B.Ro - 10 : -B.Dm / 2 - e - w) - (some ? 0 : 5);
-  return { yf, yr, yu, y1: some ? (B.a === 2 ? Math.max(-B.Dm / 2, yr + e + w) : yu - 0.35 * B.Dm) : -B.Dm / 2 };
+export function frameOf(B, b, h) {
+  // falls run forward from the fixed sheaves to the hook; 700 below them at the least they must have passed under the front channel
+  const p = Math.min(0.6, (h / 2 + 12) / 700), more = B.R.u.length ? Math.max(0, Math.ceil((p * (b + 1.5 * B.d + 10) - B.d / 2) / (1 - p))) : 0;
+  const yf = Math.floor(B.Dm / 2 - B.d / 2 - 10 - b), w = 0.75 * B.sock.w + 12, e = B.lev?.e || 0, some = B.R.u.length > 0, yu = yf - B.Ro - 10 - more, yr = Math.ceil(some ? yu - B.Ro - 10 : -B.Dm / 2 - e - w) - (some ? 0 : 5);
+  return { yf, yr, yu, y1: some ? (B.a === 2 ? yu : yu - 0.35 * B.Dm) : -B.Dm / 2 };
 }
 // Two channels across the trolley between two carriages like those of the bridge. F: lifted force, mt: mass of the trolley
 export function trolleyOf({ block: B, drum: D, F, mt, m, k, v, ta, ss }) {
   const at = drumAt(D, B.R), mid = (at.xA + at.xB) / 2, S = D.a * D.S, stand = Math.max(D.A.h, D.B.h) / 2 + 12;
   for (const size of sizesOf("UPN")) {
     const s = upn(size); if (s.h < 140) continue;
-    const f = frameOf(B, s.b), pitch = f.yf - f.yr, front = Math.max(0.5, -f.yr / pitch), gauge = roundUp(at.xA - at.xB + 2 * (stand + (k + 84) / 2 + s.b + 15), 10), share = 0.5 + Math.abs(mid) / gauge, R = front * share * F + (0.55 * mt * 9.81) / 2; let c;
+    const f = frameOf(B, s.b, s.h), pitch = f.yf - f.yr, front = Math.max(0.5, -f.yr / pitch), gauge = roundUp(at.xA - at.xB + 2 * (stand + (k + 84) / 2 + s.b + 15), 10), share = 0.5 + Math.abs(mid) / gauge, R = front * share * F + (0.55 * mt * 9.81) / 2; let c;
     try { c = carriage({ R, gauge: pitch, wide: s.b, Ls: gauge, k, ss, m, v, ta, least: s.h }); } catch { continue; }
     if (c.s.h !== s.h) continue;
     const Lc = gauge - 2 * (c.gap / 2 + s.b), M = (((F - S) * Lc) / 4) * front + (S / D.a) * (stand + 25), sg = M / s.W; if (sg > ss) continue;
@@ -116,9 +122,9 @@ export function trolleyOf({ block: B, drum: D, F, mt, m, k, v, ta, ss }) {
 }
 // The frame under a monorail trolley: the drum hangs beside the sheaves, a counterweight balances it. b: flange of the beam
 export function hungFrame({ block: B, drum: D, F, b, ss, base }) {
-  const clear = Math.max(B.w / 2, B.b.B / 2) + 6, at = drumAt(D, B.R, clear), ya = -roundUp(B.Ro + B.d + 25, 5), y1 = roundUp(B.Dm / 2 + B.d / 2 + 18 + Math.max(D.Df, D.A.od + 20) / 2, 5), yb = roundUp(y1 + Math.max(D.A.od / 2 + 20, D.Dt / 2), 5), w = drumMass(D), S = D.S * D.a;
+  const top = B.R.dead === "top", clear = Math.max(B.w / 2, B.b.B / 2) + 6 + (top && B.a === 1 && B.R.u.length ? 14 + B.sock.wide : 0), at = drumAt(D, B.R, clear), ya = -roundUp(Math.max(B.Ro + B.d + 25, B.lev && top && !B.R.u.length ? B.Dm / 2 + B.lev.e + 0.75 * B.sock.w + 12 : 0), 5), y1 = roundUp(B.Dm / 2 + B.d / 2 + 18 + Math.max(D.Df, D.A.od + 20) / 2, 5), yb = roundUp(y1 + Math.max(D.A.od / 2 + 20, D.Dt / 2), 5), w = drumMass(D), S = D.S * D.a;
   const xm = at.xA + D.A.h / 2 + 25 + D.z.w / 2, sum = w.drum * ((at.xA + at.xB) / 2) + w.motor * xm, side = -Math.sign(sum) || 1, arm = roundUp(Math.max(Math.abs(at.xA), Math.abs(at.xB)) + 80, 10), cw = Math.max(0, roundUp((Math.abs(sum) - 0.1 * b * (w.drum + w.motor)) / arm, 5)), share = Math.min(1, Math.max(0.5, y1 / (yb - ya)));
-  const M = share * (S * Math.max(Math.abs(at.xA), Math.abs(at.xB)) + 9.81 * 1.2 * (w.drum + w.motor) * Math.abs(at.xA)) + ((F - S) * b) / 8, s = sizesOf("UPN").map(upn).find((q) => q.h >= 100 && M / q.W <= ss); need(s, "Monoray arabasının taşıyıcısı için UPN profilleri yetmiyor");
+  const M = share * (S * Math.max(Math.abs(at.xA), Math.abs(at.xB)) + 9.81 * 1.2 * (w.drum + w.motor) * Math.abs(at.xA)) + ((F - S) * b) / 8, s = sizesOf("UPN").map(upn).find((q) => q.h >= 120 && M / q.W <= ss); need(s, "Monoray arabasının taşıyıcısı için UPN profilleri yetmiyor");
   const g = w.drum + w.motor + cw, off = (g * 9.81 * y1) / (F + g * 9.81); return { at, ya, yb, y1, s, sg: M / s.W, cw, side, arm, foot: footOf(D), share: 0.5 + Math.abs(off) / base, mass: roundUp(g + 100, 10) };
 }
 // Sheaves at the head of a boom or a tackle: guide ones first, then those of the reeving, one pitch apart
@@ -133,7 +139,7 @@ export function headOf({ B, S, q, guides = 1, v = 6, F }) {
 export function skidOf({ block: B, drum: D, F = 0, S, ss }) {
   const at = drumAt(D, B ? B.R : { h: [{ x: (D.L - 3 * D.p) / 2 - 28 }], u: [] }), foot = footOf(D), L = roundUp(at.xA - at.xB + 2 * (Math.max(D.A.h, D.B.h) / 2 + 80), 10), pull = B ? 0 : D.S, half = roundUp(0.35 * D.Df, 5);
   for (const s of sizesOf("UPN").map(upn).filter((q) => q.h >= 120)) {
-    const f = B ? frameOf(B, s.b) : { yf: half, yr: -half }, front = B ? Math.max(0.5, -f.yr / (f.yf - f.yr)) : 0.5, M = (((F - S * D.a) * L) / 4) * front + S * 60 + (pull * (at.xA - at.xB)) / 8; if (M / s.W > ss) continue;
+    const f = B ? frameOf(B, s.b, s.h) : { yf: half, yr: -half }, front = B ? Math.max(0.5, -f.yr / (f.yf - f.yr)) : 0.5, M = (((F - S * D.a) * L) / 4) * front + S * 60 + (pull * (at.xA - at.xB)) / 8; if (M / s.W > ss) continue;
     // a rope that pulls sideways tips the frame over its edge: four anchors on each side
     const tip = (pull * (foot + s.h)) / (f.yf - f.yr) / 2, M0 = [[16, 157], [20, 245], [24, 353], [30, 561]].find(([, A]) => tip / A <= 100 && pull / 4 / A <= 60) || [30, 561];
     return { at, ...f, foot: B ? Math.max(foot, over(D, B, s.h)) : foot, L, s, sg: M / s.W, mid: (at.xA + at.xB) / 2, anchor: M0[0], sa: tip / M0[1], pull };
