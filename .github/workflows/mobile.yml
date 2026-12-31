@@ -2,7 +2,7 @@
 name: mobile
 on:
   push:
-    branches: [main, "claude/project-thread-e64lwn"]
+    branches: [main]
     paths: ["backend/**", "frontend/**", "mobile/**", ".github/workflows/mobile.yml"]
   workflow_dispatch:
 concurrency: { group: "mobile-${{ github.ref }}", cancel-in-progress: false }
