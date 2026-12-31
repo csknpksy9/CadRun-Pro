@@ -33,6 +33,7 @@ import "./commandsInk";
 import "./predict";
 import "./commandsLook";
 import "./commandsCam";
+import "./commandsFix";
 import { followCut } from "./commandsSim";
 import { freedoms, placesOf, solveMates, withPlaces } from "./mates";
 import "./commands2dx";
