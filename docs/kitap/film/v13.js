@@ -1,0 +1,9 @@
+const { film } = require('./lib');
+film('v13', async (h) => { const { t, esc, S, say, p } = h, it = (i) => h.id(`tree-item-${i}`);
+  await h.id('start-part'); await S(700); await h.id('ribbon-tab-profil'); await h.rec();
+  await say('İskelet çizgilerle kurulur. Tabla: 800 × 500, 700 mm yukarıda'); await t('PLANEOFFSET'); await h.id('tree-plane-XY'); await t('700'); await it(0); await t('TASLAK'); await S(600); await t('REC', '0,0', '800,500', 'ZE'); await t('SKETCHCLOSE');
+  await say('Ayaklar: Ön Düzlem ve 500 mm ötesi'); await h.id('tree-plane-XZ'); await t('TASLAK'); await S(500); await t('L', '0,0', '0,700', '', 'L', '800,0', '800,700', ''); await t('SKETCHCLOSE'); await t('PLANEOFFSET'); await h.id('tree-plane-XZ'); await t('-500'); await it(3); await t('TASLAK'); await S(500); await t('L', '0,0', '0,700', '', 'L', '800,0', '800,700', ''); await t('SKETCHCLOSE'); await h.iso(0); await h.shot('13-iskelet');
+  await say('PROFILE: kare kutu 40 × 3'); await t('PROFILE'); await S(900); await h.shot('13-profil'); await S(600); await h.btn('Modele yerleştir'); await S(500); await it(1); await it(2); await it(4); console.log(await h.log(3)); await h.cmd(''); await h.idle(); console.log(await h.log(3)); await h.iso(1); await h.shot('13-masa');
+  await say('BASEPLATE: ayak uçlarına taban levhası'); await h.turn(0, -300); await S(500); await t('BASEPLATE'); for (const [x, y] of [[0, 0], [800, 0], [0, 500], [800, 500]]) await h.pick(x + 19, y + 0, 0); console.log(await h.log(3)); await t('', '100', '100', '8', '9'); await h.idle(); console.log(await h.log(3)); await h.iso(1); await h.shot('13-levha');
+  await say('CUTLIST: kesim listesi'); await t('CUTLIST'); console.log(await h.log(8)); await S(700); await h.shot('13-kesim'); await t(''); await S(1200); await h.save('masa.cadrun');
+});
