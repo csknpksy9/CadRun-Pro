@@ -330,7 +330,7 @@ def compute(feats, setup, ops, tools, mach=None):
                 top = min(top, min(zs)) if zs and not op.get("refs") else top
             if tool and op["k"] in ("pocket", "rough"):
                 last[op["id"]] = float(tool.get("d") or 0) / 2
-        res = {**job.json(), "ops": out}
+        res = {**job.json(), "ops": out, **({"shape": job.turned()["json"]} if any(o["k"] in Turn.KINDS and "error" not in out.get(o["id"], {"error": 1}) for o in ops) and job.kind == "turn" else {})}  # shape: what has to be left of the stock
         if job.kind == "turn":
             res["profile"] = job.turned()["json"]
             if setup.get("after"):
