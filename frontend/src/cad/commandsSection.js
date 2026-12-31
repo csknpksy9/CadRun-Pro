@@ -37,13 +37,14 @@ export function* passThrough() {
   const q = now(), many = POINTS.has(q.kind), msg = ASK[q.kind] || "Kesitin ortasından geçeceği deliği, mili veya köşeyi tıklayın";
   setState({ section: null }); // the whole model is needed to point at its holes
   let L;
-  try { L = yield* pick(msg, ["round", "corner", "edge", ...(q.kind === "local" ? ["face"] : [])], { fresh: true, multi: many }); } finally { setState({ section: q }); }
+  try { L = yield* pick(msg, ["round", "corner", "edge", ...(q.kind === "local" ? ["face"] : [])], { fresh: true, multi: many }); } finally { setState({ section: q, pick3d: [] }); }
   if (!L) return;
   const P = (many ? L : [L]).map(placeOf).filter((x) => x.p);
   if (many && P.length < 2) return log("En az iki yer gerekir", "err");
   const axis = P.find((x) => x.axis)?.axis, h = holding(q.F, axis), turned = h.F !== q.F, F = h.F, base = turned ? { base: F, tilt: 0, turn: 0 } : {}, A = P.map((x) => toFrame(F, x.p)), R = reachOf(bodies(), F);
   if (many) {
     const spread = (k) => Math.max(...A.map((p) => p[k])) - Math.min(...A.map((p) => p[k])), along = h.along || (spread(0) >= spread(1) ? "x" : "y"), k = along === "x" ? 0 : 1, d = A[0][2];
+    if (q.kind === "aligned" && Math.hypot(A[1][k] - A[0][k], A[1][2] - d) < 1e-6) return log("En az iki yer gerekir", "err"); // both rims of one hole
     changeSection({ ...base, F, along, d, line: lineThrough(q.kind, A.map((p) => [p[0], p[1], p[2] - d]), R, k), c: [A[0][0], A[0][1]] });
     if (q.kind === "step" && now().line.length < 4) { changeSection({ kind: "full" }); log("Seçilen yerler aynı düzlemde: tam kesit yeterli", "result"); }
   } else changeSection({ ...base, F, c: [A[0][0], A[0][1]], ...(P[0].axis || (q.kind !== "local" && R[2][0] < A[0][2] && A[0][2] < R[2][1]) ? { d: A[0][2] } : {}), ...(h.along ? { along: h.along } : {}) });

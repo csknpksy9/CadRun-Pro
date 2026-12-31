@@ -94,7 +94,7 @@ export const Viewport3D = () => {
     renderer.localClippingEnabled = true;
     const cam = camScene(scene);
     let cut = null; // what opens the picture: { planes, gone(point), whole }, or null
-    const opened = (m, id) => { const on = cut && !(id && cut.whole.has(id)); m.clippingPlanes = on ? cut.planes : null; m.clipIntersection = !!on; return m; };
+    const opened = (m, id) => { const on = cut && !(id && cut.whole.has(id)); m.clippingPlanes = on ? cut.planes : null; m.clipIntersection = m.clipShadows = !!on; return m; };
     const ray = new THREE.Raycaster();
     ray.params.Line.threshold = 2;
     const ground = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);

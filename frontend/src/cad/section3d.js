@@ -3,13 +3,13 @@
 import { STD_FRAMES, fromFrame, toFrame } from "./solid";
 
 export const KINDS = [
-  { k: "full", l: "Tam Kesit", icon: "SquareSplitHorizontal", c: "SECTIONFULL", tip: "Modeli bir düzlemle boydan boya keser" },
-  { k: "half", l: "Yarım Kesit", icon: "ChartPie", c: "SECTIONHALF", tip: "Bir çeyreği açar: bir yan kesit, öbür yan dış görünüş" },
-  { k: "corner", l: "Köşe Kesiti", icon: "Box", c: "SECTIONCORNER", tip: "Üç düzlemle bir köşeyi çıkarır" },
-  { k: "step", l: "Kademeli Kesit", icon: "ChartNoAxesColumnIncreasing", c: "SECTIONSTEP", tip: "Aynı doğruda olmayan deliklerden basamaklı geçer" },
-  { k: "aligned", l: "Döndürülmüş Kesit", icon: "RotateCw", c: "SECTIONALIGNED", tip: "Kesişen iki düzlem: biri eksenden, öbürü açılı duran delikten geçer" },
-  { k: "local", l: "Kısmi Kesit", icon: "SquareDashed", c: "SECTIONLOCAL", tip: "Yalnız seçilen bölgeyi istenen derinliğe kadar açar" },
-  { k: "slice", l: "Profil Kesiti", icon: "Layers", c: "SECTIONSLICE", tip: "Yalnız kesilen yerdeki ince dilimi gösterir" },
+  { k: "full", l: "Tam Kesit", label: "Tam Kesit", icon: "SquareSplitHorizontal", c: "SECTIONFULL", tip: "Modeli bir düzlemle boydan boya keser" },
+  { k: "half", l: "Yarım Kesit", label: "Yarım", icon: "ChartPie", c: "SECTIONHALF", tip: "Bir çeyreği açar: bir yan kesit, öbür yan dış görünüş" },
+  { k: "corner", l: "Köşe Kesiti", label: "Köşe", icon: "Box", c: "SECTIONCORNER", tip: "Üç düzlemle bir köşeyi çıkarır" },
+  { k: "step", l: "Kademeli Kesit", label: "Kademeli", icon: "ChartNoAxesColumnIncreasing", c: "SECTIONSTEP", tip: "Aynı doğruda olmayan deliklerden basamaklı geçer" },
+  { k: "aligned", l: "Döndürülmüş Kesit", label: "Döndürülmüş", icon: "RotateCw", c: "SECTIONALIGNED", tip: "Kesişen iki düzlem: biri eksenden, öbürü açılı duran delikten geçer" },
+  { k: "local", l: "Kısmi Kesit", label: "Kısmi", icon: "SquareDashed", c: "SECTIONLOCAL", tip: "Yalnız seçilen bölgeyi istenen derinliğe kadar açar" },
+  { k: "slice", l: "Profil Kesiti", label: "Profil", icon: "Layers", c: "SECTIONSLICE", tip: "Yalnız kesilen yerdeki ince dilimi gösterir" },
 ];
 export const kindOf = (q) => KINDS.find((x) => x.k === (q?.kind || "full"));
 export const POINTS = new Set(["step", "aligned"]);
@@ -36,7 +36,7 @@ export function fitted(q, bodies) {
   const R = reachOf(bodies, q.F), c = q.c || [(R[0][0] + R[0][1]) / 2, (R[1][0] + R[1][1]) / 2], along = q.along || "x", k = along === "x" ? 0 : 1, size = Math.max(R[0][1] - R[0][0], R[1][1] - R[1][0]) || 1, deep = R[2][1] - R[2][0];
   const out = { whole: [], side: 1, side2: 1, hatch: true, ...q, along, c };
   if (q.kind === "step" && !(q.line?.length >= 4)) out.line = [[R[k][0], 0], [c[k], 0], [c[k], (-sideOf(q) * deep) / 4], [R[k][1], (-sideOf(q) * deep) / 4]];
-  if (q.kind === "aligned" && q.line?.length !== 3) out.line = [[R[k][0], 0], [c[k], 0], [c[k] + size / 2, (-sideOf(q) * size) / 2]];
+  if (q.kind === "aligned" && q.line?.length !== 3) out.line = [[R[k][0], 0], [c[k], 0], [c[k] + size / 2, (sideOf(q) * size) / 2]];
   if (q.kind === "local" && !q.size) out.size = [+(size * 0.4).toPrecision(2), +(size * 0.4).toPrecision(2)];
   if (q.kind === "slice" && !q.t) out.t = +(Math.max(size, deep) / 50).toPrecision(1);
   return out;
