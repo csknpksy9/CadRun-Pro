@@ -234,9 +234,9 @@ export function newSub(cam, main, top = 0.5) {
   const st = main.stock || {};
   return newSetup(cam, "turn", { name: "İkinci iş mili", dir: main.dir, flip: main.flip ? 0 : 1, sub: main.id, ...(main.bodies ? { bodies: main.bodies } : {}), stock: { k: "cyl", side: st.side ?? 2, ...(st.d ? { d: st.d } : {}), ...(st.hole ? { hole: st.hole } : {}), top, low: 0 }, wcs: Math.min(59, (main.wcs || 54) + 1) });
 }
-// How far the first spindle has made the part that it hands over: 0 nothing sure, 1 its outside, 2 its hole all through as well
+// How far the first spindle, or the clamping before (from), has made the part that it hands over: 0 nothing sure, 1 its outside, 2 its hole all through as well
 export function handedOver(cam, s) {
-  const L = (cam.setups.find((q) => q.id === s.sub)?.ops || []).filter((o) => !o.off), has = (...k) => L.some((o) => k.includes(o.k));
+  const L = (cam.setups.find((q) => q.id === (s.sub || s.from))?.ops || []).filter((o) => !o.off), has = (...k) => L.some((o) => k.includes(o.k));
   return !has("trough", "tfinish") ? 0 : has("borefin") || L.some((o) => o.k === "tdrill" && o.through && !L.some((q) => q.k === "bore")) ? (L.some((o) => o.k === "tdrill" && o.through) ? 2 : 1) : 1;
 }
 // What is left for the second spindle of what was found from its side

@@ -13,7 +13,7 @@ import cad_engine
 from features import curve_edge
 from kernel import Frame
 
-from . import holes, machine, post, reach
+from . import hold, holes, machine, post, reach
 from .geom import EMPTY, LineString, Mesh, edge_points, lines, polys, union
 from .machine import plane
 from .mill import Mill, num
@@ -145,8 +145,11 @@ class Job:
         self.part_bottom, self.part_top = float(M.lo[2]), float(M.hi[2])
         self.skin, self.over = np.concatenate(skin) - o if skin else None, None  # over: heights of the raw stock, made when they are asked for
         self.top_now, self.clear = self.top, self.top + num(s, "clear", 10)
+        self.held = hold.solids(self, s.get("hold")) if not self.base else []
         M.region_line = lambda k: union([LineString(t[[0, 1, 2, 0], :2]) for t in M.tris[M.own == k]])
         self.avoid = union([q for sid in s.get("avoid") or [] for q in polys(shapely.polygonize([LineString(c[:, :2]) for c in self.sketch_lines(sid)]))]) if s.get("avoid") else EMPTY
+        if self.held:
+            self.avoid = union([self.avoid, hold.over(self.held)])
 
     def height(self, region):
         """How high the raw stock stands inside a region: a turned part seen from the side is lower beside its largest diameter."""
@@ -191,7 +194,7 @@ class Job:
 
     def json(self):
         lin = lambda g: [[round(v, 4) for p in q.coords for v in p[:2]] for q in lines(shapely.boundary(g))]  # noqa: E731
-        return {"frame": self.frame.json(), "box": [round(float(v), 4) + 0.0 for v in self.box], "outline": lin(self.stock), "part": [round(float(v), 4) + 0.0 for v in (*self.mesh.lo, *self.mesh.hi)], "clear": round(self.clear, 4), "avoid": lin(self.avoid), **({"open": len(self.open)} if self.open else {})}
+        return {"frame": self.frame.json(), "box": [round(float(v), 4) + 0.0 for v in self.box], "outline": lin(self.stock), "part": [round(float(v), 4) + 0.0 for v in (*self.mesh.lo, *self.mesh.hi)], "clear": round(self.clear, 4), "avoid": lin(self.avoid), **({"open": len(self.open)} if self.open else {}), **({"fix": hold.shown(self.held)} if self.held else {})}
 
 
 # ---------- answers to the server ----------
@@ -213,7 +216,7 @@ def text(*a):
     return hashlib.sha1(json.dumps(a, sort_keys=True).encode()).hexdigest()
 
 
-SETUP = ("kind", "bodies", "dir", "flip", "rot", "stock", "org", "clear", "avoid", "base", "after")
+SETUP = ("kind", "bodies", "dir", "flip", "rot", "stock", "org", "clear", "avoid", "base", "after", "hold")
 
 
 def job_of(feats, setup):
@@ -306,6 +309,8 @@ def compute(feats, setup, ops, tools, mach=None):
                 cleared = cleared + r["cleared"]
                 after.append([{k: v for k, v in op.items() if k not in ("id", "name", "s", "note")}, tool, top, before])
             r = {k: v for k, v in r.items() if k != "cleared"}
+            if "error" not in r and tool and (hit := struck(job, op, tool, r["moves"])):
+                r = {**r, "clash": hit}
             if r.get("probe") and not num(op, "allow") and not any(q in out and "error" not in out[q] and k != "probe" for q, k in ((o["id"], o["k"]) for o in ops if o is not op)):
                 lay = [q["at"] + 0.05 < job.top if q["k"] == "z" else q["k"] in "xy" and job.stock.buffer(-0.05).contains(shapely.Point(*(q["at"] - q["way"] * 0.02 if a == q["k"] else q[a] for a in "xy"))) for q in r["probe"]["L"]]
                 if any(lay):
@@ -330,6 +335,19 @@ def compute(feats, setup, ops, tools, mach=None):
             if setup.get("after"):
                 res["handed"] = [[round(v, 4) for c in q.exterior.coords for v in c] for q in polys(handed(job, 0))]
         return res
+
+
+def struck(job, op, tool, moves):
+    """Where the tool runs into what holds the part"""
+    own = job.base or job
+    if not own.held:
+        return None
+    turning = job.kind == "turn" and op["k"] in Turn.KINDS
+    if job.kind == "turn" and not turning or op["k"] in ("five", "rotary", "rline"):
+        return None  # the tool leans or the part turns: not looked at
+    if turning:
+        return hold.clash(own.held, moves, tool, turning=True, inside=op["k"] in ("bore", "borefin", "tdrill", "fgroove") or bool(op.get("inside")))
+    return hold.clash(own.held, moves, tool, plane(own.frame.json(), job.frame.json()) if job.base else None)
 
 
 def around(op, job, mach):
@@ -372,6 +390,8 @@ def program(feats, cam, setups):
         for op in s["ops"]:
             if not op.get("off") and r["ops"][op["id"]].get("error"):
                 raise ValueError(f"{op.get('name')}: {r['ops'][op['id']]['error']}. Düzeltin veya işlemi kapatın")
+            if not op.get("off") and (hit := r["ops"][op["id"]].get("clash")):
+                raise ValueError(f"{s.get('name')}, {op.get('name')}: takım bağlamaya çarpıyor ({hit['name']}, {hit['deep']:g} mm). Bağlama yüksekliğini azaltın, başka bağlama seçin veya işlemi kapatın")
         if s.get("base"):
             if s.get("on") not in main:
                 raise ValueError(f"{s.get('name')}: bağlı olduğu bağlama programda yok")

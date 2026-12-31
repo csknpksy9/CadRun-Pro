@@ -76,7 +76,7 @@ const Against = ({ facts }) => {
 
 export const MachineDialog = () => {
   const open = useStore((s) => s.mach) || { kind: "shaft" }, doc = useStore((s) => s.doc), entry = (doc.mech || []).find((e) => e.id === open.id);
-  const start = (kind, id) => { const e = (doc.mech || []).find((q) => q.id === id); return { kind, id: e?.id || null, name: e?.name || "", v: { ...fresh(kind), ...(e?.v || kept[kind]), ...(open.kind === kind && open.v) }, at: e?.at || [0, 0, 0] }; };
+  const start = (kind, id) => { const e = (doc.mech || []).find((q) => q.id === id); return { kind, id: e?.id || null, name: e?.name || (open.kind === kind && open.name) || "", v: { ...fresh(kind), ...(e?.v || kept[kind]), ...(open.kind === kind && open.v) }, at: e?.at || [0, 0, 0] }; };
   const [s, set] = useState(() => start(entry?.kind || open.kind, open.id)), [tab, setTab] = useState("res"), D = MACH[s.kind], saved = (doc.mech || []).find((e) => e.id === s.id);
   const put = (k, x) => set((q) => { const v = { ...q.v, [k]: x }; if (!q.id) kept[q.kind] = v; return { ...q, v }; });
   const go = (kind, id = null, more) => { const n = start(kind, id); if (more) Object.assign(n, more(n)); set(n); setTab("res"); };
