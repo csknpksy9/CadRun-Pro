@@ -11503,6 +11503,7 @@
   "Teknik Resme Aktar": "Send to Drawing",
   "Köşe kesiti yalnız 3B görünüş içindir. Teknik resme yarım kesiti aktarabilirsiniz": "The corner section is for the 3D view only. You can send a half section to the drawing",
   "Bu kesiti paftada görünüş olarak açar": "Puts this section on a sheet as a view",
+  "{0} ölçünün bağlı olduğu çizgi artık görünmüyor. Bu ölçüleri denetleyin": "The line that {0} dimensions hold on to is no longer visible. Check these dimensions",
   "SolidWorks {0} çiziminin çizgileri (yerine dosyanın içindeki küçük resim kondu)": "the lines of the SolidWorks {0} drawing (the small picture inside the file was put in their place)",
   "çizimin çizgileri (yerine dosyanın içindeki küçük resim kondu)": "the lines of the drawing (the small picture inside the file was put in their place)",
   "SolidWorks {0} ile kaydedilmiş": "Saved with SolidWorks {0}",
