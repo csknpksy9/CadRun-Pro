@@ -1,8 +1,8 @@
 // The user manual: one PDF per language in public/manual, part of the program so that it opens without internet.
-// Its source is a document outside the repository; the PDFs are made again from it when the text changes.
+// Turkish is the training book, made by docs/kitap/uret.py; the other languages are a shorter manual whose source is a document outside the repository.
 import { log } from "./store";
 
-export const MANUALS = [["tr", "Türkçe", "Kullanım kılavuzu"], ["en", "English", "User manual"], ["de", "Deutsch", "Benutzerhandbuch"], ["es", "Español", "Manual de usuario"]];
+export const MANUALS = [["tr", "Türkçe", "Eğitim kitabı, videolu"], ["en", "English", "User manual"], ["de", "Deutsch", "Benutzerhandbuch"], ["es", "Español", "Manual de usuario"]];
 export const manualFile = (lang) => `manual/cadrun-${lang}.pdf`;
 
 // The desktop program hands the file to the PDF reader of the computer, a browser shows it in a new tab. Returns true when it was opened.

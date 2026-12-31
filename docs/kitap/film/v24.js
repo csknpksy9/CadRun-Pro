@@ -1,0 +1,10 @@
+const { film } = require('./lib');
+film('v24', async (h) => { const { t, esc, S, say, p } = h;
+  await h.load('govde.cadrun'); await h.id('area-cam'); await h.iso(3); await S(400); await h.rec();
+  await say('Tezgah: 3 eksen freze, kumanda Fanuc'); await t('CAMMACHINE'); await S(900); await h.on('[data-testid=cammachine-modal] >> text=3 eksen freze'); await S(500); await h.box('24-tezgah', '[data-testid=cammachine-modal]'); await h.on('[data-testid=cammachine-modal] >> text=Tamam'); await S(400);
+  await say('Bağlama: takım yönü üstten'); await t('CAMSETUP', ''); await h.idle(); await S(700);
+  await say('CAMPLAN: program işlemleri ve sırayı kurar'); await t('CAMPLAN'); await S(3500); await h.idle(); console.log(await h.log(10)); await h.shot('24-plan'); await S(800);
+  await say('CAMTOOLS: takımlar ve kitaplık'); await t('CAMTOOLS'); await S(900); await h.box('24-takim'); await S(500); await esc();
+  await say('CAMSIM: talaş kaldırmayı izle'); await t('CAMSIM'); await S(9000); await h.shot('24-sim'); await S(5000); await h.shot('24-sim2');
+  await say('CAMPOST: G-kodunu yaz'); await t('CAMPOST'); await S(2000); await h.box('24-gkod', '[data-testid=camcode-modal]'); await S(1200); await esc(); await h.save('govde-cam.cadrun');
+});
