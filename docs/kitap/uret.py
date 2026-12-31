@@ -50,7 +50,7 @@ md = re.sub(r'(<figure class="half">(?:(?!</figure>).)*</figure>)\s*(<figure cla
 md = re.sub(r'\[\[dene\]\] (.+)', lambda m: '<div class="try" markdown="1">\n**Kendinizi deneyin.** ' + m[1] + '\n</div>', md)
 md = re.sub(r'\[\[araclar\]\]', tools, md)
 assert '[[' not in md, re.findall(r'\[\[.{0,60}', md)[:5]
-body = markdown.markdown(md, extensions=['tables', 'sane_lists', 'md_in_html'])
+body = markdown.markdown(md, extensions=['tables', 'sane_lists', 'md_in_html', 'fenced_code'])
 heads = []; chapter = 0
 def head(m):
     global chapter
@@ -66,7 +66,7 @@ def page():
     toc = ''.join(f'<a class="{"tp" if not l else "tc"}" href="#h{i}"><span>{html.escape(t)}</span><span>{p or ""}</span></a>' for i, (t, l, p) in enumerate(heads))
     cover = f'<section class="cover"><div class="logo">{logo}<b>CADRUN</b></div><h2>Eğitim Kitabı</h2><p>Resimli ve videolu, başlangıçtan ileri seviyeye. 2B çizim, 3B tasarım, sac, montaj, teknik resim, analiz, CAM ve kalıp.</p><img src="k6-kalip.jpg"><footer>Sürüm {VERSION} · {n} video, {figures} resim · Özgür ve ücretsiz</footer></section>'
     open(f'{TMP}/k.html', 'w', encoding='utf8').write(f'<!doctype html><html lang="tr"><meta charset="utf8"><title>CADRUN Eğitim Kitabı</title><style>{css}</style><body>{cover}<nav><h2>İçindekiler</h2>{toc}</nav><main>{body}</main></body></html>')
-    js = "const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage();await p.goto('file://%s/k.html');await p.pdf({path:'%s/k.pdf',format:'A4',printBackground:true,preferCSSPageSize:true,tagged:true,outline:true,displayHeaderFooter:true,headerTemplate:'<span></span>',footerTemplate:'<div style=\"font:8px sans-serif;color:#8a94a3;width:100%%;padding:0 18mm;display:flex;justify-content:space-between\"><span>CADRUN Eğitim Kitabı</span><span class=pageNumber></span></div>'});await b.close()})()" % (TMP, TMP)
+    js = "const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage();await p.goto('file://%s/k.html');await p.setViewportSize({width:658,height:1000});if(await p.evaluate(()=>[...document.querySelectorAll('main *')].some(e=>e.getBoundingClientRect().right>innerWidth+3)))throw Error('Sayfadan geniş içerik var, baskı küçülür');await p.pdf({path:'%s/k.pdf',format:'A4',printBackground:true,preferCSSPageSize:true,tagged:true,outline:true,displayHeaderFooter:true,headerTemplate:'<span></span>',footerTemplate:'<div style=\"font:8px sans-serif;color:#8a94a3;width:100%%;padding:0 18mm;display:flex;justify-content:space-between\"><span>CADRUN Eğitim Kitabı</span><span class=pageNumber></span></div>'});await b.close()})()" % (TMP, TMP)
     subprocess.check_call(['node', '-e', js], cwd=R)
     r = PdfReader(f'{TMP}/k.pdf'); d = r.named_destinations; return r, d
 r, d = page()
