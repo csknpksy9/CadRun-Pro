@@ -194,8 +194,20 @@ const dist2 = (d, i) => Math.abs(d.p2[i] - d.p1[i]);
 export const placeDiameters = (els, V, T, there, sheet) => placed(els, [V], T, there, sheet);
 // vs: the scale of the view, without it a size would say its length on the paper
 const base = (T, V) => (e) => ({ id: uid(), layer: "Ölçü", color: "BYLAYER", type: "dim", anno: true, th: T, vs: V.k, ...e });
+// The round faces of the model whose axes lie in the view, for quickDims: vert, the measured direction is upwards
+export function roundsIn(bodies, V, vert) {
+  const of = (k) => { // axes along the paper direction k
+    const L = []; for (const b of bodies) for (const f of b.faces || []) {
+      if (f.t !== "cylinder" || !flat(V, f.ax.n) || Math.abs(to(V, f.ax.n)[1 - k]) > 1e-6 || !fullRound(b, f)) continue;
+      const hole = hollow(b, f), o = f.ax.o, n = f.ax.n, t = dot(o, n), c = minus(o, n.map((v) => v * t)), q = L.find((x) => Math.abs(x.d - 2 * f.r) < 1e-3 && x.hole === hole); if (!q) L.push({ d: 2 * f.r, hole, at: [c] }); else if (!q.at.some((p) => dist3(p, c) < 1e-2)) q.at.push(c);
+    }
+    return L.map(({ d, hole, at }) => ({ d, hole, n: at.length }));
+  };
+  return { along: of(vert ? 1 : 0), across: of(vert ? 0 : 1) };
+}
+const dist3 = (a, b) => len(minus(a, b));
 function lengths(V, E, bodies, T) {
-  const k = turnedAlong(E), b = V.got.bbox.map((v) => v * V.k), run = (vert, there) => { const c = vert ? [b[2] + 9, b[3]] : [(b[0] + b[2]) / 2, b[1] - 9]; return quickDims(E, vert, c, { mk: base(T, V), gap: 3 * T, there, round: roundIn(bodies, V, E, vert ? 0 : 1) }); };
+  const k = turnedAlong(E), b = V.got.bbox.map((v) => v * V.k), run = (vert, there) => { const c = vert ? [b[2] + 9, b[3]] : [(b[0] + b[2]) / 2, b[1] - 9]; return quickDims(E, vert, c, { mk: base(T, V), gap: 3 * T, there, round: roundIn(bodies, V, E, vert ? 0 : 1), rounds: roundsIn(bodies, V, vert) }); };
   if (k >= 0) return run(k === 1, []);
   const H = run(false, []); return [...H, ...run(true, H)];
 }

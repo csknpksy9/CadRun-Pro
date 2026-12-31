@@ -125,7 +125,7 @@ function bearingFinder(b) {
   });
 }
 
-export const finders = [threadFinder, grooveFinder, keyFinder, screwFinder, bearingFinder];
+export const finders = [grooveFinder, keyFinder, screwFinder, bearingFinder, threadFinder];
 const MANY = 4000; // faces: beyond that the search would hold up the screen
 // All proposals for the bodies that are still open: not accepted before, not turned down
 export function propose(bodies, doc, L = finders) {

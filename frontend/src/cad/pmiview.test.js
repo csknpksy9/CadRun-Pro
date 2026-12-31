@@ -33,7 +33,7 @@ test("sizes, tolerances, datums and notes of the model come to the view that sho
   expect(itemsFor({ ...M, pmi: [...M.pmi, dia("x", "gone", 9, 0, "h6")] }, [front()], 1, 2.5).left).toEqual(["x"]);
   // with the remaining sizes: Ø40 once, and the length 40 not twice
   const all = itemsFor(M, [front()], 1, 2.5, { rest: true }).ents.front.filter((e) => e.type === "dim").map(text).sort();
-  expect(all).toEqual(["100", "40", "40 ±0,1", "Ø30 k6", "Ø30 k6", "Ø40"]);
+  expect(all).toEqual(["(180)", "100", "40", "40 ±0,1", "Ø30 k6", "Ø30 k6", "Ø40"]);
 });
 
 test("a sheet follows the model: changed tolerance, what was erased stays away, what is gone goes, a change by hand is kept", () => {
@@ -93,7 +93,7 @@ test("a frame made by the program opens in the dialog with its values", () => {
 });
 
 test("at every scale of the sheet every size says what the model measures", () => {
-  const b = body(), M = { pmi: PMI(), bodies: [b] }, base = { layers: [], settings: { dimtxt: 2.5 } }, sizes = (E) => E.filter((e) => e.type === "dim").map(text).sort(), want = ["100", "40", "40 ±0,1", "Ø30 k6", "Ø30 k6", "Ø40"];
+  const b = body(), M = { pmi: PMI(), bodies: [b] }, base = { layers: [], settings: { dimtxt: 2.5 } }, sizes = (E) => E.filter((e) => e.type === "dim").map(text).sort(), want = ["(180)", "100", "40", "40 ±0,1", "Ø30 k6", "Ø30 k6", "Ø40"];
   const make = (scale) => { const got = [front()]; return drawingSheet({ id: "l", name: "R", scale, sheet: { paper: "A0", orient: "landscape", projection: 1 }, centers: true }, got, base, { at: (k) => itemsFor(M, got, k, 2.5, { rest: true }), notes: () => null }).layout; };
   for (const k of [0.1, 0.2, 0.5, 1, 2, 5]) {
     const l = make(k), E = l.entities; expect(l.sheet.scale).toBe(k); expect([k, sizes(E)]).toEqual([k, want]); expect(E.filter((e) => e.type === "dim" && e.vs !== k)).toEqual([]);
@@ -105,8 +105,8 @@ test("at every scale of the sheet every size says what the model measures", () =
 test("a sheet saved with sizes that said their length on paper is put right when it is opened", () => {
   const got = [front()], M = { pmi: PMI(), bodies: [body()] }, l = drawingSheet({ id: "l", name: "Resim1", scale: 2, sheet: { paper: "A0", orient: "landscape", projection: 1 }, centers: true }, got, { layers: [], settings: { dimtxt: 2.5 } }, { at: (k) => itemsFor(M, got, k, 2.5, { rest: true }), notes: () => null }).layout;
   const ill = l.entities.map((e) => { if (e.type !== "dim" || e.pre || e.pmi) return e; const { vs, ...q } = e; return q; }), sizes = (E) => E.filter((e) => e.type === "dim").map(text).sort(); expect(sizes(ill)).toContain("200");
-  const r = cureDims({ entities: [], layouts: [{ ...l, entities: ill }] }); expect(sizes(r.doc.layouts[0].entities)).toEqual(sizes(l.entities)); expect(r).toMatchObject({ n: 2, names: ["Resim1"] });
-  const open = cureDims({ entities: ill, space: { kind: "layout", id: "l" }, layouts: [{ ...l, entities: undefined }] }); expect(sizes(open.doc.entities)).toEqual(sizes(l.entities)); expect(open.n).toBe(2);
+  const r = cureDims({ entities: [], layouts: [{ ...l, entities: ill }] }); expect(sizes(r.doc.layouts[0].entities)).toEqual(sizes(l.entities)); expect(r).toMatchObject({ n: 3, names: ["Resim1"] });
+  const open = cureDims({ entities: ill, space: { kind: "layout", id: "l" }, layouts: [{ ...l, entities: undefined }] }); expect(sizes(open.doc.entities)).toEqual(sizes(l.entities)); expect(open.n).toBe(3);
   // one that is in order stays the same object, and a value put right by hand stays
   const ok = { entities: [], layouts: [l] }; expect(cureDims(ok).doc).toBe(ok); const hand = ill.map((e) => (e.type === "dim" && !e.vs ? { ...e, lfac: 0.5 } : e)); expect(cureDims({ entities: [], layouts: [{ ...l, entities: hand }] }).n).toBe(0);
 });
