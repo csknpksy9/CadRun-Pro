@@ -8,10 +8,12 @@ from OCP.BRepLib import BRepLib
 from OCP.HLRAlgo import HLRAlgo_Projector
 from OCP.HLRBRep import HLRBRep_Algo, HLRBRep_HLRToShape
 from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+from shapely.geometry import LineString, Point, Polygon
 
 import cad_engine
 import threads
 from drawing2d import EPS, _flat, _q, _r
+from sections import Section
 
 
 def _unit(v):
@@ -274,39 +276,28 @@ def _covered(shapes, n, x, y):
 
 
 def project(shapes, n, x, hidden=True, cut=None, smooth=False, whole=(), thin=False, names=None, screwed=(), solids=()):
-    """One view. cut: a point of the cutting plane; whole: indexes of shapes that are not cut (shafts, bolts; ISO 128-3);
+    """One view. cut: a point of the cutting plane, or a section as in sections.py; whole: indexes of shapes that are not cut (shafts, bolts; ISO 128-3);
     thin: only what lies in the cutting plane, not what is seen behind it;
     names: ids of the shapes, to be told where each of them can be seen; screwed: the threads of the model, solids: bodies that are not cut."""
     n = _unit(n)
     x = _unit(cq.Vector(*map(float, x)) - n * cq.Vector(*map(float, x)).dot(n))
     y = n.cross(x)
-    hatches = []
+    hatches, sect = [], None
     if cut is not None:
-        p = cq.Vector(*map(float, cut))
-        box = cq.Compound.makeCompound(shapes).BoundingBox()
-        D = 4 * (box.DiagonalLength + (box.center - p).Length + 1)
-        o = box.center - n * (box.center - p).dot(n)  # the model centre dropped onto the cutting plane
-        plane = cq.Plane(origin=o, xDir=x, normal=n)
-        half = cq.Workplane(plane).rect(D, D).extrude(D).val()
-        sheet = cq.Face.makePlane(D, D, o, n)
-        if thin:
-            half = half.fuse(cq.Workplane(cq.Plane(origin=o - n * 0.02, xDir=x, normal=n * -1)).rect(D, D).extrude(D).val())
-        kept, left = [], []
+        cut = cut if isinstance(cut, dict) else {"kind": "slice" if thin else "full", "o": cut}
+        sect = Section(cut, n, x, shapes)
+        kept, left, flat = [], [], []
         for i, s in enumerate(shapes):
-            if i in whole:
-                b = [(cq.Vector(*q) - o).dot(n) for q in _corners(s)]
-                if min(b) < 1e-6:  # it reaches to the plane or lies behind it
-                    kept.append(s)
-                    left.append(i)
+            own = i in whole
+            if own and sect.beyond([cq.Vector(*q) for q in _corners(s)]):
                 continue
-            loops = []
-            for f in sheet.intersect(s).Faces():
-                for w in [f.outerWire(), *f.innerWires()]:
-                    loops.append([[_r(q.dot(x)), _r(q.dot(y))] for part in _ordered(w) for q in part])
-            if loops:
-                hatches.append(loops)
-            rest = s.cut(half)
-            if rest.Solids() or rest.Faces():
+            rest, faces = sect.cut(s, own)
+            for group in [faces] if sect.straight else [[f] for f in faces]:
+                loops = sect.loops(group, x, y, lambda w: [q for part in _ordered(w) for q in part])
+                if loops:
+                    hatches.append(loops)
+            flat += [f for L in faces for f in L]
+            if rest is not None:
                 kept.append(rest)
                 left.append(i)
         shapes, names = kept, names and [names[i] for i in left]
@@ -331,6 +322,14 @@ def project(shapes, n, x, hidden=True, cut=None, smooth=False, whole=(), thin=Fa
     vis, hid = _tidy(vis, hid)
     # where a rounding runs into a flat face: drawn thin, on request
     soft = _uncovered(_tidy(_edges([h.Rg1LineVCompound()]), [])[0], vis) if smooth else []
+    breaks = []
+    if sect:
+        areas = [Polygon([(q.dot(x), q.dot(y)) for part in _ordered(f.outerWire()) for q in part], [[(q.dot(x), q.dot(y)) for part in _ordered(w) for q in part] for w in f.innerWires()]).buffer(0) for f in flat] if sect.kind == "step" else []
+        vis, hid, soft = (sect.clean(L, areas, x, y) for L in (vis, hid, soft))
+        if sect.edge and sect.straight:  # the rim of a local section is a thin freehand line, only where it runs over the part
+            breaks = _uncovered(sect.edge, _uncovered(sect.edge, vis))
+            vis, hid, soft = _uncovered(vis, sect.edge), _uncovered(hid, sect.edge), _uncovered(soft, sect.edge)
+            hid = [s for s in hid if not sect.inside.contains(Point(*_points(s)[len(_points(s)) // 2]))]
     xs, ys = [], []
     for s in vis + hid:
         q = [[s["c"][0] - s["r"], s["c"][1] - s["r"]], [s["c"][0] + s["r"], s["c"][1] + s["r"]]] if s["t"] == "circle" else _points(s).tolist() if s["t"] == "arc" else s.get("pts") or [s["p1"], s["p2"]]
@@ -338,9 +337,35 @@ def project(shapes, n, x, hidden=True, cut=None, smooth=False, whole=(), thin=Fa
         ys += [b for _, b in q]
     spots = {"spots": _spots(grid, names)} if names else {}
     axes = [a for i, s in enumerate(shapes) if i not in back for a in _axes(s, n, x, y)]
-    said = {"threads": threads.drawn(screwed, shapes, n, x, y, cut=None if cut is None else cq.Vector(*map(float, cut)), hidden=hidden, whole=solids)} if screwed else {}
-    return {**spots, **said, "visible": vis, "hidden": hid, "smooth": soft, "axes": axes, "hatches": hatches, "bbox": [min(xs), min(ys), max(xs), max(ys)] if xs else [0, 0, 0, 0],
+    said = {"threads": _threads(screwed, shapes, n, x, y, sect, hidden, solids)} if screwed else {}
+    return {**spots, **said, "visible": vis, "hidden": hid, "smooth": soft, "axes": axes, "hatches": hatches, **({"breaks": breaks} if breaks else {}), "bbox": [min(xs), min(ys), max(xs), max(ys)] if xs else [0, 0, 0, 0],
             "x": [x.x, x.y, x.z], "y": [y.x, y.y, y.z], "n": [n.x, n.y, n.z]}
+
+
+def _threads(rows, shapes, n, x, y, sect, hidden, solids):
+    """The thread lines of a view. A section that cuts only some of it shows each place as it is there: cut or not, turned or not."""
+    if not sect:
+        return threads.drawn(rows, shapes, n, x, y, hidden=hidden, whole=solids)
+    out = {}
+    for area, plane, move in sect.zones(x, y):
+        for t in threads.drawn([move(q) for q in rows], shapes, n, x, y, cut=plane, hidden=hidden, whole=solids):
+            if area:
+                L = []
+                for c in t["curves"]:
+                    s = c["s"]
+                    if s["t"] != "line":
+                        P = _points(s)
+                        L += [c] if area.buffer(1e-6).contains(Point(*P.mean(0))) else []
+                        continue
+                    g = LineString([s["p1"], s["p2"]]).intersection(area)
+                    L += [{**c, "s": {"t": "line", "p1": [_r(v) for v in q.coords[0]], "p2": [_r(v) for v in q.coords[-1]]}} for q in getattr(g, "geoms", [g]) if q.geom_type == "LineString" and q.length > 1e-3]
+                if not L:
+                    continue
+                t = {**t, "curves": L}
+            if t["i"] in out:
+                t = {**out[t["i"]], "vis": out[t["i"]]["vis"] or t["vis"], "curves": out[t["i"]]["curves"] + t["curves"]}
+            out[t["i"]] = t
+    return list(out.values())
 
 
 def _seen(shapes, n, x, y, N):

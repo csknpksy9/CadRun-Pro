@@ -5,6 +5,7 @@ import { setPredict } from "@/cad/predict";
 import { areaBy } from "@/cad/areas";
 import { openTab, setAllTabs, setTab, shownTabs, tabOn, tabsOf } from "@/cad/tabs";
 import { onMenu } from "@/cad/theme";
+import { useLow, useSmall } from "@/cad/touch";
 import { run, submitText } from "@/cad/engine";
 import { useStore, setState, getState, setEntities } from "@/cad/store";
 import { Icon } from "./Icon";
@@ -123,11 +124,12 @@ export const Ribbon = () => {
   const sketch = useStore((s) => s.doc.space?.kind === "sketch");
   const area = useStore((s) => s.area), allTabs = useStore((s) => s.allTabs), ui = useStore((s) => s.ui), color = onMenu(areaBy(area).color, ui);
   const own = useStore((s) => s.ribbonTabs), [menu, setMenu] = useState(null), hide = useCallback(() => setMenu(null), []);
+  const small = useSmall(), low = useLow(), [wish, setWish] = useState(null), tools = !small || (wish ?? !low); // on a phone a tap on the open tab puts its tools away
   return (
     <div className="z-[35] flex select-none flex-col border-b border-[#1A1D24] bg-[#252B37] shadow-md" data-testid="ribbon" style={{ borderTop: `2px solid ${color}` }}>
       <div className="flex h-[28px] items-end gap-0.5 overflow-x-auto overflow-y-hidden bg-[#1E222B] px-2 [scrollbar-width:none]" onContextMenu={(e) => { e.preventDefault(); setMenu(e.clientX); }}>
         {shownTabs({ area, allTabs, sketch, ribbon: tab, ribbonTabs: own }).map((k) => (
-          <button key={k} data-testid={`ribbon-tab-${k}`} onClick={() => openTab(k)} style={tab === k ? { color } : undefined}
+          <button key={k} data-testid={`ribbon-tab-${k}`} onClick={() => { if (small) setWish(k === tab ? !tools : true); openTab(k); }} style={tab === k ? { color } : undefined}
             className={`h-[24px] shrink-0 whitespace-nowrap rounded-t px-2.5 text-[11.5px] font-semibold tracking-wide transition-colors ${tab === k ? "bg-[#252B37]" : "text-[#9DA7B3] hover:text-white"}`}>
             {RIBBON[k].label}
           </button>
@@ -135,7 +137,7 @@ export const Ribbon = () => {
         <button data-testid="ribbon-tabs-menu" title="Sekmeleri göster veya gizle" onClick={(e) => setMenu(menu == null ? e.clientX : null)} className="mb-[3px] ml-1 flex h-[18px] shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 text-[11px] text-[#9DA7B3] hover:bg-[#343D4E] hover:text-white"><Icon name="ListChecks" size={13} />Sekmeler</button>
       </div>
       {menu != null && <TabMenu x={menu} own={own} tab={tab} area={area} allTabs={allTabs} close={hide} />}
-      <div className="flex h-[92px] items-stretch overflow-x-auto px-1">
+      {tools && <div className="flex h-[92px] items-stretch overflow-x-auto px-1" onClick={low ? (e) => { if (e.target.closest("[data-testid^=ribbon-]")?.tagName === "BUTTON" && !e.target.closest("[aria-haspopup=menu]")) setWish(false); } : undefined}>
         {panels.map((p) => {
           const big = p.tools.filter((t) => t[3]), small = p.tools.filter((t) => !t[3]);
           return (
@@ -154,7 +156,7 @@ export const Ribbon = () => {
             </div>
           );
         })}
-      </div>
+      </div>}
     </div>
   );
 };

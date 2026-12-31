@@ -17,7 +17,7 @@ export const SketchBar = () => {
     return { free: n, areas: areasOf(ents).length, any: sketchData(ents).curves.length > 0 };
   }, [ents, cons, params]);
   return (
-    <div className="flex h-[26px] items-center gap-3 border-t border-[#2B3240] bg-[#1b2433] px-2 text-[11px]" data-testid="sketch-bar">
+    <div className="flex h-[26px] shrink-0 items-center gap-3 overflow-x-auto overflow-y-hidden whitespace-nowrap border-t border-[#2B3240] bg-[#1b2433] px-2 text-[11px]" data-testid="sketch-bar">
       <span className="text-[#5AB0FF]">Taslak: {sketchOf(doc, doc.space.id)?.name}</span>
       {free != null && <span data-testid="sketch-freedom" className={free ? "text-[#FFB300]" : "text-[#30D158]"}>{free ? `${free} serbestlik kaldı` : "Tam tanımlı"}</span>}
       {any && <span data-testid="sketch-areas" className={areas ? "text-[#8C97A7]" : "text-[#FF8A8A]"}>{areas ? `${areas} kapalı profil` : "Profil kapalı değil"}</span>}
