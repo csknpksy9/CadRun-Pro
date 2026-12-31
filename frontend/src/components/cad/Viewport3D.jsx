@@ -845,7 +845,6 @@ export const Viewport3D = () => {
       if (changed("bk", "b", "v", "h", "sb", "f", "pt", "lk", "pn", "mt", "lp")) buildBodies();
       if (changed("bk", "b", "v", "h", "sb", "f", "pt", "lv", "ex", "lk", "pn", "mt", "lp")) placeBodies();
       if (changed("bk", "b", "v", "h", "f", "pt", "lv", "ex", "th")) buildThreads();
-      threadG.visible = bodiesG.visible && !s.sim.results && !s.section;
       if (changed("b", "v", "f", "lv", "ex", "sc", "pr", "lp")) furnish();
       if (changed("bk", "b", "p", "sf", "lv", "ex")) buildMarks();
       if (changed("bk", "b", "p", "o", "lv", "ex")) buildHover();
@@ -861,6 +860,7 @@ export const Viewport3D = () => {
       if (changed("sv", "sr", "pr", "rb")) showResults();
       if (changed("b", "st", "si", "sa", "rb", "lv", "ex", "fr")) buildSigns();
       bodiesG.visible = !cam.sync(s) && !results.group.visible;
+      threadG.visible = bodiesG.visible && !s.section;
       if (first) setView([-1, -1, 0.8]);
       if (s.viewReq !== last.vr && s.viewReq) { setView(VIEWS[s.viewReq.v]); const { v } = s.viewReq; setTimeout(() => chosen(v), 0); }
       if (s.zoomFit3d !== last.zf && s.zoomFit3d) unfit = true;

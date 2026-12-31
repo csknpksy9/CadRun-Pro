@@ -11333,5 +11333,8 @@
   "{0}° uç ister, seçili takım {1}°": "needs a {0}° insert, the chosen tool has {1}°",
   "{0}° uç ister, seçili uç {1}°": "needs a {0}° insert, the chosen one has {1}°",
   "Bu diş": "This thread",
-  "Konik diş: yüzey önce 1:16 konik işlenmeli; ölçüyü diş mastarıyla denetleyin": "Tapered thread: the surface has to be machined to a 1:16 taper first; check the size with a thread gauge"
+  "Konik diş: yüzey önce 1:16 konik işlenmeli; ölçüyü diş mastarıyla denetleyin": "Tapered thread: the surface has to be machined to a 1:16 taper first; check the size with a thread gauge",
+  "dış çap {0}": "outer diameter {0}",
+  "matkap çapı {0}": "drill diameter {0}",
+  "diş dibi çapı {0}": "core diameter {0}"
 }

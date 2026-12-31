@@ -74,7 +74,7 @@ export const threadOp = (t, inside) => ({ std: t.n, a: t.a, d: t.d, pitch: t.P, 
 // Points of line pieces that show a thread in space (t: a row of the server): its line along the wall, and rings of the outer diameter
 export function threadLines(t) {
   const { o, dir: d, r, len } = t, a = Math.abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], cross = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], n = (v) => v.map((c) => c / Math.hypot(...v));
-  const x = n(cross(d, a)), y = cross(d, x), at = (R, w, h) => o.map((c, i) => c + R * (Math.cos(w) * x[i] + Math.sin(w) * y[i]) + h * d[i]), out = [], turns = Math.max(1, Math.min(60, len / t.P)), N = Math.round(turns * 24), wall = r + (t.inner ? -1 : 1) * Math.max(0.01, 0.002 * r), way = t.left ? 1 : -1;
+  const x = n(cross(d, a)), y = cross(d, x), at = (R, w, h) => o.map((c, i) => c + R * (Math.cos(w) * x[i] + Math.sin(w) * y[i]) + h * d[i]), out = [], turns = Math.max(1, Math.min(60, len / t.P)), N = Math.round(turns * 24), wall = r + (t.inner ? -1 : 1) * Math.max(0.01, 0.01 * r), way = t.left ? 1 : -1;
   for (let i = 0; i < N; i++) out.push(...at(wall, (way * i * Math.PI) / 12, (len * i) / N), ...at(wall, (way * (i + 1) * Math.PI) / 12, (len * (i + 1)) / N));
   const ring = (R, h) => { for (let i = 0; i < 48; i++) out.push(...at(R, (i * Math.PI) / 24, h), ...at(R, ((i + 1) * Math.PI) / 24, h)); };
   if (t.inner) ring(t.major / 2, -0.02); else ring(wall, len);
