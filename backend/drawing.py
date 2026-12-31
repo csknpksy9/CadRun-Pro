@@ -8,7 +8,7 @@ from OCP.BRepLib import BRepLib
 from OCP.HLRAlgo import HLRAlgo_Projector
 from OCP.HLRBRep import HLRBRep_Algo, HLRBRep_HLRToShape
 from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
-from shapely.geometry import Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 
 import cad_engine
 import threads
@@ -337,9 +337,35 @@ def project(shapes, n, x, hidden=True, cut=None, smooth=False, whole=(), thin=Fa
         ys += [b for _, b in q]
     spots = {"spots": _spots(grid, names)} if names else {}
     axes = [a for i, s in enumerate(shapes) if i not in back for a in _axes(s, n, x, y)]
-    said = {"threads": threads.drawn(screwed, shapes, n, x, y, cut=cq.Vector(*map(float, cut["o"])) if sect and sect.kind in ("full", "slice") else None, hidden=hidden, whole=solids)} if screwed else {}
+    said = {"threads": _threads(screwed, shapes, n, x, y, sect, hidden, solids)} if screwed else {}
     return {**spots, **said, "visible": vis, "hidden": hid, "smooth": soft, "axes": axes, "hatches": hatches, **({"breaks": breaks} if breaks else {}), "bbox": [min(xs), min(ys), max(xs), max(ys)] if xs else [0, 0, 0, 0],
             "x": [x.x, x.y, x.z], "y": [y.x, y.y, y.z], "n": [n.x, n.y, n.z]}
+
+
+def _threads(rows, shapes, n, x, y, sect, hidden, solids):
+    """The thread lines of a view. A section that cuts only some of it shows each place as it is there: cut or not, turned or not."""
+    if not sect:
+        return threads.drawn(rows, shapes, n, x, y, hidden=hidden, whole=solids)
+    out = {}
+    for area, plane, move in sect.zones(x, y):
+        for t in threads.drawn([move(q) for q in rows], shapes, n, x, y, cut=plane, hidden=hidden, whole=solids):
+            if area:
+                L = []
+                for c in t["curves"]:
+                    s = c["s"]
+                    if s["t"] != "line":
+                        P = _points(s)
+                        L += [c] if area.buffer(1e-6).contains(Point(*P.mean(0))) else []
+                        continue
+                    g = LineString([s["p1"], s["p2"]]).intersection(area)
+                    L += [{**c, "s": {"t": "line", "p1": [_r(v) for v in q.coords[0]], "p2": [_r(v) for v in q.coords[-1]]}} for q in getattr(g, "geoms", [g]) if q.geom_type == "LineString" and q.length > 1e-3]
+                if not L:
+                    continue
+                t = {**t, "curves": L}
+            if t["i"] in out:
+                t = {**out[t["i"]], "vis": out[t["i"]]["vis"] or t["vis"], "curves": out[t["i"]]["curves"] + t["curves"]}
+            out[t["i"]] = t
+    return list(out.values())
 
 
 def _seen(shapes, n, x, y, N):
