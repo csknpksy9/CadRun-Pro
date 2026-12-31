@@ -2,7 +2,7 @@ import { gctx } from "./geom";
 import { annoGeom, formOf, fromForm } from "./symbols";
 import { dimGeom } from "./dims";
 import { drawnOn, faceUnder, itemsFor, notesOf, renewItems } from "./pmiview";
-import { drawingSheet, viewSym, viewEntities } from "./views";
+import { cureDims, drawingSheet, refit, viewSym, viewEntities } from "./views";
 import { quickDims } from "./quickdim";
 import { suggest, said } from "./geotol";
 
@@ -90,4 +90,23 @@ test("notes and drawn signs of an opened file", () => {
 test("a frame made by the program opens in the dialog with its values", () => {
   const e = { rows: [{ c: "⌖", v: "Ø0,1 Ⓜ", d: ["A", "B"] }, { c: "⊥", v: "0,02", d: ["A"] }], note: "4×" }, f = fromForm("fcf", formOf(e));
   expect(f.rows).toEqual(e.rows); expect(f.note).toBe("4×"); expect(annoGeom({ type: "sym", kind: "fcf", th: 2.5, p: [0, 0], q: [9, 9], ...f }).texts.length).toBeGreaterThan(5);
+});
+
+test("at every scale of the sheet every size says what the model measures", () => {
+  const b = body(), M = { pmi: PMI(), bodies: [b] }, base = { layers: [], settings: { dimtxt: 2.5 } }, sizes = (E) => E.filter((e) => e.type === "dim").map(text).sort(), want = ["100", "40", "40 ±0,1", "Ø30 k6", "Ø30 k6", "Ø40"];
+  const make = (scale) => { const got = [front()]; return drawingSheet({ id: "l", name: "R", scale, sheet: { paper: "A0", orient: "landscape", projection: 1 }, centers: true }, got, base, { at: (k) => itemsFor(M, got, k, 2.5, { rest: true }), notes: () => null }).layout; };
+  for (const k of [0.1, 0.2, 0.5, 1, 2, 5]) {
+    const l = make(k), E = l.entities; expect(l.sheet.scale).toBe(k); expect([k, sizes(E)]).toEqual([k, want]); expect(E.filter((e) => e.type === "dim" && e.vs !== k)).toEqual([]);
+    // the scale changed afterwards
+    for (const n of [0.5, 1, 2, 10]) expect([k, n, sizes(refit(E, l.sheet, { ...l.sheet, scale: n }))]).toEqual([k, n, want]);
+  }
+});
+
+test("a sheet saved with sizes that said their length on paper is put right when it is opened", () => {
+  const got = [front()], M = { pmi: PMI(), bodies: [body()] }, l = drawingSheet({ id: "l", name: "Resim1", scale: 2, sheet: { paper: "A0", orient: "landscape", projection: 1 }, centers: true }, got, { layers: [], settings: { dimtxt: 2.5 } }, { at: (k) => itemsFor(M, got, k, 2.5, { rest: true }), notes: () => null }).layout;
+  const ill = l.entities.map((e) => { if (e.type !== "dim" || e.pre || e.pmi) return e; const { vs, ...q } = e; return q; }), sizes = (E) => E.filter((e) => e.type === "dim").map(text).sort(); expect(sizes(ill)).toContain("200");
+  const r = cureDims({ entities: [], layouts: [{ ...l, entities: ill }] }); expect(sizes(r.doc.layouts[0].entities)).toEqual(sizes(l.entities)); expect(r).toMatchObject({ n: 2, names: ["Resim1"] });
+  const open = cureDims({ entities: ill, space: { kind: "layout", id: "l" }, layouts: [{ ...l, entities: undefined }] }); expect(sizes(open.doc.entities)).toEqual(sizes(l.entities)); expect(open.n).toBe(2);
+  // one that is in order stays the same object, and a value put right by hand stays
+  const ok = { entities: [], layouts: [l] }; expect(cureDims(ok).doc).toBe(ok); const hand = ill.map((e) => (e.type === "dim" && !e.vs ? { ...e, lfac: 0.5 } : e)); expect(cureDims({ entities: [], layouts: [{ ...l, entities: hand }] }).n).toBe(0);
 });
