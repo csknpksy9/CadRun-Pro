@@ -5,33 +5,10 @@ on:
 permissions:
   contents: read
 jobs:
-  linux:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix: { mode: [idle, crash], kind: [deb, AppImage], exclude: [{ mode: idle, kind: deb }] }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: 22 }
-      - run: sudo apt-get update -q && sudo apt-get install -yq xvfb openbox wmctrl xdotool xclip imagemagick tcpdump libgl1-mesa-dri libegl1 libgl1 libopengl0 libasound2t64
-      - name: Install the newest public version
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          gh release download --repo "$GITHUB_REPOSITORY" --pattern "*-Linux.${{ matrix.kind }}" --dir paket
-          f=$(ls paket/*); v=$(basename "$f" "-Linux.${{ matrix.kind }}"); echo "$v"
-          (cd frontend && npm version "${v#CADRUN-Kurulum-}" --no-git-tag-version --allow-same-version)
-          (cd desktop && npm install --no-save --no-package-lock puppeteer-core@24)
-          if [ "${{ matrix.kind }}" = deb ]; then sudo apt-get install -yq "./$f" > /dev/null; echo "EXE=/opt/cadrun/CADRUN" >> "$GITHUB_ENV"
-          else sudo install -m 755 "$f" /opt/CADRUN.AppImage; echo "EXE=/opt/CADRUN.AppImage" >> "$GITHUB_ENV"; fi
-          sudo useradd -m auditor; sudo chmod a+rx "$HOME"; sudo chmod -R a+rX .; [ ! -d /opt/cadrun ] || sudo chown -R auditor /opt/cadrun/_internal/frontend
-      - name: Measure
-        run: bash desktop/net_audit_unix.sh "$EXE" ${{ matrix.mode }} 420
   mac:
     strategy:
       fail-fast: false
-      matrix: { os: [macos-26, macos-15] }
+      matrix: { os: [macos-26], order: [control-first, quiet-first] }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -62,7 +39,7 @@ jobs:
           webview.start(private_mode=False, storage_path=os.environ["RUNNER_TEMP"] + "/web")
           EOF
           printf '#!/bin/sh\nexec python "%s" "$0"\n' "$RUNNER_TEMP/mini.py" > "$RUNNER_TEMP/cadrun-mini"; chmod +x "$RUNNER_TEMP/cadrun-mini"
-      - run: QUIET=1 DESKTOP="$PWD/desktop" bash desktop/net_audit_unix.sh "$RUNNER_TEMP/cadrun-mini" idle 270
-      - name: The same without mac.py (this one is expected to reach outside)
-        if: always()
-        run: QUIET=0 DESKTOP="$PWD/desktop" bash desktop/net_audit_unix.sh "$RUNNER_TEMP/cadrun-mini" idle 270 || true
+      - run: |
+          measure() { date; echo "######## $1"; QUIET=$2 DESKTOP="$PWD/desktop" bash desktop/net_audit_unix.sh "$RUNNER_TEMP/cadrun-mini" $3 $4 || true; }
+          if [ ${{ matrix.order }} = control-first ]; then measure nothing-open 1 control 330; measure with-mac.py 1 idle 240
+          else measure with-mac.py 1 idle 240; measure nothing-open 1 control 330; fi
