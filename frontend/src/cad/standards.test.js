@@ -1,7 +1,7 @@
 import P from "./testdata/standard-shapes.json"; // own parts: a shaft with a bearing seat, a ring groove, an O-ring groove and a keyway; a plate with screw holes and a bearing recess
 import { finders as DEFAULT, propose } from "./standards";
 
-const L = (b, doc = {}) => propose([b], doc), names = (q) => q.map((x) => [x.what, x.choices[0].label]);
+const L = (b, doc = {}) => propose([b], { features: [], ...doc }), names = (q) => q.map((x) => [x.what, x.choices[0].label]);
 
 test("a shaft: ring groove, keyway, bearing seat and O-ring groove are read from their sizes", () => {
   const q = L(P.shaft); expect(names(q)).toEqual([["Mil kanalı", "Segman DIN 471 – 30×1,5"], ["Kama yuvası", "Kama yuvası DIN 6885 – 8×7, normal geçme (N9)"], ["Rulman yeri", "6206 rulman (30×62×16), k6"], ["Mil kanalı", "O-ring kanalı, kesit Ø2,62"]]);
@@ -24,7 +24,7 @@ test("nothing is written before it is accepted; then sizes, tolerances and a not
 
 test("a finder from elsewhere joins the list; the same hole is one line", () => {
   const hole = L(P.plate)[3], more = (b) => (b === P.plate ? [{ id: "thread:x", what: "Diş", faces: [hole.faces[0]], sure: true, choices: [{ label: "G 1/8", why: "", apply: (d) => d }] }] : []);
-  const q = propose([P.plate], {}, [...DEFAULT, more]), x = q.find((e) => e.what === "Diş"); expect(x.choices.map((c) => c.label)).toEqual(["G 1/8", "M10 geçiş deliği (ISO 273 orta seri)"]); expect(x.ids).toHaveLength(2); expect(q).toHaveLength(4);
+  const q = propose([P.plate], { features: [] }, [...DEFAULT, more]), x = q.find((e) => e.what === "Diş"); expect(x.choices.map((c) => c.label)).toEqual(["G 1/8", "M10 geçiş deliği (ISO 273 orta seri)"]); expect(x.ids).toHaveLength(2); expect(q).toHaveLength(4);
 });
 
 test("odd sizes are nothing standard", () => {
