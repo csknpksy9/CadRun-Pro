@@ -22,7 +22,7 @@ Bu sayfa her bölümün ne yaptığını, neyle denendiğini ve neyi yapmadığ�
 - Android ve iOS sürümleri tek bir ortak yapıdan çıkar: masaüstündeki arayüz ve aynı 3B motoru, cihazın içinde. Bilgisayar ya da internet gerekmez; Android paketinin internet izni yoktur
 - Bir parmak çizer, seçer ve 3B'de döndürür; iki parmak kaydırır ve yakınlaştırır. Komut satırında klavye yerine Tamam ve Vazgeç düğmeleri vardır. Tablette masaüstü yerleşimi, telefonda tek satırlık üst çubuk ve açılır panel görünür
 - Projeler cihazın Belgeler > CADRUN klasörüne kaydedilir; PDF, STEP gibi çıktılar paylaşma penceresiyle istenen yere gönderilir
-- **Denenen:** paket, sanal bir telefonda (Android 16) açılıp parça çizme, kaydetme ve 11.898 elemanlık analiz ağıyla denenir. Motorun testleri cihazdaki derlemesiyle de çalıştırıldı. Gerçek telefon ve tabletlerde henüz denenmedi
+- **Denenen:** paket, sanal bir telefonda (Android 16), iOS programı sanal bir iPhone ve iPad'de açılıp parça çizme, kaydetme ve 11.898 elemanlık analiz ağıyla denenir. Motorun testleri cihazdaki derlemesiyle de çalıştırıldı. Gerçek telefon ve tabletlerde henüz denenmedi
 - **Sınırlar:** SolidWorks, CATIA ve NX dosyaları açılmaz. Motor yaklaşık 1 GB bellek kullanır; açılışta hazır olması cihaza göre 10 saniye ile bir dakika sürer. Analiz sürerken 3B motoru başka işe bakmaz; büyük montaj ve ince ağlar bilgisayarın işidir
 
 ## Dosya türleri
