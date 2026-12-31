@@ -11502,5 +11502,6 @@
   "3B Kesiti Teknik Resme Aktar": "3D-Schnitt in Zeichnung übernehmen",
   "Teknik Resme Aktar": "In Zeichnung übernehmen",
   "Köşe kesiti yalnız 3B görünüş içindir. Teknik resme yarım kesiti aktarabilirsiniz": "Der Eckschnitt ist nur für die 3D-Ansicht. Ein Halbschnitt lässt sich in die Zeichnung übernehmen",
-  "Bu kesiti paftada görünüş olarak açar": "Setzt diesen Schnitt als Ansicht auf ein Blatt"
+  "Bu kesiti paftada görünüş olarak açar": "Setzt diesen Schnitt als Ansicht auf ein Blatt",
+  "{0} ölçünün bağlı olduğu çizgi artık görünmüyor. Bu ölçüleri denetleyin": "Die Linie, an der {0} Maße hängen, ist nicht mehr sichtbar. Prüfen Sie diese Maße"
 }
