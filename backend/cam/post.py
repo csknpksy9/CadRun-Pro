@@ -993,25 +993,48 @@ def spatial(R):
 POSTS = {"iso": ISO, "fanuc": Fanuc, "mazak": Mazak, "siemens": Siemens, "heidenhain": Heidenhain, "linuxcnc": Linux, "grbl": Grbl}
 
 
+def milled(tilted):
+    return any(not o.get("off") for q in tilted for o in q[0]["ops"])
+
+
+def after_turning(cam, s, r, tilted, i, notes):
+    """What a Mazatrol turning program leaves open, as a program of its own: milling, then cutting the part off.
+    Its zero is the one of the Mazatrol program, the finished face."""
+    if not milled(tilted):
+        return []
+    dz = float(r["job"].part_top)
+    low = lambda m: m if m[0] == "comp" else [*m[:3], m[3] - dz, *m[4:]]  # noqa: E731
+    off = [o for o in s["ops"] if o["k"] == "partoff" and not o.get("off")]
+    box = [v - dz * (j in (2, 5)) for j, v in enumerate(r["box"])]
+    res = {**r, "box": box, "ops": {o["id"]: {**r["ops"][o["id"]], "moves": [low(m) for m in r["ops"][o["id"]]["moves"]]} for o in off}}
+    turned = [(q, a, {**p, "o": [p["o"][0], p["o"][1], p["o"][2] - dz]}) for q, a, p in tilted]
+    c = Mazak({**cam, "prog": {**(cam.get("prog") or {}), "no": int((cam.get("prog") or {}).get("no") or 1000) + 1 + i}}, {**s, "ops": off}, res, turned)
+    t = c.write()
+    notes += [q for q in c.notes if q not in notes]
+    name = f"{stem(cam, s, 26)}_FREZE.eia"
+    notes.append(f"{name}: Mazatrol programından sonra çalışacak ayrı EIA programı ({', '.join(q[0].get('name') or '' for q in tilted if milled([q]))}{', parçayı kesme' if off else ''}). Sıfırı (G{int(s.get('wcs') or 54)}) parçanın bitmiş alnıdır; tezgahta oraya ayarlayın. Parça iki program arasında aynadan çıkarılmaz")
+    return [{"name": name, "text": t}]
+
+
 def write(cam, parts):
     """[(setup, computed paths, [(tilted setup, its paths, its plane)])] → {files: [{name, text}], notes}"""
     k, files, notes = cam.get("post") or "fanuc", [], []
-    if k in ("pbq", "mazatrol") and (left := [t[0].get("name") or "" for q in parts for t in q[2] if any(not o.get("off") for o in t[0]["ops"])]):
-        notes.append(f"{', '.join(left)}: frezeleme Mazatrol çıktısına yazılmadı; kumandada elle ekleyin veya kumanda olarak Mazak (EIA/ISO) seçin")
     if k in ("pbq", "mazatrol") and any(len(q) > 3 for q in parts):
         parts = [t for q in parts for t in (q[:3], *q[3:])]
         notes.append("Parça aktarma Mazatrol çıktısına yazılmadı; ikinci iş milinin işlemleri ayrı dosyada")
     if k == "pbq":
-        for s, r, _ in parts:
-            data, more = pbq.write(cam, s, r, r["job"])
+        for i, (s, r, tilted) in enumerate(parts):
+            data, more = pbq.write(cam, s, r, r["job"], milled(tilted))
             files.append({"name": f"{stem(cam, s, 28)}.PBQ", "text": pbq.read(data)[0], "data": base64.b64encode(data).decode()})
             notes += [q for q in more if q not in notes]
+            files += after_turning(cam, s, r, tilted, i, notes)
         return {"files": files, "notes": notes}
     if k == "mazatrol":
-        for s, r, _ in parts:
-            t, more = mazatrol.write(cam, s, r, r["job"])
+        for i, (s, r, tilted) in enumerate(parts):
+            t, more = mazatrol.write(cam, s, r, r["job"], milled(tilted))
             files.append({"name": f"{stem(cam, s)}_mazatrol.txt", "text": t})
             notes += [q for q in more if q not in notes]
+            files += after_turning(cam, s, r, tilted, i, notes)
         return {"files": files, "notes": notes}
     if k not in POSTS:
         raise ValueError(f"Bilinmeyen kumanda: {k}")

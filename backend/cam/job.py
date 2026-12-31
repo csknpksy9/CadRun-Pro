@@ -13,7 +13,7 @@ import cad_engine
 from features import curve_edge
 from kernel import Frame
 
-from . import holes, machine, post
+from . import hold, holes, machine, post
 from .geom import EMPTY, LineString, Mesh, edge_points, lines, polys, union
 from .machine import plane
 from .mill import Mill, num
@@ -77,7 +77,7 @@ class Job:
         k = q.get("k") or ("cyl" if self.kind == "turn" else "box")
         lo, hi = M.lo.copy(), M.hi.copy()
         side, top, low = num(q, "side", 2), num(q, "top", 1), num(q, "low", 0)
-        z0, z1 = lo[2] - low, hi[2] + top
+        z0, z1, skin = lo[2] - low, hi[2] + top, []
         if self.base:  # the stock is the one of the clamping, seen from here
             B = self.base
             seen = lambda L: np.array([B.frame.at(*p).toTuple() for p in L]) @ M.T[:, :3].T + M.T[:, 3]  # noqa: E731
@@ -89,6 +89,12 @@ class Job:
                         if max(ra, rb) > 1e-6:
                             L.append(seen([(r * math.cos(a), r * math.sin(a), z) for z, r in ((za, ra), (zb, rb)) for a in u]))
                 P, shape = np.concatenate(L), union([shapely.MultiPoint(q[:, :2]).convex_hull for q in L])
+                i = np.arange(72)
+                j, out = (i + 1) % 72, 1 / math.cos(math.pi / 72)  # the facets lie outside the round surface
+                axis = seen([(0, 0, 0), (0, 0, 1)])
+                for q in L:
+                    q = q + (q - axis[0] - np.outer((q - axis[0]) @ (axis[1] - axis[0]), axis[1] - axis[0])) * (out - 1)
+                    skin += [q[np.c_[i, j, j + 72]], q[np.c_[i, j + 72, i + 72]]]
                 shape = union([shapely.Polygon(q.exterior) for q in polys(shape)])
             else:
                 C = np.array(shapely.convex_hull(B.stock).exterior.coords)
@@ -137,9 +143,33 @@ class Job:
         self.box = [box[0] - o[0], box[1] - o[1], z0 - o[2], box[2] - o[0], box[3] - o[1], z1 - o[2]]
         self.bottom, self.top = z0 - o[2], z1 - o[2]
         self.part_bottom, self.part_top = float(M.lo[2]), float(M.hi[2])
+        self.skin = np.concatenate(skin) - o if skin else None
         self.top_now, self.clear = self.top, self.top + num(s, "clear", 10)
+        self.held = hold.solids(self, s.get("hold")) if not self.base else []
         M.region_line = lambda k: union([LineString(t[[0, 1, 2, 0], :2]) for t in M.tris[M.own == k]])
         self.avoid = union([q for sid in s.get("avoid") or [] for q in polys(shapely.polygonize([LineString(c[:, :2]) for c in self.sketch_lines(sid)]))]) if s.get("avoid") else EMPTY
+        if self.held:
+            self.avoid = union([self.avoid, hold.over(self.held)])
+
+    def height(self, region):
+        """How high the raw stock stands inside a region: a turned part seen from the side is lower beside its largest diameter."""
+        if self.skin is None or region.is_empty:
+            return self.top_now
+        x0, y0, x1, y1 = region.bounds
+        T = self.skin
+        T = T[(T[:, :, 0].min(1) <= x1) & (T[:, :, 0].max(1) >= x0) & (T[:, :, 1].min(1) <= y1) & (T[:, :, 1].max(1) >= y0)]
+        T = T[np.argsort(-T[:, :, 2].max(1))]
+        best = -math.inf
+        for t in T:
+            if t[:, 2].max() <= best:
+                break
+            n = np.cross(t[1] - t[0], t[2] - t[0])
+            if abs(n[2]) < 1e-6 * np.linalg.norm(n) or np.linalg.norm(n) < 1e-12:
+                continue  # upright: its upper edge belongs to a neighbour as well
+            C = shapely.get_coordinates(shapely.Polygon(t[:, :2]).intersection(region))
+            if len(C):
+                best = max(best, float((t[0, 2] - ((C - t[0, :2]) @ n[:2]) / n[2]).max()))
+        return min(self.top_now, best) if best > -math.inf else self.top_now
 
     def turned(self):
         if self._prof is None:
@@ -164,7 +194,7 @@ class Job:
 
     def json(self):
         lin = lambda g: [[round(v, 4) for p in q.coords for v in p[:2]] for q in lines(shapely.boundary(g))]  # noqa: E731
-        return {"frame": self.frame.json(), "box": [round(float(v), 4) + 0.0 for v in self.box], "outline": lin(self.stock), "part": [round(float(v), 4) + 0.0 for v in (*self.mesh.lo, *self.mesh.hi)], "clear": round(self.clear, 4), "avoid": lin(self.avoid), **({"open": len(self.open)} if self.open else {})}
+        return {"frame": self.frame.json(), "box": [round(float(v), 4) + 0.0 for v in self.box], "outline": lin(self.stock), "part": [round(float(v), 4) + 0.0 for v in (*self.mesh.lo, *self.mesh.hi)], "clear": round(self.clear, 4), "avoid": lin(self.avoid), **({"open": len(self.open)} if self.open else {}), **({"fix": hold.shown(self.held)} if self.held else {})}
 
 
 # ---------- answers to the server ----------
@@ -186,7 +216,7 @@ def text(*a):
     return hashlib.sha1(json.dumps(a, sort_keys=True).encode()).hexdigest()
 
 
-SETUP = ("kind", "bodies", "dir", "flip", "rot", "stock", "org", "clear", "avoid", "base", "after")
+SETUP = ("kind", "bodies", "dir", "flip", "rot", "stock", "org", "clear", "avoid", "base", "after", "hold")
 
 
 def job_of(feats, setup):
@@ -279,6 +309,8 @@ def compute(feats, setup, ops, tools, mach=None):
                 cleared = cleared + r["cleared"]
                 after.append([{k: v for k, v in op.items() if k not in ("id", "name", "s", "note")}, tool, top, before])
             r = {k: v for k, v in r.items() if k != "cleared"}
+            if "error" not in r and tool and (hit := struck(job, op, tool, r["moves"])):
+                r = {**r, "clash": hit}
             if r.get("probe") and not num(op, "allow") and not any(q in out and "error" not in out[q] and k != "probe" for q, k in ((o["id"], o["k"]) for o in ops if o is not op)):
                 lay = [q["at"] + 0.05 < job.top if q["k"] == "z" else q["k"] in "xy" and job.stock.buffer(-0.05).contains(shapely.Point(*(q["at"] - q["way"] * 0.02 if a == q["k"] else q[a] for a in "xy"))) for q in r["probe"]["L"]]
                 if any(lay):
@@ -303,6 +335,19 @@ def compute(feats, setup, ops, tools, mach=None):
             if setup.get("after"):
                 res["handed"] = [[round(v, 4) for c in q.exterior.coords for v in c] for q in polys(handed(job, 0))]
         return res
+
+
+def struck(job, op, tool, moves):
+    """Where the tool runs into what holds the part"""
+    own = job.base or job
+    if not own.held:
+        return None
+    turning = job.kind == "turn" and op["k"] in Turn.KINDS
+    if job.kind == "turn" and not turning or op["k"] in ("five", "rotary", "rline"):
+        return None  # the tool leans or the part turns: not looked at
+    if turning:
+        return hold.clash(own.held, moves, tool, turning=True, inside=op["k"] in ("bore", "borefin", "tdrill", "fgroove") or bool(op.get("inside")))
+    return hold.clash(own.held, moves, tool, plane(own.frame.json(), job.frame.json()) if job.base else None)
 
 
 def around(op, job, mach):
@@ -344,6 +389,8 @@ def program(feats, cam, setups):
         for op in s["ops"]:
             if not op.get("off") and r["ops"][op["id"]].get("error"):
                 raise ValueError(f"{op.get('name')}: {r['ops'][op['id']]['error']}. Düzeltin veya işlemi kapatın")
+            if not op.get("off") and (hit := r["ops"][op["id"]].get("clash")):
+                raise ValueError(f"{s.get('name')}, {op.get('name')}: takım bağlamaya çarpıyor ({hit['name']}, {hit['deep']:g} mm). Bağlama yüksekliğini azaltın, başka bağlama seçin veya işlemi kapatın")
         if s.get("base"):
             if s.get("on") not in main:
                 raise ValueError(f"{s.get('name')}: bağlı olduğu bağlama programda yok")

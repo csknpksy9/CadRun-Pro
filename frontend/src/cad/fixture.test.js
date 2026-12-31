@@ -1,0 +1,52 @@
+// Holding a part: the force it takes, the fixture made for it, and what a further clamping has to make
+import PARTS from "./testdata/fixture-parts.json"; // own parts as backend/cam/remain.py gives them, without their solid
+import { fresh, solve } from "./machcalc";
+import { projectFor, withProject } from "./machproj";
+import { material } from "./materials";
+import { newDoc } from "./store";
+import { holding, lever, push } from "./fixture";
+import { chain, onlyLeft, told, windowed } from "./camleft";
+
+const doc = newDoc(), made = (part, more) => { const v = { ...fresh("fixture"), part, F: 800, ...more }; return { v, r: solve("fixture", v, (q) => material(doc, q)) }; };
+
+test("cutting force: steel pushes harder than aluminium, deeper cuts harder than light ones", () => {
+  const cam = (mat) => ({ mat, mach: { kind: "m3", smax: 8000, fmax: 5000 }, tools: [] }), tool = { k: "flat", d: 12, z: 4, l: 26 }, op = (ap) => ({ k: "pocket", s: 2000, f: 640, ap, ae: 6 });
+  const F = push(op(5), tool, cam("Çelik"));
+  // fz 0.08 at half the diameter, 1 tooth in the cut: 1500 · 0.08^-0.22 · 0.08 · 5
+  expect(F).toBeCloseTo(1500 * 0.08 ** -0.22 * 0.08 * 5, 3);
+  expect(push(op(5), tool, cam("Alüminyum"))).toBeLessThan(0.6 * F);
+  expect(push(op(10), tool, cam("Çelik"))).toBeCloseTo(2 * F, 3);
+  expect(push({ ...op(5), off: 1 }, tool, cam("Çelik"))).toBe(0);
+});
+test("clamping force: slipping, tipping and clamps", () => {
+  const low = holding({ k: "vise", h: 20, H: 20, w: 50 }, 1000), high = holding({ k: "vise", h: 5, H: 80, w: 20 }, 1000);
+  expect(low.N).toBeCloseTo((2.5 * 1000) / (2 * 0.19), 6);
+  expect(high.N).toBe(high.tip); expect(high.N).toBeGreaterThan(low.N);
+  const c = holding({ k: "clamp", H: 20, h: 0, C: [{ r: 8 }, { r: 8 }] }, 1000);
+  expect(c.have).toBeGreaterThanOrEqual(c.N); expect(c.pull * lever(8) * 2).toBeCloseTo(c.N, 6);
+  expect(holding({ k: "vac", h: 0, H: 10, area: 3000 }, 1000).have).toBe(240);
+});
+test.each([["soft", ["Sabit yumuşak çene", "Hareketli yumuşak çene"]], ["nest", ["Yuvalı plaka"]], ["pie", ["Geniş ayak 1", "Geniş ayak 2", "Geniş ayak 3"]]])("the fixture %s is built with its part and its sheets", (k, names) => {
+  const { v, r } = made(PARTS[k]);
+  expect(r.error).toBeFalsy();
+  const e = { id: "h1", kind: "fixture", name: "Aparat", v, at: [0, 0, 0] }, q = projectFor(doc, e); let n = 0;
+  expect(q.parts.map((p) => p.name)).toEqual(expect.arrayContaining(names));
+  expect(q.parts.some((p) => p.name === PARTS[k].name)).toBe(true);
+  const w = withProject({ ...doc, mech: [e] }, e, q, (p) => `${p}${++n}`);
+  expect(w.doc.features.length).toBeGreaterThan(names.length);
+});
+test("a weak vise is reported", () => {
+  const { r } = made(PARTS.soft, { have: 1 });
+  expect(r.rows.some((q) => q.includes(false)) || r.warn.length > 0).toBe(true);
+});
+test("a further clamping makes only what is left", () => {
+  const op = (k) => ({ id: k, k }), cam = { setups: [{ id: "a", kind: "mill", stock: { k: "box", top: 1 }, ops: [op("face")] }, { id: "b", kind: "mill", from: "a", stock: { k: "box", top: 8 }, ops: [op("face"), op("rough")] }, { id: "c", kind: "mill", on: "a", ops: [op("pocket")] }, { id: "z", kind: "mill", bodies: ["other"], stock: {}, ops: [] }] };
+  const rows = [{ k: "top", refs: [{ f: "f", i: 1 }] }, { k: "outline" }, { k: "pocket", refs: [{ f: "f", i: 4 }] }, { k: "pocket", refs: [{ f: "f", i: 5 }] }, { k: "surface", refs: [{ f: "f", i: 5 }, { f: "f", i: 6 }] }];
+  const got = onlyLeft(cam, cam.setups[1], rows, new Set(["f/5"]));
+  expect(got).toEqual([rows[0], rows[3], { k: "surface", refs: [{ f: "f", i: 5 }] }]);
+  expect(windowed([{ k: "rough" }], got, cam.setups[1])[0].refs).toHaveLength(2);
+  expect(chain(cam, "b").map((s) => s.id)).toEqual(["a", "b"]);
+  expect(chain(cam, "b", true).map((s) => s.id)).toEqual(["a"]);
+  expect(told(cam, "b").map((q) => q.s.id)).toEqual(["a", "c", "b"]);
+  expect(told(cam, "a").map((q) => q.s.id)).toEqual(["a", "c"]);
+});

@@ -12,6 +12,8 @@ import { LeftOut } from "./CamPanel";
 import { DLG, Head, MAIN, inputCls } from "./DraftDialogs";
 import { MAKES } from "@/cad/camtools";
 import { Tools } from "./CamTools";
+import { HOLDS } from "./FixtureDialog";
+import { HOLD_NAMES } from "@/cad/fixture";
 import { trHtml } from "@/i18n";
 
 const PLAIN = "h-8 rounded border border-[#3E485C] px-3 text-[12px] text-[#C9D1D9] hover:border-[#00E5FF]";
@@ -22,7 +24,7 @@ const TH = ({ children }) => <th className="px-1 py-1 text-left font-normal text
 const NOTES = {
   fanuc: "M6 ile takım değişimi, G43 boy telafisi, G81/G83/G73/G84/G85 çevrimleri.", siemens: "CYCLE81/82/83/84/85 ve MCALL çevrimleri, G54 sıfır kaydı, .mpf dosyası. Daha eski 802 serisinde T adları ve çevrim değerleri farklı olabilir.",
   mazak: "Mazatrol kumandanın EIA/ISO programı olarak yazılır; kumandada EIA programı olarak açılır. Doğrudan Mazatrol (diyalog) dosyası için Mazatrol dosyası (.PBQ) seçin.", heidenhain: "Klartext (.h) freze programı: TOOL CALL, L, CC/C, CYCL DEF 200/201/203/207, eğik yüzler için PLANE SPATIAL. Torna çıktısı yoktur.",
-  iso: "Çoğu kumandanın anladığı genel G-kodu.", linuxcnc: "LinuxCNC (.ngc).", pbq: "Mazatrol Smooth Ez torna kumandasının kendi program dosyası: KNR, CBK, T.KNL ve T.MKP birimleri. Diş, kesme, iç kanal ve canlı takım henüz yazılamıyor. Tezgahta denenmedi; kumandada takım yolu kontrolünü mutlaka çalıştırın.", grbl: "GRBL: çevrim ve telafi kullanılmaz, yalnızca freze.", mazatrol: "Torna işlemlerini Mazatrol birimleri olarak sıralar (BAR, GRV, DRL, THR, MDR). Kumandada elle girmek içindir; tezgaha dosya olarak yüklenmez.",
+  iso: "Çoğu kumandanın anladığı genel G-kodu.", linuxcnc: "LinuxCNC (.ngc).", pbq: "Mazatrol Smooth Ez torna kumandasının kendi program dosyası: KNR, CBK, T.KNL ve T.MKP birimleri; omuz arkası ve parçayı kesme T.KNL olarak. Diş ve iç kanal henüz yazılamıyor, frezeleme ayrı bir EIA programı olur. Tezgahta denenmedi; kumandada takım yolu kontrolünü mutlaka çalıştırın.", grbl: "GRBL: çevrim ve telafi kullanılmaz, yalnızca freze.", mazatrol: "Torna işlemlerini Mazatrol birimleri olarak sıralar (KNR, CBK, T.KNL, T.MKP), Smooth Ez ekranındaki sırayla. Kumandada elle girmek içindir; tezgaha dosya olarak yüklenmez.",
 };
 // as in backend/cam/post.py
 const LIVE = { fanuc: ["M45", "M13 S{s}", "M15", "M46"], mazak: ["M200", "M203 S{s}", "M205", "M202"], siemens: ["SPOS=0", "S2={s} M2=3", "M2=5", ""], iso: ["M45", "M13 S{s}", "M15", "M46"] };
@@ -118,7 +120,7 @@ const Code = () => {
       {q.error && <p className="rounded bg-[#3A1518] px-2 py-2 text-[12px] text-[#FFB4B4]" data-testid="camcode-error">{q.error}</p>}
       {q.error && cam.post === "pbq" && <button data-testid="camcode-machine" className={`${PLAIN} self-start`} onClick={() => setState({ dialog: "cammachine" })}>Tezgah penceresini aç</button>}
       {f && <pre data-testid="camcode-text" translate="no" className="h-[380px] select-text overflow-auto rounded border border-[#2F3746] bg-[#0B0E13] p-2 font-mono text-[11.5px] leading-[1.45] text-[#B8E0C8]">{f.text.length > 400000 ? `${f.text.slice(0, 400000)}\n… (dosyada tamamı var)` : f.text}</pre>}
-      {q.notes?.filter((n) => q.shown || !n.includes("frezeleme Mazatrol")).map((n) => <p key={n} className="rounded bg-[#33290F] px-2 py-1 text-[11px] text-[#FFD27A]">{n}</p>)}
+      {q.notes?.map((n) => <p key={n} className="rounded bg-[#33290F] px-2 py-1 text-[11px] text-[#FFD27A]">{n}</p>)}
       {f && <div className="flex gap-2"><button data-testid="camcode-save" disabled={!q.shown && !named} className={`${MAIN} disabled:opacity-40`} onClick={() => savePart(f)}>{q.shown ? "Metin olarak indir" : "Dosyayı indir"}</button>{q.files.length > 1 && <button disabled={!q.shown && !named} className={`${PLAIN} disabled:opacity-40`} onClick={async () => { for (const x of q.files) await savePart(x); }}>Hepsini indir</button>}<button className={PLAIN} onClick={() => navigator.clipboard?.writeText(f.text)}>Kopyala</button></div>}
     </DialogContent>
   );
@@ -132,7 +134,7 @@ export function sheetHTML(doc, cam, RES) {
   const setups = cam.setups.filter((s) => !s.on).flatMap((s) => machining(cam, s.id)).map(({ s, ops, last }) => {
     const r = RES[s.id], b = r?.box, turn = s.kind === "turn", open = ops.map(([o]) => o).filter((o) => !o.off), rows = open.map((o, i) => { const q = ready(o, cam), t = cam.tools.find((x) => x.id === o.tool), m = r?.ops?.[o.id]; return tr([i + 1, opName(o), t ? `T${t.n} ${toolName(t)}` : "", turn && !LIVE_OPS.has(o.k) && o.k !== "tdrill" && q.vc ? `Vc ${q.vc} m/dk` : `S ${q.s}`, `${q.f} ${turn && !LIVE_OPS.has(o.k) ? "mm/dev" : "mm/dk"}`, m?.time ? minutes(m.time) : "", [m?.error, o.note].filter(Boolean).join(". ")]); }).join("");
     if (last && !open.length) return "";
-    return `<h2>${esc(s.name)}${last ? ", en son" : ""} (${turn ? "torna" : s.on ? "freze, eğik düzlem" : "freze"}${s.on ? "" : `, G${s.wcs || 54}`})</h2>${b && !last ? `<p>Ham parça: ${turn ? `Ø${d1(b[3] - b[0])} × ${d1(b[5] - b[2])}` : `${d1(b[3] - b[0])} × ${d1(b[4] - b[1])} × ${d1(b[5] - b[2])}`} mm. Sıfır noktasından hama: ${turn ? "" : `X ${d1(b[0])} … ${d1(b[3])}, Y ${d1(b[1])} … ${d1(b[4])}, `}Z ${d1(b[2])} … ${d1(b[5])}. Toplam süre: ${minutes(open.reduce((a, o) => a + (r.ops[o.id]?.time || 0), 0))} (takım değişimi hariç).</p>` : ""}<table>${tr(["No", "İşlem", "Takım", "Devir", "İlerleme", "Süre", "Not"], "th")}${rows}</table>`;
+    return `<h2>${esc(s.name)}${last ? ", en son" : ""} (${turn ? "torna" : s.on ? "freze, eğik düzlem" : "freze"}${s.on ? "" : `, G${s.wcs || 54}`})</h2>${b && !last ? `<p>Ham parça: ${turn ? `Ø${d1(b[3] - b[0])} × ${d1(b[5] - b[2])}` : `${d1(b[3] - b[0])} × ${d1(b[4] - b[1])} × ${d1(b[5] - b[2])}`} mm. Sıfır noktasından hama: ${turn ? "" : `X ${d1(b[0])} … ${d1(b[3])}, Y ${d1(b[1])} … ${d1(b[4])}, `}Z ${d1(b[2])} … ${d1(b[5])}. Toplam süre: ${minutes(open.reduce((a, o) => a + (r.ops[o.id]?.time || 0), 0))} (takım değişimi hariç).${s.hold ? ` Bağlama: ${esc(HOLD_NAMES[s.hold.k])}${s.hold.h > 0 ? `, tutulan yükseklik ${d1(s.hold.h)} mm` : ""}.` : ""}</p>` : ""}<table>${tr(["No", "İşlem", "Takım", "Devir", "İlerleme", "Süre", "Not"], "th")}${rows}</table>`;
   }).join("");
   const tools = cam.tools.filter((t) => used.has(t.id)).sort((a, b) => a.n - b.n).map((t) => tr([`T${t.n}`, toolName(t), t.d ? `Ø${d1(t.d)}` : "", t.l ? d1(t.l) : "", (MAKES.find((m) => m[0] === (t.mat || "carb")) || MAKES[0])[1]])).join("");
   return `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>${esc(name)} ayar sayfası</title><style>body{font:13px sans-serif;margin:24px;color:#111}h1{font-size:18px}h2{font-size:14px;margin-top:22px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:3px 6px;text-align:left}th{background:#eee}</style></head><body><h1>${esc(name)}: ayar sayfası</h1><p>Kumanda: ${esc(postName(cam.post))}. Malzeme: ${esc(cam.mat)}. ${new Date().toLocaleDateString("tr-TR")}</p><h2>Takımlar</h2><table>${tr(["No", "Takım", "Çap", "Kesme boyu", "Kesici"], "th")}${tools}</table>${setups}</body></html>`;
@@ -179,5 +181,5 @@ const TbmSet = () => {
     </DialogContent>
   );
 };
-const ALL = { camtools: Tools, cammachine: Machine, camcode: Code, camsheet: Sheet, camtbm: Tbm, camtbmset: TbmSet };
+const ALL = { camtools: Tools, cammachine: Machine, camcode: Code, camsheet: Sheet, camtbm: Tbm, camtbmset: TbmSet, ...HOLDS };
 export const CamDialog = ({ d }) => { const C = ALL[d]; return C ? <C /> : null; };

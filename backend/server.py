@@ -21,6 +21,7 @@ from starlette.middleware.cors import CORSMiddleware
 import cad_engine
 import cam.job as cam
 import cam.pbq as pbq
+import cam.remain as remain
 import drawing
 import dxf_read
 import dxf_write
@@ -246,6 +247,31 @@ async def cam_features(body: CamIn):
 @api_router.post("/cam/paths")
 async def cam_paths(body: CamIn):
     return await cam_answer(cam.compute, body.features, body.setup, body.ops, body.tools, body.mach)
+
+
+class ClampIn(FeaturesIn):
+    groups: List[dict] = []
+    setup: Optional[dict] = None
+    faces: Optional[List[dict]] = None
+    mach: Optional[dict] = None
+    steel: bool = True
+    options: bool = True
+
+
+@api_router.post("/cam/remain")
+async def cam_remain(body: ClampIn):
+    """What the clampings leave uncut, and from which side another one would reach it"""
+    return await cam_answer(remain.remaining, body.features, body.groups, body.mach, body.options, body.steel, body.setup)
+
+
+@api_router.post("/cam/holds")
+async def cam_holds(body: ClampIn):
+    return {"holds": await cam_answer(remain.holding, body.features, body.setup or {}, body.faces, body.steel, body.mach)}
+
+
+@api_router.post("/cam/fixture")
+async def cam_fixture(body: ClampIn):
+    return await cam_answer(remain.fixture, body.features, body.setup or {})
 
 
 @api_router.post("/cam/program")

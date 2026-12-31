@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { getState, log, runtime, setState } from "@/cad/store";
 import { LIVE, MillStock, TurnStock, arcPoints, between, dents, pieces, profileOf } from "@/cad/camsim";
-import { OPS, camOf, machining, opName, ready } from "@/cad/cam";
+import { OPS, camOf, opName, ready } from "@/cad/cam";
+import { told } from "@/cad/camleft";
 import { cutting, holding } from "@/cad/camtools";
 import { SolidStock, profileDistance, rawOf } from "@/cad/camsolid";
 import { ROWS, milledRows, milledSkin, turnedSkin } from "@/cad/camskin";
@@ -21,7 +22,7 @@ const upright = (q, r) => { const f = (p, d) => p.map((v, i) => v + r * d[i] - (
 const WHOLE = ["under", "five", "rotary", "rline", "fgroove"], needs = (q) => WHOLE.includes(q.op.k) || (q.leg.turn && LIVE.includes(q.op.k));
 
 // What the simulation finds, and what it says when it finds nothing: only what it has looked at
-export const HITS = { rapid: "hızlı hareket malzemeye giriyor", body: "kalemin gövdesi parçaya çarpıyor", chuck: "kalem aynaya çarpıyor" };
+export const HITS = { rapid: "hızlı hareket malzemeye giriyor", body: "kalemin gövdesi parçaya çarpıyor", chuck: "kalem aynaya çarpıyor", hold: "takım bağlamaya çarpıyor" };
 const clean = (list) => {
   const turned = list.filter((q) => q.leg.turn), blind = turned.filter((q) => q.op.k === "fgroove" || LIVE.includes(q.op.k));
   return `Simülasyon bitti: hızlı hareketlerde çarpma yok${turned.length > blind.length ? ", torna kalemlerinin gövdesi parçaya ve aynaya değmiyor (ayna, ham parçanın arka ucunda sayılır)" : ""}${blind.length ? `. Takım gövdesine bakılmayan işlemler: ${[...new Set(blind.map((q) => opName(q.o)))].join(", ")}` : ""}`;
@@ -37,6 +38,20 @@ export function camScene(scene) {
   // From the coordinates of one setup to those of another, as a matrix
   const across = (A, B) => { const F = between(A, B), o = F(0, 0, 0), [x, y, z] = [F(1, 0, 0), F(0, 1, 0), F(0, 0, 1)].map((p) => p.map((v, i) => v - o[i])); return new THREE.Matrix4().set(x[0], y[0], z[0], o[0], x[1], y[1], z[1], o[1], x[2], y[2], z[2], o[2], 0, 0, 0, 1); };
 
+  // What holds the part, also while it is seen from another direction of the same clamping
+  const drawHold = (s, r, setup) => {
+    const own = setup.on ? s.camRes[setup.on] : r;
+    if (!own?.fix?.length || !own.frame) return;
+    const G = new THREE.Group(), jaw = new THREE.MeshStandardMaterial({ color: "#6F86A6", metalness: 0.3, roughness: 0.6, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }), strap = new THREE.MeshStandardMaterial({ color: "#D9A93A", metalness: 0.3, roughness: 0.5, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }), edge = new THREE.LineBasicMaterial({ color: tone("#9DB4D3"), transparent: true, opacity: 0.7 });
+    const path = (Path, c) => { const p = new Path(); for (let i = 0; i + 1 < c.length; i += 2) p[i ? "lineTo" : "moveTo"](c[i], c[i + 1]); return p; };
+    for (const q of own.fix) {
+      const sh = path(THREE.Shape, q.P[0]); sh.holes = q.P.slice(1).map((c) => path(THREE.Path, c));
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: q.z1 - q.z0, bevelEnabled: false }), m = new THREE.Mesh(geo, q.up ? strap : jaw), l = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), edge);
+      m.position.z = l.position.z = q.z0; m.name = "hold"; m.renderOrder = 5; G.add(m, l);
+    }
+    if (setup.on) G.applyMatrix4(across(own.frame, r.frame));
+    baseG.add(G);
+  };
   // main: the leg the simulation began with; its raw stock is shown, also while another direction is milled
   const drawBase = (s, r, setup, main) => {
     clear(baseG);
@@ -49,6 +64,7 @@ export function camScene(scene) {
       const l = letter(t, c, size * 0.28); l.position.set(...d.map((v) => v * size * 1.18));
       baseG.add(a, l);
     }
+    if (s.camShow.hold ?? true) drawHold(s, r, setup);
     if (!s.camShow.stock) return;
     const other = main && main.setup.id !== setup.id ? main.r : null, P = [], L = (other || r).outline || [], [za, zb] = other ? [other.box[2], other.box[5]] : [z0, z1];
     for (const q of L) for (let i = 0; i + 3 < q.length; i += 2) for (const z of [za, zb]) P.push(q[i], q[i + 1], z, q[i + 2], q[i + 3], z);
@@ -114,7 +130,7 @@ export function camScene(scene) {
   const begin = (s) => {
     const c = camOf(s.doc), legs = [], list = [];
     let at = 0;
-    for (const { s: setup, ops } of machining(c, s.camSim.setup)) {
+    for (const { s: setup, ops } of told(c, s.camSim.setup)) {
       const r = s.camRes[setup.id], turn = setup.kind === "turn", leg = { r, setup, turn, start: at, n: 0 };
       if (!r?.ops || !r.frame) continue;
       for (const [o, i] of ops) {
@@ -279,6 +295,8 @@ export function camScene(scene) {
       const blind = needs(q) && q.op.k !== "five", flat = q.op.k === "probe" ? 0 : me.turn ? me.stock.cut(piece, q.t, q.op) : OPS[q.o.k].round ? 0 : me.stock.cut(upright(piece, q.t.d / 2), q.prof, (q.n % 254) + 1);
       const cut = me.needs && q.op.k !== "probe" ? whole(me, q, piece) : 0, deep = !blind ? flat : piece.rapid && cut > 0.5 * me.solid.h + 0.05 ? cut : 0;
       if (deep > 0.02) hit(me, q, p, deep, "rapid");
+      const jaw = q.leg.r.ops[q.o.id].clash;
+      if (jaw && p.i === jaw.move) hit(me, q, p, jaw.deep, "hold");
       if (me.turn) { const T = me.stock.body(piece, q.t, q.op); if (T.part) hit(me, q, p, T.part, "body"); if (T.chuck) hit(me, q, p, T.chuck, "chuck"); }
       me.pos = piece.b; me.dir = piece.db; me.cur = q; me.move = p.i;
       if (f < 1) { me.part_ = f; me.now = end; return true; }
