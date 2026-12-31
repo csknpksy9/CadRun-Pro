@@ -30,7 +30,7 @@ async function start(base) {
 let queue = Promise.resolve(); // one after the other: the engine keeps one model
 async function answer({ id, method, url, kind, body }) {
   try {
-    const got = await device.answer(method, url, kind || "", body ? new Uint8Array(body) : null), [status, headers, bytes] = got;
+    const got = await device.answer(method, url, kind || "", body ? new Uint8Array(body) : undefined), [status, headers, bytes] = got;
     const h = headers.toJs({ dict_converter: Object.fromEntries }), view = bytes.getBuffer ? bytes.getBuffer() : null, out = view ? view.data.slice() : bytes.toJs();
     view?.release();
     [headers, bytes, got].forEach((x) => x?.destroy?.());
@@ -44,6 +44,6 @@ async function answer({ id, method, url, kind, body }) {
 }
 
 onmessage = ({ data }) => {
-  if (data.base) queue = start(data.base).catch((e) => { postMessage({ dead: String(e.message || e) }); throw e; });
+  if (data.base) queue = start(data.base).catch((e) => { postMessage({ dead: String(e.message || e).trim().split("\n").pop() }); throw e; });
   else queue = queue.then(() => answer(data));
 };
