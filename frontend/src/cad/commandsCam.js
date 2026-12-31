@@ -9,6 +9,8 @@ import { number, pick } from "./commandsSketch";
 import { Crib, OPS, autoValues, camOf, dropSetup, featureText, mapSetup, newCam, newOp, newSetup, newTilt, newSub, handedOver, leftFor, blank, R2, opName, plan, postName, putTilt, leftOut, machining, otherMaterial, ready, suits, fitsMachine, spindleOf, toolName, machineOf } from "./cam";
 import { sentTool } from "./camtools";
 import { caution, farText, isMade, sameMade } from "./toolfit";
+import { chain, groupsOf, leftSet, onlyLeft, windowed } from "./camleft";
+import { clashText } from "./fixture";
 import { asks, demands, feedForRa, lensOn, sizesOn, turnedTo } from "./tbm";
 
 // every command of CAM opens its tab: paths and simulation are only shown there
@@ -18,8 +20,8 @@ export const setCam = (fn) => commit((d) => ({ ...d, cam: fn(d.cam || firstCam(d
 const firstCam = (d) => newCam(Object.values(d.mats || {})[0]);
 export const selCam = (setup, op = null) => setState({ camSel: { setup, op }, pick3d: [] });
 export const setupNow = (s = getState()) => { const L = camOf(s.doc).setups; return L.find((q) => q.id === s.camSel?.setup) || L[0] || null; };
-const MESHES = { mesh: true }; // parts that came as a mesh are machined too
-const why = (e) => e.response?.data?.detail || e.message;
+export const MESHES = { mesh: true }; // parts that came as a mesh are machined too
+export const why = (e) => e.response?.data?.detail || e.message;
 
 // the user's own tools, kept in the browser
 const KEY = "opencad.camtools";
@@ -27,7 +29,7 @@ export function ownTools() { try { return JSON.parse(localStorage.getItem(KEY)) 
 export function keepTools(L) { try { localStorage.setItem(KEY, JSON.stringify(L.map(({ id, n, ...t }) => t))); return true; } catch (e) { return false; } }
 
 // ---------- paths follow the model and the operations while the CAM tab is open ----------
-const sent = (s, c) => { const { ops, name, wcs, ...q } = s; const { ops: o, name: n, ...base } = c.setups.find((x) => x.id === s.on) || {}, turned = base.kind === "turn" && o.some((x) => !x.off && ["trough", "tfinish"].includes(x.k)); return { ...q, ...(s.sub ? { after: handedOver(c, s) } : {}), ...(s.on ? { base: { ...base, ...(turned ? { turned: 1 } : {}), ...(base.sub ? { after: handedOver(c, base) } : {}) } } : {}), ops: (ops || []).map((x) => ready(x, c)) }; };
+export const sent = (s, c) => { const { ops, name, wcs, ...q } = s; const { ops: o, name: n, ...base } = c.setups.find((x) => x.id === s.on) || {}, turned = base.kind === "turn" && o.some((x) => !x.off && ["trough", "tfinish"].includes(x.k)); return { ...q, ...(s.sub || s.from ? { after: handedOver(c, s) } : {}), ...(s.on ? { base: { ...base, ...(turned ? { turned: 1 } : {}), ...(base.sub || base.from ? { after: handedOver(c, base) } : {}) } } : {}), ops: (ops || []).map((x) => ready(x, c)) }; };
 let last = [], timer = null, seq = 0;
 const inputs = (d) => [d.features, d.params, d.parts, d.rollback, d.cam.setups, d.cam.tools, d.cam.mat, d.cam.mach];
 subscribe(() => {
@@ -109,7 +111,7 @@ register("CAMSUB", async () => {
 }, { alias: ["IKINCIISMILI", "PARCAAKTAR", "SUBSPINDLE"], mode: "3d" });
 // The setup that is chosen. Where there is none that the machine can take, one that suits the machine and the part is made;
 // what was made for another kind of machine goes, as no program could be written with it.
-function setupHere(kind) {
+export function setupHere(kind) {
   const have = setupNow(), c = cam(), M = machineOf(c);
   if (have && fitsMachine(c, have)) return have;
   if (!payload(doc(), MESHES).length) { log("Modelde işlenecek parça yok. Önce bir parça çizin veya açın", "err"); return null; }
@@ -163,10 +165,21 @@ const withTurned = (table, T) => [...table.filter((q) => !T.some((t) => t.id ===
 export const matText = (M, now) => (M.use ? `Parçanın malzemesi ${M.name}, kesme değerleri ise ${now} için. Yanlış hız takımı kırabilir; CAM malzemesini ${M.use} yapın` : `${M.name} için kesme değeri bilinmiyor, ${now} değerleri kullanılıyor. Takım üreticisinin değerlerini girin veya listeden yakın bir malzeme seçin`);
 export const leftText = (c) => `${leftOut(c).join(", ")}: frezeleme Mazatrol birimi olarak yazılamıyor; tornadan sonra çalışacak ayrı bir EIA programı olarak verilir. Hepsini tek programda almak için kumandayı Mazak (EIA/ISO) seçin; tezgahınızda EIA/ISO programlamanın açık olması gerekir`;
 const facesNow = () => getState().bodies.flatMap((b) => b.faces || []);
+// The faces that the clampings before a further one leave to it, without those that its jaws cover
+let keptLeft = null;
+async function leftTo(s, fresh) {
+  const c = cam(), main = c.setups.find((q) => q.id === s.on) || s;
+  if (!main.from) return null;
+  if (!fresh && keptLeft?.id === main.id) return keptLeft.set;
+  const groups = groupsOf(c, chain(c, main.id, true), sent), { ops, ...setup } = sent(main, c), { data } = await axios.post(`${API}/cam/remain`, { features: payload(doc(), MESHES), groups, setup, mach: c.mach, options: false });
+  keptLeft = { id: main.id, set: leftSet(data.left) };
+  return keptLeft.set;
+}
 export async function makePlan(sid, tbm) {
-  const s = cam().setups.find((q) => q.id === sid), rows = await find(s, cam(), true), c = cam(), d = doc();
+  const s = cam().setups.find((q) => q.id === sid), rows = await find(s, cam(), true), c = cam(), d = doc(), kept = await leftTo(s, true), sides = rows.sides;
+  if (kept) { const all = [...rows]; rows.splice(0, rows.length, ...onlyLeft(c, s, all, kept)); rows.sides = sides.filter((q) => kept.has(`${q.ref.f}/${q.ref.i || 0}`)); }
   if (s.sub) rows.splice(0, rows.length, ...leftFor(c, s, rows));
-  if (!rows.length) return log(`${s.name}: bu yönden işlenecek bir şey bulunmadı`, "warn");
+  if (!rows.length && !(kept && rows.sides.length)) return log(`${s.name}: bu yönden işlenecek bir şey bulunmadı`, "warn");
   const o = { features: d.features, own: ownTools(), square: [], live: machineOf(c).live !== undefined };
   if (!s.on) await otherSides(s, rows);
   for (const t of c.setups.filter((q) => q.on === sid)) { // left to the tilted planes: their slopes, holes and pockets with their walls
@@ -181,7 +194,7 @@ export async function makePlan(sid, tbm) {
     if (s.kind === "turn") { const t = turnedTo(d.pmi, c, facesNow(), rows, rows.frame); D.table = withTurned(D.table, t.table); o.turned = { ...lensOn(t.out, sizesOn(t.out.sizes)), ...(t.out.ra ? { f: feedForRa(t.out.ra, 0.4) } : {}) }; o.tight = [...D.ways.keys()].some((h) => !h.off); o.bore = lensOn(t.out, sizesOn(t.out.bore)); o.lens = t.out; o.grooves = t.out.sizes; }
     table = D.table;
   }
-  const { ops, tools, notes, left } = plan(rows, s, { ...c, tools: cam().tools }, o);
+  const { ops: made, tools, notes, left } = plan(rows, s, { ...c, tools: cam().tools }, o), ops = kept ? windowed(made, rows, s) : made;
   setCam((x) => ({ ...mapSetup(x, sid, (q) => ({ ...q, ops, left })), tools }));
   selCam(sid);
   log(`${s.name}: ${ops.length} işlem oluşturuldu${s.ops.length ? `. Önceki ${s.ops.length} işlemin yerine geçti; Ctrl+Z geri alır` : ""}`, "result");
@@ -212,7 +225,7 @@ async function otherSides(s, rows) {
     if (n >= 24) { log("24'ten çok yön var; kalanları Eğik Düzlem ile kendiniz ekleyin", "warn"); break; }
     const t = { ...newTilt(cam(), s, q.ref), flip: q.flip, auto: 1 };
     try {
-      const found = (await find(t)).filter((r) => ["hole", "pocket", "step", "top"].includes(r.k) && r.refs?.length && !(r.k === "hole" && turn && q.n[2] > 1 - 1e-6));
+      const left = await leftTo(s), all = await find(t), found = (left ? onlyLeft(cam(), t, all, left) : all).filter((r) => ["hole", "pocket", "step", "top"].includes(r.k) && r.refs?.length && !(r.k === "hole" && turn && q.n[2] > 1 - 1e-6));
       if (!found.length) continue;
     } catch (e) { log(`${t.name}: ${why(e)}`, "warn"); continue; }
     setCam((x) => putTilt(x, t)); n++;
@@ -237,7 +250,7 @@ function settleLeft(sid, far) {
 }
 async function planSides(sid, far) {
   for (const t of cam().setups.filter((q) => q.on === sid && q.auto && !q.ops.length)) {
-    const D = drilledIn(sid), all = await find(t, cam(), true), rows = all.filter((r) => r.k !== "hole" || !(r.fit?.near || r.refs).length || !(r.fit?.near || r.refs).every((q) => D.has(faceKey(q)))), front = cam().setups.find((q) => q.id === sid).kind === "turn", { ops, tools, notes, left } = plan(front ? rows.filter((r) => !(r.k === "hole" && Math.abs(all.frame.n[0] * all.base.n[0] + all.frame.n[1] * all.base.n[1] + all.frame.n[2] * all.base.n[2] - 1) < 1e-6)) : rows, t, cam(), { features: doc().features, own: ownTools(), noY: front && !machineOf(cam()).y && Math.abs(all.frame.n.reduce((a, v, i) => a + v * all.base.n[i], 0)) < 1e-6 });
+    const D = drilledIn(sid), all = await find(t, cam(), true), kept = await leftTo(t), rows = (kept ? onlyLeft(cam(), t, [...all], kept) : all).filter((r) => r.k !== "hole" || !(r.fit?.near || r.refs).length || !(r.fit?.near || r.refs).every((q) => D.has(faceKey(q)))), front = cam().setups.find((q) => q.id === sid).kind === "turn", { ops, tools, notes, left } = plan(front ? rows.filter((r) => !(r.k === "hole" && Math.abs(all.frame.n[0] * all.base.n[0] + all.frame.n[1] * all.base.n[1] + all.frame.n[2] * all.base.n[2] - 1) < 1e-6)) : rows, t, cam(), { features: doc().features, own: ownTools(), noY: front && !machineOf(cam()).y && Math.abs(all.frame.n.reduce((a, v, i) => a + v * all.base.n[i], 0)) < 1e-6 });
     far.push(...rows.filter((r) => r.fit?.far));
     if (!ops.length && !left.length) { setCam((x) => dropSetup(x, t.id)); continue; }
     setCam((x) => ({ ...mapSetup(x, t.id, (q) => ({ ...q, ops, left })), tools }));
@@ -253,7 +266,7 @@ register("CAMPLAN", async () => {
 register("CAMPATHS", async () => {
   last = []; await paths();
   const c = cam(), R = getState().camRes; let n = 0, bad = 0;
-  for (const s of c.setups) { if (R[s.id]?.error) log(`${s.name}: ${R[s.id].error}`, "err"); for (const o of s.ops) { const r = R[s.id]?.ops[o.id]; if (r?.error) { bad++; log(`${s.name}, ${opName(o)}: ${r.error}`, "err"); } else if (r) { n++; r.notes.forEach((t) => log(`${opName(o)}: ${t}`, "warn")); } } }
+  for (const s of c.setups) { if (R[s.id]?.error) log(`${s.name}: ${R[s.id].error}`, "err"); for (const o of s.ops) { const r = R[s.id]?.ops[o.id]; if (r?.error) { bad++; log(`${s.name}, ${opName(o)}: ${r.error}`, "err"); } else if (r) { n++; if (r.clash) log(`${s.name}, ${opName(o)}: ${clashText(r.clash)}`, "err"); r.notes.forEach((t) => log(`${opName(o)}: ${t}`, "warn")); } } }
   log(n || bad ? `${n} takım yolu hazır${bad ? `, ${bad} işlem hesaplanamadı` : ""}` : "Hesaplanacak işlem yok", bad ? "err" : "result");
 }, { alias: ["TAKIMYOLU", "GTP"] });
 
