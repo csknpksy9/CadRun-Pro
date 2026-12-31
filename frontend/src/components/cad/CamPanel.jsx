@@ -11,6 +11,8 @@ import { checkOf, forceOf } from "@/cad/commandsFix";
 import { uid } from "@/cad/geom";
 import { OP_COLORS } from "./camScene";
 import { Icon } from "./Icon";
+import { ThreadPick } from "./ThreadPick";
+import { threadOf, threadOp } from "@/cad/threads";
 import { NumIn, Row, inCls } from "./PanelBits";
 
 const Head = ({ children }) => <div className="border-b border-[#2B3240] bg-[#151820] px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[#6B7585]">{children}</div>;
@@ -50,7 +52,7 @@ const OpProps = ({ cam, setup, op, res }) => {
       </select></Row>
       {D.p.filter((d) => !d.when || d.when(op)).map((d) => (
         <Row key={d.k} k={d.l}>
-          {d.t === "refs" ? <Refs def={d} value={op[d.k]} /> : d.t === "sel" ? <Sel id={`cam-op-${d.k}`} value={op[d.k] || d.d} options={d.o} onChange={(v) => set({ [d.k]: v })} /> : d.t === "bool" ? <Tick id={`cam-op-${d.k}`} value={op[d.k]} onChange={(v) => set({ [d.k]: v })} /> : <Num id={`cam-op-${d.k}`} value={op[d.k]} auto={d.t === "auto" ? auto[d.k] : undefined} none={d.none} def={d.d} onChange={(v) => set({ [d.k]: v })} />}
+          {d.t === "refs" ? <Refs def={d} value={op[d.k]} /> : d.t === "sel" ? <Sel id={`cam-op-${d.k}`} value={op[d.k] || d.d} options={d.o} onChange={(v) => set({ [d.k]: v })} /> : d.t === "thread" ? <ThreadPick id={`cam-op-${d.k}`} value={op.std} none="Elle" onChange={(v) => { const t = threadOf(v), same = t && cam.tools.find((q) => q.k === "thread" && (q.ang || 60) === t.a && Math.abs(q.pitch - t.P) < 2e-3); set(t ? { ...threadOp(t, op.k === "threadmill" || op.inside), ...(op.k === "threadmill" ? { h: undefined, t: undefined, g: undefined } : same ? { tool: same.id } : {}) } : { std: undefined, a: undefined, h: undefined, t: undefined, g: undefined }); }} /> : d.t === "bool" ? <Tick id={`cam-op-${d.k}`} value={op[d.k]} onChange={(v) => set({ [d.k]: v })} /> : <Num id={`cam-op-${d.k}`} value={op[d.k]} auto={d.t === "auto" ? auto[d.k] : undefined} none={d.none} def={d.d} onChange={(v) => set({ [d.k]: v })} />}
         </Row>
       ))}
       <div className="mt-1 border-t border-[#2B3240] pt-1" />

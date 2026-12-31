@@ -9,6 +9,7 @@ from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
 
 import features
 import shapes
+import threads
 from kernel import Body, boolean, bulk, carry, listed, solid, transformed, translation
 
 STEPS = {"cbore", "csink", "straight", "taper", "tap"}
@@ -61,7 +62,10 @@ def below(q):
     d = features.positive(q, "d", 10, "Çap")
     if q.get("k") != "tap":
         return d / 2
-    pitch = features.num(q, "pitch") or shapes.coarse(d)
+    th = threads.said(q)
+    if th:
+        return (th["drill"] if 0 < th["drill"] < th["d"] else th["d"] - 2 * th["hi"]) / 2
+    pitch = features.num(q, "pitch") or threads.coarse(d)
     if pitch >= d / 2:
         raise ValueError("Hatve bu çap için çok büyük")
     return (d - pitch) / 2
@@ -116,13 +120,19 @@ def make_advhole(st, fid, p):
                 N.append(n)
         tools.append(features.turned(o, fr, Q, N, pid, fid))
     st.apply(fid, tools, "cut", p.get("target"))
+    for side, rows, way in (("n", near, fr.n * -1), ("f", far, fr.n)):
+        for i, q in enumerate(p.get({"n": "near", "f": "far"}[side]) or []):
+            if q.get("k") == "tap":
+                th = threads.said(q) or threads.metric(features.positive(q, "d", 10, "Çap"), features.num(q, "pitch"))
+                threads.note(st, fid, th, rows[i][0], True, [(fr.at(*c[:2]), way) for _, c in at], rows[i][2] or 0.0, f"{side}{i}")
 
 
 def make_stud(st, fid, p):
     """A threaded pin standing on a face: shaft, thread of a given length, chamfer, and a relief at the end of the thread."""
     fr, at = features.places(st, p)
-    d, L = features.positive(p, "d", 10, "Çap"), features.positive(p, "h", 30, "Boy")
-    pitch = features.num(p, "pitch") or shapes.coarse(d)
+    th = threads.said(p)
+    d, L = th["d"] if th else features.positive(p, "d", 10, "Çap"), features.positive(p, "h", 30, "Boy")
+    pitch = th["P"] if th else features.num(p, "pitch") or threads.coarse(d)
     T = features.num(p, "tl") or L
     r, c = d / 2, features.num(p, "c", 1)
     if not 0 < T <= L:
@@ -144,15 +154,17 @@ def make_stud(st, fid, p):
     P.append((0, 0))
     names.append("foot")
     tool = features.turned(fr.at(*at[0][1][:2]), fr, P, names, "0", fid)
-    if p.get("real"):
+    if p.get("real") and not (th and th["t"]):
         alone = features.State()
         alone.bodies[fid] = tool
         side = next(n for _, ns in tool.faces() for n in ns if n.endswith("0.s"))
-        shapes.make_thread(alone, f"{fid}/t", {"face": {"f": side}, "pitch": pitch, "len": T - c, "left": p.get("left"), "from": fr.at(*at[0][1][:2], L).toTuple()})
+        shapes.make_thread(alone, f"{fid}/t", {"face": {"f": side}, **({"th": p["th"]} if th else {}), "pitch": pitch, "len": T - c, "left": p.get("left"), "from": fr.at(*at[0][1][:2], L).toTuple()})
         tool = alone.bodies[fid]
     base = at[0][1]
     tools = [tool] + [transformed(tool, translation(fr.x * (q[0] - base[0]) + fr.y * (q[1] - base[1])), f"{fid}/{pid}") for pid, q in at[1:]]
     st.apply(fid, tools, p.get("op", "add"), p.get("target"))
+    if p.get("op", "add") != "cut" and not (p.get("real") and not (th and th["t"])):
+        threads.note(st, fid, th or threads.metric(d, pitch), r, False, [(fr.at(*q[:2], L - c), fr.n * -1) for _, q in at], T - c, "s", left=bool(p.get("left")))
 
 
 def make_intersect(st, fid, p):
