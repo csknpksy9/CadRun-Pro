@@ -113,7 +113,7 @@ chmod +x CADRUN-Kurulum-*-Linux.AppImage
 
 ### Android
 
-1. On your phone or tablet, get `CADRUN-…-Android.apk` from the [newest release](https://github.com/csknpksy9/CadRun-Pro/releases/latest) and open it. It joins a release some time after Windows; if it is not there yet, see [earlier releases](https://github.com/csknpksy9/CadRun-Pro/releases).
+1. On your phone or tablet, get `CADRUN-…-Android.apk` from the [newest release](https://github.com/csknpksy9/CadRun-Pro/releases/latest) and open it. If the file is not on the page, the first signed package is still being prepared.
 2. Android asks once for a file from outside its store: allow your browser through "Settings", go back and tap "Install".
 
 It needs Android 8 or later, an up to date "Android System WebView" and at least 4 GB of memory. The 3D engine runs inside the device; the program has no permission to reach the internet. SolidWorks, CATIA and NX files do not open on a phone yet. Details (in Turkish): [phones and tablets](docs/OZELLIKLER.md#telefon-ve-tablet).
