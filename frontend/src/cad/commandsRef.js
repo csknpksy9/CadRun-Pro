@@ -2,7 +2,7 @@
 import { register } from "./engine";
 import { getState, setState, log } from "./store";
 import { addFeature } from "./commands3d";
-import { SCREWS } from "./featuredefs";
+import { familiesFor, threadOf } from "./threads";
 import { STD_FRAMES, toFrame } from "./solid";
 import { firstCols } from "./varpat";
 import { choose, chooseSketch, closeSketch, curvesIn, freeName, holePlace, number, pick, seeds, shutGaps } from "./commandsSketch";
@@ -112,16 +112,16 @@ register("ADVANCEDHOLE", function* () {
 register("STUD", function* () {
   const where = yield* holePlace("Saplamanın");
   if (!where) return;
-  const r = yield { kind: "text", msg: "Vida veya çap (örn. M8) <M10>" }, t = (r.s || "").trim().toUpperCase().replace(",", "."), d = !t ? 10 : +t.replace(/^M/, "");
+  const r = yield { kind: "text", msg: "Diş veya çap (örn. M8, G 1/2, 3/8-16 UNC) <M10>" }, t = (r.s || "").trim(), n = +t.replace(",", "."), th = threadOf(!t ? "M10" : n > 0 ? `M${n}` : t), d = th ? th.d : n;
   if (r.type === "cancel") return;
-  if (!(d > 0)) return log(`"${t}" anlaşılamadı`, "err");
-  const h = yield* number("Saplamanın boyu", d * 3);
+  if (!(d > 0) || (th && !familiesFor(false).includes(th.f))) return log(`"${t}" anlaşılamadı`, "err");
+  const h = yield* number("Saplamanın boyu", r2(d * 3));
   if (!(h > 0)) return;
   const tl = yield* number("Diş boyu (0: bütün boy)", 0);
   if (tl == null) return;
   if (tl > h) return log("Diş boyu saplamanın boyundan uzun olamaz", "err");
-  const real = yield* choose("Diş", [["S", "Sade (hızlı)", 0], ["G", "Gerçek diş yüzeyi", 1]]);
-  if (real != null) addFeature("stud", { ...where, d, h, tl: Math.max(0, tl), real, pitch: 0, c: r2(Math.min(d * 0.1, h / 4)), relief: 0 }, freeName(SCREWS[`M${d}`] ? `SaplamaM${d}_` : "Saplama"));
+  const real = th?.t ? 0 : yield* choose("Diş", [["S", "Sade (hızlı)", 0], ["G", "Gerçek diş yüzeyi", 1]]);
+  if (real != null) addFeature("stud", { ...where, size: th?.n || "", d, h, tl: Math.max(0, tl), real, pitch: 0, c: r2(Math.min(d * 0.1, h / 4)), relief: 0 }, freeName(/^M[\d.]+$/.test(th?.n || "") ? `Saplama${th.n}_` : "Saplama"));
 }, { alias: ["SAPLAMA"], mode: "3d" });
 
 // ---------- bodies ----------
