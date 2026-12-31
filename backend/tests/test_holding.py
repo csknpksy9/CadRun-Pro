@@ -1,0 +1,175 @@
+"""Further clampings of a part: what is left, how it can be held, whether a tool runs into it, and the jaws made for it."""
+import math
+
+import cadquery as cq
+import numpy as np
+import pytest
+import shapely
+from test_cam import BY, SHAFT, TOOLS, TURNED, op
+from test_parametric import F, circle, rect, sketch
+
+import cad_engine
+import cam.job as J
+from cam import hold, remain
+
+# a housing 100×60×30: a pocket above, a pocket below and a hole through
+BOX = [
+    sketch("s1", {"std": "XY"}, rect(0, 0, 100, 60)), F("e1", "extrude", sketch="s1", h=30, op="new"),
+    sketch("s2", {"f": "e1/end"}, rect(20, 15, 60, 45, "p")), F("e2", "extrude", sketch="s2", h=10, op="cut"),
+    sketch("s3", {"f": "e1/start"}, rect(25, -40, 75, -20, "q")), F("e3", "extrude", sketch="s3", h=8, op="cut"),
+    F("h1", "hole", face={"f": "e1/end"}, u=85, v=30, d=8),
+]
+CLOVER = [
+    sketch("s1", {"std": "XY"}, circle(0, 0, 30)), F("e1", "extrude", sketch="s1", h=12, op="new"),
+    *(q for i, (x, y) in enumerate(((28, 0), (-14, 24), (-14, -24))) for q in (sketch(f"t{i}", {"std": "XY"}, circle(x, y, 14, "b")), F(f"g{i}", "extrude", sketch=f"t{i}", h=12, op="add"))),
+    sketch("s5", {"f": "e1/start"}, circle(0, 0, 12, "e")), F("e5", "extrude", sketch="s5", h=5, op="cut"),
+]
+FIRST = {"kind": "mill", "stock": {"k": "box", "side": 2, "top": 1, "low": 8}}
+TOP = ["face", "contour", "rough", "drill"]
+BACK = {"kind": "mill", "flip": 1, "stock": {"k": "box", "side": 2, "top": 8}, "org": {"x": 0, "y": 0, "z": "part"}}
+
+
+def after(part, groups, mach="m3", **o):
+    return remain.remaining(part, groups, {"kind": mach}, **o)
+
+
+def by(way):
+    return {h["k"]: h for h in way["holds"]}
+
+
+def test_what_one_clamping_leaves():
+    r = after(BOX, [{"setup": FIRST, "ops": TOP}])
+    assert {q["ref"]["f"] for q in r["left"]} == {"e1/start", "e3/end", "e3/s/q0", "e3/s/q1", "e3/s/q2", "e3/s/q3"}
+    under = 100 * 60 - 50 * 20 - math.pi * 16
+    assert next(q["area"] for q in r["left"] if q["ref"]["f"] == "e1/start") == pytest.approx(under, abs=0.5)
+    w = r["ways"][0]
+    assert w["flip"] and w["share"] == 1 and len(w["faces"]) == 6 and not r["hidden"]
+    # what was below the part is now on top of it
+    assert (w["setup"]["stock"]["top"], w["setup"]["stock"]["low"]) == (8, 0)
+    done = after(BOX, [{"setup": FIRST, "ops": TOP}, {"setup": w["setup"], "ops": ["face", "pocket"]}])
+    assert not done["left"] and not done["ways"]
+
+
+def test_nothing_is_asked_for_where_a_direction_of_the_same_clamping_would_do():
+    part = [*BOX, sketch("s9", {"std": "XZ"}, circle(10, 15, 3, "x")), F("e9", "extrude", sketch="s9", h=20, op="cut", symmetric=1)]
+    side = {q["ref"]["f"] for q in after(part, [{"setup": FIRST, "ops": TOP}], "m5")["same"]}
+    assert side and side <= {"e9/s/x", "e9/end", "e9/start"}
+    assert not after(part, [{"setup": FIRST, "ops": TOP}], "m3")["same"]
+
+
+def test_flat_walls_go_into_a_vise_and_round_ones_into_jaws_made_for_them():
+    h = by(after(BOX, [{"setup": FIRST, "ops": TOP}])["ways"][0])
+    assert next(iter(h)) == "vise" and h["vise"]["w"] == 60 and h["vise"]["a"] % 180 == 90 and not h["vise"]["special"]
+    assert h["vise"]["h"] <= 29
+    w = after(CLOVER, [{"setup": FIRST, "ops": ["face", "contour"]}])["ways"][0]
+    h = by(w)
+    assert "vise" not in h and next(iter(h)) == "soft" and h["soft"]["special"]
+    assert "mag" not in by(after(CLOVER, [{"setup": FIRST, "ops": ["face", "contour"]}], steel=False)["ways"][0])
+
+
+def test_a_turned_part_is_held_by_a_seat_of_the_other_end():
+    r = after(SHAFT, [{"setup": TURNED, "ops": ["tface", "trough", "tfinish"]}], "tc")
+    w = r["ways"][0]
+    assert w["setup"]["kind"] == "turn" and w["flip"] and w["setup"]["stock"]["side"] == 0
+    assert "e1/start" in {q["ref"]["f"] for q in w["faces"]}
+    c = by(w)["chuck"]
+    assert c["d"] == 30 and c["h"] == pytest.approx(30, abs=0.01)  # up to the shoulder
+    # with a part-off the back is only faced when it is asked for: it is not left
+    assert "e1/start" not in {q["ref"]["f"] for q in after(SHAFT, [{"setup": TURNED, "ops": ["tface", "trough", "tfinish", "partoff"]}], "tc")["left"]}
+
+
+def test_a_tool_that_would_cut_the_jaws_is_found():
+    pocket = [f for f in J.recognise(BOX, BACK)["features"] if f["k"] == "pocket"]
+    ops = [op("o", "contour", "e10", ap=5), op("p", "pocket", "e6", refs=pocket[0]["refs"], ap=2, ae=3)]
+    free = J.compute(BOX, BACK, ops, TOOLS)["ops"]
+    assert not any("error" in q or "clash" in q for q in free.values())
+    r = J.compute(BOX, {**BACK, "hold": {"k": "vise", "h": 15, "a": 90}}, ops, TOOLS)
+    hit = r["ops"]["o"]["clash"]
+    assert "çene" in hit["name"] and 4 < hit["deep"] <= 15.1 and "clash" not in r["ops"]["p"]
+    assert {q["name"] for q in r["fix"]} >= {"Sabit çene", "Hareketli çene"}
+    S = [{**BACK, "id": "a", "name": "B", "hold": {"k": "vise", "h": 15, "a": 90}, "ops": ops[:1]}]
+    cam = {"post": "fanuc", "mach": {"kind": "m3"}, "tools": [{**t, "name": t["id"]} for t in TOOLS], "prog": {"no": 1}}
+    with pytest.raises(ValueError, match="bağlamaya çarpıyor"):
+        J.program(BOX, cam, S)
+    assert J.program(BOX, cam, [{**S[0], "ops": ops[1:]}])["files"]
+
+
+def test_the_jaws_stay_with_the_part_when_the_setup_is_turned():
+    for rot in (0, 30, 90):
+        job = J.job_of(BOX, {**BACK, "rot": rot, "hold": {"k": "vise", "h": 15, "a": 90}})[1]
+        P = job.mesh.shadow(job.mesh.lo[2] - 1)
+        for q in job.held[:2]:
+            assert q["P"].distance(P) < 1e-3 and q["P"].intersection(P).area < 0.1
+            assert shapely.shared_paths(q["P"].buffer(0.01).exterior, P.exterior) is not None and q["P"].buffer(0.02).intersection(P.exterior).length > 95
+
+
+def test_clamps_are_gone_around():
+    # a plate with a step: the clamps stand on the step, the upper face is cut
+    part = [sketch("s1", {"std": "XY"}, rect(0, 0, 160, 100)), F("e1", "extrude", sketch="s1", h=12, op="new"), sketch("s2", {"f": "e1/end"}, rect(40, 20, 120, 80, "u")), F("e2", "extrude", sketch="s2", h=10, op="add")]
+    s = {"kind": "mill", "stock": {"k": "box", "side": 0, "top": 1}, "org": {"x": 0, "y": 0, "z": "part"}}
+    up = [{"f": "e2/end", "p": [80, 50, 22]}]
+    h = {q["k"]: q for q in remain.holding(part, s, up)}["clamp"]
+    assert len(h["C"]) >= 2 and all(q["z"] == 12 for q in h["C"])
+    job = J.job_of(part, {**s, "hold": h})[1]
+    assert not job.avoid.is_empty and not job.avoid.intersects(shapely.box(-40, -30, 40, 30))
+    face = [op("f", "contour", "e10", refs=[f for f in J.recognise(part, s)["features"] if f["k"] in ("outline", "step")][0]["refs"], ap=4)]
+    r = J.compute(part, {**s, "hold": h}, face, TOOLS)["ops"]["f"]
+    assert "clash" not in r
+
+
+@pytest.mark.parametrize("part, setup, k", [(BOX, BACK, "soft"), (CLOVER, BACK, "soft"), (CLOVER, BACK, "nest"), (SHAFT, {**TURNED, "flip": 1}, "chuck"), (SHAFT, {**TURNED, "flip": 1}, "pie")])
+def test_the_part_fits_into_what_is_made_for_it(part, setup, k):
+    h = {"k": k, "h": 8, "a": 20 if k == "soft" else 0, "d": 30}
+    q = remain.fixture(part, {**setup, "hold": h})
+    s = cad_engine._brep_from_text(q["brep"])
+    b = s.BoundingBox()
+    assert b.zmin == pytest.approx(0, abs=1e-6)
+    assert s.isValid() and s.Volume() == pytest.approx(q["volume"], abs=0.1)
+    own = region(q["own"])
+    # the outline of the part's lowest 8 mm lies in the opening, and close to it
+    low = s.intersect(cq.Workplane("XY").box(400, 400, 7.98, centered=(True, True, False)).translate((0, 0, 0.01)).val())
+    P, T = low.tessellate(0.01, 0.1)
+    P = np.array([p.toTuple()[:2] for p in P])
+    assert max(own.distance(shapely.Point(p)) for p in P) < 0.02
+    assert shapely.MultiPoint(P).convex_hull.area > 0.97 * (own.convex_hull.area if k == "chuck" else shapely.MultiPoint(P).convex_hull.area)
+
+
+def region(loops):
+    out = hold.EMPTY
+    for L in loops:
+        if L[0]["t"] == "circle":
+            p = shapely.Point(L[0]["c"]).buffer(L[0]["r"], quad_segs=90)
+        else:
+            C = []
+            for c in L:
+                if c["t"] == "line":
+                    C += [c["p1"], c["p2"]]
+                else:
+                    a0, w = c["a0"], (c["a1"] - c["a0"]) % (2 * math.pi)
+                    t = np.linspace(a0, a0 + w, 40)[:: -1 if c.get("rev") else 1]
+                    C += [(c["c"][0] + c["r"] * math.cos(a), c["c"][1] + c["r"] * math.sin(a)) for a in t]
+            p = shapely.Polygon(C).buffer(0)
+        assert p.is_valid
+        out = out.symmetric_difference(p)
+    return out
+
+
+def test_standard_holding_needs_no_drawing():
+    with pytest.raises(ValueError, match="standart"):
+        remain.fixture(BOX, {**BACK, "hold": {"k": "vise", "h": 10}})
+
+
+def test_a_first_clamping_needs_material_below_the_part():
+    assert remain.holding(BOX, FIRST)[0]["h"] == 7
+    assert not remain.holding(BOX, {**FIRST, "stock": {"k": "box", "low": 0}})
+    assert remain.holding(SHAFT, TURNED)[0]["k"] == "chuck"
+    assert BY
+
+
+def test_what_the_jaws_cover_is_told():
+    r = after(BOX, [{"setup": FIRST, "ops": TOP}], options=False, then={**BACK, "hold": {"k": "vise", "h": 15, "a": 90}})
+    assert r["left"] and not any(q.get("hid") for q in r["left"])
+    r = after(SHAFT, [{"setup": TURNED, "ops": ["tface", "trough", "tfinish"]}], "mt", options=False, then={**TURNED, "flip": 1, "hold": {"k": "pie", "h": 30}})
+    assert "e4/s/h" in {q["ref"]["f"] for q in r["left"] if q.get("hid")} and "e1/start" not in {q["ref"]["f"] for q in r["left"] if q.get("hid")}
+    r = after(SHAFT, [{"setup": TURNED, "ops": ["tface", "trough", "tfinish"]}], "mt", options=False, then={**TURNED, "flip": 1, "hold": {"k": "chuck", "h": 15, "d": 30}})
+    assert not any(q.get("hid") for q in r["left"])  # the cross hole stays above the jaws

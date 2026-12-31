@@ -491,15 +491,73 @@ def test_mazatrol_list():
     t = q["files"][0]["text"]
     print(t)
     rows = [s.split() for s in t.splitlines()]
-    bar = next(i for i, s in enumerate(rows) if s[1:3] == ["BAR", "OUT"])
-    got = [s for s in rows[bar + 2: bar + 7]]
-    assert got[0][:4] == ["1", "LIN", "C", "1."] and got[0][-3:-1] == ["30.", "22."]  # Ø30 with a chamfer of 1 to a depth of 22
-    assert got[1][1] == "LIN" and got[1][-3:-1] == ["40.", "55."]  # over the groove to the slope
-    assert got[2][1] == "TPR" and got[2][2:6] == ["40.", "55.", "50.", "60."]
-    assert got[3][-3:-1] == ["50.", "80."]
-    grv = next(i for i, s in enumerate(rows) if s[1:3] == ["GRV", "OUT"])
-    assert rows[grv + 2][1:5] == ["40.", "35.", "34.", "35."]
-    assert any(s[1:3] == ["BAR", "IN"] for s in rows) and "NOTLAR" in t
+    at = lambda *w: next(i for i, s in enumerate(rows) if s[1:1 + len(w)] == list(w))  # noqa: E731
+    assert rows[at("KNR") + 4] == ["1", "55.", "2.", "0.", "0."]  # the raw face lies on the positive side, as on the screen
+    bar = at("CBK", "DIS")
+    assert rows[bar][3:] == ["55.", "0.", "0.8", "0.4"] and rows[bar + 2][:3] == ["R1", "GNL", "DIS"] and rows[bar + 3][:3] == ["F2", "GNL", "DIS"]
+    got = rows[bar + 5: bar + 9]
+    assert got[0] == ["1", "HAT", "C", "1.", "♦", "♦", "30.", "22."]  # Ø30 with a chamfer of 1 to a depth of 22
+    assert got[1] == ["2", "HAT", "♦", "♦", "40.", "55."]  # over the groove to the slope
+    assert got[2][:6] == ["3", "KNK", "40.", "55.", "50.", "60."]
+    assert got[3] == ["4", "HAT", "♦", "♦", "50.", "80."]
+    grv = at("T.KNL", "DIS")
+    assert rows[grv][3:] == ["2", "1", "3.", "5.", "0."] and rows[grv + 4] == ["1", "40.", "35.", "34.", "35."]
+    assert at("CBK", "IC") and "NOTLAR" in t
+
+
+def journal():
+    """A shaft with a rounding of 1 at the foot of its rear shoulders, a chamfer at both ends and a keyway"""
+    P = [(0, 0), (9, 0), (10, 1), (10, 29), (11, 30), (12, 30), (12, 60), (14, 60), (14, 90), (13, 91), (0, 91)]
+    E = [{"id": f"q{i}", "t": "line", "p1": P[i], "p2": P[(i + 1) % len(P)]} for i in range(len(P))]
+    E[3] = {"id": "q3", "t": "arc", "c": (11, 29), "r": 1, "a0": math.pi / 2, "a1": math.pi, "p1": (11, 30), "p2": (10, 29)}
+    h, r = math.pi / 2, 2.5
+    K = [{"id": "k0", "t": "line", "p1": (-r, 38), "p2": (-r, 52)}, {"id": "k1", "t": "arc", "c": (0, 52), "r": r, "a0": 0, "a1": 2 * h, "p1": (r, 52), "p2": (-r, 52)}, {"id": "k2", "t": "line", "p1": (r, 52), "p2": (r, 38)}, {"id": "k3", "t": "arc", "c": (0, 38), "r": r, "a0": 2 * h, "a1": 4 * h, "p1": (-r, 38), "p2": (r, 38)}]
+    return [sketch("s1", {"std": "XZ"}, E), F("r", "revolve", sketch="s1", axis={"axis": "Z"}, op="new"), sketch("s2", {"std": "XZ", "d": 9}, K), F("k", "extrude", sketch="s2", h=10, op="cut", flip=1, target="r")]
+
+
+BACK = {"id": "b", "k": "tback", "name": "Omuz", "tool": "gr", "allow": 0.2, "f": 0.08, "vc": 120}
+OFF = {"id": "p", "k": "partoff", "name": "Kesme", "tool": "gr", "f": 0.05, "vc": 90}
+
+
+def test_mazatrol_units_behind_the_shoulder():
+    part, main = journal(), {**LATHE, "stock": {"side": 2, "top": 2, "low": 20}}
+    ops = [{**o, "name": o["k"]} for o in TURNING[:3]] + [BACK, OFF]
+    knl = lambda t: [(s.split()[3:], next(q.split() for q in t.splitlines()[i + 1:] if q.startswith("1 "))) for i, s in enumerate(t.splitlines()) if "T.KNL  DIS" in s]  # noqa: E731
+    t = J.program(part, {"tools": CUTTERS, "post": "mazatrol"}, [{**main, "ops": ops}])["files"][0]["text"]
+    print(t)
+    # wall at 31 from Ø28 to Ø24, wall at 61 from Ø24 to Ø20 with its rounding, the chamfer of the end, the cut
+    assert knl(t) == [(["2", "1", "3.", "63.", "0."], ["1", "28.", "31.", "24.", "31."]), (["2", "1", "3.", "33.", "0."], ["1", "24.", "61.", "20.", "61.", "R", "1."]),
+                      (["2", "1", "3.", "3.", "0."], ["1", "C", "1.", "20.", "91.", "17.", "91."]), (["2", "1", "3.", "3.", "0."], ["1", "20.", "91.", "0.", "91."])]
+    assert "BAR" not in t and "elle ekleyin" not in t
+    q = J.program(part, PBQ, [{**main, "ops": ops}])
+    k = knl(q["files"][0]["text"])
+    assert [b[1:] for _, b in k] == [["28.", "31.", "24.", "31."], ["24.", "61.", "22.", "61."], ["22.", "62.", "20.", "62."], ["C", "1.", "20.", "91.", "17.", "91."], ["20.", "91.", "0.", "91."]]
+    assert any("F-KSE" in n for n in q["notes"])  # the rounding is told, not cut into
+
+
+@pytest.mark.parametrize("kind", ["mazatrol", "pbq"])
+def test_milling_follows_the_mazatrol_program_in_a_file_of_its_own(kind):
+    part, main = journal(), {**LATHE, "id": "t", "name": "Bir", "org": {"z": "stock"}, "stock": {"side": 2, "top": 2, "low": 20}}
+    side = J.recognise(part, main, {"kind": "ty"})["sides"][0]
+    s = {"id": "x", "name": "Yan", "kind": "mill", "on": "t", "dir": side["ref"], "flip": side["flip"], "base": {**{k: v for k, v in main.items() if k not in ("id", "name")}, "turned": 1}}
+    f = next(q for q in J.recognise(part, s)["features"] if q["k"] == "pocket")
+    key = op("k", "pocket", "e4", refs=f["refs"], ap=1, ae=2)
+    job = J.job_of(part, s)[1]
+    r = J.compute(part, s, [key], TOOLS)["ops"]["k"]["moves"]
+    assert job.top == pytest.approx(f["z"] + 5, abs=0.05)  # Ø28 is the highest place, the keyway lies in Ø24
+    assert max(m[3] for m in r if m[0] == 1) <= f["z"] + 3 + 0.5  # it starts cutting at Ø24
+    b = Block(job, 0.25)
+    b.cut(r, BY["e4"])
+    assert b.gouge() < 0.03
+    cam = {**PBQ, "post": kind, "mach": {**PBQ["mach"], "kind": "ty"}, "tools": CUTTERS + TOOLS}
+    A = J.program(part, cam, [{**main, "ops": [{**o, "name": o["k"]} for o in TURNING[:3]] + [BACK, OFF]}, {**s, "ops": [key]}])
+    turn, mill = A["files"]
+    assert mill["name"].endswith("_FREZE.eia") and "O1001" in mill["text"] and "SON" in turn["text"]
+    last = turn["text"].split("T.KNL  DIS")[-1]
+    assert re.search(r"C 1\.\s+20\.\s+91\.\s+17\.\s+91\.", last)  # the chamfer of the end, but not the cut
+    assert any("bitmiş alnıdır" in n for n in A["notes"])
+    z = [float(q) for q in re.findall(r"\bZ(-?[\d.]+)", mill["text"])]
+    assert min(z) == pytest.approx(-94)  # cut off behind 91 mm, counted from the finished face although the clamping counts from the raw one
 
 
 # ---------- program files of the Mazatrol Smooth Ez ----------
@@ -753,7 +811,7 @@ def test_keyways_on_a_lathe_without_a_y_axis():
     t = J.program(part, cam, [{**main, "ops": [ROUGH]}, {**s, "ops": ops}])["files"][0]["text"]
     assert t.count("G19") == 2 and not re.search(r"^[^(]*Y-?\d", t, re.M)
     listed = J.program(part, {**cam, "post": "mazatrol"}, [{**main, "ops": [ROUGH]}, {**s, "ops": ops}])
-    assert any("yan" in n and "Mazatrol" in n for n in listed["notes"])
+    assert len(listed["files"]) == 2 and any("yan" in n and "Mazatrol" in n for n in listed["notes"])
 
 
 def bite(b, z, moves, r, step=0.4):

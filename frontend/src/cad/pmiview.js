@@ -3,7 +3,7 @@
 //   M = { pmi, info, marks, bodies } of what the sheet shows; a view is { id, role, n, x, y, p: origin on the paper, k: scale, got: its projection }
 // An object made here knows its source: pmi (id of the 3D entry), pv (the view), was (what the model said, so that a change by hand is kept).
 import { add, boxOf, dist, distToSeg, gctx, mul, norm, segInter, span, sub, transform, uid } from "./geom";
-import { along, cross, dot, fullRound, hollow, len, plus, sub as minus, unit } from "./bodyfaces";
+import { along, cross, dot, fullRound, holesOf, hollow, len, plus, refOf, sameAxis, sub as minus, unit } from "./bodyfaces";
 import { DIMS, find, measure, touch } from "./pmi";
 import { annotate, endOf, spot } from "./autodraw";
 import { quickDims } from "./quickdim";
@@ -188,11 +188,19 @@ export const gotOf = (E, V) => { const Q = (p) => mul(sub(p, V.p), 1 / V.k), S =
 export const viewOf = (ents, id) => { const s = ents.find((e) => e.type === "sym" && e.kind === "view" && e.view === id && e.n), E = s && ents.filter((e) => e.view === id && e.type !== "sym"); if (!E?.length) return null; const V = { id, role: s.role || "", n: s.n, x: s.x, y: s.y, p: s.p, k: s.k || 1 }; return { ...V, got: gotOf(E, V), ents: E }; };
 const dist2 = (d, i) => Math.abs(d.p2[i] - d.p1[i]);
 export const placeDiameters = (els, V, T, there, sheet) => placed(els, [V], T, there, sheet);
-const base = (T) => (e) => ({ id: uid(), layer: "Ölçü", color: "BYLAYER", type: "dim", anno: true, th: T, ...e });
+// vs: the scale of the view, without it a size would say its length on the paper
+const base = (T, V) => (e) => ({ id: uid(), layer: "Ölçü", color: "BYLAYER", type: "dim", anno: true, th: T, vs: V.k, ...e });
 function lengths(V, E, bodies, T) {
-  const k = turnedAlong(E), b = V.got.bbox.map((v) => v * V.k), run = (vert, there) => { const c = vert ? [b[2] + 9, b[3]] : [(b[0] + b[2]) / 2, b[1] - 9]; return quickDims(E, vert, c, { mk: base(T), gap: 3 * T, there, round: roundIn(bodies, V, E, vert ? 0 : 1) }); };
+  const k = turnedAlong(E), b = V.got.bbox.map((v) => v * V.k), run = (vert, there) => { const c = vert ? [b[2] + 9, b[3]] : [(b[0] + b[2]) / 2, b[1] - 9]; return quickDims(E, vert, c, { mk: base(T, V), gap: 3 * T, there, round: roundIn(bodies, V, E, vert ? 0 : 1) }); };
   if (k >= 0) return run(k === 1, []);
   const H = run(false, []); return [...H, ...run(true, H)];
+}
+
+// The holes of a turned part that have no diameter on the model: one size for each diameter, with their number, in the view that shows it best
+function bores(M, views) {
+  const has = (b, r) => (M.pmi || []).some((e) => e.k === "dia" && e.refs.some((x) => { const q = find([b], x); return q && Math.abs((q.r || 0) - r) < 1e-4; }));
+  const pmi = M.bodies.filter((b) => b.edgeGroups).flatMap((b) => { const G = []; for (const f of holesOf(b)) { const g = G.find((x) => Math.abs(x[0].r - f.r) < 1e-4); if (g) { if (!g.some((q) => sameAxis(q.ax, f.ax))) g.push(f); } else G.push([f]); } return G.filter((g) => !has(b, g[0].r)).map((g, i) => ({ id: `rest:${b.id}:${i}`, k: "dia", refs: [refOf(g[0])], at: g[0].p, ...(g.length > 1 ? { pre: `${g.length}× ` } : {}) })); });
+  return elements({ pmi, bodies: M.bodies }, views).els.map(({ tag, id, name, ...e }) => e);
 }
 
 // ---------- a new sheet ----------
@@ -202,11 +210,12 @@ export function itemsFor(M, projected, k, T, { rest } = {}) {
   let C = kept.get(projected); if (!C) kept.set(projected, (C = new Map()));
   const id = JSON.stringify([k, T, !!rest, M.pmi, M.info?.draw?.length || 0]), hit = C.get(id); if (hit && hit.bodies === M.bodies) return hit.r;
   const views = projected.map((got) => ({ id: got.id, role: got.id, n: got.n, x: got.x, y: got.y, p: [0, 0], k, got })), { els, left } = elements(M, views), art = drawnOn(M, views), ents = {}, room = {};
+  const main = rest && views.find((V) => V.role === "front"), turned = main && turnedAlong(viewEntities(main.id, main.got, [0, 0], [], 1, k)) >= 0, holes = turned ? bores(M, views) : [];
   for (const V of views) {
     if (V.role === "iso") continue;
     const E = viewEntities(V.id, V.got, [0, 0], [], 1, k), more = [], own = els.filter((e) => e.v === V.id), lines = art.ents.filter((e) => e.pv === V.id);
     if (rest && V.role === "front") { more.push(...lengths(V, E, M.bodies, T)); own.push(...diameters(V, E, M.bodies, els.filter((e) => e.kind === "dims" && e.range).map((e) => dist(e.a, e.b)))); }
-    const { fresh, ents: adopted } = adopt(own, V, more), L = [...adopted, ...lines, ...placed(fresh, [V], T, [...adopted, ...lines])];
+    own.push(...holes.filter((e) => e.v === V.id)); const { fresh, ents: adopted } = adopt(own, V, more), L = [...adopted, ...lines, ...placed(fresh, [V], T, [...adopted, ...lines])];
     ents[V.id] = L; const b = V.got.bbox.map((v) => v * k), B = L.map((e) => boxOf(e)).reduce((a, c) => [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[2], c[2]), Math.max(a[3], c[3])], b);
     room[V.id] = L.length ? [b[0] - B[0], b[1] - B[1], B[2] - b[2], B[3] - b[3]] : [0, 0, 0, 0];
   }
