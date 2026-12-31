@@ -11506,7 +11506,7 @@
   "Bazı tabanların dar köşelerine takım girmiyor; oralarda malzeme kalır": "In die engen Ecken einiger Böden kommt kein Werkzeug; dort bleibt Material stehen",
   "boyunlu {0} mm": "mit {0} mm Hals",
   "uzun {0} mm": "lang {0} mm",
-  "24'ten çok yön var; kalanları Eğik Düzlem ile kendiniz ekleyin": "Es gibt mehr als 24 Richtungen; die übrigen selbst mit Geschwenkte Ebene hinzufügen",
+  "40'tan çok yön var; kalanları Eğik Düzlem ile kendiniz ekleyin": "Es gibt mehr als 40 Richtungen; die übrigen selbst mit Geschwenkte Ebene hinzufügen",
   "{0} takım parçadan hesaplandı ve kitaplığınıza (Kendi takımlarım) eklendi": "{0} Werkzeuge wurden aus dem Teil berechnet und Ihrer Bibliothek (Meine Werkzeuge) hinzugefügt",
   "Özel takım: boyu çapının {0} katı, kırılma riski yüksek. Üreticiye sorun; kesme değerleri düşürüldü": "Sonderwerkzeug: Länge {0}-mal Durchmesser, hohe Bruchgefahr. Hersteller fragen; Schnittwerte wurden gesenkt",
   "Uzun takım: boyu çapının {0} katı. Katalogda uzun boyunlu olarak arayın; kesme değerleri düşürüldü": "Langes Werkzeug: Länge {0}-mal Durchmesser. Im Katalog als Ausführung mit langem Hals suchen; Schnittwerte wurden gesenkt",
@@ -11519,5 +11519,6 @@
   "Karşı yönden delin, ikinci bağlama yapın veya erozyonla delin": "Von der Gegenseite bohren, ein zweites Mal aufspannen oder erodieren",
   "Parçayı başka yönden bağlayın, erozyonla işleyin veya tasarımda burayı açın": "Das Teil anders aufspannen, erodieren oder die Stelle in der Konstruktion öffnen",
   "Ø{0} delik: karşı duvardaki devamına bu yönden uzanılamıyor. İkinci bağlamada karşı yönden delin": "Bohrung Ø{0}: die Fortsetzung in der gegenüberliegenden Wand ist von hier nicht erreichbar. In der zweiten Aufspannung von der Gegenseite bohren",
-  "Takımın ulaşamadığı yer: {0}": "Für Werkzeuge unerreichbar: {0}"
+  "Takımın ulaşamadığı yer: {0}": "Für Werkzeuge unerreichbar: {0}",
+  "{0} tabanın duvarına bu takımla ulaşılamadı; daha küçük çaplı bir takım seçin": "Die Wand von {0} Boden/Böden war mit diesem Werkzeug nicht erreichbar; wählen Sie ein Werkzeug mit kleinerem Durchmesser"
 }

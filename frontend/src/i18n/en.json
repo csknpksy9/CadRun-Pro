@@ -11506,7 +11506,7 @@
   "Bazı tabanların dar köşelerine takım girmiyor; oralarda malzeme kalır": "No tool gets into the narrow corners of some floors; material stays there",
   "boyunlu {0} mm": "with {0} mm neck",
   "uzun {0} mm": "long {0} mm",
-  "24'ten çok yön var; kalanları Eğik Düzlem ile kendiniz ekleyin": "There are more than 24 directions; add the others yourself with Tilted Plane",
+  "40'tan çok yön var; kalanları Eğik Düzlem ile kendiniz ekleyin": "There are more than 40 directions; add the others yourself with Tilted Plane",
   "{0} takım parçadan hesaplandı ve kitaplığınıza (Kendi takımlarım) eklendi": "{0} tools were worked out from the part and added to your library (My tools)",
   "Özel takım: boyu çapının {0} katı, kırılma riski yüksek. Üreticiye sorun; kesme değerleri düşürüldü": "Special tool: its length is {0} times its diameter, high risk of breaking. Ask the maker; the cutting values are reduced",
   "Uzun takım: boyu çapının {0} katı. Katalogda uzun boyunlu olarak arayın; kesme değerleri düşürüldü": "Long tool: its length is {0} times its diameter. Look for a long neck version in the catalogue; the cutting values are reduced",
@@ -11519,5 +11519,6 @@
   "Karşı yönden delin, ikinci bağlama yapın veya erozyonla delin": "Drill from the opposite side, use a second clamping or drill by EDM",
   "Parçayı başka yönden bağlayın, erozyonla işleyin veya tasarımda burayı açın": "Clamp the part another way, use EDM or open this place in the design",
   "Ø{0} delik: karşı duvardaki devamına bu yönden uzanılamıyor. İkinci bağlamada karşı yönden delin": "Ø{0} hole: its other half in the opposite wall is out of reach from this side. Drill it from the opposite side in a second clamping",
-  "Takımın ulaşamadığı yer: {0}": "Out of reach for tools: {0}"
+  "Takımın ulaşamadığı yer: {0}": "Out of reach for tools: {0}",
+  "{0} tabanın duvarına bu takımla ulaşılamadı; daha küçük çaplı bir takım seçin": "This tool did not get to the wall of {0} floor(s); choose a tool of smaller diameter"
 }
