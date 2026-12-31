@@ -6,8 +6,8 @@ import { choose } from "./commandsSketch";
 import { download } from "./io";
 
 register("VSREAL", () => { setState((s) => ({ visual: s.visual === "real" ? "shadedEdges" : "real", mode: "3d" })); }, { alias: ["GERCEKCI", "REALVIEW"], mode: "3d" });
-register("APPEARANCE", () => { setState((s) => ({ lookPanel: s.lookPanel === "look" ? null : "look", mode: "3d" })); }, { alias: ["GORUNUM3B", "MALZEMEGORUNUSU"], mode: "3d" });
-register("SCENE", () => { setState((s) => ({ lookPanel: s.lookPanel === "scene" ? null : "scene", visual: "real", mode: "3d" })); }, { alias: ["SAHNE", "ISIK"], mode: "3d" });
+register("APPEARANCE", () => { setState((s) => ({ lookPanel: s.lookPanel === "look" ? null : "look", stdPanel: false, mode: "3d" })); }, { alias: ["GORUNUM3B", "MALZEMEGORUNUSU"], mode: "3d" });
+register("SCENE", () => { setState((s) => ({ lookPanel: s.lookPanel === "scene" ? null : "scene", stdPanel: false, visual: "real", mode: "3d" })); }, { alias: ["SAHNE", "ISIK"], mode: "3d" });
 register("RENDER3D", function* () {
   if (!getState().bodies.length && !getState().doc.features.some((f) => f.type === "mesh")) return log("Modelde gösterilecek gövde yok", "err");
   const size = yield* choose("Resim boyu", [["1", "1920 × 1080", [1920, 1080]], ["2", "3840 × 2160 (4K)", [3840, 2160]], ["3", "2048 × 2048 kare", [2048, 2048]], ["4", "1280 × 720 deneme", [1280, 720]]]);

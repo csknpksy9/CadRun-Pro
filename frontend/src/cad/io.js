@@ -353,7 +353,7 @@ export async function importFile(file, open = false, beside = []) {
       const parts = isNative(file.name) ? beside.filter((f) => isNative(f.name)) : [];
       const got = await readSolid(file, parts);
       if (open) { ownTab(); if (untouched()) setState((s) => ({ doc: { ...s.doc, name: got.name || base, startAs: undefined }, dirty: false })); }
-      if (got.one) { addFeature("imported", got.one, got.name || base); bringOwn(got.own); }
+      if (got.one) { runtime.askStandards = true; addFeature("imported", got.one, got.name || base); bringOwn(got.own); }
       else { const { addAssembly } = await import("./commandsAsm"); addAssembly(got, got.name || base); }
       if (got.notes.length) log(got.notes.join(", "), "warn");
       fit3d();

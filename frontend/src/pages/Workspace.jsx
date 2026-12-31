@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { AuthBridge, AuthButtons } from "@/components/auth/AuthControls";
 import { MenuBar } from "@/components/cad/MenuBar";
+import { SmallBar } from "@/components/cad/SmallBar";
 import { Ribbon } from "@/components/cad/Ribbon";
 import { ToolPalette } from "@/components/cad/ToolPalette";
 import { Canvas2D } from "@/components/cad/Canvas2D";
@@ -17,6 +18,7 @@ import { useStore, getState, setState, setSheet, runtime, goSpace, log, switchTa
 import { activeLayout, activeVp, layoutsOf, layoutSheet, modelName, patchVp } from "@/cad/spaces";
 import { begin, closeDoc } from "@/cad/session";
 import { pinchZoom, pressed } from "@/cad/mac";
+import { useSmall } from "@/cad/touch";
 import { dropCon } from "@/cad/commandsCon";
 import { PALETTE_MODIFY } from "@/cad/menus";
 import { PAPERS, SCALES, scaleLabel } from "@/cad/sheet";
@@ -28,6 +30,8 @@ import { loadSet } from "@/cad/sheetset";
 import { fetchGiven, openFiles } from "@/cad/io";
 import "@/cad/commandsApp";
 import { tr } from "@/i18n";
+
+const EngineNote = process.env.REACT_APP_DEVICE ? lazy(() => import("@/device/EngineNote")) : null;
 
 const HeaderRight = () => (
   <>
@@ -102,10 +106,10 @@ const DocTabs = () => {
   const name = useStore((s) => s.doc.name);
   useStore((s) => s.dirty);
   return (
-    <div className="flex h-[26px] items-end gap-0.5 border-b border-[#2B3240] bg-[#161A21] px-1" data-testid="doc-tabs">
+    <div className="flex h-[26px] shrink-0 items-end gap-0.5 overflow-x-auto overflow-y-hidden border-b border-[#2B3240] bg-[#161A21] px-1" data-testid="doc-tabs">
       {tabs.map((t, i) => (
         <div key={t.id} data-testid={`doc-tab-${i}`} onClick={() => switchTab(t.id)}
-          className={`group flex h-[23px] cursor-pointer items-center gap-2 rounded-t px-3 text-[11px] ${t.id === active ? "bg-[#0B0D10] text-[#E6EDF3]" : "bg-[#1E222B] text-[#8C97A7] hover:text-white"}`}>
+          className={`group flex h-[23px] shrink-0 cursor-pointer items-center gap-2 rounded-t px-3 text-[11px] ${t.id === active ? "bg-[#0B0D10] text-[#E6EDF3]" : "bg-[#1E222B] text-[#8C97A7] hover:text-white"}`}>
           <span translate="no">{t.id === active ? name : t.name}{tabDirty(t.id) ? "*" : ""}</span>
           <button data-testid={`doc-tab-close-${i}`} onClick={(e) => { e.stopPropagation(); closeDoc(t.id); }} title="Kapat" className="text-[#5E6877] hover:text-[#FF6B6B]">×</button>
         </div>
@@ -157,23 +161,39 @@ const SpaceTabs = () => {
   );
 };
 
+// The back button of Android: what lies over the drawing goes first, then the command, then what is selected
+function useBack() {
+  useEffect(() => {
+    window.cadrunBack = () => {
+      if (document.querySelector("[role=dialog]")) return false;
+      if (getState().panel) setState({ panel: false });
+      else if (isActive()) cancel();
+      else if (getState().selection.length || getState().selectedFeature) setState({ selection: [], selectedBody: null, selectedFeature: null, pick3d: [] });
+      else return false;
+      return true;
+    };
+    return () => { delete window.cadrunBack; };
+  }, []);
+}
+
 export default function Workspace() {
   const result = useStore((s) => !!s.sim.view);
   const mode = useStore((s) => s.mode), turning = useStore((s) => s.turning);
   const vports = useStore((s) => s.vports);
-  const space = useStore((s) => s.space);
+  const space = useStore((s) => s.space), small = useSmall();
   useGlobalKeys();
+  useBack();
   useEffect(() => begin(), []);
   useDroppedFiles();
   useEffect(() => watchXrefs(), []);
   useEffect(() => { loadSet(); }, []);
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0B0D10] text-[#E6EDF3]" data-testid="workspace">
+    <div className="workspace flex h-screen w-screen flex-col overflow-hidden bg-[#0B0D10] text-[#E6EDF3]" data-testid="workspace">
       <AuthBridge />
-      <MenuBar right={<><DocTitle /><HeaderRight /></>} />
+      {small ? <SmallBar /> : <MenuBar right={<><DocTitle /><HeaderRight /></>} />}
       <Ribbon />
-      <div className="flex min-h-0 flex-1">
-        <ToolPalette />
+      <div className="relative flex min-h-0 flex-1">
+        {!small && <ToolPalette />}
         <div className="relative flex min-w-0 flex-1 flex-col">
           <DocTabs />
           <div className="relative min-h-0 flex-1">
@@ -182,13 +202,14 @@ export default function Workspace() {
             {vports === 2 && space === "model" && <div className="relative min-w-0 flex-1" data-testid="viewport-2"><Canvas2D /></div>}
           </div>
           <div className={`absolute inset-0 ${mode === "3d" || turning ? "" : "invisible"}`}><Viewport3D /></div>
+          {EngineNote && <Suspense fallback={null}><EngineNote /></Suspense>}
           <div className={`pointer-events-none absolute left-3 top-2 font-mono text-[10.5px] text-[#5E6877] ${mode === "3d" && result ? "invisible" : ""}`} data-testid="viewport-label">
             {`[${tr(mode === "2d" ? "Üst" : "Özel")}][${tr(mode === "2d" ? "2B Tel Kafes" : "3B Model")}]`}
           </div>
           </div>
           {mode === "2d" && <SpaceTabs />}
         </div>
-        {mode === "2d" && <ToolPalette list={PALETTE_MODIFY} side="right" />}
+        {mode === "2d" && !small && <ToolPalette list={PALETTE_MODIFY} side="right" />}
         <RightPanel />
       </div>
       <PredictBar />
