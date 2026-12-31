@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { area, tone } from "@/cad/theme";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { commit, getState, log, setState, subscribe, useStore, setCursor, entColor, layerOf, runtime } from "@/cad/store";
+import { threadLines } from "@/cad/threads";
 import { cornerPlace, cornerRef } from "@/cad/bodyfaces";
 import { fits, isActive, respond, run, submitText } from "@/cad/engine";
 import { openSketch } from "@/cad/commandsSketch";
@@ -85,8 +86,8 @@ export const Viewport3D = () => {
       grid.visible = s.grid; axes.visible = s.arrows;
     };
     layGround();
-    const bodiesG = new THREE.Group(), sketchG = new THREE.Group(), meshG = new THREE.Group(), planeG = new THREE.Group(), markG = new THREE.Group(), hoverG = new THREE.Group(), cellG = new THREE.Group(), dragG = new THREE.Group(), capG = new THREE.Group(), lookG = new THREE.Group();
-    scene.add(bodiesG, sketchG, meshG, planeG, markG, hoverG, cellG, dragG, capG, lookG);
+    const bodiesG = new THREE.Group(), sketchG = new THREE.Group(), meshG = new THREE.Group(), planeG = new THREE.Group(), markG = new THREE.Group(), hoverG = new THREE.Group(), cellG = new THREE.Group(), dragG = new THREE.Group(), capG = new THREE.Group(), lookG = new THREE.Group(), threadG = new THREE.Group();
+    scene.add(bodiesG, sketchG, meshG, planeG, markG, hoverG, cellG, dragG, capG, lookG, threadG);
     const signG = new THREE.Group(), results = resultLayer();
     scene.add(signG, results.group);
     renderer.localClippingEnabled = true;
@@ -327,6 +328,18 @@ export const Viewport3D = () => {
       }
     };
     const buildHover = () => { clear(hoverG); const h = getState().hover3d; if (h && !getState().pick3d.some((q) => sameRef(q.ref, h.ref))) paint(hoverG, h.ref, 0xffb300); };
+
+    // Threads that are not modelled: a fine line round their wall, and the outer diameter where they start and end
+    const buildThreads = () => {
+      clear(threadG);
+      const s = getState(), P = [];
+      if (s.explode || s.live) return;
+      const shown = new Set([...made.entries()].filter(([, q]) => q.m.visible).map(([b]) => b.id));
+      for (const t of s.threads3d) if (shown.has(t.body)) P.push(...threadLines(t));
+      if (!P.length) return;
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+      const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xd9a441 })); l.raycast = () => {}; threadG.add(l);
+    };
 
     // ---------- reference planes ----------
     const buildPlanes = () => {
@@ -825,12 +838,14 @@ export const Viewport3D = () => {
       const s = getState();
       wake();
       if (s.mode !== "3d") return; // caught up with when the 3D view is opened
-      const now = { bk: s.back, gr: s.grid, ar: s.arrows, lk: s.doc.looks, pn: s.doc.paint, mt: s.doc.mats, sc: s.doc.scene, lp: s.lookPanel, b: s.bodies, v: s.visual, h: s.hlBodies, sb: s.selectedBody, sf: s.selectedFeature, f: s.doc.features, e: modelEnts(s.doc), s: s.selection, l: s.doc.layers, vr: s.viewReq, zf: s.zoomFit3d, p: s.pick3d, o: s.hover3d, pr: s.prompt, fr: s.frames, sp: s.showPlanes, pa: s.paths, ax: s.axes, p3: s.plane3d, rf: s.refs3d, px: s.pull3d, c: s.cells, d: s.drag3d, lv: s.live, ex: s.explode, pt: s.doc.parts, sec: s.section, an: s.analysis, sv: s.sim.view, sr: s.sim.results, sq: s.sim.probes, su: s.sim.cut, si: s.sim.item, sa: s.sim.active, st: s.doc.studies, rb: s.ribbon };
+      const now = { bk: s.back, gr: s.grid, ar: s.arrows, lk: s.doc.looks, pn: s.doc.paint, mt: s.doc.mats, sc: s.doc.scene, lp: s.lookPanel, b: s.bodies, v: s.visual, h: s.hlBodies, sb: s.selectedBody, sf: s.selectedFeature, f: s.doc.features, e: modelEnts(s.doc), s: s.selection, l: s.doc.layers, vr: s.viewReq, zf: s.zoomFit3d, p: s.pick3d, o: s.hover3d, pr: s.prompt, fr: s.frames, sp: s.showPlanes, pa: s.paths, ax: s.axes, p3: s.plane3d, rf: s.refs3d, th: s.threads3d, px: s.pull3d, c: s.cells, d: s.drag3d, lv: s.live, ex: s.explode, pt: s.doc.parts, sec: s.section, an: s.analysis, sv: s.sim.view, sr: s.sim.results, sq: s.sim.probes, su: s.sim.cut, si: s.sim.item, sa: s.sim.active, st: s.doc.studies, rb: s.ribbon };
       const changed = (...k) => k.some((x) => now[x] !== last[x]), first = !last.b?.length && s.bodies.length;
       calm = now.o !== last.o && Object.keys(now).every((k) => k === "o" || now[k] === last[k]) ? performance.now() + 100 : 0;
       if (changed("bk", "gr", "ar")) layGround();
       if (changed("bk", "b", "v", "h", "sb", "f", "pt", "lk", "pn", "mt", "lp")) buildBodies();
       if (changed("bk", "b", "v", "h", "sb", "f", "pt", "lv", "ex", "lk", "pn", "mt", "lp")) placeBodies();
+      if (changed("bk", "b", "v", "h", "f", "pt", "lv", "ex", "th")) buildThreads();
+      threadG.visible = bodiesG.visible && !s.sim.results && !s.section;
       if (changed("b", "v", "f", "lv", "ex", "sc", "pr", "lp")) furnish();
       if (changed("bk", "b", "p", "sf", "lv", "ex")) buildMarks();
       if (changed("bk", "b", "p", "o", "lv", "ex")) buildHover();

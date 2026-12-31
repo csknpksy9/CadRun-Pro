@@ -7,6 +7,8 @@ import { FORMS } from "./symbols";
 import { billOf } from "./commandsAsm";
 import { parseTol } from "./dims";
 import { fit } from "./iso286";
+import { coreOf, familiesFor, threadOf } from "./threads";
+import { viewNear } from "./views";
 import { word, wordsIn } from "@/i18n";
 
 const doc = () => getState().doc;
@@ -103,23 +105,21 @@ register("FITS", function* () {
   }
 }, { alias: ["GECME", "ISO286"] });
 
-// ISO metric coarse pitches (ISO 261, first choice)
-const PITCH = { 3: 0.5, 4: 0.7, 5: 0.8, 6: 1, 8: 1.25, 10: 1.5, 12: 1.75, 16: 2, 20: 2.5, 24: 3, 30: 3.5, 36: 4, 42: 4.5, 48: 5, 56: 5.5, 64: 6 };
 register("THREAD", function* () {
   const o = yield { kind: "point", msg: "Diş [İç (I) / Dış (D)] <I>", options: opts("I:İç D:Dış") };
   const inner = !(o.type === "keyword" && o.key === "D");
-  const s = yield* txt("Ölçü (örn. M10 veya M10×1)", "M10"), m = /^M?\s*(\d+(?:[.,]\d+)?)(?:\s*[x×*]\s*(\d+(?:[.,]\d+)?))?$/i.exec(s || "");
-  if (!m) return log("Diş ölçüsü anlaşılamadı", "err");
-  const n = (x) => +x.replace(",", "."), d = n(m[1]), P = m[2] ? n(m[2]) : PITCH[d];
-  if (!P) return log(`M${m[1]} için hatveyi de yazın, örn. M${m[1]}×1`, "err");
-  const d1 = d - 1.0825 * P, name = `M${m[1]}${m[2] ? `×${m[2]}` : ""}`;
+  const s = yield* txt("Diş ölçüsü (örn. M10, M10×1, G 3/8, NPT 1/2, 1/4-20 UNC)", "M10"), th = threadOf(/^\d+([.,]\d+)?$/.test((s || "").trim()) ? `M${s.trim()}` : s);
+  if (!th) { const m = /^M?\s*(\d+(?:[.,]\d+)?)$/i.exec((s || "").trim()); return log(m ? `M${m[1]} için hatveyi de yazın, örn. M${m[1]}×1` : "Diş ölçüsü anlaşılamadı", "err"); }
+  if (!familiesFor(inner).includes(th.f)) return log(`${th.n}: bu diş yalnız ${inner ? "dış" : "iç"} diş olur`, "err");
+  // On a view of a sheet the thread is drawn at the scale of the view, and a circle that is there already is used
+  const at = (p) => { const V = doc().space?.kind === "layout" && viewNear(doc().entities, p, true), k = V?.k || 1, own = V?.sym || V?.k ? doc().entities.find((e) => e.type === "circle" && dist(e.c, p) < Math.max(e.r, 1e-6) && (inner ? e.r < (th.d * k) / 2 - 1e-6 && e.r > ((th.d - 3.2 * th.hi) * k) / 2 : Math.abs(e.r - (th.d * k) / 2) < 0.02 * th.d * k)) : null; return { c: own ? own.c : p, k, own }; };
   // ISO 6410-1: the thread line is a narrow arc of about three quarters, open in one quadrant
-  const make = (c) => [mk({ type: "circle", c, r: (inner ? d1 : d) / 2 }), mk({ type: "arc", c, r: (inner ? d : d1) / 2, a0: Math.PI / 2 + 0.12, a1: Math.PI * 2 - 0.12, lw: 0.25, ltype: "Continuous" })];
-  const c = yield* pt("Diş merkezi", { preview: make });
-  if (!c) return;
-  addEnts(...make(c));
-  const tip = polar(c, d / 2, Math.PI / 4), q = yield* pt("Ölçü yazısının yeri (Enter = yazısız)", { base: tip, preview: (x) => [mk({ type: "leader", anno: true, th: doc().settings.dimtxt, pts: [polar(c, d / 2, Math.atan2(x[1] - c[1], x[0] - c[0])), x], text: name })] });
-  if (q) addEnts(mk({ type: "leader", anno: true, th: doc().settings.dimtxt, layer: annoLayer(), pts: [polar(c, d / 2, Math.atan2(q[1] - c[1], q[0] - c[0])), q], text: name }));
+  const make = (p) => { const { c, k, own } = at(p), vs = k !== 1 ? { vs: k } : {}; return [...(own ? [] : [mk({ type: "circle", c, r: ((inner ? coreOf(th) : th.d) * k) / 2, ...vs })]), mk({ type: "arc", c, r: ((inner ? th.d : th.d - 2 * th.ho) * k) / 2, a0: Math.PI / 2 + 0.12, a1: Math.PI * 2 - 0.12, lw: 0.25, ltype: "Continuous", thr: 1, ...vs })]; };
+  const p = yield* pt("Diş merkezi", { preview: make });
+  if (!p) return;
+  addEnts(...make(p));
+  const { c, k } = at(p), R = (th.d * k) / 2, tip = polar(c, R, Math.PI / 4), q = yield* pt("Ölçü yazısının yeri (Enter = yazısız)", { base: tip, preview: (x) => [mk({ type: "leader", anno: true, th: doc().settings.dimtxt, pts: [polar(c, R, Math.atan2(x[1] - c[1], x[0] - c[0])), x], text: th.n })] });
+  if (q) addEnts(mk({ type: "leader", anno: true, th: doc().settings.dimtxt, layer: annoLayer(), pts: [polar(c, R, Math.atan2(q[1] - c[1], q[0] - c[0])), q], text: th.n }));
 }, { alias: ["DIS", "VIDA"] });
 
 register("BREAKLINE", function* () {

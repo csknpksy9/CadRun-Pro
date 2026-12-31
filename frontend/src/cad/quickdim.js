@@ -2,7 +2,7 @@
 // that no line or text lies on another. Also the dimension of a chamfer (1×45°).
 import { add, sub, mul, dot, dist, norm, polySegs, polar, span, segInter, distToSeg } from "./geom";
 import { dimGeom } from "./dims";
-import { along, chamfersOf, isAxis, isHidden, keywaysOf, more, near, radiusDims, roundingsOf, spineOf } from "./features2d";
+import { along, chamfersOf, isAxis, isHidden, isThread, keywaysOf, more, near, radiusDims, roundingsOf, spineOf } from "./features2d";
 
 const DEG = Math.PI / 180;
 // The straight pieces, small roundings and single places of an object
@@ -81,7 +81,7 @@ const boxFar = (L, c) => { const p = L.flatMap((e) => (e.type === "line" ? [e.p1
 // The quick dimensions of objects at place c. o: { mk makes a dimension, gap between rows, there: dimensions already drawn, round(d): is this the diameter of a round face }
 export function quickDims(ents, vert, c, { mk, gap, there = [], round = () => false }) {
   const views = new Map(); // of several views the one next to the picked place is measured
-  for (const e of ents) if (!["dim", "sym", "text", "leader", "hatch", "table"].includes(e.type)) views.set(e.view || "", [...(views.get(e.view || "") || []), e]);
+  for (const e of ents) if (!["dim", "sym", "text", "leader", "hatch", "table"].includes(e.type) && !isThread(e)) views.set(e.view || "", [...(views.get(e.view || "") || []), e]);
   const groups = [...views.values()], mine = groups.length > 1 && !views.has("") ? groups.sort((a, b) => boxFar(a, c) - boxFar(b, c))[0] : groups.flat();
   const seen = mine.filter((e) => !isAxis(e) && !(e.view && isHidden(e)) && !(e.view && /:s\d+$/.test(e.id))), k = vert ? 1 : 0, y0 = spineOf(mine, k), turn = spineOf(mine, 1 - k), keys = keywaysOf(mine, k, y0), cuts = keywaysOf(mine, 1 - k, turn);
   // a keyway has its own sizes
