@@ -423,7 +423,8 @@ class Case:
             rows = np.einsum("nk,nkm->nm", Q[at][i, :, j], R[i])
             on = np.isin(at, sprung)
             rows = np.concatenate([rows, R[on].reshape(-1, 6)])
-            s, V = (np.linalg.svd(rows, full_matrices=True)[1:] if len(rows) else (np.zeros(0), np.eye(6)))
+            # the triangle of the rows says the same as all of them, whose full factor would be a square of all rows
+            s, V = (np.linalg.svd(np.linalg.qr(rows, mode="r"), full_matrices=True)[1:] if len(rows) else (np.zeros(0), np.eye(6)))
             rank = int((s > 1e-6 * max(1.0, s.max(initial=0))).sum())
             if rank < 6:
                 out.append((at, V[rank:]))
