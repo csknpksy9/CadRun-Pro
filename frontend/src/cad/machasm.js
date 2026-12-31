@@ -1,16 +1,14 @@
 // The projects of "Projelerim": which parts a calculation needs, where they stand, and what the assembly drawing says.
 //   projectOf(kind, v, r) → { name, parts: [part], places: [{ key, m }], asm: spec of the assembly drawing } or null
-import { at2, circle, corners, line, MODELS, outline } from "./machmodel";
-import { keyFor, KEY_LENGTHS } from "./machtables";
-import { roundUp, upTo } from "./machfields";
-import { bevelGaps, ropeGroove, wheelGaps, wormThread } from "./machteeth";
-import { endCarriages, gearedPart, hungDrive, keyOn, motorSize, slewingGear, trolleyDrive } from "./machcrane";
-import { gearmotor } from "./machdrive";
-import { asmSpec, set } from "./machset";
+import { circle, corners, line, outline } from "./machmodel";
+import { keyFor } from "./machtables";
+import { roundUp } from "./machfields";
+import { bevelGaps, wheelGaps, wormThread } from "./machteeth";
+import { asmSpec, onto, set } from "./machset";
 import { HOISTS } from "./machhoist";
+import { into, setScrew } from "./machhard";
 import { HUBS } from "./machhubs";
 import { bevelUnit, boxNotes, wormUnit } from "./machgear";
-import { hookBeam, hookNeed, hookPart, hookReach, nutPart, thrustPart } from "./machhook";
 import { dieCut } from "./diemodel";
 import { dieBend } from "./diebendmodel";
 import { dieComp } from "./diecompmodel";
@@ -31,12 +29,10 @@ import { pierce } from "./piercemodel";
 import { gravity } from "./gravitymodel";
 import { porthole } from "./portholemodel";
 import { thermoform } from "./thermoformmodel";
-import { FRONT, GENERAL, ISO, LEFT, SECTION, TOP, beamPart, bearingPart, bearingRow, boltPart, boreUnder, box4, cylPart, discPart, geoTol, place, platePart, ropePart, ropeRim, shaftPart, veeRim } from "./machparts";
+import { FRONT, GENERAL, ISO, LEFT, SECTION, TOP, box4, cylPart, discPart, geoTol, place, platePart, shaftPart, tapHole } from "./machparts";
 
-const rad = (a) => (a * Math.PI) / 180, row = (c, v, ...d) => ({ c, v, d });
+const row = (c, v, ...d) => ({ c, v, d });
 export { place };
-const onto = (o) => place(o, [0, 1, 0], [0, 0, 1], [1, 0, 0]); // a plate stood up: its thickness along X
-const upright = (o, X = [0, 0, 1]) => (X[2] ? place(o, X, [0, 1, 0], [-1, 0, 0]) : place(o)), across = (o) => place(o, [0, 1, 0], [-1, 0, 0]); // a turned part along Z, along Y
 export { asmSpec, set };
 const seat = (d, L, o) => ({ L, d, r: 0, fit: "", key: 0, ...o });
 
@@ -73,7 +69,7 @@ function vise(v, o) {
       p.add("slot", "extrude", "Kızak kanalı", { sketch: p.sketch("ssk", "Kızak kanalı taslağı", YZ(jw), rect([-sl / 2, -hb, sl / 2, 0])), op: "cut", h: back - jw, flip: 1, target: b });
       p.add("under", "extrude", "Lama boşluğu", { sketch: p.sketch("usk", "Lama boşluğu taslağı", YZ(jw), rect([-kw / 2 - 1, -hb, kw / 2 + 1, -hb + kt + 1])), op: "cut", h: back - jw, flip: 1, target: b });
       p.add("feeth", "extrude", "Bağlama delikleri", { sketch: p.sketch("hsk", "Bağlama delikleri taslağı", XY(-hb), [-1, 1].map((i) => circle(`c${i + 1}`, [Lb / 2, i * (foot - 14)], 7))), op: "cut", h: hb, flip: 1, target: b });
-      p.add("taps", "extrude", "Çene plakası delikleri", { sketch: p.sketch("tsk", "Plaka delikleri taslağı", YZ(jw), [-1, 1].map((i) => circle(`c${i + 1}`, [i * W * 0.3, Hj - ph / 2], 3.4))), op: "cut", h: 20, target: b });
+      tapHole(p, "taps", YZ(jw), [-1, 1].map((i) => [i * W * 0.3, Hj - ph / 2]), 8, b, { depth: 18 });
     },
     spec: spec({ views: [SECTION, LEFT, { ...TOP, hidden: false }], dims: [
       { v: "front", k: "h", a: [0, -hb], b: [Lb, -hb], side: -1 }, { v: "front", k: "h", a: [0, Hj], b: [jw, Hj], side: 1 }, { v: "front", k: "h", a: [xn, -hb], b: [xn + m, -hb], side: -1, tol: "±0,1" }, { v: "front", k: "v", a: [0, -hb], b: [0, Hj], side: -1 }, { v: "front", k: "v", a: [0, -hb], b: [jw, 0], side: -1 }, { v: "front", k: "v", a: [Lb, 0], b: [Lb, hc], side: 1, tol: "±0,05" }, { v: "front", k: "v", a: [Lb, hc - Ds / 2], b: [Lb, hc + Ds / 2], side: 1, pre: "Ø", tol: "H6", name: "bore" }, { v: "front", k: "v", a: [Lb, hc - Dg / 2], b: [Lb, hc + Dg / 2], side: 1, pre: "Ø" },
@@ -81,7 +77,7 @@ function vise(v, o) {
       { v: "top", k: "v", a: [back, -sl / 2], b: [back, sl / 2], side: 1, tol: "H7", name: "slot" }, { v: "top", k: "h", a: [jw, -sl / 2], b: [back, -sl / 2], side: -1 }, { v: "top", k: "dia", c: [Lb / 2, foot - 14], r: 7, ang: 50, pre: "2×" }],
     datums: [{ v: "front", p: [jw + op / 2, 0], dir: [0, 1], letter: "A" }, { v: "top", on: "slot", letter: "B" }],
     tols: [{ v: "front", p: [Lb, hc - Ds / 2 + 1], on: "bore", rows: [row("∥", `Ø0,04`, "A"), row("⌖", "Ø0,06", "A", "B")] }, { v: "front", p: [jw, Hj * 0.6], dir: [1, 0], rows: [row("⊥", "0,03", "A")] }, { v: "front", p: [jw + op * 0.85, 0], dir: [0, 1], rows: [row("⏥", "0,03")] }],
-    rough: [{ v: "front", p: [jw + op * 0.2, 0], dir: [0, 1], a: "Ra 1,6" }, { v: "front", p: [xn + m * 0.4, hc - Ds / 2], a: "Ra 1,6", inside: 1 }], notes: [`Çene plakası için 2× M8, derinlik 20`, `Lama boşluğu ${kw + 2}×${kt + 1}`] }) }, place([0, 0, 0]));
+    rough: [{ v: "front", p: [jw + op * 0.2, 0], dir: [0, 1], a: "Ra 1,6" }, { v: "front", p: [xn + m * 0.4, hc - Ds / 2], a: "Ra 1,6", inside: 1 }], words: [{ v: "left", p: [W * 0.3, Hj - ph / 2], text: "2×M8-6H, derinlik 18" }], notes: [`Lama boşluğu ${kw + 2}×${kt + 1}`] }) }, place([0, 0, 0]));
   // 2 nut, pressed in
   q.add(discPart({ key: "nut", name: `Somun ${t.name}`, mat: mats.nut[0], text: mats.nut[1], bore: [{ L: m, d: t.d - t.P }], S: [{ L: m, d: Ds, fit: code }], faces: false, notes: [`İç diş: ${t.name}-7H`, "Dış çap kenarı 2×15° giriş pahlı"], dims: [] }), place([xn, 0, hc]));
   const nut = q.parts.at(-1); nut.spec.datums.push({ v: "front", on: "d0", letter: "A" }); nut.spec.tols = [{ v: "front", p: [m * 0.3, -t.d / 2 + t.P / 2], inside: 1, rows: [row("◎", "Ø0,05", "A")] }, { v: "front", p: [m * 0.6, Ds / 2], rows: [row("⌭", "0,008")] }]; nut.spec.rough.push({ v: "front", p: [m * 0.2, Ds / 2], a: "Ra 0,8" }); nut.spec.thin.push(...[1, -1].map((i) => ({ v: "front", p: [0, (i * t.d) / 2], q: [m, (i * t.d) / 2] }))); nut.spec.dims = nut.spec.dims.map((x) => (x.name === "bore" ? { ...x, text: t.name + "-7H", pre: "" } : x));
@@ -89,6 +85,9 @@ function vise(v, o) {
   const free = xn + m + hk + 15 - (xm + jm), Ls = Math.max(thread, free - 12), seg = [seat(tip, tl, { fit: "f8" }), seat(t.d, Ls, { thread: 1, d3: t.d3 })];
   const screw = shaftPart({ key: "screw", name: `Vida ${t.name}`, mat: mats.screw[0], text: mats.screw[1], seg, bearings: [0, 0] });
   screw.spec.dims = screw.spec.dims.map((x) => (x.name === "d1" ? { ...x, pre: "", text: `${t.name}-7e` } : x)); screw.spec.tols = [{ v: "front", p: [tl + Ls * 0.4, t.d / 2], dir: [0, 1], rows: [row("↗", "0,05", "A")] }, { v: "front", p: [tl, (tip + t.d) / 4], dir: [-1, 0], rows: [row("⊥", "0,02", "A")] }]; screw.spec.notes.push("Dayanma yüzü Ra 1,6", `Diş dibi çapı Ø${String(t.d3).replace(".", ",")}`);
+  // the set screw of the jaw runs in a groove of the smooth end and pulls the jaw back
+  const deep = Math.min(3, +(tip * 0.15).toFixed(1)), round = screw.build; screw.build = (p, ref) => { round(p, ref); p.add("groove", "revolve", "Tespit kanalı", { sketch: p.sketch("groovesk", "Tespit kanalı kesiti", XY(0), [...outline(corners(box4(tl / 2 - 4.5, tip / 2 - deep, tl / 2 + 4.5, tip / 2 + 1))), { id: "ax", type: "line", layer: "Konstrüksiyon", color: "BYLAYER", p1: [0, 0], p2: [tl, 0] }]), angle: 360, op: "cut", target: ref("body") }); };
+  screw.spec.dims.push({ v: "front", k: "h", a: [tl / 2 - 4.5, tip / 2 - deep], b: [tl / 2 + 4.5, tip / 2 - deep], side: 1 }, { v: "front", k: "v", a: [tl / 2, -tip / 2 + deep], b: [tl / 2, tip / 2 - deep], side: 0, pre: "Ø" });
   q.add(screw, place([xm + jm - tl, 0, hc]));
   // 4 head and 5 handle, both welded
   const xh = xm + jm + Ls - hk;
@@ -101,17 +100,17 @@ function vise(v, o) {
       const b = p.add("body", "extrude", "Hareketli çene", { sketch: p.sketch("sk", "Çene taslağı", XZ(0), rect([0, 0, jm, Hj])), op: "new", end: "sym", h: W });
       p.add("tongue", "extrude", "Kızak dili", { sketch: p.sketch("tsk", "Kızak dili taslağı", XZ(0), rect([0, -hb + kt + 1.2, jm, 1])), op: "add", end: "sym", h: sl, target: b });
       p.add("bore", "extrude", "Vida ucu deliği", { sketch: p.sketch("bsk", "Vida ucu deliği taslağı", YZ(jm), [circle("c", [0, hc], tip / 2)]), op: "cut", h: tl + 1, target: b });
-      p.add("lock", "extrude", "Tespit vidası deliği", { sketch: p.sketch("lsk", "Tespit vidası deliği taslağı", XY(Hj), [circle("c", [jm - tl / 2, 0], 3.4)]), op: "cut", h: Hj - hc, target: b });
-      p.add("keep", "extrude", "Lama delikleri", { sketch: p.sketch("ksk", "Lama delikleri taslağı", XY(-hb + kt + 1.2), [circle("c0", [jm * 0.25, 0], 3.4), circle("c1", [jm * 0.75, 0], 3.4)]), op: "cut", h: 20, flip: 1, target: b });
-      p.add("taps", "extrude", "Çene plakası delikleri", { sketch: p.sketch("psk", "Plaka delikleri taslağı", YZ(0), [-1, 1].map((i) => circle(`c${i + 1}`, [i * W * 0.3, Hj - ph / 2], 3.4))), op: "cut", h: 20, flip: 1, target: b });
+      p.add("lock", "extrude", "Tespit vidası deliği", { sketch: p.sketch("lsk", "Tespit vidası deliği taslağı", XY(Hj), [circle("c", [jm - tl / 2, 0], 4.5)]), op: "cut", h: Hj - hc - tip / 2 - 20, target: b }); tapHole(p, "lockt", XY(hc + tip / 2 + 20), [[jm - tl / 2, 0]], 8, b, { depth: 20 });
+      tapHole(p, "keep", XY(-hb + kt + 1.2), [[jm * 0.25, 0], [jm * 0.75, 0]], 8, b, { depth: 18, flip: true });
+      tapHole(p, "taps", YZ(0), [-1, 1].map((i) => [i * W * 0.3, Hj - ph / 2]), 8, b, { depth: 18, flip: true });
     },
     spec: spec({ views: [SECTION, LEFT], dims: [{ v: "front", k: "h", a: [0, -hb + kt + 1.2], b: [jm, -hb + kt + 1.2], side: -1 }, { v: "front", k: "v", a: [0, 0], b: [0, Hj], side: -1 }, { v: "front", k: "v", a: [jm, 0], b: [jm, hc], side: 1, tol: "±0,05" }, { v: "front", k: "v", a: [jm, hc - tip / 2], b: [jm, hc + tip / 2], side: 1, pre: "Ø", tol: "H8", name: "bore" }, { v: "front", k: "h", a: [jm - tl / 2, Hj], b: [jm, Hj], side: 1 }, { v: "front", k: "h", a: [jm - tl - 1, hc - tip / 2], b: [jm, hc - tip / 2], side: 1 }, { v: "left", k: "h", a: [-W / 2, Hj], b: [W / 2, Hj], side: 1 }, { v: "left", k: "h", a: [-W * 0.3, Hj - ph / 2], b: [W * 0.3, Hj - ph / 2], side: 1 }, { v: "left", k: "v", a: [-W * 0.3, Hj - ph / 2], b: [-W / 2, Hj], side: -1 }, { v: "left", k: "h", a: [-sl / 2, -hb + kt + 1.2], b: [sl / 2, -hb + kt + 1.2], side: -1, tol: "g6", name: "tongue" }, { v: "left", k: "v", a: [sl / 2, -hb + kt + 1.2], b: [W / 2, 0], side: 1, tol: "-0,1/-0,2" }],
-      datums: [{ v: "left", p: [-W * 0.42, 0], dir: [0, -1], letter: "A" }, { v: "left", on: "tongue", letter: "B" }], tols: [{ v: "front", p: [0, Hj * 0.6], dir: [-1, 0], rows: [row("⊥", "0,03", "A")] }, { v: "front", p: [jm, hc], on: "bore", rows: [row("∥", "Ø0,04", "A")] }], rough: [{ v: "left", p: [W * 0.32, 0], dir: [0, -1], a: "Ra 1,6" }], notes: ["2× M8 derinlik 20 (çene plakası), 1× M8 (tespit vidası), 2× M8 derinlik 18 (lama)"] }) }, place([xm, 0, 0]));
+      datums: [{ v: "left", p: [-W * 0.42, 0], dir: [0, -1], letter: "A" }, { v: "left", on: "tongue", letter: "B" }], tols: [{ v: "front", p: [0, Hj * 0.6], dir: [-1, 0], rows: [row("⊥", "0,03", "A")] }, { v: "front", p: [jm, hc], on: "bore", rows: [row("∥", "Ø0,04", "A")] }], rough: [{ v: "left", p: [W * 0.32, 0], dir: [0, -1], a: "Ra 1,6" }], words: [{ v: "left", p: [W * 0.3, Hj - ph / 2], text: "2×M8-6H, derinlik 18" }, { v: "front", p: [jm - tl / 2, hc + tip / 2 + 10], text: "M8-6H, boy 20, üstü Ø9" }, { v: "front", p: [jm * 0.25, -hb + kt + 1.2], text: "2×M8-6H, derinlik 18" }] }) }, place([xm, 0, 0]));
   // 7 jaw plates, 8 keeper, 9 screws
-  q.add(platePart({ key: "plate", name: "Çene plakası", mat: "C45 çelik", text: "C45, 50 HRC", t: tp, tolT: "±0,05", P: box4(-W / 2, -ph / 2, W / 2, ph / 2), holes: [-1, 1].map((i) => ({ x: i * W * 0.3, y: 0, d: 9 })), notes: ["Sıkma yüzü tırtıllı, havşa DIN 74 - F8"] }), onto([jw, 0, Hj - ph / 2]), onto([xm - tp, 0, Hj - ph / 2]));
-  q.add(platePart({ key: "keeper", name: "Kızak laması", t: kt, P: box4(-jm / 2, -kw / 2, jm / 2, kw / 2), holes: [-1, 1].map((i) => ({ x: (i * jm) / 4, y: 0, d: 9 })) }), place([xm + jm / 2, 0, -hb + 1]));
-  q.add({ ...boltPart("m8", 8, 25, { head: false }), name: "Cıvata M8×25", std: "ISO 10642" }, ...[-1, 1].flatMap((i) => [place([jw + tp, i * W * 0.3, Hj - ph / 2], [-1, 0, 0], [0, -1, 0]), place([xm - tp, i * W * 0.3, Hj - ph / 2])]), ...[0.25, 0.75].map((i) => place([xm + jm * i, 0, -hb + 1], [0, 0, 1], [0, 1, 0], [-1, 0, 0])));
-  q.add({ ...boltPart("lock", 8, 16, { head: false }), name: "Tespit vidası M8×16", std: "ISO 4026" }, place([xm + jm - tl / 2, 0, hc + tip / 2 - 1], [0, 0, 1], [0, 1, 0], [-1, 0, 0]));
+  q.add(platePart({ key: "plate", name: "Çene plakası", mat: "C45 çelik", text: "C45, 50 HRC", t: tp, tolT: "±0,05", P: box4(-W / 2, -ph / 2, W / 2, ph / 2), holes: [-1, 1].map((i) => ({ x: i * W * 0.3, y: 0, d: 9, sink: 18, text: "Ø9, havşa Ø18×90°" })), notes: ["Sıkma yüzü tırtıllı"] }), onto([jw, 0, Hj - ph / 2]), place([xm, 0, Hj - ph / 2], [0, -1, 0], [0, 0, 1], [-1, 0, 0]));
+  q.add(platePart({ key: "keeper", name: "Kızak laması", t: kt, P: box4(-jm / 2, -kw / 2, jm / 2, kw / 2), holes: [-1, 1].map((i) => ({ x: (i * jm) / 4, y: 0, d: 9, sink: 18, text: "Ø9, havşa Ø18×90°" })) }), place([xm + jm / 2, 0, -hb + 1 + kt], [1, 0, 0], [0, -1, 0], [0, 0, -1]));
+  q.add(into("m8", 8, tp, 17, { head: "sunk" }), ...[-1, 1].flatMap((i) => [place([jw + tp, i * W * 0.3, Hj - ph / 2], [-1, 0, 0], [0, -1, 0]), place([xm - tp, i * W * 0.3, Hj - ph / 2])]), ...[0.25, 0.75].map((i) => place([xm + jm * i, 0, -hb + 1], [0, 0, 1], [0, 1, 0], [-1, 0, 0])));
+  q.add({ ...setScrew("lock", 8, 16), name: "Pim uçlu tespit vidası M8×16", std: "ISO 4028" }, place([xm + jm - tl / 2, 0, hc + tip / 2 - deep + 16.3], [0, 0, -1], [0, 1, 0], [1, 0, 0]));
   q.asm = asmSpec(q, { whole: ["screw", "handle", "m8", "lock"], dims: [{ v: "front", k: "h", a: [jw + tp, Hj], b: [xm - tp, Hj], side: 1 }, { v: "front", k: "h", a: [0, -hb], b: [xh + hk, -hb], side: -1 }, { v: "front", k: "v", a: [0, -hb], b: [0, Hj], side: -1 }, { v: "left", k: "h", a: [-W / 2, Hj], b: [W / 2, Hj], side: 1 }], fits: [{ v: "front", a: [xn + m * 0.75, hc - Ds / 2], b: [xn + m * 0.75, hc + Ds / 2], text: `Ø${Ds} H6/${code}` }],
     notes: [`Vida ile baş çepeçevre köşe kaynak a${aw}`, `Kol ile baş çepeçevre köşe kaynak a${ah}`, `Somun gövdeye ${code} sıkı geçme ile basılır`], table: [["Sıkıştırma kuvveti", `${o.F} N`], ["Çene genişliği", `${W} mm`], ["Çene açıklığı", `${op} mm`]] });
   q.asm.welds = [{ v: "front", p: [xh, hc + t.d / 2], size: `a${aw}`, around: 1 }, { v: "front", p: [xh + hk / 2, hc + dh / 2], size: `a${ah}`, around: 1 }];

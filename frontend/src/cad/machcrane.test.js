@@ -47,12 +47,15 @@ test("slewing ring: more moment asks for a larger ring, pinion and ring share on
 });
 test("cranes have their carriages and drives", () => {
   const b = made("bridge"), j = made("jib"), m = made("mono"), still = made("jib", { slew: "0" });
-  expect(["channel", "ewheel", "emotor", "buffer", "dmotor", "hmotor", "rail"].map((k) => count(b, k))).toEqual([4, 4, 2, 4, 1, 1, 2]);
+  expect(["channel", "channel2", "ewheel", "emotor", "buffer", "temotor", "hmotor", "rail"].map((k) => count(b, k))).toEqual([2, 2, 4, 2, 4, 2, 1, 2]);
   expect(["dmotor", "dwheel", "hmotor"].map((k) => count(m, k))).toEqual([2, 2, 1]); expect(["ring", "pinion", "smotor", "pbeam", "anchor"].map((k) => count(j, k))).toEqual([1, 1, 1, 2, 4]);
   expect(count(still, "ring") + count(still, "smotor")).toBe(0); expect(count(still, "anchor")).toBe(4);
   const c = solve("bridge", fresh("bridge"), mat).out.carriage; expect(c.wb).toBeGreaterThanOrEqual(12000 / 6); expect(c.sg).toBeLessThanOrEqual(0.7 * 157); expect(c.D).toBeGreaterThan(c.s.h);
 });
 test("cranes of other sizes stand too, and every part has a known material", () => {
-  const V = [["bridge", { m: 3200, mh: 80, dh: "10", Dt: 280, Dm: 300, Ls: 8000, mt: 700 }], ["bridge", { m: 20000, mh: 450, rv: "82", mt: 3500, Ls: 18000 }], ["mono", { m: 1000, dh: "8", Dt: 160, Dm: 180, mt: 120 }], ["jib", { al: 0 }], ["jib", { al: 75 }], ["jib", { nf: "0" }], ["jib", { nf: "3", dead: "block" }], ["jib", { m: 1000, dh: "8", Dt: 200, Dm: 200, Lb: 3000, hm: 3500 }], ["tackle", { m: 500, nf: "1", dh: "6", Dt: 125, Dm: 125 }]];
+  const V = [["bridge", { m: 3200, mh: 80, dh: "10", Dt: 280, Dm: 300, Ls: 8000, mt: 700 }], ["bridge", { m: 16000, mh: 450, rv: "82", mt: 2500, Ls: 10000 }], ["mono", { m: 1000, dh: "8", Dt: 160, Dm: 180, mt: 120 }], ["jib", { al: 0 }], ["jib", { al: 45 }], ["jib", { al: 60, dead: "block" }], ["jib", { nf: "0" }], ["jib", { nf: "3", dead: "block" }], ["jib", { m: 1000, dh: "8", Dt: 200, Dm: 200, Lb: 3000, hm: 3500 }], ["tackle", { m: 500, nf: "1", dh: "6", Dt: 125, Dm: 125 }]];
   for (const [k, v] of V) { const q = made(k, v); expect([k, v, /null|NaN/.test(JSON.stringify(q.places))]).toEqual([k, v, false]); for (const p of q.parts) { expect([p.name, p.mat in MATERIALS]).toEqual([p.name, true]); expect(JSON.stringify(partFeatures(p, "p"))).not.toMatch(/null|NaN/); } }
+});
+test("a steep boom would hit the dead end of the rope, and the program says so", () => {
+  expect(() => made("jib", { al: 75 })).toThrow(/sabit ucuna/); expect(made("jib", { al: 75, dead: "block" }).parts.length).toBeGreaterThan(20);
 });

@@ -4,6 +4,7 @@
 import { axis, circle, corners, flatOf, keySeat, MODELS, outline } from "./machmodel";
 import { roundUp } from "./machfields";
 import { motorSize } from "./machdrive";
+import { leverArm } from "./machblock";
 import { keyFor } from "./machtables";
 import { ropeGroove } from "./machteeth";
 import { hookBeam, hookNeed, hookPart, hookReach, nutPart, thrustPart } from "./machhook";
@@ -94,13 +95,13 @@ export const lockTaps = (k, x = 0, y = 0) => [-1, 1].map((i) => ({ x: x + (i * k
 // ---------- dead ends ----------
 // The equalizing lever (two arms) or the link (one) on a pin; dir: -1 the sockets hang, 1 they stand. Middle of the lever at the origin
 export function leverPart(key, lev, sock, link) {
-  const { e, t, pin, H } = lev, p = sock.pin, r = Math.max(p, 0.8 * sock.w / 2), P = link ? [[-H / 2, -H / 2, 10], [H / 2, -H / 2, 10], [r, link + r, 8], [-r, link + r, 8]] : ((b, h) => [[-e - r, -r, 8], [-b - h + r, -r], [-b, -h, 8], [b, -h, 8], [b + h - r, -r], [e + r, -r, 8], [e + r, r, 8], [b + h - r, r], [b, h, 8], [-b, h, 8], [-b - h + r, r], [-e - r, r, 8]])(Math.min(0.7 * pin, e - 0.58 * sock.w), Math.max(H / 2, r + 1));
+  const { e, t, pin, H } = lev, p = sock.pin, r = Math.max(p, 0.8 * sock.w / 2), P = link ? [[-H / 2, -H / 2, 10], [H / 2, -H / 2, 10], [r, link + r, 8], [-r, link + r, 8]] : ((b, h) => [[-e - r, -r, 8], [-b - h + r, -r], [-b, -h, 8], [b, -h, 8], [b + h - r, -r], [e + r, -r, 8], [e + r, r, 8], [b + h - r, r], [b, h, 8], [-b, h, 8], [-b - h + r, r], [-e - r, r, 8]])(Math.max(0.6 * pin, Math.min(0.7 * pin, e - 0.58 * sock.w - Math.max(0, H / 2 - 0.8 * sock.w) - 2)), Math.max(H / 2, r + 1));
   return shaped({ key, name: link ? "Halat bağlama kulağı" : "Denge kolu", t, P, holes: [{ x: 0, y: 0, d: pin, fit: "H8", main: 1 }, ...(link ? [{ x: 0, y: link, d: p, fit: "H11" }] : [-1, 1].map((i) => ({ x: i * e, y: 0, d: p, fit: "H11" })))], notes: ["Delik kenarları 2×45° pahlı, pim gresle yağlanır"] });
 }
 
 // ---------- hook block ----------
 export function hookBlock(q, B, M, pre = "") {
-  const { d, Ro, faces, inner, t, pin, lock, hook: h, F, bar, sock } = B, K = (s) => `${pre}${s}`, tie = 16, TR = Ro + 25, c15 = Math.cos(PI / 12), s15 = Math.sin(PI / 12), T = [[TR * c15, TR * s15], [-TR * c15, TR * s15], [0, -Ro - 20]];
+  const { d, Ro, faces, inner, t, pin, lock, hook: h, F, bar, sock } = B, K = (s) => `${pre}${s}`, tie = 16, TR = Ro + 42, c15 = Math.cos(PI / 12), s15 = Math.sin(PI / 12), T = [[TR * c15, TR * s15], [-TR * c15, TR * s15], [0, -Ro - 20]];
   const need = roundUp(F / (180 * t), 2), bm = hookBeam(h, F, inner, need), flat = bm.top, tr = bm.D, end = Math.max(need, Math.min(roundUp(0.6 * tr, 2), 2 * flat - 2)), drop = roundUp(Ro + 20 + 15 + 8 + h.nut + h.H + flat, 5), xm = (faces[0] + faces[1]) / 2;
   sheaveSet(q, B, M, pre);
   const W = roundUp(TR * c15 + 24, 1), side = Math.max(lock.z + lock.a / 2 + 10, TR * s15 + 24), W2 = roundUp(Math.max(tr / 2 + 6, end / 2 + 25), 1), low = roundUp(drop + Math.max(end / 2 + 25, 0.6 * tr), 1), top = bar ? roundUp(bar.z + bar.lock.z + bar.lock.a / 2 + 10, 1) : 0, wt = bar ? Math.max(bar.d, bar.lock.L / 2 + 8) : 0;
@@ -118,7 +119,7 @@ export function hookBlock(q, B, M, pre = "") {
   put(q, hookPart(K("hook"), h, neck), M, place([xm, 0, sz - neck])); put(q, thrustPart(K("thrust"), h), M, place([xm, 0, sz])); put(q, nutPart(K("hnut"), h), M, place([xm, 0, sz + h.H]));
   let ends = [];
   if (bar) { // the dead end stands on a second pin
-    const x = B.R.end[0], lev = B.lev || { t: sock.plate, H: roundUp(2.2 * bar.d, 5), e: 0 }, L = { ...lev, pin: bar.d, H: Math.max(lev.H, roundUp(2.2 * bar.d, 5)) }, e = B.lev ? Math.max(lev.e, roundUp(L.H / 2 + sock.w / 2, 1)) : 0; L.e = e;
+    const x = B.R.end[0], lev = B.lev || { t: sock.plate, H: roundUp(2.2 * bar.d, 5), e: 0 }, L = { ...lev, pin: bar.d, H: Math.max(lev.H, roundUp(2.2 * bar.d, 5)) }, e = B.lev ? Math.max(lev.e, roundUp(leverArm(L.H, bar.d, sock.w), 1)) : 0; L.e = e;
     put(q, leverPart(K("deadarm"), L, sock, B.lev ? 0 : bar.g), M, onto([x - L.t / 2, 0, bar.z])); pinOn(q, K("deadpin"), "Halat ucu pimi", bar.d, faces, t, bar.lock, shift(M, 0, 0, bar.z));
     [[faces[0], x - L.t / 2 - 0.5], [x + L.t / 2, faces[1]]].forEach(([a, b], i) => { if (b - a > 1) put(q, tube(K(`deadtube${i}`), "Ara boru", bar.d + 14, bar.d + 0.4, +(b - a).toFixed(2)), M, place([a, 0, bar.z])); });
     const up = place([0, 0, 0], [1, 0, 0], [0, -1, 0], [0, 0, -1]); ends = (B.lev ? [-e, e] : [0]).map((y) => { const z = bar.z + (B.lev ? 0 : bar.g); put(q, socketPart("socket", sock), M, under(place([x, y, z]), up)); return [x, y, z + sock.reach]; });
