@@ -10,6 +10,7 @@ import { fieldsOf } from "./titleblock";
 import { closeParts, openPart } from "./parts";
 import { payload } from "./solid";
 import { asDrawn } from "./machteeth";
+import { hasThread } from "./threads";
 import { facts, followed } from "./modeldata";
 import { onPaper, renewItems, speaks } from "./pmiview";
 import { build } from "./link";
@@ -40,7 +41,7 @@ export async function projectOne(features, views, exact) {
   try {
     const whole = exact && JSON.stringify(exact) !== JSON.stringify(features) ? ask(exact, []) : null, [data, full] = await Promise.all([ask(features, views), whole]);
     data.errors.filter((e) => !e.warn).forEach((e) => log(`Model özelliği atlandı: ${e.message}`, "warn"));
-    return data.views.map((v) => ({ ...v, bodies: (full || data).bodies }));
+    return data.views.map((v) => ({ ...v, ...(data.threads ? { rows: data.threads } : {}), bodies: (full || data).bodies }));
   } catch (e) { throw new Error(e.response?.data?.detail || e.message); }
 }
 async function project(views) {
@@ -287,9 +288,9 @@ function weighed(d, l, got) {
 }
 // The model of a sheet with its bodies: those on the screen, or built for it
 export async function modelOf(d, part, all) {
-  const says = saysOf(d, part), s = getState(); if (!all && !speaks(says)) return { ...says, bodies: [] };
-  if ((s.doc.part || undefined) === (part || undefined) && !s.building && s.bodies.length && s.doc.features === d.features) return { ...says, bodies: s.bodies };
-  return { ...says, bodies: (await build(payload(owner(d, part)))).bodies };
+  const says = saysOf(d, part), s = getState(); if (!all && !speaks(says)) return { ...says, threads: true, bodies: [] };
+  if ((s.doc.part || undefined) === (part || undefined) && !s.building && s.bodies.length && s.doc.features === d.features) return { ...says, threads: true, bodies: s.bodies };
+  return { ...says, threads: true, bodies: (await build(payload(owner(d, part)))).bodies };
 }
 const request = (v) => ({ id: v.view, n: v.n, x: v.x, cut: v.cut, hidden: v.hidden, smooth: !!v.smooth, ...(v.slice ? { slice: true } : {}), ...(v.whole ? { whole: v.whole } : {}), ...sourceOf(v) });
 // Sections whose line was moved by hand follow it; when a moved line misses the model they stay as they were
@@ -332,7 +333,7 @@ export const leftText = (n) => `Modeldeki ${n} ölçü veya işaret bu görünü
 register("MODELITEMS", () => {
   if (!onSheet()) return;
   const id = doc().space.id, l = layoutsOf(doc()).find((x) => x.id === id);
-  if (!speaks(saysOf(doc(), l.part))) return log("Modelde ölçü, tolerans veya not yok. 3B bölümünde MBD Ölçüler sekmesinden ekleyebilirsiniz", "warn");
+  if (!speaks(saysOf(doc(), l.part)) && !owner(doc(), l.part).features.some(hasThread)) return log("Modelde ölçü, tolerans, diş veya not yok. 3B bölümünde MBD Ölçüler sekmesinden ekleyebilirsiniz", "warn");
   const n = doc().entities.length;
   renew(id).then(() => doc().space?.id === id && doc().entities.length === n && log("Modeldeki ölçü, tolerans ve notlar bu paftada zaten var; değerleri yenilendi", "result")).catch((e) => log(`Modelden alınamadı: ${e.message}`, "err"));
 }, { alias: ["MODELDENAL", "MODELOLCULERI"] });

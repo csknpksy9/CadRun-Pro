@@ -92,12 +92,13 @@ class Section:
         L[0], L[-1] = (-D, L[0][1]), (D, L[-1][1])
         self.tool = self._band([*L, (D, D), (-D, D)])
         self.legs = [self._leg(p, q) for p, q in zip(L, L[1:]) if q[0] - p[0] > 1e-6]
+        self.steps = [(p, q) for p, q in zip(L, L[1:]) if q[0] - p[0] > 1e-6]
         self.walls = [p[0] for p, q in zip(L, L[1:]) if abs(p[1] - q[1]) > 1e-6]
 
     def _aligned(self, cut):
         D, L = self.D, self._line(cut, 3)
         c = L[1]
-        self.pieces, self.legs, self.walls = [], [], [c[0]]
+        self.pieces, self.legs, self.walls, self.corner, self.turns = [], [], [c[0]], c, []
         for end, s in ((L[0], -1), (L[2], 1)):
             t = (end[0] - c[0], end[1] - c[1])
             k = math.hypot(*t)
@@ -110,6 +111,7 @@ class Section:
             fore = [(p[0] + 2 * D * m[0], p[1] + 2 * D * m[1]) for p in (far, c)]
             turn = math.degrees(math.atan2(t[1] * s, t[0] * s))
             mid = self.at(c[0], 0, c[1])
+            self.turns.append((s, math.radians(turn)))
             spin = (lambda q, g=turn, z=mid: q.rotate(z, z + self.n.cross(self.a), g)) if abs(turn) > 1e-9 else (lambda q: q)
             self.pieces.append((self._band([c, far, *back]), self._band([back[1], back[0], fore[0], fore[1]]), spin))
             self.legs.append(self._leg(c, far))
@@ -145,6 +147,33 @@ class Section:
     def beyond(self, corners):
         """The body lies all in front of the section, given by the corners of its box: nothing of it is shown even when it is not to be cut."""
         return self.kind in ("full", "slice") and min((q - self.o).dot(self.n) for q in corners) >= 1e-6
+
+    def zones(self, x, y):
+        """The places of the view that are cut each in their own way: [(outline on the view or None for all, point of the plane or None, how a thread is turned there)]"""
+        same, D = (lambda q: q), self.D
+        if self.kind in ("full", "slice"):
+            return [(None, self.o, same)]
+        if not self.straight:
+            return [(None, None, same)]
+        way = lambda p: (p.dot(x), p.dot(y))  # noqa: E731
+        strip = lambda p, q: Polygon([way(self.at(a, b, 0)) for a, b in ((p, -D), (q, -D), (q, D), (p, D))]).buffer(0)  # noqa: E731
+        if self.kind == "half":
+            s = self.side
+            return [(strip(0, s * D), self.o, same), (strip(0, -s * D), None, same)]
+        if self.kind == "step":
+            return [(strip(p[0], q[0]), self.at(0, 0, p[1]), same) for p, q in self.steps]
+        if self.kind == "local":
+            return [(self.inside, self.o, same), (Polygon([(-D * 9, -D * 9), (D * 9, -D * 9), (D * 9, D * 9), (-D * 9, D * 9)]).difference(self.inside), None, same)]
+        c, w = self.corner
+
+        def turn(g):
+            def spin(v):
+                a, b, k = v.dot(self.a), v.dot(self.b), v.dot(self.n)
+                return self.a * (a * math.cos(g) + k * math.sin(g)) + self.b * b + self.n * (k * math.cos(g) - a * math.sin(g))
+
+            return lambda q: {**q, "o": (spin(_v(q["o"]) - self.at(c, 0, w)) + self.at(c, 0, w)).toTuple(), "dir": spin(_v(q["dir"])).toTuple()}
+
+        return [(strip(c, c + s * D), self.at(c, 0, w), turn(g)) for s, g in self.turns]
 
     def loops(self, faces, x, y, outline):
         """The outlines to be hatched of one body; parts that meet at a jump of the cut become one."""

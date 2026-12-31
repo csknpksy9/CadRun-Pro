@@ -51,6 +51,8 @@ export function viewEntities(id, v, o, layers, anno, k = null, centers = true, t
   rims(v.breaks || []).forEach((pts, i) => mk(`b${i}`, { type: "polyline", pts: pts.map(P), closed: false, lw: 0.25, ltype: "Continuous" })); // the rim of a local section
   v.hidden.forEach((s, i) => curve(`h${i}`, s, { layer: has("Gizli"), ...(has("Gizli") === "0" ? { ltype: "Hidden", lw: 0.25 } : {}) }));
   (v.smooth || []).forEach((s, i) => curve(`s${i}`, s, { lw: 0.13 })); // where a rounding runs out
+  // threads (ISO 6410-1): the thread line fine, its end full
+  (v.threads || []).forEach((t) => t.curves.forEach((c, j) => curve(`w${t.i}.${j}`, c.s, { thr: 1, ...(c.vis ? (c.thick ? {} : { lw: 0.25, ltype: "Continuous" }) : { layer: has("Gizli"), ...(has("Gizli") === "0" ? { ltype: "Hidden", lw: 0.25 } : {}) }) })));
   if (!centers) return out;
   const ax = { layer: has("Eksen"), ...(has("Eksen") === "0" ? { ltype: "Center", lw: 0.25 } : {}) };
   v.axes.forEach((s, i) => {
@@ -77,7 +79,7 @@ export function cropToCircle(e, c, r) {
     const loops = e.loops.map((l) => clipToCircle(l, c, r)).filter((l) => l.length > 2);
     return loops.length ? [{ ...e, id: uid(), loops, bnd: undefined, seed: undefined }] : [];
   }
-  const base = { layer: e.layer, color: e.color, ...(e.lw ? { lw: e.lw } : {}), ...(e.ltype ? { ltype: e.ltype } : {}) }, out = [];
+  const base = { layer: e.layer, color: e.color, ...(e.lw ? { lw: e.lw } : {}), ...(e.ltype ? { ltype: e.ltype } : {}), ...(e.thr ? { thr: 1 } : {}) }, out = [];
   for (const s of segs(e)) {
     const X = segInter(s, ring);
     if (s.t === "line") {

@@ -5,6 +5,8 @@ import { dimGeom } from "./dims";
 const DEG = Math.PI / 180;
 export const near = (a, b, t = 1e-3) => Math.abs(a[0] - b[0]) < t && Math.abs(a[1] - b[1]) < t;
 export const isAxis = (e) => e.layer === "Eksen" || e.layer === "Konstrüksiyon" || e.ltype === "Center";
+// The fine lines of a thread, which are no edges of the part
+export const isThread = (e) => !!e.thr;
 export const isHidden = (e) => e.layer === "Gizli" || e.ltype === "Hidden";
 export const along = ([p, q], k) => Math.abs(p[1 - k] - q[1 - k]) < 1e-3 && Math.abs(p[k] - q[k]) > 1e-3;
 const ends = (a) => [polar(a.c, a.r, a.a0), polar(a.c, a.r, a.a1)];
