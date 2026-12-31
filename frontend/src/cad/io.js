@@ -310,8 +310,8 @@ const READ = {
   slddrw: async (file) => {
     const { fromSLDDRW } = await import("./readers"), { textWidth } = await import("./font"), fd = new FormData();
     fd.append("file", file, "a.slddrw");
-    const r = fromSLDDRW((await axios.post(`${API}/slddrw/import`, fd)).data, (t, h) => textWidth(t, h));
-    log("Çizim, SolidWorks'te son kaydedildiği andaki görüntüsüyle açılır: ölçüler kâğıt üzerindeki yerlerinde çizgi ve yazıdır, modele bağlı değildir.");
+    const got = (await axios.post(`${API}/slddrw/import`, fd)).data, r = fromSLDDRW(got, (t, h) => textWidth(t, h));
+    if (!got.picture) log("Çizim, SolidWorks'te son kaydedildiği andaki görüntüsüyle açılır: ölçüler kâğıt üzerindeki yerlerinde çizgi ve yazıdır, modele bağlı değildir.");
     return r;
   },
   svg: async (file) => (await import("./readers")).fromSVG(await file.text()),
