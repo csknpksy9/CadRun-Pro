@@ -1053,3 +1053,26 @@ def test_small_holes_in_line_are_drilled_from_both_sides():
     r = next(r for r in fitted(part, {**MILL, "id": "t", "dir": q["ref"], "flip": q["flip"]}) if r["k"] == "hole")
     assert r["fit"]["near"] and r["fit"]["far"] and 5 < r["fit"]["depth"] < 8
     assert r["fit"]["drill"]["l"] < 15
+
+
+def test_a_step_level_with_what_is_known_stays_in_the_shadow():
+    part = [sketch("s1", {"std": "XY"}, rect(0, 0, 60, 60)), F("e1", "extrude", sketch="s1", h=10, op="new"),
+            sketch("s2", {"f": "e1/end"}, rect(20, 20, 40, 40, "q")), F("e2", "extrude", sketch="s2", h=10, op="add")]
+    M = J.job_of(part, MILL)[1].mesh
+    top = float(M.hi[2])
+    for z in (top - 5, top - 10, top - 12):  # a level exactly on the step, then one below it
+        M.shadow(z)
+    assert M.shadow(top - 12).area == pytest.approx(3600, abs=0.1)
+
+
+def test_tools_of_holes_keep_the_holder_away_down_to_the_bottom():
+    """A hole close to a high wall: the holder follows the tip below the face"""
+    part = [sketch("s1", {"std": "XY"}, rect(0, 0, 60, 40)), F("e1", "extrude", sketch="s1", h=20, op="new"),
+            sketch("s2", {"f": "e1/end"}, rect(0, 0, 30, 40, "q")), F("e2", "extrude", sketch="s2", h=60, op="add"), F("h1", "hole", face={"f": "e1/end"}, u=38, v=20, d=6)]
+    r = next(r for r in fitted(part) if r["k"] == "hole")
+    for kind, t in (("drill", r["fit"]["drill"]), ("spot", r["fit"]["spot"])):
+        top = t["l"]
+        rest = [[t.get("ds", t["d"]) / 2, top, t["out"]], [t["hd"] / 2, t["out"], t["out"] + t["hl"]]]
+        tool = {"id": "t", "n": 1, "k": kind, "d": t["d"], "l": t["l"], "a": 90 if kind == "spot" else 118, "rest": rest}
+        q = J.compute(part, MILL, [op("a", "drill", "t", refs=r["refs"], cycle="spot" if kind == "spot" else "drill")], [tool])["ops"]["a"]
+        assert not q.get("error") and not [n for n in q["notes"] if "değiyor" in n], (kind, t, q)

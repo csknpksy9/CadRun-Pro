@@ -38,11 +38,13 @@ def lines(g):
 
 
 def joined(L):
-    """The union of many regions. Where the exact one trips over nearly equal lines, it is made on a grid of a millionth."""
-    try:
-        return shapely.union_all(L)
-    except shapely.errors.GEOSException:
-        return shapely.union_all(L, grid_size=1e-6)
+    """The union of many regions. Where the exact one trips over nearly equal lines, they are put in order first, then it is made on a fine grid."""
+    for grid in (None, None, 1e-6, 1e-4):
+        try:
+            return shapely.union_all(L, grid_size=grid)
+        except shapely.errors.GEOSException:
+            L = shapely.make_valid(np.array(L, object))
+    return shapely.union_all(shapely.buffer(L, 1e-4))
 
 
 def union(L):
@@ -126,14 +128,16 @@ class Mesh:
             up = self.n[:, 2] > 1e-7
             t = self.tris[up]
             top, low = t[:, :, 2].max(1), t[:, :, 2].min(1)
-            t = t[(top > z) & (low < hi)]
+            t = t[(top > z) & (low <= hi)]  # one that lies flat at hi is not in what is known
             whole = t[:, :, 2].min(1) >= z
             L = [joined(shapely.polygons(t[whole][:, :, :2]))] if whole.any() else []
             L += [Polygon(c) for c in (clip(q, z) for q in t[~whole]) if len(c) > 2]
             g = union(L)
             if above is not None:
                 g = union([g, self._shadow[above]])
-            self._shadow[z] = g.buffer(1e-4, join_style="mitre").buffer(-1e-4, join_style="mitre")
+            # each level is built on the one above: without the simplifying, corners a millionth apart would pile up to hundreds of thousands
+            g = g.buffer(1e-4, join_style="mitre").buffer(-1e-4, join_style="mitre").simplify(1e-4)
+            self._shadow[z] = g if g.is_valid else union(polys(shapely.make_valid(g)))
         return self._shadow[z]
 
     def slab(self, z0, z1):

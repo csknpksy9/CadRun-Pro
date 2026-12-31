@@ -229,7 +229,7 @@ async function otherSides(s, rows) {
     if (!turn && !q.holes && (Math.abs(q.n[2]) < 1e-6 || Math.abs(q.n[2]) > 1 - 1e-6)) continue; // upright walls are cut from above
     if (turn && q.n[2] < -1e-6 && !M.b) continue;
     if (s.sub && (q.n[2] < 1e-6 || c.setups.some((x) => x.on === s.sub && x.dir?.f && x.dir.f === q.ref.f))) continue; // the first spindle has these
-    if (n >= 24) { log("24'ten çok yön var; kalanları Eğik Düzlem ile kendiniz ekleyin", "warn"); break; }
+    if (n >= 40) { log("40'tan çok yön var; kalanları Eğik Düzlem ile kendiniz ekleyin", "warn"); break; }
     const t = { ...newTilt(cam(), s, q.ref), flip: q.flip, auto: 1 };
     try {
       const left = await leftTo(s), all = await find(t), found = seen.set(t.id, all) && (left ? onlyLeft(cam(), t, all, left) : all).filter((r) => ["hole", "pocket", "step", "top"].includes(r.k) && r.refs?.length && !(r.k === "hole" && turn && q.n[2] > 1 - 1e-6));

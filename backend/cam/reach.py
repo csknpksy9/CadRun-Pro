@@ -70,7 +70,7 @@ def drill(F, d, deep):
     best = None
     for ds in [d, *[q for q in SHANKS if q > d + 1e-9][:3]]:
         l = math.ceil(deep + 0.3 * d + max(2.0, d) + (from_where(F, ds / 2 + 0.2) if ds > d else 0))
-        out, hd, hl = holder([(h + deep, far) for h, far in F], ds, l + 3)
+        out, hd, hl = holder([(h + deep + 0.3 * d + 1, far) for h, far in F], ds, l + 3)  # the tip goes through
         t = {"d": round(d, 3), "l": l, **({"ds": ds} if ds > d else {}), "out": math.ceil(out), "hd": hd, "hl": hl, "ld": round(max(l / d, math.ceil(out) / ds), 1)}
         if best is None or best["ld"] > 2 * LONG and t["ld"] < 0.8 * best["ld"]:
             best = t
@@ -142,7 +142,9 @@ def floor_tools(job, row):
     wall = pick(0.985, max(SIZES[-1], min(12, 2 * c if c else 12)))
     if wall is None:
         wall = pick(0.3, 12)
-    clear = pick(0.6, 16, 0.3) or wall
+    clear, left = next(((t, v) for v in (0.3, 0.1) if (t := pick(0.6, 16, v))), (wall, 0.0))  # left: what stays on the walls
+    if clear and left < 0.3:
+        clear = {**clear, "left": left}
     wall = wall or clear
     if wall is None:
         return {"why": "derin", "room": row["room"], "h": round(deep, 1), "d": slender["d"], "ld": slender["ld"]} if slender else {"why": "dar", "room": row["room"], "h": round(deep, 1)}
@@ -180,7 +182,7 @@ def hole_tools_to(job, row, bot):
         return {"why": "derin", "room": d, "h": round(deep, 1), "d": d, "ld": t["ld"]}
     room = 2 * (min(far for _, far in F) - 0.2)
     spot = next((q for q in (10, 8, 6, 4, 3) if q <= room), None)
-    s = spot and drill(F, spot, 0.0)
+    s = spot and drill(F, spot, 0.5 * spot)
     return {"drill": t, **({"spot": {"d": spot, "l": 2 * spot, "out": max(s["out"], 2 * spot + 3), "hd": s["hd"], "hl": s["hl"], "ld": s["ld"]}} if s else {})}
 
 
