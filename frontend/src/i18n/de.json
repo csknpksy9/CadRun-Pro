@@ -1257,7 +1257,6 @@
   "Blok adı": "Blockname",
   "Blok adı ({0})": "Blockname ({0})",
   "Blok bulunamadı": "Block nicht gefunden",
-  "Blok düzenleniyor: {0}": "Block wird bearbeitet: {0}",
   "Blok silindir Ø{0}": "Blockzylinder Ø{0}",
   "Blok öznitelikleri: {0}": "Blockattribute: {0}",
   "Blok, dış referans veya resim seçin": "Block, externe Referenz oder Bild wählen",
@@ -6107,7 +6106,6 @@
   "Parça, bitmiş": "Teil, fertig",
   "Parça, sıcak ölçüde": "Teil, Warmmaß",
   "Parça1": "Teil1",
-  "Parça: {0}": "Teil: {0}",
   "Parçada açık olan ({0})": "Die im Teil offene ({0})",
   "Parçada açılma yönünde delik yok; delinecek zar bulunmuyor. Çapak için CAPAKKALIBI komutunu kullanın": "Das Teil hat kein Loch in Öffnungsrichtung, es gibt keinen Spiegel zu lochen. Für den Grat den Befehl DIETRIM verwenden",
   "Parçada başka {0} büküm var. Kıvırma onlardan önce yapılmalı; kalıp yalnızca düz sac için boşluk bırakır": "Das Teil hat {0} weitere Biegungen. Zuerst umschlagen; das Werkzeug lässt nur für ebenes Blech Platz",
@@ -11360,5 +11358,7 @@
   "Torna aynası": "Drehfutter",
   "Kesmeden bırak": "Nicht schneiden",
   "Dilin dayanımı": "Festigkeit der Zunge",
-  "Çember yayı": "Bogen"
+  "Çember yayı": "Bogen",
+  "Geçerli katman": "Aktueller Layer",
+  "Blok düzenleniyor": "Block wird bearbeitet"
 }

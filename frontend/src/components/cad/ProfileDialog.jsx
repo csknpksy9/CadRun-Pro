@@ -40,7 +40,7 @@ export const ProfileDialog = () => {
           <div className="flex-1 overflow-y-auto rounded border border-[#2F3746]" data-testid="prof-sizes">
             {fam === "own" ? mine.map((p) => (
               <div key={p.id} className={`flex items-center justify-between px-2 text-[11.5px] ${prof.id === p.id ? "bg-[#00E5FF]/15 text-[#00E5FF]" : "text-[#C9D1D9]"}`}>
-                <button data-testid={`prof-own-${p.name}`} onClick={() => up({ prof: { k: "own", id: p.id } })} className="flex-1 truncate py-[3px] text-left">{p.name}</button>
+                <button data-testid={`prof-own-${p.name}`} onClick={() => up({ prof: { k: "own", id: p.id } })} translate="no" className="flex-1 truncate py-[3px] text-left">{p.name}</button>
                 {own.some((q) => q.id === p.id) && !doc.profs?.[p.id] && <button title="Kitaplıktan çıkar" onClick={() => { forgetProfile(p.id); setOwn(library()); if (prof.id === p.id) up({ prof: { k: "own" } }); }} className="pl-1 text-[#5E6877] hover:text-[#FF6B6B]">×</button>}
               </div>
             )) : sizesOf(prof.k).map((s) => <button key={s} data-testid={`prof-size-${s}`} onClick={() => up({ prof: { k: prof.k, s } })} className={`block w-full px-2 py-[3px] text-left font-mono text-[11.5px] ${prof.s === s ? "bg-[#00E5FF]/15 text-[#00E5FF]" : "text-[#C9D1D9] hover:bg-[#232936]"}`}>{s}</button>)}

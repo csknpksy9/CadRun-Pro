@@ -1257,7 +1257,6 @@
   "Blok adı": "Block name",
   "Blok adı ({0})": "Block name ({0})",
   "Blok bulunamadı": "Block not found",
-  "Blok düzenleniyor: {0}": "Editing block: {0}",
   "Blok silindir Ø{0}": "Block cylinder Ø{0}",
   "Blok öznitelikleri: {0}": "Block attributes: {0}",
   "Blok, dış referans veya resim seçin": "Select a block, external reference or image",
@@ -6107,7 +6106,6 @@
   "Parça, bitmiş": "Part, finished",
   "Parça, sıcak ölçüde": "Part, at hot size",
   "Parça1": "Part1",
-  "Parça: {0}": "Part: {0}",
   "Parçada açık olan ({0})": "The one open in the part ({0})",
   "Parçada açılma yönünde delik yok; delinecek zar bulunmuyor. Çapak için CAPAKKALIBI komutunu kullanın": "The part has no hole in the opening direction, so there is no web to pierce. For the flash use the DIETRIM command",
   "Parçada başka {0} büküm var. Kıvırma onlardan önce yapılmalı; kalıp yalnızca düz sac için boşluk bırakır": "The part has {0} other bends. Hemming must be done before them; the die has room only for flat sheet",
@@ -11360,5 +11358,7 @@
   "Torna aynası": "Chuck",
   "Kesmeden bırak": "Do not cut",
   "Dilin dayanımı": "Tongue strength",
-  "Çember yayı": "Arc"
+  "Çember yayı": "Arc",
+  "Geçerli katman": "Current layer",
+  "Blok düzenleniyor": "Editing block"
 }

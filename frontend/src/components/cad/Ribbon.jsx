@@ -7,6 +7,7 @@ import { openTab, setAllTabs, setTab, shownTabs, tabOn, tabsOf } from "@/cad/tab
 import { onMenu } from "@/cad/theme";
 import { run, submitText } from "@/cad/engine";
 import { useStore, setState, getState, setEntities } from "@/cad/store";
+import { namedLayer } from "@/cad/madeby";
 import { Icon } from "./Icon";
 
 const LayerSelect = () => {
@@ -18,7 +19,7 @@ const LayerSelect = () => {
       onChange={(e) => setState((s) => ({ doc: { ...s.doc, currentLayer: e.target.value } }))}
       className="h-6 w-[150px] rounded border border-[#3E485C] bg-[#1A1E27] px-1 text-[11px] text-[#E6EDF3] outline-none focus:border-[#00E5FF]"
     >
-      {doc.layers.map((l) => <option key={l.name} value={l.name}>{l.name}</option>)}
+      {doc.layers.map((l) => <option key={l.name} value={l.name} translate={namedLayer(l.name)}>{l.name}</option>)}
     </select>
   );
 };
