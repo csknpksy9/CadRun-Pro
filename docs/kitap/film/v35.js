@@ -1,0 +1,11 @@
+const { film } = require('./lib'), C = [577, 410], up = [577, 285], CL = { x: 290, y: 226, width: 560, height: 280 };
+film('v35', async (h) => { const { t, esc, S, say, p } = h;
+  const sheet = async (off, plan) => { await h.id('area-resim'); await S(800); if (!await p.$('[role=dialog]')) await t('VIEWBASE'); await p.waitForSelector('[data-testid=drawing-create]:not([disabled])'); await S(600); for (const v of off) await p.locator(`[data-testid=drawing-modal] label:has-text("${v}")`).last().click(); if (plan) await p.locator('[data-testid=drawing-front]').selectOption({ label: 'Üst taraf' }); await p.locator('[data-testid=drawing-scale]').selectOption({ label: '1:1' }); await S(900); await h.id('drawing-create'); await S(1500); await h.idle(); await t('ZE'); await S(500); };
+  await h.load('govde.cadrun'); await sheet(['Üst', 'Sol', 'İzometrik'], true); await h.rec();
+  const cut = async (c, L, back = true) => { await h.cmd(c); for (const q of L) { if (q === 'E') { await p.keyboard.press('Enter'); await S(300); } else { await h.click(...q); await S(350); } } await S(600); await h.idle(); console.log(c, await h.log(2)); await p.mouse.move(870, 560); await S(2300); if (back) { await h.cmd('U'); await S(400); } };
+  await say('SECTIONVIEW, tam kesit: çizginin iki ucu, sonra kesitin yeri'); await cut('SECTIONVIEW', [[480, 410], [675, 410], up]);
+  await say('SECTIONHALF, yarım kesit: eksen, açılacak yarı, yer'); await cut('SECTIONHALF', [C, [660, 410], up]);
+  await say('SECTIONSTEP, kademeli kesit: delik merkezleri, Enter, yer'); await cut('SECTIONSTEP', [[510.5, 447], C, [643.5, 373], 'E', up]);
+  await say('SECTIONALIGNED, döndürülmüş kesit: eksen, duran kol, dönen kol, yer'); await cut('SECTIONALIGNED', [C, [500, 410], [643.5, 373], up], false);
+  await say('Taranan yüz kesilen malzemedir; delikler boş kalır'); await S(2200);
+});
