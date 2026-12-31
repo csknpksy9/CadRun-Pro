@@ -8,7 +8,7 @@ import { baseName, freedom, freshName, isPar, syncCons } from "./constrain";
 import { fieldValue } from "./fields";
 import { keepValues, solveSketches, valuesMoved } from "./solid";
 import { measured } from "./drive";
-import { hasViews, refit, viewDims } from "./views";
+import { cureDims, hasViews, refit, viewDims } from "./views";
 import { settle, paperDims, enter, activeLayout, activeVp, layoutsOf, autoViewport, layoutSheet } from "./spaces";
 import { tr } from "@/i18n";
 
@@ -162,8 +162,10 @@ export function redo() {
   return true;
 }
 export function resetDoc(doc, { dirty = false, file = null } = {}) {
+  const cured = cureDims({ ...newDoc(), ...doc });
   past.length = 0; future.length = 0;
-  setState({ doc: { ...newDoc(), ...doc }, selection: [], selectedFeature: null, selectedBody: null, pick3d: [], edit3d: null, ghost: null, dirty, file, opened: uid("d"), sim: { ...state.sim, active: null, item: null, view: null, probes: [], cut: null } });
+  setState({ doc: cured.doc, selection: [], selectedFeature: null, selectedBody: null, pick3d: [], edit3d: null, ghost: null, dirty, file, opened: uid("d"), sim: { ...state.sim, active: null, item: null, view: null, probes: [], cut: null } });
+  if (cured.n) log(`Ölçek hatası düzeltildi: ${cured.names.join(", ")} paftasında ${cured.n} ölçü gerçek değeri yerine kâğıt üzerindeki uzunluğu yazıyordu. Bu resmi daha önce bastıysanız ya da gönderdiyseniz yenileyin`, "warn");
 }
 
 export function log(t, k = "info") {

@@ -136,11 +136,25 @@ export function viewNear(ents, p, all = true) {
 export const hasViews = (ents) => !!ents?.some((e) => e.type === "sym" && e.kind === "view" && e.n);
 // Dimensions placed on views without touching an object of theirs still show the size in the model.
 export const viewDims = (prev, ents) => {
-  if (!hasViews(ents) || ents.length <= prev.length) return ents;
+  if (prev === ents || !hasViews(ents)) return ents;
   const old = new Set(prev.map((e) => e.id));
-  return ents.map((e) => { const p = e.type === "dim" && !e.vs && !old.has(e.id) && (e.p1 || e.c), v = p && viewNear(ents, p); return v?.k ? { ...e, vs: v.k } : e; });
+  return scaled(ents, (e) => !old.has(e.id));
 };
-
+function scaled(ents, which) {
+  let hit = false; const out = ents.map((e) => { const p = e.type === "dim" && !e.vs && which(e) && (e.p1 || e.c), v = p && viewNear(ents, p); if (!v?.k) return e; hit = true; return { ...e, vs: v.k }; });
+  return hit ? out : ents;
+}
+// Sheets saved with 0.58 to 0.61 can hold sizes that do not know the scale of their view and say their length on the paper.
+// → { doc, n: how many said something wrong, names: of the sheets }
+export function cureDims(doc) {
+  let n = 0; const names = new Set(), heal = (ents, name) => {
+    if (!hasViews(ents)) return ents;
+    const out = scaled(ents, (e) => !e.lfac || e.lfac === 1), bad = out.filter((e, i) => e !== ents[i] && Math.abs(e.vs - 1) > 1e-9 && e.kind !== "angular" && (!e.text || e.text.includes("<>"))).length;
+    if (bad) { n += bad; names.add(name); } return out;
+  };
+  const open = doc.space?.kind === "layout" ? doc.layouts?.find((l) => l.id === doc.space.id) : null, entities = open ? heal(doc.entities, open.name) : doc.entities, layouts = doc.layouts?.map((l) => { if (l === open || !l.entities) return l; const e = heal(l.entities, l.name); return e === l.entities ? l : { ...l, entities: e }; });
+  return { doc: entities === doc.entities && !layouts?.some((l, i) => l !== doc.layouts[i]) ? doc : { ...doc, entities, layouts }, n, names: [...names] };
+}
 const GAP = 25, CLEAR = 8, RIM = 8;
 const grow = (b, c) => [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[2]), Math.max(b[3], c[3])];
 // Where the views go on a sheet: { scale, iso, at: { view: origin }, fits }. Without a wanted scale the largest standard one that
@@ -171,7 +185,7 @@ export function drawingSheet(o, projected, base, items = null) {
   const entities = projected.flatMap((v) => { const id = uid("v"), at = P.at[v.id], own = v.id === "iso" ? P.iso : k; return [...viewEntities(id, v, at, base.layers, 1, own, o.centers), { th: base.settings.dimtxt, layer: base.layers.some((l) => l.name === "Ölçü") ? "Ölçü" : "0", color: "BYLAYER", ...viewSym(id, v, at, 1, { ...(o.part ? { part: o.part } : {}), k: own, ...(own !== k ? { label: word(VIEW_NAMES.iso), vs: own, of: "sheet" } : {}), role: v.id, hidden: o.hidden && v.id !== "iso", smooth: o.smooth, centers: o.centers }) }]; });
   if (said) {
     const ids = Object.fromEntries(entities.filter((e) => e.kind === "view").map((e) => [e.role, e.view]));
-    for (const [v, L] of Object.entries(said.ents)) entities.push(...L.map((e) => ({ ...transform(e, [1, 0, 0, 1, ...P.at[v]]), ...(e.pv ? { pv: ids[v] } : {}), ...(e.group ? { group: `${ids[v]}:${e.pmi}` } : {}), ...(e.same ? { same: e.same.map((s) => s.replace(`${v}:`, `${ids[v]}:`)) } : {}) })));
+    for (const [v, L] of Object.entries(said.ents)) entities.push(...L.map((e) => ({ ...transform(e, [1, 0, 0, 1, ...P.at[v]]), ...(e.pv ? { pv: ids[v] } : {}), ...(e.group ? { group: `${ids[v]}:${e.pmi}` } : {}), ...(e.same ? { same: e.same.map((s) => s.replace(`${v}:`, `${ids[v]}:`)) } : {}), ...(e.type === "dim" && !e.vs ? { vs: k } : {}) })));
   }
   const text = items?.notes(entities), seen = said && [...said.seen, ...(text?.ent ? ["notes"] : [])];
   if (text?.ent) entities.push(text.ent);
