@@ -1,7 +1,7 @@
 // Drawing views of the 3D model: base views, sections, details and their update.
 import axios from "axios";
 import { register, respond, run } from "./engine";
-import { getState, setState, setEntities, log, commit, goSpace, setSheet, subscribe } from "./store";
+import { getState, setState, setEntities, asOneStep, log, commit, goSpace, setSheet, subscribe } from "./store";
 import { uid, add, sub, mul, dist, dot, norm, perp, gctx } from "./geom";
 import { API } from "./io";
 import { scaleLabel } from "./sheet";
@@ -13,6 +13,7 @@ import { asDrawn } from "./machteeth";
 import { hasThread } from "./threads";
 import { facts, followed } from "./modeldata";
 import { onPaper, renewItems, speaks } from "./pmiview";
+import { syncDims } from "./assoc";
 import { build } from "./link";
 import { deepFrom, localOf, moved, outOf, placeOn, rim, sectionOf, square, stepLine } from "./sections";
 import { VIEW_NAMES, detailEntities, hasViews, renewViews, viewDirs, viewEntities, viewNear, viewSym } from "./views";
@@ -104,7 +105,8 @@ register("VIEWADD", function* () {
 }, { alias: ["GORUNUSEKLE"] });
 
 // A new view may show what the others could not
-const bring = () => { const id = doc().space?.id; if (layoutsOf(doc()).find((l) => l.id === id)?.items) renew().catch((e) => log(`Görünüşler güncellenemedi: ${e.message}`, "err")); };
+// What the model says about a view that was just added comes along with it: one step of the history
+const bring = () => { const id = doc().space?.id; if (!layoutsOf(doc()).find((l) => l.id === id)?.items) return; const join = asOneStep(); renew(undefined, join).catch((e) => log(`Görünüşler güncellenemedi: ${e.message}`, "err")); };
 const viewAt = (p) => viewNear(doc().entities.filter((e) => e.view), p, false)?.sym;
 
 // ---------- sections ----------
@@ -182,11 +184,14 @@ register("SECTIONALIGNED", function* () {
 }, { alias: ["DONDURULMUSKESIT", "ALIGNEDSECTION"] });
 
 // Takes one view anew with other settings; nothing changes when the model refuses it
+// Dimensions whose line is no longer drawn keep their place and value, but no longer follow the part
+const loose = (lost) => lost.length && log(`${lost.length} ölçünün bağlı olduğu çizgi artık görünmüyor. Bu ölçüleri denetleyin`, "warn");
 async function retake(id, patch) {
   const s = doc().entities.find((e) => e.kind === "view" && e.view === id), space = doc().space?.id; if (!s) return false;
   const now = { ...s, ...patch }; for (const k in now) if (now[k] === undefined) delete now[k];
   const [v] = await project([request(now)]); if (doc().space?.id !== space) return false;
-  setEntities((l) => renewViews(l.map((e) => (e.id === s.id ? now : e)), new Map([[id, v]]), doc().layers, gctx.anno)); bring(); return true;
+  const turn = !!s.turned !== !!now.turned ? add(s.p, now.p) : null, lost = [];
+  setEntities((l) => renewViews(l.map((e) => (e.id === s.id ? now : e)), new Map([[id, v]]), doc().layers, gctx.anno, { still: true, turn, lost })); loose(lost); bring(); return true;
 }
 register("SECTIONLOCAL", function* () {
   const got = yield* onView("Kısmi kesitin sınırı: ilk nokta (açılacak yerin çevresine tıklayın)"); if (!got) return;
@@ -300,7 +305,7 @@ async function takeAll(vs, moves) {
   catch (e) { moves.clear(); log(`Taşınan kesit çizgisi kullanılamadı: ${e.message}`, "warn"); return project(vs.map(request)); }
 }
 // Takes every view of the model anew, on all sheets, with the sizes and tolerances that come from the model. open: the sheet that gets them from now on
-export async function renew(open) {
+export async function renew(open, join = null) {
   const d = outOfSpace(doc()), places = [d.entities, ...layoutsOf(d).map((l) => l.entities || [])];
   const vs = places.flat().filter((e) => e.type === "sym" && e.kind === "view" && e.n);
   if (!vs.length) return 0;
@@ -309,9 +314,10 @@ export async function renew(open) {
   const stamps = new Map(); // one for each part that has sheets
   layoutsOf(d).forEach(({ part }) => stamps.has(part) || stamps.set(part, stampOf(d, part)));
   const models = new Map(); for (const l of layoutsOf(d)) if ((l.items || l.id === open) && hasViews(l.entities) && !models.has(l.part)) models.set(l.part, await modelOf(d, l.part));
-  const shifted = (E) => (moves.size ? E.map((e) => (e.kind === "view" && moves.has(e.view) ? { ...e, ...moves.get(e.view) } : e)) : E), T = d.settings.dimtxt, told = [];
+  const shifted = (E) => (moves.size ? E.map((e) => (e.kind === "view" && moves.has(e.view) ? { ...e, ...moves.get(e.view) } : e)) : E), T = d.settings.dimtxt, told = [], lost = [], here = doc().space?.id;
   const said = (now, q, l) => {
-    const entities = renewViews(shifted(l.entities), got, q.layers, 1), M = models.get(l.part); if (!M || !(l.items || l.id === open)) return { entities };
+    const gone = [], fresh = renewViews(shifted(l.entities), got, q.layers, 1, { lost: gone }), entities = l.id === here ? fresh : onPaper(() => syncDims(l.entities, fresh)), M = models.get(l.part); // the store takes care of the open sheet
+    lost.push(...entities.filter((e) => gone.includes(e.id) && !e.pmi)); if (!M || !(l.items || l.id === open)) return { entities };
     const r = onPaper(() => renewItems(l.entities, entities, got, M, { T, sheet: layoutSheet(q, l), seen: l.id === open ? [] : l.items?.seen || [] })); told.push({ id: l.id, ...r });
     return { entities: r.ents, items: { seen: r.seen } };
   };
@@ -319,7 +325,8 @@ export async function renew(open) {
     const q = outOfSpace(now), anno = 1 / (q.sheet?.scale || 1);
     return enter({ ...q, entities: renewViews(shifted(q.entities), got, q.layers, anno), ...(q.layouts ? { layouts: q.layouts.map((l) => (hasViews(l.entities) ? { ...l, model: stamps.get(l.part), sheet: weighed(now, l, got), ...said(now, q, l) } : l)) } : {}) }, now.space);
   });
-  const r = told.find((x) => x.id === (open || doc().space?.id)); if (r) tell(r);
+  join?.();
+  const r = told.find((x) => x.id === (open || doc().space?.id)); if (r) tell(r); loose(lost);
   return got.size;
 }
 // What came from the model onto the sheet that is open
