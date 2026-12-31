@@ -1,0 +1,54 @@
+name: ag-denetimi-unix
+on:
+  push:
+    branches: [claude/project-thread-wktmo2]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: { mode: [idle, used, crash], kind: [deb, AppImage], exclude: [{ mode: used, kind: AppImage }] }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: sudo apt-get update -q && sudo apt-get install -yq xvfb openbox wmctrl xdotool xclip imagemagick tcpdump libgl1-mesa-dri libegl1 libgl1 libopengl0 libasound2t64
+      - name: Install the newest public version
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern "*-Linux.${{ matrix.kind }}" --dir paket
+          f=$(ls paket/*); v=$(basename "$f" "-Linux.${{ matrix.kind }}"); echo "$v"
+          (cd frontend && npm version "${v#CADRUN-Kurulum-}" --no-git-tag-version --allow-same-version)
+          (cd desktop && npm install --no-save --no-package-lock puppeteer-core@24)
+          if [ "${{ matrix.kind }}" = deb ]; then sudo apt-get install -yq "./$f" > /dev/null; echo "EXE=/opt/cadrun/CADRUN" >> "$GITHUB_ENV"
+          else sudo install -m 755 "$f" /opt/CADRUN.AppImage; echo "EXE=/opt/CADRUN.AppImage" >> "$GITHUB_ENV"; fi
+          sudo useradd -m auditor; sudo chmod a+rx "$HOME"; sudo chmod -R a+rX .; [ ! -d /opt/cadrun ] || sudo chown -R auditor /opt/cadrun/_internal/frontend
+      - name: Measure
+        run: bash desktop/net_audit_unix.sh "$EXE" ${{ matrix.mode }} 420
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: Install the newest public version that has a Mac package
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" --jq '[.[] | select(any(.assets[]; .name | endswith("-Mac.dmg")))][0].tag_name'); echo "$tag"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "*-Mac.dmg" --dir paket
+          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/image" paket/*.dmg; cp -R "$RUNNER_TEMP/image/CADRUN.app" /Applications/; hdiutil detach "$RUNNER_TEMP/image"
+          # the trial that belongs to that version
+          cp desktop/net_audit_unix.sh "$RUNNER_TEMP/"; git checkout -q "$tag"; cp "$RUNNER_TEMP/net_audit_unix.sh" desktop/
+          (cd frontend && npm version "${tag#v}" --no-git-tag-version --allow-same-version)
+      - run: bash desktop/net_audit_unix.sh none control 120
+      - run: bash desktop/net_audit_unix.sh /Applications/CADRUN.app/Contents/MacOS/CADRUN idle 420
+        if: always()
+      - run: bash desktop/net_audit_unix.sh /Applications/CADRUN.app/Contents/MacOS/CADRUN crash 180
+        if: always()
+      - run: bash desktop/net_audit_unix.sh /Applications/CADRUN.app/Contents/MacOS/CADRUN used 0
+        if: always()
