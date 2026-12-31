@@ -258,6 +258,54 @@ def fnum(p, k, d=0.0):
     return num(p, k, d)
 
 
+def threaded(job, op, g):
+    """Where a thread starts and ends along the axis: → (start, end, d, depth, notes). op.z1 is the start, op.z0 the end. What was left
+    empty comes from the part: the end stops before the shoulder, in its undercut where there is one; so does one that was taken from
+    the drawn thread (op.auto) and has no room for the tool. ValueError where the tool would run into the part."""
+    P, inside, notes = fnum(op, "pitch", 1.5), bool(op.get("inside")), []
+    h = fnum(op, "h") or (0.5413 if inside else 0.6134) * P
+    d = fnum(op, "d") or 2 * (g.bounds[3] if not inside else 0)
+    if d <= 0 or P <= 0:
+        raise ValueError("Diş çapı ve hatve sıfırdan büyük olmalı")
+    given = lambda k: op.get(k) not in (None, "")  # noqa: E731
+    z0, z1 = fnum(op, "z1", job.part_top), fnum(op, "z0", job.part_bottom)
+    if given("z0") and given("z1") and z0 < z1:  # the boxes had each other's names before 0.64
+        z0, z1 = z1, z0
+    if z0 <= z1:
+        raise ValueError("Dişin başlangıcı ve bitişi ters veya aynı")
+    # what the tip may not touch: larger than the thread, or for one inside, smaller than its hole; a tapered one grows along a shaft
+    lo, hi, t = g.bounds[0] - 1, g.bounds[2] + 1, fnum(op, "t") / 2
+    at = lambda z, r: max(0.0, r + (t * (z0 - (0 if inside else fnum(op, "g")) - z)) * (-1 if inside else 1))  # noqa: E731
+    beyond = lambda r: shapely.Polygon([(lo, at(lo, r)), (hi, at(hi, r)), *([(hi, 0), (lo, 0)] if inside else [(hi, FAR), (lo, FAR)])]).buffer(0)  # noqa: E731
+    over = lambda r: sorted(((q.bounds[0], q.bounds[2]) for q in polys(g.intersection(beyond(r))) if q.area > 1e-3), key=lambda q: -q[1])  # noqa: E731
+    W, run = over(d / 2 - h - 0.1 if inside else d / 2 + 0.05 + (h if t else 0)), max(3 * P, 3.0)  # a tapered one starts on a surface that is still straight
+    what = "küçük" if inside else "büyük"
+    ahead = next((q for q in W if q[1] > z0 - 1e-3 and q[0] < z0 + run), None)
+    if ahead:
+        raise ValueError(f"Z {ahead[0]:.4g} ile {ahead[1]:.4g} arasında çap, diş çapı Ø{d:g} için fazla {what}: diş kalemi parçaya girer. Diş çapını ve Başlangıç Z değerini denetleyin")
+    if any(a < z0 + run and b > z0 + max(P, 1.0) for a, b in over(d / 2 - 0.05 if inside else d / 2 - h + 0.05)):
+        raise ValueError(f"Başlangıç Z {z0:.4g} malzemenin içinde: kalem dişe girmeden önce {run:.3g} mm boşluk ister. Dişi alından başlatın veya önüne kanal açın; dişin bittiği yer Bitiş Z kutusuna yazılır")
+    wall = next((q[1] for q in W if q[1] <= z0 - 1e-3), None)
+    if wall is None:
+        return z0, z1, d, h, notes
+    tight = max(1.5, P)
+    pulled = given("z0") and op.get("auto") and z1 < wall + max(2.0, 2.5 * P) - 1e-6
+    if not given("z0") or pulled:
+        free = shapely.box(wall, d / 2 - 0.02, z0, d / 2) if inside else shapely.box(wall, max(0.0, d / 2 - h - 0.02), z0, max(0.02, d / 2 - h))
+        cut = max((q.bounds[2] - wall for q in polys(free.difference(g.buffer(1e-4))) if q.bounds[0] < wall + 1e-2), default=0.0)
+        deep = 0.5 * P < cut < 0.8 * (z0 - wall)
+        z1 = round(wall + (cut / 2 if deep else max(2.0, 2.5 * P)), 3)
+        if not deep:
+            notes.append(f"Omuzun önünde diş boşaltma kanalı yok: diş omuza {z1 - wall:.3g} mm kala, Z {z1:.4g} konumunda biter")
+        if z1 >= z0 - P:
+            raise ValueError(f"Diş için yer yok: omuz Z {wall:.4g} konumunda")
+    if z1 - P / 2 < wall - 1e-6:
+        raise ValueError(f"Bitiş Z {z1:g} omuzun içinde kalıyor: Z {wall:.4g} konumundan sonra çap Ø{d:g} dişten {what}. Bitiş Z en az {wall + tight:.4g} olmalı")
+    if z1 - tight < wall - 1e-6 and given("z0") and not pulled:
+        notes.append(f"Diş omuza {z1 - wall:.3g} mm kala bitiyor; diş ucunun genişliği sığmayabilir")
+    return z0, z1, d, h, notes
+
+
 class Turn:
     def __init__(self, job, op, tool):
         self.job, self.op, self.tool = job, op, tool
@@ -783,11 +831,10 @@ class Turn:
 
     def thread(self):
         """In step with the spindle, each pass taking about the same amount off, fed in along one flank."""
-        P, d = self.more("pitch", 1.5, "Hatve"), self.more("d", 2 * self.R, "Diş çapı")
-        z0, z1 = fnum(self.op, "z1", self.job.part_top), fnum(self.op, "z0", self.job.part_bottom)
-        if z0 <= z1:
-            raise ValueError("Dişin başlangıcı ve bitişi ters veya aynı")
-        h = fnum(self.op, "h") or (0.6134 if self.s > 0 else 0.5413) * P
+        P = self.more("pitch", 1.5, "Hatve")
+        z0, z1, d, h, notes = threaded(self.job, self.op, self.g)
+        for t in notes:
+            self.path.note(t)
         r0 = d / 2 * self.s if self.s > 0 else -(d / 2 - h)
         first, last = fnum(self.op, "ap", 0.25), fnum(self.op, "last", 0.05)
         n = max(2, math.ceil(((h - last) / max(first, 0.02)) ** 2)) if h > first else 1
