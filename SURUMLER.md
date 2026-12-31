@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.63 | 31 Aralık | Resimli ve videolu eğitim kitabı: 2B çizimden kalıba bütün modüller, adım adım örnekler, 34 kısa video ve bütün araçların listesi. Yardım > Kullanım Kılavuzu'ndan açılır, videolar GitHub'dadır |
 | 0.62 | 30 Aralık | Tek bağlamada çıkmayan parçalar için ikinci (gerekirse üçüncü) bağlama önerisi: parçanın duruşu ve neyle tutulacağı seçilir, kalan işlemler kendiliğinden planlanır. Mengene, yumuşak çene, pabuç, ayna gibi bağlamalar simülasyonda görünür, takım çarparsa uyarır, sıkma kuvveti hesaplanır. Parçaya özel çene, plaka ya da ayna ayağı 3B montaj ve teknik resim olarak çıkar |
 | 0.61 | 30 Aralık | Linux masaüstü programı: Ubuntu, Debian, Pardus ve Mint için kurulum paketi (.deb), diğer dağıtımlar için AppImage; menüde simgesi, dosyayı çift tıklayıp açma |
 | 0.60 | 30 Aralık | SolidWorks teknik resmi (SLDDRW) açılır: görünüşler, ölçüler, notlar ve antet, dosyanın son kaydedildiği andaki görüntüsüyle. SolidWorks parçasındaki ölçü, tolerans ve referanslar modelin üzerinde görünür ve teknik resme gelir. Daha çok Parasolid (X_T) dosyası ve parçaları aynı adı taşıyan CATIA montajları açılır |

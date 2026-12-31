@@ -1,0 +1,13 @@
+const { film } = require('./lib');
+film('v02', async (h) => { const { t, esc, S, say, p } = h;
+  await h.id('start-flat'); await h.rec();
+  await say('Dikdörtgen: REC, köşeleri 0,0 ve 120,80'); await t('REC', '0,0', '120,80', 'ZE', 'ZOOMOUT'); await S(300); await h.cal();
+  await say('Köşeleri yuvarlat: F, R, 10, sonra P ve dikdörtgene tıkla'); await t('F', 'R', '10', 'P'); await h.at(60, 0); await S(600);
+  await say('Köşe deliği: C, merkez 15,15, yarıçap 4.5'); await t('C', '15,15', '4.5');
+  await say('ARRAY ile dört köşeye çoğalt: 2 satır, 2 sütun, 50 ve 90 aralık'); await t('ARRAY', 'L', ''); await h.shot('02-komut', { x: 0, y: 690, width: 1000, height: 120 }); await t('R', '2', '2', '50', '90'); await S(500);
+  await say('Ortadaki Ø30 delik'); await t('C', '60,40', '15');
+  await say('Merkez işaretleri: DIMCENTER'); await t('DIMCENTER'); await h.at(75, 40); for (const [x, y] of [[15, 15], [105, 15], [15, 65], [105, 65]]) { await esc(); await h.cmd('DIMCENTER'); await h.at(x + 4.5, y); } await esc();
+  await h.go(900, 230); await h.shot('02-plaka');
+  await h.marks([[120, 16], [560, 45], [500, 75], [570, 330], [1300, 560], [590, 725], [985, 797], [20, 660], [1115, 660]]); await h.shot('01-ekran'); await h.unmark();
+  await say('Plaka hazır'); await S(1500); await h.save('plaka0.cadrun');
+});

@@ -1,0 +1,10 @@
+const { film } = require('./lib');
+film('v19', async (h) => { const { t, esc, S, say, p } = h;
+  await h.load('govde.cadrun'); await h.iso(3); await h.id('ribbon-tab-hesapla'); await h.rec();
+  await say('MASSPROP: malzeme seç, hacim ve kütle'); await t('MASSPROP'); await S(900); console.log(await h.log(5)); await h.shot('19-kutle'); await esc();
+  await say('SECTION3D: içini kesitle gör'); await t('SECTION3D', 'Y'); await S(1200); await h.shot('19-kesit'); await t('SECTION3D'); await S(400);
+  await say('THICKNESSANALYSIS: et kalınlığı haritası'); await t('THICKNESSANALYSIS'); await S(800); console.log(await h.log(4));  await h.idle(); await S(1000); console.log(await h.log(4)); await h.shot('19-kalinlik'); await esc();
+  await say('DFMCHECK: üretilebilirlik denetimi'); await t('DFMCHECK', '', ''); await h.idle(); await S(700); console.log(await h.log(8)); await h.shot('19-dfm'); await esc();
+  await say('DESIGNSTUDY: ölçüleri değiştirip karşılaştır'); await t('DESIGNSTUDY'); await t('d1'); await t('110', '150', '5'); console.log(await h.log(4)); await h.shot('19-t3'); await t(''); await S(1000); await h.idle(); await S(2500); console.log(await h.log(4)); await h.shot('19-calisma'); await esc();
+  await say('CONFIGS: aynı parçanın ölçü çeşitleri'); await t('CONFIGS'); await S(900); await h.shot('19-cesit'); await esc();
+});

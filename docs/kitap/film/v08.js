@@ -1,0 +1,10 @@
+const { film } = require('./lib');
+film('v08', async (h) => { const { t, esc, S, say, p } = h;
+  await h.id('start-part'); await S(700); await h.rec();
+  await say('Mil dönel bir parçadır: Ön Düzlem, Taslak'); await h.id('tree-plane-XZ'); await h.btn('Taslak'); await S(1000);
+  await say('Milin yarım kesiti PL ile çizilir'); await t('PL', '0,0', '25,0', '25,20', '15,20', '15,60', '10,60', '10,85', '0,85', 'C');
+  await say('Dönme ekseni: yardımcı çizgi'); await t('L', '0,-10', '0,95', ''); await t('CONSTRUCTION', 'L', ''); await t('ZE', 'ZOOMOUT'); await S(500); await h.go(900, 250); await h.shot('08-kesit');
+  await say('Revolve, 360 derece'); await t('REVOLVE'); await S(600); await t('360'); await h.idle(); await h.iso(4); await h.shot('08-t1');
+  await say('Uçlara pah: CHAMFEREDGE'); await t('CHAMFEREDGE'); const a = 0.7071; await h.pick(-10 * a, -10 * a, 85); await S(300); await t('', '1'); await h.idle(); console.log(await h.log(4));
+  await say('Parçaya çift tıkla: ölçüler üstünde belirir'); const [x, y] = await h.xyz(-15 * a, -15 * a, 40); await h.go(x, y); await p.mouse.dblclick(x, y); await S(1500); await h.shot('08-olculer'); console.log(await h.log(3)); await h.save('mil.cadrun');
+});

@@ -1,0 +1,12 @@
+const { film } = require('./lib');
+film('v04', async (h) => { const { t, esc, S, say, p } = h, ok = async () => { await S(350); await p.keyboard.press('Enter'); await S(300); await esc(); };
+  await h.load('plaka0.cadrun'); await t('ZE', 'ZOOMOUT'); await S(400); await h.cal(); await h.id('ribbon-tab-olculendirme'); await h.rec();
+  await say('DIM akıllı ölçüdür: iki kenara tıkla, yerini göster'); await h.cmd('DIM'); await h.at(0, 40); await h.at(120, 40); await h.at(60, -20); await ok();
+  await say('Aynısı yükseklik için'); await h.cmd('DIM'); await h.at(60, 0); await h.at(60, 80); await h.at(-18, 40); await ok();
+  await say('Delik aralıkları: DLI ile iki merkez'); await h.cmd('DLI', '15,15', '105,15', '60,-10'); await ok(); await h.cmd('DLI', '15,15', '15,65', '-9,40'); await ok();
+  await say('Çap için DDI, yarıçap için DRA'); await h.cmd('DDI'); await h.at(60 + 10.6, 40 + 10.6); await h.at(88, 70); await ok(); await h.cmd('DDI'); await h.at(105 + 3.18, 65 - 3.18); await h.at(130, 50); await ok(); await h.cmd('DRA'); await h.at(117.07, 77.07); await h.at(130, 90); await ok();
+  await h.go(940, 230); await h.shot('04-olculu'); await S(900); await h.save('plaka.cadrun');
+  await say('Ölçü şekli yönetir: Değeri Değiştir, 120 yerine 140'); await h.cmd('DIMVALUE'); await h.at(60, -20); await S(300); await p.keyboard.type('140', { delay: 90 }); await S(300); await h.shot('04-deger'); await p.keyboard.press('Enter'); await S(1500); await h.shot('04-deger2'); await esc();
+  await say('Ctrl+Z geri alır'); await t('U'); await S(900);
+  await say('Tolerans: DIMTOL'); await t('DIMTOL'); await S(300); await h.at(60, -20); await S(700); console.log(await h.log(5)); await h.shot('04-tol'); await esc(); await S(500);
+});

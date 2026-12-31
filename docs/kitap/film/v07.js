@@ -1,0 +1,15 @@
+const { film } = require('./lib');
+film('v07', async (h) => { const { t, esc, S, say, p } = h;
+  await h.id('start-part'); await S(900); await h.shot('07-bos'); await h.rec();
+  await say('Düzlem seç, Taslak düğmesine bas'); await h.id('tree-plane-XY'); await S(400); await h.btn('Taslak'); await S(1300); 
+  await say('Taslak: 120 × 80 dikdörtgen'); await t('REC', '0,0', '120,80', 'ZE', 'ZOOMOUT'); await S(300); await h.cal();
+  await say('İki ölçü ver, taslak tam tanımlı olsun'); await h.cmd('DIM'); await h.at(60, 0); await h.at(60, -12); await S(300); await p.keyboard.press('Enter'); await S(300); await esc(); await h.cmd('DIM'); await h.at(0, 40); await h.at(-12, 40); await S(300); await p.keyboard.press('Enter'); await S(300); await esc(); console.log(await h.log(3)); await h.shot('07-taslak');
+  await say('Extrude, 15 mm'); await h.id('ribbon-tab-3b').catch(() => {}); await t('EXTRUDE'); await S(900); await h.shot('07-onizleme'); console.log(await h.log(4)); await t('15'); await h.idle(); await h.iso();
+  await say('Üst yüze tıkla, Bu yüze çiz'); await h.pick(60, 40, 15); await S(600); await h.shot('07-yuz'); await h.btn('Bu yüze çiz'); await S(1300);
+  await say('Göbek: Ø50 daire, 20 mm yükselt'); await t('C', '60,40', '25'); await t('EXTRUDE', '20'); await h.idle(); await h.iso();
+  await say('Göbeğin üstünde Ø30 daire, boydan boya kes'); await h.pick(60, 40, 35); await S(500); await h.btn('Bu yüze çiz'); await S(1200); await t('C', '60,40', '15'); await t('EXTRUDECUT', ''); await h.idle(); await h.iso(); await h.shot('07-kes');
+  await say('Dört delik merkezi için nokta koy'); await h.pick(15, 15, 15); await S(500); await h.btn('Bu yüze çiz'); await S(1200); await t('POINT', '15,15', '105,15', '105,65', '15,65'); await esc(); await h.shot('07-noktalar');
+  await say('Delik Sihirbazı: 9 mm'); await t('HOLE'); await S(500); console.log(await h.log(5)); await t('9'); await h.idle(); console.log(await h.log(5)); await h.iso();
+  await say('FILLETEDGE: dört düşey köşe, 10 mm'); await t('FILLETEDGE'); await h.pick(0, 0, 7.5); console.log(await h.log(3)); await h.pick(120, 0, 7.5); await h.pick(0, 80, 7.5); console.log(await h.log(3)); await h.turn(-170, 0); await S(700); await h.pick(120, 80, 7.5); await h.shot('07-kenar'); await t('', '10'); await h.idle(); console.log(await h.log(4)); await h.iso(); await h.go(900, 700); await h.shot('07-govde'); await h.turn(200, 60); await S(700);
+  await say('Parçayı kaydet: govde.cadrun'); await h.save('govde.cadrun'); await S(800);
+});
