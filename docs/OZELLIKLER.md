@@ -52,6 +52,7 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 
 - Model değişince pafta açıldığında bunlar da yenilenir. Elle taşınan ya da toleransı elle değiştirilen ölçü öyle kalır, silinen geri gelmez. **Modelden Al** (`MODELITEMS`) hepsini, silinenleri de yeniden getirir.
 - Parça Bilgileri'ndeki notlar "Notlar" listesi olarak paftaya yazılır. Dosyadan okunan notlar da buna girer.
+- Dişler metrikle sınırlı değildir: M, G, Rp, Rc, R, NPT, UNC, UNF, UNEF, BSW, BSF, Tr ve Pg ölçüleri listeden seçilir ya da adıyla yazılır (`HOLE`, `THREAD3D`, `STUD`, `ADVANCEDHOLE`, 2B'de `THREAD`). Paftada diş ISO 6410'a göre ince çizgiyle ve "G 3/8", "4× M8 × 16 / Ø6,8 × 20" gibi notuyla çizilir. Diş bilgisi taşımayan dosyalarda (STEP gibi) `THREAD3D` seçilen yüzün çapına uyan dişleri önerir. Konik dişler (Rc, R, NPT) modelde sade gösterilir.
 - **Yere Göre Tolerans** seçilen yüze uyan geometrik toleransları referanslarıyla önerir: 3B'de `PMIGTOLAUTO`, modelden yapılmış paftada ve düz 2B çizimde `TOLERANCEAUTO`. Düz 2B çizimde parça çizgilerden okunur: boydan boya eksen çizgisi olan görünüş mil sayılır, daireler delik, çizgiler kenar sayılır. Değerler ölçünün tolerans derecesinden hesaplanan öneridir, işe göre denetlenmelidir.
 - **Yüzeye Not** (`PMINOTE`) ve **Kaynak** (`PMIWELD`) modele işaret koyar, **Parça Notu** (`PARTNOTE`) genel not ekler.
 - Hiçbir görünüşte görünmeyen ölçüler sayılarıyla bildirilir; uygun görünüş ya da kesit eklenince gelirler. İzometrik ve detay görünüşlere ölçü gelmez.
