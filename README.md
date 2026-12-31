@@ -111,7 +111,7 @@ chmod +x CADRUN-Kurulum-*-Linux.AppImage
 
 ### Android
 
-1. Telefon ya da tabletinizde [son sürüm](https://github.com/csknpksy9/CadRun-Pro/releases/latest) sayfasından `CADRUN-…-Android.apk` dosyasını indirip açın. Yeni sürüme Windows'tan bir süre sonra eklenir; henüz yoksa [önceki sürümlere](https://github.com/csknpksy9/CadRun-Pro/releases) bakın.
+1. Telefon ya da tabletinizde [son sürüm](https://github.com/csknpksy9/CadRun-Pro/releases/latest) sayfasından `CADRUN-…-Android.apk` dosyasını indirip açın. Dosya sayfada yoksa ilk imzalı paket henüz hazırlanıyor demektir.
 2. Android, mağaza dışından gelen dosya için bir kez izin ister: "Ayarlar" düğmesiyle tarayıcınıza izin verip geri dönün, "Yükle"ye basın.
 
 Android 8 ve sonrası, güncel "Android System WebView" ve en az 4 GB bellek gerekir. 3B motoru cihazın içinde çalışır; programın internete çıkma izni yoktur. SolidWorks, CATIA ve NX dosyaları telefonda henüz açılmaz. Ayrıntılar: [telefon ve tablet](docs/OZELLIKLER.md#telefon-ve-tablet).
