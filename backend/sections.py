@@ -159,9 +159,10 @@ class Section:
         if not self.walls or not self.straight:
             return lines
         a, b = (0, 1) if abs(self.a.dot(x)) > 0.5 else (1, 0)
+        way = 1 if self.a.dot(x if a == 0 else y) > 0 else -1  # the view may stand on its head
         out = lines
         for wall in self.walls:
-            c, stay = self.o.dot(self.a) + wall, []
+            c, stay = way * (self.o.dot(self.a) + wall), []
             if self.kind == "step":
                 sides = []
                 for d in (-1, 1):

@@ -194,6 +194,8 @@ def test_stepped_section_goes_through_both_holes_as_one_plane():
     assert upright(v, 50) == 0 and [upright(v, u) for u in (15, 25, 75, 85)] == [20] * 4
     back = views(_plate((20, 15), (80, 45)), {**SEC, "cut": {**cut, "line": cut["line"][::-1]}})[0]
     assert area(back) == pytest.approx(area(v))
+    down = views(_plate((20, 15), (80, 45)), {**SEC, "x": [-1, 0, 0], "cut": {**cut, "n": [0, -1, 0], "x": [1, 0, 0]}})[0]
+    assert area(down) == pytest.approx(area(v)) and upright(down, -50) == 0 and [upright(down, -u) for u in (15, 25, 75, 85)] == [20] * 4
 
 
 def test_a_step_inside_a_hole_keeps_the_end_of_the_material():
