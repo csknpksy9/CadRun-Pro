@@ -1,0 +1,10 @@
+const { film } = require('./lib');
+film('v11', async (h) => { const { t, esc, S, say, p } = h, it = (i) => h.id(`tree-item-${i}`);
+  await h.id('start-part'); await S(700); await h.id('ribbon-tab-yuzey'); await h.rec();
+  await say('Yüzey kesiti: Ön Düzlem üstünde açık bir yay'); await h.id('tree-plane-XZ'); await t('TASLAK'); await S(600); await t('A', '-50,0', '0,25', '50,0'); await S(400); await t('SKETCHCLOSE');
+  await say('80 mm geriye bir düzlem, ikinci kesit daha yayvan'); await t('PLANEOFFSET'); await h.id('tree-plane-XZ'); await t('80'); await S(400); await it(1); await t('TASLAK'); await S(600); await t('A', '-35,10', '0,20', '35,10'); await S(400); await t('SKETCHCLOSE'); await h.iso(0);
+  await say('SURFLOFT: iki eğri arasında yüzey'); await t('SURFLOFT'); await it(0); await it(2); await h.cmd('', ''); await h.idle(); console.log(await h.log(3)); await h.iso(3); await h.shot('11-yuzey');
+  await say('SURFTRIM: Sağ Düzlem yüzeyi keser, kalacak yana tıkla'); await t('SURFTRIM'); await h.id('tree-plane-YZ'); await S(300); await h.pick(-20, -40, 20); await h.idle(); console.log(await h.log(4)); await S(800); await h.shot('11-kirp'); await say('Ctrl+Z ile geri al'); await h.cmd('U'); await h.idle(); await S(500);
+  await say('THICKEN: 3 mm kalınlık ver, katı olsun'); await t('THICKEN'); const q = await h.xyz(0, -40, 23), r = await h.xyz(0, 40, 23); await h.click(...q); console.log(await h.log(3)); 
+  await t('3'); await h.idle(); console.log(await h.log(3)); await h.iso(3); await h.shot('11-kati'); await h.turn(200, -100); await S(900); await h.save('kapak.cadrun');
+});

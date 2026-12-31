@@ -1,0 +1,11 @@
+const { film } = require('./lib');
+film('v17', async (h) => { const { t, esc, S, say, p } = h;
+  await h.load('govde.cadrun'); await h.iso(3); for (const x of ['Mesh Modelleme', 'Doğrudan Düzenleme', 'Görüntüleme Araçları', 'İşaretleme']) { await h.btn('Sekmeler'); await S(300); await h.on(`text=${x}`).catch((e) => console.log(x, e.message.slice(0, 90))); await esc(); await S(200); } await h.rec();
+  await say('Doğrudan Düzenleme: MOVEFACE ile göbeği 10 mm uzat'); await h.id('ribbon-tab-dogrudan').catch(() => {}); await S(500); await t('MOVEFACE'); console.log(await h.log(3)); await h.pick(40, 40, 35); console.log(await h.log(3)); await t('', '10'); await h.idle(); console.log(await h.log(4)); await h.shot('17-it');
+  await say('ROUNDSIZE: deliğin çapını 30’dan 26’ya indir'); await t('ROUNDSIZE'); await h.pick(60 + 10.6, 40 + 10.6, 40); console.log(await h.log(3)); await t('26'); await h.idle(); console.log(await h.log(4)); await h.shot('17-cap');
+  await say('DELETEHOLE: bir deliği sil'); await t('DELETEHOLE'); await h.pick(15 + 3.2, 15 + 3.2, 12); console.log(await h.log(3)); await h.cmd(''); await h.idle(); console.log(await h.log(4)); await h.shot('17-sil');
+  await say('Görüntüleme: gerçekçi görünüm, sonra malzeme seç'); await h.id('ribbon-tab-goruntu').catch(() => {}); await S(500); await h.cmd('VSREAL'); await S(900); await h.pick(20, 40, 15).catch(() => {}); await t('APPEARANCE'); await S(900); console.log(await p.evaluate(() => [...document.querySelectorAll('[data-testid^=look]')].map((e) => e.dataset.testid + ':' + (e.title || '')).join())); await h.id('look-anodic').catch(() => {}); await S(400); await h.id('look-brass').catch(() => {}); await S(900); await h.shot('17-gorunum'); await S(500); await esc();
+  await say('RENDER3D: 1920 × 1080 resim hazırlanır'); await t('RENDER3D'); await h.cmd('4'); const [d] = await Promise.all([p.waitForEvent('download', { timeout: 120000 }), h.cmd('T', 'S')]); await d.saveAs(__dirname + '/raw/render.png'); await S(900); console.log(await h.log(3)); await h.shot('17-render'); await esc();
+  await h.cmd('VSEDGES'); await S(600);
+  await say('MARKUP: modelin üstüne kalemle işaret koy'); await h.id('ribbon-tab-isaret').catch(() => {}); await t('MARKUP'); await S(900); await h.drag(420, 330, 560, 330); await S(500); await h.shot('17-isaret'); console.log(await h.log(3));
+});

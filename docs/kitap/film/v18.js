@@ -1,0 +1,10 @@
+const { film } = require('./lib');
+film('v18', async (h) => { const { t, esc, S, say, p } = h;
+  await h.load('govde.cadrun'); await h.iso(3); await h.btn('Sekmeler'); await S(300); await h.on('text=Mesh Modelleme'); await esc(); await h.id('ribbon-tab-mesh').catch(() => {}); await h.rec();
+  await say('MESHMAKE: katı gövdeyi üçgen ağa çevir'); await t('MESHMAKE'); console.log(await h.log(3)); await t('0.1', 'S'); await h.idle(); console.log(await h.log(4)); await h.shot('18-mesh');
+  await say('MESHINFO: açık kenar, üçgen sayısı, hacim'); await t('MESHINFO'); await S(700); console.log(await h.log(8)); await h.cmd(''); await S(300);
+  await say('MESHREDUCE: üçgen sayısını azalt'); await t('MESHREDUCE'); await S(300); console.log(await h.log(4)); await t(''); await h.idle(); console.log(await h.log(4)); await h.shot('18-sade'); await esc();
+  await say('MESHTEXTURE: yüzeye doku'); await t('MESHTEXTURE'); await S(300); console.log(await h.log(4)); await t('K'); console.log(await h.log(4)); await t('', '', ''); await h.idle(); console.log(await h.log(4)); await h.shot('18-t4'); await esc(); await t('U'); await h.idle();
+  await say('MESHSECTION: ağdan kesit taslağı'); await t('MESHSECTION'); await h.id('tree-plane-XY'); console.log(await h.log(4)); await t('25', ''); await h.idle(); console.log(await h.log(4)); await h.shot('18-t5'); await esc(); await t('SKETCHCLOSE'); await h.iso(3);
+  await say('MESHSOLID: katıya çevir'); await t('MESHSOLID'); await h.cmd('0.5'); await h.idle(); console.log(await h.log(5)); await h.shot('18-kati');
+});
