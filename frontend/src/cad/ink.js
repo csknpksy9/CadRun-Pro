@@ -90,4 +90,4 @@ export function recognise(raw, small = 1) {
   if (e && e.off < 0.09) return { type: "ellipse", c: e.c, rx: e.rx, ry: e.ry, rot: e.rot };
   return { type: "spline", closed: true, pts: thin(R, 0.012 * D).slice(0, -1) };
 }
-export const NAMES = { line: "Çizgi", arc: "Yay", circle: "Daire", ellipse: "Elips", spline: "Eğri", polyline: "Çoklu çizgi" };
+export const NAMES = { line: "Çizgi", arc: "Çember yayı", circle: "Daire", ellipse: "Elips", spline: "Eğri", polyline: "Çoklu çizgi" };

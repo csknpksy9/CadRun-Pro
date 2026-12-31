@@ -64,7 +64,7 @@ export const MORE = {
   },
   clamp: {
     label: "Sıkma Göbek", group: "gecme", icon: "Combine", src: "Coulomb sürtünmesi, yarık göbekte kol dengesi",
-    inputs: [num("T", "Tork", "N·m", 250), num("d", "Mil çapı", "mm", 40), num("b", "Göbek genişliği", "mm", 60), FRICTION(), num("S", "Kaymaya karşı emniyet", "", 1.5), sel("kind", "Göbek", "slit", [["slit", "Tek parça, yarık"], ["split", "İki parçalı"]]), num("z", "Cıvata sayısı", "", 2), num("l1", "Göbek sırtından mil eksenine", "mm", 40, { when: (v) => v.kind === "slit" }), num("l2", "Göbek sırtından cıvata eksenine", "mm", 90, { when: (v) => v.kind === "slit" }), num("p", "Yüzey basıncı sınırı", "MPa", 80), ...BOLT(), num("Sb", "Cıvata emniyeti", "", 1.5)],
+    inputs: [num("T", "Tork", "N·m", 250), num("d", "Mil çapı", "mm", 40), num("b", "Göbek genişliği", "mm", 60), FRICTION(), num("S", "Kaymaya karşı emniyet", "", 1.5), sel("kind", "Göbek biçimi", "slit", [["slit", "Tek parça, yarık"], ["split", "İki parçalı"]]), num("z", "Cıvata sayısı", "", 2), num("l1", "Göbek sırtından mil eksenine", "mm", 40, { when: (v) => v.kind === "slit" }), num("l2", "Göbek sırtından cıvata eksenine", "mm", 90, { when: (v) => v.kind === "slit" }), num("p", "Yüzey basıncı sınırı", "MPa", 80), ...BOLT(), num("Sb", "Cıvata emniyeti", "", 1.5)],
     run(v) {
       const N = (1000 * v.T * v.S) / (v.mu * v.d), p = N / (v.d * v.b), F = (N * (v.kind === "slit" ? v.l1 / v.l2 : 1)) / v.z, b = BOLTS[v.bolt], [Re] = classOf(v.cls, b.d), s = F / b.As;
       return { warn: [], rows: [["Gereken normal kuvvet", N, "N"], ["Yüzey basıncı", p, `MPa (en çok ${say(v.p)})`, p <= v.p], ["Bir cıvatanın sıkma kuvveti", F, "N"], ["Cıvata gerilmesi", s, `MPa (en çok ${say(Re / v.Sb)})`, s <= Re / v.Sb], ["Gereken gerilme kesiti", (F * v.Sb) / Re, "mm²"]],
@@ -88,7 +88,7 @@ export const MORE = {
       need(v.w > v.zr * v.d, "Delikler levhaya sığmıyor");
       const one = [(+v.cuts * PI * v.d ** 2 * v.ts) / 4, v.d * v.t * v.sl], L = [one[0] * v.z, one[1] * v.z, (v.w - v.zr * v.d) * v.t * v.se], min = Math.min(...L);
       return { warn: [], rows: [["Kesme kapasitesi", L[0], "N", L[0] >= v.F], ["Ezilme kapasitesi", L[1], "N", L[1] >= v.F], ["Levha kapasitesi", L[2], "N", L[2] >= v.F], ["Bağlantının taşıdığı", min, "N"], ["Bağlantı verimi", (100 * min) / (v.w * v.t * v.se), "%"], ["Gereken perçin", Math.ceil(v.F / Math.min(...one) - 1e-9), "adet"]],
-        steps: [["Kesme", "Fs = z·i·π·d²/4·τ", `${say(L[0])} N`], ["Ezilme", "Fe = z·d·t·σl", `${say(L[1])} N`], ["Net kesit", "Fn = (w − zr·d)·t·σ", `${say(L[2])} N`]] };
+        steps: [["Kesilme kuvveti", "Fs = z·i·π·d²/4·τ", `${say(L[0])} N`], ["Ezilme", "Fe = z·d·t·σl", `${say(L[1])} N`], ["Net kesit", "Fn = (w − zr·d)·t·σ", `${say(L[2])} N`]] };
     },
   },
   pin: {
@@ -98,7 +98,7 @@ export const MORE = {
       need(v.D > v.d && v.dp < v.d / 2, "Göbek milden büyük, pim mil çapının yarısından küçük olmalı");
       const T = 1000 * v.T, t = (4 * T) / (v.d * PI * v.dp ** 2), lim = (0.577 * v.Re) / v.S, ps = (6 * T) / (v.d ** 2 * v.dp), ph = (4 * T) / (v.dp * (v.D ** 2 - v.d ** 2));
       return { warn: [], rows: [["Çevre kuvveti", (2 * T) / v.d, "N"], ["Pimde kesme", t, `MPa (en çok ${say(lim)})`, t <= lim], ["Mildeki basınç", ps, `MPa (en çok ${say(v.p)})`, ps <= v.p], ["Göbekteki basınç", ph, `MPa (en çok ${say(v.p)})`, ph <= v.p], ["En küçük pim çapı", Math.sqrt((4 * T) / (v.d * PI * lim)), "mm"]],
-        steps: [["Kesme", "τ = 4·T/(d·π·dp²)", `${say(t)} MPa`], ["Mildeki basınç", "p = 6·T/(d²·dp)", `${say(ps)} MPa`], ["Göbekteki basınç", "p = 4·T/(dp·(D² − d²))", `${say(ph)} MPa`]] };
+        steps: [["Kesme gerilmesi", "τ = 4·T/(d·π·dp²)", `${say(t)} MPa`], ["Mildeki basınç", "p = 6·T/(d²·dp)", `${say(ps)} MPa`], ["Göbekteki basınç", "p = 4·T/(dp·(D² − d²))", `${say(ph)} MPa`]] };
     },
   },
   weldgroup: {
@@ -109,7 +109,7 @@ export const MORE = {
       const g = weldLines(PATTERNS[v.pat][1](v.b, v.d)), M = v.V * v.e, [fu, bw] = WELDSTEEL[v.st], lim = fu / (Math.sqrt(3) * bw * v.g), t0 = v.V / (g.A * v.a);
       const at = (p) => (v.dir === "in" ? Math.hypot((M * p[1]) / (g.Ip * v.a), t0 + (M * Math.abs(p[0])) / (g.Ip * v.a)) : Math.hypot((M * p[1]) / (g.Ix * v.a), t0)), hot = g.pts.reduce((m, p) => (at(p) > at(m) ? p : m)), t = at(hot);
       return { warn: v.a < 3 ? ["Dikiş kalınlığı en az 3 mm olmalı"] : [], rows: [["Dikiş boyu", g.A, "mm"], ["Doğrudan kesme", t0, "MPa"], ["En büyük gerilme", t, `MPa (en çok ${say(lim)})`, t <= lim], ["En çok zorlanan yer", `${say(hot[0])} ; ${say(hot[1])}`, "mm (ağırlık merkezinden)"], ["Gereken dikiş kalınlığı", (v.a * t) / lim, "mm"]],
-        steps: [["Ağırlık merkezi", "Σ(l·x)/Σl", `${say(g.c[0])} ; ${say(g.c[1])} mm`], ["Birim atalet", v.dir === "in" ? "Ip = Ix + Iy" : "Ix", `${say(v.dir === "in" ? g.Ip : g.Ix)} mm³`], ["Moment", "M = V·e", `${say(M / 1000)} N·m`], ["Sınır", "fu/(√3·βw·γM2)", `${say(lim)} MPa`]] };
+        steps: [["Ağırlık merkezi", "Σ(l·x)/Σl", `${say(g.c[0])} ; ${say(g.c[1])} mm`], ["Birim atalet", v.dir === "in" ? "Ip = Ix + Iy" : "Ix", `${say(v.dir === "in" ? g.Ip : g.Ix)} mm³`], ["Moment", "M = V·e", `${say(M / 1000)} N·m`], ["Sınır gerilme", "fu/(√3·βw·γM2)", `${say(lim)} MPa`]] };
     },
   },
   weldfat: {
@@ -124,7 +124,7 @@ export const MORE = {
   vessel: {
     label: "Basınçlı Kap", group: "baglanti", icon: "Cylinder", src: "ASME VIII-1 UG-27 ve UG-32, EN 13445-3",
     note: "Yalnız iç basınç. Ağızlar, ayaklar ve dış yükler ayrıca hesaplanır; yapılacak kap yetkili kuruluşça onaylanmalıdır.",
-    inputs: [num("P", "Tasarım basıncı", "MPa", 1.6), num("D", "İç çap", "mm", 1200), num("f", "İzin verilen gerilme", "MPa", 138), num("El", "Boyuna dikiş verimi", "", 0.85), num("Ec", "Çevre dikişi verimi", "", 0.85), num("c", "Korozyon payı", "mm", 1.5), num("tn", "Seçilen kalınlık", "mm", 12), sel("head", "Başlık", "half", [["half", "Yarım küre"], ["ell", "2:1 elips"]])],
+    inputs: [num("P", "Tasarım basıncı", "MPa", 1.6), num("D", "İç çap", "mm", 1200), num("f", "İzin verilen gerilme", "MPa", 138), num("El", "Boyuna dikiş verimi", "", 0.85), num("Ec", "Çevre dikişi verimi", "", 0.85), num("c", "Korozyon payı", "mm", 1.5), num("tn", "Seçilen kalınlık", "mm", 12), sel("head", "Bombe biçimi", "half", [["half", "Yarım küre"], ["ell", "2:1 elips"]])],
     run(v) {
       need(v.P < 0.385 * v.f * v.El, "Bu basınç ince cidar bağıntılarının sınırını aşıyor");
       const R = v.D / 2 + v.c, t1 = (v.P * R) / (v.f * v.El - 0.6 * v.P), t2 = (v.P * R) / (2 * v.f * v.Ec + 0.4 * v.P), th = v.head === "half" ? (v.P * R) / (2 * v.f * v.Ec - 0.2 * v.P) : (v.P * 2 * R) / (2 * v.f * v.Ec - 0.2 * v.P), t = Math.max(t1, t2) + v.c, tc = v.tn - v.c, mawp = (v.f * v.El * tc) / (R + 0.6 * tc), e = (v.P * 2 * R) / (2 * v.f * v.El - v.P);
@@ -138,12 +138,12 @@ export const MORE = {
     run(v) {
       const d = v.dn || 5 * Math.sqrt(v.t), t = (4 * v.F) / (v.z * v.cuts * PI * d * d), sl = v.F / (v.z * d * v.t), s = v.F / ((v.w - v.zr * d) * v.t), L = [(0.5 * v.Rs) / v.S, (1.5 * v.Rs) / v.S, v.Rs / v.S];
       return { warn: v.e < 3 * d ? ["Noktalar birbirine yakın; akımın bir bölümü komşu noktadan geçer"] : [], rows: [["Çekirdek çapı", d, "mm"], ["Çekirdekte kesme", t, `MPa (en çok ${say(L[0])})`, t <= L[0]], ["Ezilme", sl, `MPa (en çok ${say(L[1])})`, sl <= L[1]], ["Net kesit", s, `MPa (en çok ${say(L[2])})`, s <= L[2]], ["Aralık / kenar", `${say(v.e)} / ${say(v.e1)}`, `mm (en az ${say(3 * d)} / ${say(1.5 * d)})`, v.e >= 3 * d - 1e-9 && v.e1 >= 1.5 * d - 1e-9]],
-        steps: [["Çekirdek", "d = 5·√t", `${say(d)} mm`], ["Kesme", "τ = 4·F/(z·i·π·d²)", `${say(t)} MPa`], ["Ezilme", "σl = F/(z·d·t)", `${say(sl)} MPa`]] };
+        steps: [["Çekirdek", "d = 5·√t", `${say(d)} mm`], ["Kesme gerilmesi", "τ = 4·F/(z·i·π·d²)", `${say(t)} MPa`], ["Ezilme", "σl = F/(z·d·t)", `${say(sl)} MPa`]] };
     },
   },
   heat: {
     label: "Kaynak Isısı ve Ön Tavlama", group: "baglanti", icon: "Thermometer", src: "EN 1011-1, EN 1011-2 yöntem B",
-    inputs: [sel("pr", "Yöntem", "135", Object.entries(PROCESS).map(([k, r]) => [k, r[0]])), num("U", "Gerilim", "V", 28), num("I", "Akım", "A", 240), num("vs", "Kaynak hızı", "mm/dk", 350), num("d", "Levha kalınlığı", "mm", 25), num("T0", "Pasolar arası sıcaklık", "°C", 20), sel("f", "Birleşim", "0.9", [["1", "Levha üstü paso"], ["0.9", "Alın dikişi"], ["0.67", "Köşe dikişi"]]), ...[["C", 0.17], ["Mn", 1.4], ["Cr", 0.05], ["Mo", 0.02], ["Vn", 0.01, "V"], ["Ni", 0.05], ["Cu", 0.05]].map(([k, d, l]) => num(k, l || k, "%", d)), num("HD", "Yayınır hidrojen", "ml/100 g", 5)],
+    inputs: [sel("pr", "Yöntem", "135", Object.entries(PROCESS).map(([k, r]) => [k, r[0]])), num("U", "Gerilim", "V", 28), num("I", "Akım", "A", 240), num("vs", "Kaynak hızı", "mm/dk", 350), num("d", "Levha kalınlığı", "mm", 25), num("T0", "Pasolar arası sıcaklık", "°C", 20), sel("f", "Birleşim türü", "0.9", [["1", "Levha üstü paso"], ["0.9", "Alın dikişi"], ["0.67", "Köşe dikişi"]]), ...[["C", 0.17], ["Mn", 1.4], ["Cr", 0.05], ["Mo", 0.02], ["Vn", 0.01, "V"], ["Ni", 0.05], ["Cu", 0.05]].map(([k, d, l]) => num(k, l || k, "%", d)), num("HD", "Yayınır hidrojen", "ml/100 g", 5)],
     run(v) {
       need(v.I > 0 && v.vs > 0, "Akım ve kaynak hızı sıfırdan büyük olmalı");
       const Q = (PROCESS[v.pr][1] * v.U * v.I * 60) / v.vs / 1000, cev = v.C + v.Mn / 6 + (v.Cr + v.Mo + v.Vn) / 5 + (v.Ni + v.Cu) / 15, cet = v.C + (v.Mn + v.Mo) / 10 + (v.Cr + v.Cu) / 20 + v.Ni / 40, Tp = 697 * cet + 160 * Math.tanh(v.d / 35) + 62 * v.HD ** 0.35 + (53 * cet - 32) * Q - 328;
@@ -214,7 +214,7 @@ export const MORE = {
     run(v) {
       need(v.d0 > 0 && v.L0 > 0 && v.du > 0 && v.Fm >= v.Fe, "Çaplar ve boylar sıfırdan büyük, en büyük kuvvet akma kuvvetinden küçük olmamalı");
       const A = (PI * v.d0 ** 2) / 4, U = (PI * v.du ** 2) / 4, Re = v.Fe / A, Rm = v.Fm / A;
-      return { warn: [], rows: [["Akma dayanımı", Re, "MPa"], ["Çekme dayanımı", Rm, "MPa"], ["Kopma uzaması", (100 * (v.Lu - v.L0)) / v.L0, "%"], ["Kesit daralması", 100 * (1 - U / A), "%"], ["Akma oranı Re/Rm", Re / Rm, ""], ["Gerçek kopma gerilmesi", v.Fk / U, "MPa"], ["Esneklik enerjisi", (Re * Re) / (2 * v.E), "MJ/m³"]], steps: [["İlk kesit", "S0 = π·d0²/4", `${say(A)} mm²`], ["Akma", "Re = Fe/S0", `${say(Re)} MPa`], ["Çekme", "Rm = Fm/S0", `${say(Rm)} MPa`]] };
+      return { warn: [], rows: [["Akma dayanımı", Re, "MPa"], ["Çekme dayanımı", Rm, "MPa"], ["Kopma uzaması", (100 * (v.Lu - v.L0)) / v.L0, "%"], ["Kesit daralması", 100 * (1 - U / A), "%"], ["Akma oranı Re/Rm", Re / Rm, ""], ["Gerçek kopma gerilmesi", v.Fk / U, "MPa"], ["Esneklik enerjisi", (Re * Re) / (2 * v.E), "MJ/m³"]], steps: [["İlk kesit", "S0 = π·d0²/4", `${say(A)} mm²`], ["Akma", "Re = Fe/S0", `${say(Re)} MPa`], ["Çekme dayanımı", "Rm = Fm/S0", `${say(Rm)} MPa`]] };
     },
   },
 };

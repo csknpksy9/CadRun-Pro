@@ -115,7 +115,7 @@ export const DRIVES = {
   },
   elastic: {
     label: "Elastik Kaplin Seçimi", group: "kaplin", icon: "Waves", src: "DIN 740-2 çalışma katsayıları",
-    inputs: [num("P", "Motor gücü", "kW", 15), num("n", "Devir", "dev/dk", 1460), num("ks", "Kalkış torku / anma torku", "", 2.5), num("JA", "Tahrik tarafı ataleti", "kg·m²", 0.05), num("JL", "Yük tarafı ataleti", "kg·m²", 0.2), sel("SA", "Darbe", "1.8", [["1.5", "Hafif"], ["1.8", "Orta"], ["2.5", "Ağır"]]), sel("Sz", "Saatte kalkış", "1", [["1", "100'e kadar"], ["1.2", "200'e kadar"], ["1.4", "400'e kadar"], ["1.6", "800'e kadar"]]), sel("St", "Çevre sıcaklığı", "1", [["1", "30 °C'ye kadar"], ["1.2", "40 °C"], ["1.4", "60 °C"], ["1.8", "80 °C"]]), num("TN", "Katalog anma torku", "N·m", 160), num("TX", "Katalog en büyük torku", "N·m", 400), num("nx", "Katalog en yüksek devri", "dev/dk", 6000)],
+    inputs: [num("P", "Motor gücü", "kW", 15), num("n", "Devir", "dev/dk", 1460), num("ks", "Kalkış torku / anma torku", "", 2.5), num("JA", "Tahrik tarafı ataleti", "kg·m²", 0.05), num("JL", "Yük tarafı ataleti", "kg·m²", 0.2), sel("SA", "Darbe", "1.8", [["1.5", "Hafif"], ["1.8", "Orta (dengeli)"], ["2.5", "Ağır"]]), sel("Sz", "Saatte kalkış", "1", [["1", "100'e kadar"], ["1.2", "200'e kadar"], ["1.4", "400'e kadar"], ["1.6", "800'e kadar"]]), sel("St", "Çevre sıcaklığı", "1", [["1", "30 °C'ye kadar"], ["1.2", "40 °C"], ["1.4", "60 °C"], ["1.8", "80 °C"]]), num("TN", "Katalog anma torku", "N·m", 160), num("TX", "Katalog en büyük torku", "N·m", 400), num("nx", "Katalog en yüksek devri", "dev/dk", 6000)],
     run(v) {
       const T = (9549.3 * v.P) / v.n, a = T * v.St, M = v.JL / (v.JA + v.JL || 1), b = T * v.ks * M * v.SA * v.Sz * v.St;
       return { warn: [], rows: [["Motorun anma torku", T, "N·m"], ["Gereken anma torku", a, `N·m (seçilen ${say(v.TN)})`, v.TN >= a], ["Gereken en büyük tork", b, `N·m (seçilen ${say(v.TX)})`, v.TX >= b], ["Devir", v.n, `dev/dk (en çok ${say(v.nx)})`, v.n <= v.nx]], steps: [["Atalet payı", "M = JL/(JA + JL)", say(M)], ["En büyük tork", "TAS·M·SA·Sz·St", `${say(b)} N·m`]] };
@@ -150,7 +150,7 @@ export const DRIVES = {
     inputs: [...DRIVE(15, 1000, 1.5), num("z", "Çene sayısı", "", 3), num("Di", "Çene iç çapı", "mm", 60), num("Do", "Çene dış çapı", "mm", 110), num("h", "Çene yüksekliği", "mm", 15), num("psi", "Yük taşıyan çene payı", "", 0.5), press(60), num("ts", "Kesme sınırı", "MPa", 50), num("sb", "Eğilme sınırı", "MPa", 80)],
     run(v) {
       need(v.Do > v.Di, "Dış çap iç çaptan büyük olmalı"); const T = driven(v), dm = (v.Di + v.Do) / 2, F = (2000 * T) / (v.psi * v.z * dm), b = (v.Do - v.Di) / 2, w = (PI * dm) / (2 * v.z), p = F / (b * v.h), t = F / (b * w), s = (6 * F * v.h) / (b * w * w);
-      return { warn: [], rows: [["Hesap torku", T, "N·m"], ["Bir çeneye düşen kuvvet", F, "N"], ["Basınç", p, `MPa (en çok ${say(v.p)})`, p <= v.p], ["Kesme", t, `MPa (en çok ${say(v.ts)})`, t <= v.ts], ["Eğilme", s, `MPa (en çok ${say(v.sb)})`, s <= v.sb]], steps: [tq(T), ["Çene kuvveti", "F = 2·T/(ψ·z·dm)", `${say(F)} N`], ["Çene eni", "w = π·dm/(2·z)", `${say(w)} mm`]] };
+      return { warn: [], rows: [["Hesap torku", T, "N·m"], ["Bir çeneye düşen kuvvet", F, "N"], ["Basınç", p, `MPa (en çok ${say(v.p)})`, p <= v.p], ["Kesme gerilmesi", t, `MPa (en çok ${say(v.ts)})`, t <= v.ts], ["Eğilme", s, `MPa (en çok ${say(v.sb)})`, s <= v.sb]], steps: [tq(T), ["Çene kuvveti", "F = 2·T/(ψ·z·dm)", `${say(F)} N`], ["Çene eni", "w = π·dm/(2·z)", `${say(w)} mm`]] };
     },
   },
   disccl: {

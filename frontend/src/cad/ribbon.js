@@ -19,11 +19,11 @@ const ROUNDS = [["FILLETEDGE", "Radyus", "CornerDownRight"], ["CHAMFEREDGE", "Pa
 const SKETCHES = [["SKETCH3D", "Taslak", "PencilRuler"], ["SKETCHANGLE", "Açılı Düzlemde Taslak", "TriangleRight"], ["SKETCHEDIT", "Taslağı Düzenle", "PencilLine"], ["PATH3D", "3B Çizgi", "Waypoints"]];
 const SHOW = [["VSEDGES", "Kenarlı", "BoxSelect"], ["VSSHADED", "Gölgeli", "Sun"], ["VSREAL", "Gerçekçi", "Aperture"], ["VSWIRE", "Tel Kafes", "Grid3x3"]];
 const LOOKS = [["ISO", "İzometrik", "Axis3d"], ["-VIEWFRONT", "Ön", "Square"], ["-VIEWTOP", "Üst", "Square"], ["-VIEWRIGHT", "Sağ", "Square"], ["-VIEWLEFT", "Sol", "Square"]];
-const SOLIDS = [["BOX", "Kutu", "Box"], ["CYLINDER", "Silindir", "Cylinder"], ["SPHERE", "Küre", "Globe"], ["CONE", "Koni", "Cone"], ["TORUS", "Torus", "Donut"], ["WEDGE", "Kama", "Triangle"]];
+const SOLIDS = [["BOX", "Kutu", "Box"], ["CYLINDER", "Silindir", "Cylinder"], ["SPHERE", "Küre", "Globe"], ["CONE", "Koni", "Cone"], ["TORUS", "Torus", "Donut"], ["WEDGE", "Kama Gövde", "Triangle"]];
 const JOINS = [["UNION", "Birleştir", "SquaresUnite"], ["SUBTRACT", "Çıkar", "SquaresSubtract"], ["INTERSECT", "Kesiştir", "SquaresIntersect"], ["INTERSECTREGIONS", "Kesişme (bölge seçerek)", "SquaresIntersect"]];
 const MOVES = [["MOVE3D", "Taşı", "Move3d"], ["ROTATE3D", "Döndür", "Rotate3d"], ["MIRROR3D", "Aynala", "FlipHorizontal2"], ["COPYBODY", "Kopyala", "Copy"], ["SCALEBODY", "Ölçekle", "Scaling"]];
 const FACES = [["MOVEFACE", "İt / Çek", "MoveUp"], ["DELETEFACE", "Yüzü Sil", "Eraser"], ["REPLACEFACE", "Yüzü Değiştir", "Replace"], ["SPLITFACE", "Yüzü Böl", "SquareSplitVertical"]];
-const MAKESURF = [["SURFEXTRUDE", "Uzat", "ArrowUpFromLine"], ["SURFREVOLVE", "Döndür", "Rotate3d"], ["SURFSWEEP", "Süpür", "Spline"], ["SURFLOFT", "Loft", "Combine"], ["BOUNDARYSURF", "Sınır", "Blend"], "-", ["SURFPLANAR", "Düzlemsel Yüzey", "Square"], ["SURFPATCH", "Yama", "Bandage"], ["SURFOFFSET", "Ötele", "Layers2"], ["SURFRULED", "Cetvel", "FoldVertical"], ["MIDSURFACE", "Orta Yüzey", "AlignCenterHorizontal"]];
+const MAKESURF = [["SURFEXTRUDE", "Yüzey Uzat", "ArrowUpFromLine"], ["SURFREVOLVE", "Döndür", "Rotate3d"], ["SURFSWEEP", "Süpür", "Spline"], ["SURFLOFT", "Loft", "Combine"], ["BOUNDARYSURF", "Sınır", "Blend"], "-", ["SURFPLANAR", "Düzlemsel Yüzey", "Square"], ["SURFPATCH", "Yama", "Bandage"], ["SURFOFFSET", "Ötele", "Layers2"], ["SURFRULED", "Cetvel", "FoldVertical"], ["MIDSURFACE", "Orta Yüzey", "AlignCenterHorizontal"]];
 const MOLDCHECK = [["DRAFTANALYSIS", "Eğim", "TriangleRight"], ["UNDERCUTANALYSIS", "Ters Açı", "CornerDownLeft"], ["THICKNESSANALYSIS", "Et Kalınlığı", "Layers"]];
 const EXPORT2D = [["EXPORTDWG", "DWG", "FileCheck2"], ["EXPORTDXF", "DXF", "FileCode2"], ["EXPORTSVG", "SVG", "FileImage"], ["EXPORTPDF", "PDF", "FileText"], ["EXPORTPNG", "PNG", "Image"]];
 const LIVE = ["INSTANT3D", "Anında3B", "MoveVertical", 1];
@@ -118,7 +118,7 @@ export const RIBBON = {
   ] },
   taslak: { label: "Taslak", panels: [
     { title: "Taslak", tools: [["SKETCHCLOSE", "Taslağı Bitir", "Check", 1], ["CONVERTEDGES", "Kenar Al", "SquareDashedMousePointer", 1], ["CONSTRUCTION", "Konstrüksiyon", "SeparatorVertical", 1]] },
-    { title: "Çizim", tools: [["LINE", "Line", "Slash", 1, [["LINE", "Line", "Slash"], ["PLINE", "Polyline", "Waypoints"], ["INK", "Mürekkep", "PenTool"]]], ["CIRCLE", "Circle", "Circle", 1, CIRCLES], ["RECTANG", "Rectang", "Square", 1, RECTS], ["ARC", "Arc", "Rainbow", 0, ARCS.slice(0, 2)], ["ELLIPSE", "Ellipse", "Egg", 0, ELLIPSES], ["SPLINE", "Spline", "Spline"], ["SLOT", "Kanal", "Pill"], ["POINT", "Point", "Dot"], ["SKETCHTEXT", "Yazı", "Type"]] },
+    { title: "Çizim", tools: [["LINE", "Line", "Slash", 1, [["LINE", "Line", "Slash"], ["PLINE", "Polyline", "Waypoints"], ["INK", "Mürekkep", "PenTool"]]], ["CIRCLE", "Circle", "Circle", 1, CIRCLES], ["RECTANG", "Rectang", "Square", 1, RECTS], ["ARC", "Arc", "Rainbow", 0, ARCS.slice(0, 2)], ["ELLIPSE", "Ellipse", "Egg", 0, ELLIPSES], ["SPLINE", "Spline", "Spline"], ["SLOT", "Yuvarlak Uçlu Kanal", "Pill"], ["POINT", "Point", "Dot"], ["SKETCHTEXT", "Yazı", "Type"]] },
     { title: "Değiştir", tools: [["TRIM", "Trim", "Scissors", 0, [["TRIM", "Trim", "Scissors"], ["EXTEND", "Extend", "ArrowRightToLine"]]], ["FILLET", "Fillet", "CornerDownRight", 0, FILLETS], ["OFFSET", "Offset", "Layers2"], ["MIRROR", "Mirror", "FlipHorizontal2"], ["ARRAY", "Array", "LayoutGrid"], ["MOVE", "Move", "Move", 0, [["MOVE", "Move", "Move"], ["COPY", "Copy", "Copy"], ["ROTATE", "Rotate", "RotateCw"], ["SCALE", "Scale", "Scaling"], ["ERASE", "Erase", "Eraser"]]]] },
     { title: "Ölçü", tools: [["DIM", "Ölçü Ver", "Ruler", 1, [["DIM", "Akıllı Ölçü", "Ruler"], ...DIMS.filter(([c]) => ["DIMLINEAR", "DIMALIGNED", "DIMRADIUS", "DIMDIAMETER", "DIMANGULAR"].includes(c))]], ["PARAMETERS", "Parametreler", "Variable", 1]] },
     { title: "Kısıtlar", tools: [["AUTOCONSTRAIN", "Kendiliğinden Bul", "Wand2", 1], ["", "Kısıt Ekle", "Link2", 1, CONS], ["CONSTRAINTINFER", "Çizerken Ekle", "Magnet"], ["DELCONSTRAINT", "Kısıtları Sil", "Trash2"]] },
@@ -143,8 +143,8 @@ export const RIBBON = {
   ] },
   yuzey: { label: "Yüzeyler", d3: 1, panels: [
     { title: "Taslak", tools: [["SKETCH3D", "Taslak", "PencilRuler", 1, SKETCHES], PLANETOOL, REFGEO, CURVES] },
-    { title: "Yüzey", tools: [["SURFEXTRUDE", "Uzat", "ArrowUpFromLine", 1], ["SURFREVOLVE", "Döndür", "Rotate3d", 1], ["", "Yüzey Oluştur", "Layers2", 1, MAKESURF]] },
-    { title: "Yüzeyi İşle", tools: [["SURFTRIM", "Kırp", "Scissors", 1, [["SURFTRIM", "Kırp", "Scissors"], ["SURFEXTEND", "Büyüt", "MoveHorizontal"]]], ["SURFKNIT", "Dik", "Link", 1], ["THICKEN", "Kalınlaştır", "Layers", 1]] },
+    { title: "Yüzey", tools: [["SURFEXTRUDE", "Yüzey Uzat", "ArrowUpFromLine", 1], ["SURFREVOLVE", "Döndür", "Rotate3d", 1], ["", "Yüzey Oluştur", "Layers2", 1, MAKESURF]] },
+    { title: "Yüzeyi İşle", tools: [["SURFTRIM", "Kırp", "Scissors", 1, [["SURFTRIM", "Kırp", "Scissors"], ["SURFEXTEND", "Büyüt", "MoveHorizontal"]]], ["SURFKNIT", "Yüzeyleri Dik", "Link", 1], ["THICKEN", "Kalınlaştır", "Layers", 1]] },
     { title: "Yüz", tools: [["REPLACEFACE", "Yüzü Değiştir", "Replace", 1, [...FACES, ["SPLITLINE", "Ayırma Çizgisi", "SplitSquareHorizontal"]]]] },
     { title: "Parça", tools: [["CONFIGS", "Çeşitler", "TableProperties", 1, [["CONFIGS", "Çeşitler", "TableProperties"], ["PARAMETERS", "Parametreler", "Variable"]]], measure(1)] },
   ] },
@@ -158,7 +158,7 @@ export const RIBBON = {
     { title: "Denetle", tools: [["DRAFTANALYSIS", "Kalıp Denetimi", "TriangleRight", 1, MOLDCHECK]] },
     { title: "Parçayı Hazırla", tools: [["DRAFT", "Eğim Ver", "Triangle", 1], ["SCALEBODY", "Çekme Payı", "Scaling", 1], ["SPLITLINE", "Ayırma Çizgisi", "SplitSquareHorizontal", 1], ["FILLETEDGE", "Radyus", "CornerDownRight", 1, ROUNDS]] },
     { title: "Kalıp", tools: [["MOLDSPLIT", "Kalıbı Böl", "Container", 1], ["MOLDCORE", "Maça", "BoxSelect", 1]] },
-    { title: "Yüzey", tools: [["SURFRULED", "Ayırma Yüzeyi", "FoldVertical", 1, [["SURFRULED", "Cetvel Yüzey", "FoldVertical"], ["SURFPATCH", "Yama", "Bandage"], ["SURFOFFSET", "Ötele", "Layers2"], "-", ["SURFTRIM", "Kırp", "Scissors"], ["SURFKNIT", "Dik", "Link"]]], PLANETOOL] },
+    { title: "Yüzey", tools: [["SURFRULED", "Ayırma Yüzeyi", "FoldVertical", 1, [["SURFRULED", "Cetvel Yüzey", "FoldVertical"], ["SURFPATCH", "Yama", "Bandage"], ["SURFOFFSET", "Ötele", "Layers2"], "-", ["SURFTRIM", "Kırp", "Scissors"], ["SURFKNIT", "Yüzeyleri Dik", "Link"]]], PLANETOOL] },
     { title: "Göster", tools: [["MOVE3D", "Taşı", "Move3d", 1], measure(1)] },
   ] },
   mesh: { label: "Mesh Modelleme", d3: 1, panels: [
@@ -254,7 +254,7 @@ export const RIBBON = {
     { title: "Denetle", tools: [["CAECHECK", "Geometri Denetimi", "ShieldCheck", 1], ["INTERFERE", "Girişim", "TriangleAlert", 1], measure(1)] },
     { title: "Sadeleştir", tools: [["CAESMALL", "Küçük Delik ve Kavis", "Sparkles", 1], ["DELETEFACE", "Yüzü Sil", "Eraser", 1], ["CONFIGS", "Çeşitler", "TableProperties", 1]] },
     { title: "Böl ve Birleştir", tools: [["SPLITFACE", "Böl", "SquareSplitVertical", 1, [["SPLITFACE", "Yüzü Böl", "SquareSplitVertical"], ["SPLITBODY", "Gövdeyi Böl", "Scissors"]]], ["UNION", "Birleştir", "SquaresUnite", 1, JOINS], ["SKETCH3D", "Taslak", "PencilRuler", 1, [["SKETCH3D", "Taslak", "PencilRuler"], ["PLANE", "Düzlem", "SquareDashed"]]]] },
-    { title: "Yüzey", tools: [["SURFPATCH", "Yüzey", "Bandage", 1, [["SURFPATCH", "Yama", "Bandage"], ["SURFPLANAR", "Düzlemsel Yüzey", "Square"], ["SURFKNIT", "Dik", "Link"], ["THICKEN", "Kalınlaştır", "Layers"], ["MIDSURFACE", "Orta Yüzey", "AlignCenterHorizontal"]]]] },
+    { title: "Yüzey", tools: [["SURFPATCH", "Yüzey", "Bandage", 1, [["SURFPATCH", "Yama", "Bandage"], ["SURFPLANAR", "Düzlemsel Yüzey", "Square"], ["SURFKNIT", "Yüzeyleri Dik", "Link"], ["THICKEN", "Kalınlaştır", "Layers"], ["MIDSURFACE", "Orta Yüzey", "AlignCenterHorizontal"]]]] },
     { title: "Analize Geç", tools: [["SIMMATERIAL", "Malzeme", "Layers", 1], ["SIMMESH", "Ağı Gör", "Grid3x3", 1], ["SIMNEW", "Yeni Analiz", "FlaskConical", 1]] },
   ] },
 };

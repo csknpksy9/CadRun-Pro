@@ -128,7 +128,7 @@ export const MACH = {
       return {
         out: { ...k, L }, warn: L > 1.3 * v.d ? ["Kama boyu 1,3·d'den uzun; yük boyunca düzgün dağılmaz. Mil çapını büyütmek ya da kamalı mil kullanmak daha iyidir"] : [],
         rows: [["Kama", `${k.b}×${k.h}×${say(L)}`, `DIN 6885 ${v.form}`], ["Mil yuvası derinliği t1", k.t1, "mm"], ["Göbek yuvası derinliği t2", k.t2, "mm"], ["Mildeki basınç", a, `MPa (en çok ${say(pS)})`, a <= pS * 1.0001], ["Göbekteki basınç", b, `MPa (en çok ${say(pH)})`, b <= pH * 1.0001], ["Kamadaki kesme", t, `MPa (en çok ${say(tz)})`, t <= tz * 1.0001], ["Gereken en kısa boy", least, "mm"]],
-        steps: [["Hesap torku", "T = KA·T", `${say(T / 1000)} N·m`], ["Çevre kuvveti", "F = 2·T/d", `${say(F)} N`], ["Taşıyan boy", v.form === "A" ? "l = L − b" : "l = L", `${say(l)} mm`], ["Yüzey basıncı", "p = F/(h'·l·i·φ), h' = t1 ya da h − t1", `mil ${say(a)}, göbek ${say(b)} MPa`], ["Kesme", "τ = F/(b·l·i·φ)", `${say(t)} MPa`]],
+        steps: [["Hesap torku", "T = KA·T", `${say(T / 1000)} N·m`], ["Çevre kuvveti", "F = 2·T/d", `${say(F)} N`], ["Taşıyan boy", v.form === "A" ? "l = L − b" : "l = L", `${say(l)} mm`], ["Yüzey basıncı", "p = F/(h'·l·i·φ), h' = t1 ya da h − t1", `mil ${say(a)}, göbek ${say(b)} MPa`], ["Kesme gerilmesi", "τ = F/(b·l·i·φ)", `${say(t)} MPa`]],
       };
     },
   },
@@ -168,7 +168,7 @@ export const MACH = {
       return {
         out: { code: r.code, d: v.d }, warn,
         rows: [["Geçme", `Ø${say(v.d)} ${v.hole}/${r.code}`, "", r.ok], ["Sıkılık en az / en çok", `${say(r.lo * 1000)} / ${say(r.hi * 1000)}`, "µm"], ["Gereken temas basıncı", pn, "MPa"], ["Temas basıncı en az / en çok", `${say(r.p0)} / ${say(r.p1)}`, "MPa"], ["Kaymaya karşı emniyet", r.hold, "", r.hold >= v.S], ["Göbekteki en büyük gerilme", r.sH, `MPa (akma ${say(v.hub.sy)})`, r.sH <= v.hub.sy], ["Mildeki en büyük gerilme", r.sS, `MPa (akma ${say(v.shf.sy)})`, r.sS <= v.shf.sy], ["Presleme kuvveti (en çok)", (PI * v.d * v.L * v.mu * r.p1) / 1000, "kN"], ["Göbeği ısıtarak takma sıcaklığı", heat, "°C"]],
-        steps: [["Çevredeki kuvvet", "F = √((2T/d)² + Fa²)", `${say(F)} N`], ["Gereken basınç", "p = S·F/(π·d·L·µ)", `${say(pn)} MPa`], ["Ezilen pürüz", "G = 0,8·Rz", `${say(loss * 1000)} µm`], ["Basınç", "p = (U − G)/(d·[ (1+Q²)/(1−Q²)+ν ]/Eg + [ (1+q²)/(1−q²)−ν ]/Em)", `U başına ${say(unit / 1000)} MPa/µm`], ["Göbek", "σv = p·√(3+Q⁴)/(1−Q²)", `${say(r.sH)} MPa`]],
+        steps: [["Çevredeki kuvvet", "F = √((2T/d)² + Fa²)", `${say(F)} N`], ["Gereken basınç", "p = S·F/(π·d·L·µ)", `${say(pn)} MPa`], ["Ezilen pürüz", "G = 0,8·Rz", `${say(loss * 1000)} µm`], ["Basınç", "p = (U − G)/(d·[ (1+Q²)/(1−Q²)+ν ]/Eg + [ (1+q²)/(1−q²)−ν ]/Em)", `U başına ${say(unit / 1000)} MPa/µm`], ["Göbek gerilmesi", "σv = p·√(3+Q⁴)/(1−Q²)", `${say(r.sH)} MPa`]],
         table: { head: ["Mil", "Sıkılık µm", "Basınç MPa", "Emniyet", ""], rows: L.map((x) => [x.code, `${say(x.lo * 1000)} … ${say(x.hi * 1000)}`, `${say(x.p0)} … ${say(x.p1)}`, say(x.hold), x.ok ? "uygun" : ""]) },
         fits: [{ l: `Mil Ø${say(v.d)}`, d: v.d, code: r.code }, { l: `Delik Ø${say(v.d)}`, d: v.d, code: v.hole, hole: 1 }],
       };
