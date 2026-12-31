@@ -1,0 +1,11 @@
+const { film } = require('./lib');
+film('v22', async (h) => { const { t, esc, S, say, p } = h;
+  await h.load('govde.cadrun'); await h.id('area-cae'); await h.id('ribbon-tab-sim'); await h.iso(3); await h.rec();
+  await say('SIMNEW: Statik dayanım analizi'); await t('SIMNEW'); await S(900); await h.box('22-turler'); await h.on('[role=dialog] >> text=Statik dayanım'); await S(700);
+  await say('Sağdaki panelde malzeme: S355'); const sel = p.locator('[data-testid^="sim-mat-"]').first(); await sel.selectOption({ label: 'S355 çelik' }); await S(700);
+  await say('SIMFIXED: alt yüz sabit'); await t('SIMFIXED'); await h.turn(0, -330); await S(600); await h.pick(60, 72, 0); await S(300); await h.cmd(''); console.log(await h.log(3)); await h.iso(3);
+  await say('SIMFORCE: göbeğin üstüne X yönünde 5000 N'); await t('SIMFORCE'); await h.pick(40, 40, 35); await t('', '5000', 'X'); await S(700); await h.shot('22-kosul');
+  await say('SIMRUN: çöz'); await t('SIMRUN'); await h.saw(/MPa|tamamlanamadı/, 120000); console.log(await h.log(4)); await S(1200); await h.shot('22-sonuc');
+  await say('SIMANIM: şekil değiştirmeyi canlandır'); await t('SIMANIM'); await S(3500); await t('SIMANIM'); await S(500);
+  await say('SIMPROBE: bir noktanın değerini oku'); await t('SIMPROBE'); await h.pick(60 - 17.7, 40 - 17.7, 18); await S(700); console.log(await h.log(3)); await h.shot('22-oku'); await esc(); await h.save('govde-statik.cadrun');
+});

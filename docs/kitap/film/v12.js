@@ -1,0 +1,10 @@
+const { film } = require('./lib');
+film('v12', async (h) => { const { t, esc, S, say, p } = h;
+  await h.id('start-part'); await S(700); await h.id('ribbon-tab-sac'); await h.rec();
+  await say('Üst Düzlem taslağı: 200 × 120'); await h.id('tree-plane-XY'); await t('TASLAK'); await S(700); await t('REC', '0,0', '200,120'); await S(400);
+  await say('SHEETBASE: kalınlık 2, iç yarıçap 2'); await t('SHEETBASE'); console.log(await h.log(3)); await h.cmd('2', '2'); await h.idle(); console.log(await h.log(3)); await h.iso(3); await h.id('ribbon-tab-sac'); 
+  await say('SHEETFLANGE: üst yüzün kenarlarını seç, 25 mm, 90°'); await t('SHEETFLANGE'); await h.pick(100, 0, 2); await h.pick(0, 60, 2); await S(300); console.log(await h.log(3)); await t('', '25', '90'); await h.idle(); console.log(await h.log(3)); await h.iso(3); await h.shot('12-bukum');
+  await say('SHEETFORM, P: panjur. Boy 60, en 12, yükseklik 6'); await t('SHEETFORM', 'P'); await h.pick(80, 30, 2); await t('60', '12', '6'); await h.idle(); console.log(await h.log(2)); await S(500);
+  await say('Kısa kenar yönünde üç panjur: LINEARPATTERN'); await h.cmd('LINEARPATTERN'); await S(300); if (/seçin, sonra Enter/.test(await h.log(6))) { await h.id('tree-item-3'); await h.cmd(''); } console.log(await h.log(3)); await h.pick(200, 60, 2); console.log(await h.log(3)); await t('3', '35'); await h.idle(); await h.iso(3); await h.id('ribbon-tab-sac'); await h.shot('12-panjur'); await h.save('sac.cadrun');
+  await say('SHEETBENDTABLE: düz kalacak yüze tıkla, K katsayısı 0.44'); await t('SHEETBENDTABLE'); await h.pick(180, 100, 2); await h.cmd(''); await h.idle(); await S(2500); console.log(await h.log(6)); await t('ZE'); await S(500); await h.shot('12-acinim'); await S(1200);
+});

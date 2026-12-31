@@ -1,0 +1,10 @@
+const { film } = require('./lib');
+film('v16', async (h) => { const { t, esc, S, say, p } = h;
+  await h.load('govde.cadrun'); await h.iso(3); await h.btn('Sekmeler'); await S(500); await h.shot('16-sekmeler'); await h.on('text=MBD Ölçüler'); await esc(); await S(400); await h.rec();
+  await say('MBD: ölçü ve toleranslar 3B modelin üstünde durur'); await h.id('ribbon-tab-mbd').catch(() => {}); await S(900);
+  await say('PMIAUTO: ölçüleri program yerleştirir'); await t('PMIAUTO'); await S(1500); await h.idle(); console.log(await h.log(5)); await h.shot('16-oto'); await esc();
+  await say('PMIGTOLAUTO: yüze tıkla, program uygun toleransı önerir'); await t('PMIGTOLAUTO'); await h.pick(60 - 14, 40 + 14, 35); await S(900); await h.shot('16-oneri'); await t('1'); await S(700); console.log(await h.log(5)); await esc(); await S(300);
+  await say('PMIDATUM: referans harfi'); await t('PMIDATUM'); await S(700); await h.box('16-referans'); await S(500); await esc();
+  await say('PMINOTE: yüzeye not'); await t('PMINOTE'); await S(700); console.log(await h.log(3)); await h.shot('16-t3'); await esc(); await S(400);
+  await say('Teknik Resim’e geçince bu ölçüler paftaya kendiliğinden gelir'); await h.save('govde-mbd.cadrun'); await h.id('area-resim'); await S(1200); if (!await p.$('[role=dialog]')) await t('VIEWBASE'); await p.waitForSelector('[data-testid=drawing-create]:not([disabled])'); await S(900); await h.id('drawing-create'); await S(3000); await h.idle(); await t('ZE'); await S(1000); await h.shot('16-pafta');
+});

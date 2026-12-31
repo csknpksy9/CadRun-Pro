@@ -357,7 +357,7 @@ const HelpDialog = () => (
 );
 const ManualDialog = () => (
   <DialogContent className={`${DLG} max-w-[420px]`} data-testid="manual-modal">
-    <DialogHeader><DialogTitle className="text-[14px] text-white">Kullanım Kılavuzu</DialogTitle><DialogDescription className="text-[11px] text-[#8C97A7]">Başlangıçtan ileri seviyeye, ekran görüntüleriyle. İnternet gerekmez, PDF olarak açılır.</DialogDescription></DialogHeader>
+    <DialogHeader><DialogTitle className="text-[14px] text-white">Kullanım Kılavuzu</DialogTitle><DialogDescription className="text-[11px] text-[#8C97A7]">Türkçesi bütün modülleri anlatan, resimli ve videolu eğitim kitabıdır; öteki diller daha kısadır. PDF olarak açılır, yalnız videolar internet ister.</DialogDescription></DialogHeader>
     <div className="grid grid-cols-2 gap-2">
       {[...MANUALS].sort((a, b) => (b[0] === lang()) - (a[0] === lang())).map(([k, l, about]) => (
         <button key={k} data-testid={`manual-${k}`} lang={k} translate="no" onClick={async () => { if (await openManual(k)) setState({ dialog: null }); }} className="rounded border border-[#2D3440] bg-[#151A21] px-3 py-2.5 text-left hover:border-[#00E5FF] focus-visible:border-[#00E5FF] focus-visible:outline-none">
