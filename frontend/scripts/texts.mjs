@@ -19,7 +19,7 @@ const isText = (n) => n.type === "StringLiteral" || n.type === "TemplateLiteral"
 // What is no text for a user: identifiers, CSS, addresses, units and formulas without a word
 const NAMES = new Set(fs.readFileSync(path.join(SRC, "components/cad/Icon.jsx"), "utf8").length ? Object.keys(require("lucide-react")) : []);
 const CSS = /(^|\s)(flex|grid|rounded|border|absolute|relative|fixed|shrink-0|(text|bg|h|w|px|py|mt|mb|ml|mr|hover|min-w|max-w|gap|leading|font)-\S+)(\s|$)/;
-const CODE = /-\[|gl_|https?:|^\/|^\{0\}\/|\w\/\w+\/|^[\w{}-]+\.\w+$|void main|url\(|rgba?\(|^#|sans-serif|monospace|@media|^\w+\/[\w.+-]+$|^[.\w]+(,\.\w+)+$|data-|<\/|&\w+$|^\w+="|fill="|\w=\{0\}&|\(\?|\\[sdw]|^'/;
+const CODE = /^Escape$|^\(?(pointer|max-width|max-height): |-\[|gl_|https?:|^\/|^\{0\}\/|\w\/\w+\/|^[\w{}-]+\.\w+$|void main|url\(|rgba?\(|^#|sans-serif|monospace|@media|^\w+\/[\w.+-]+$|^[.\w]+(,\.\w+)+$|data-|<\/|&\w+$|^\w+="|fill="|\w=\{0\}&|\(\?|\\[sdw]|^'/;
 const SEEN = /^(\[*)?(child|jsx|@title|@placeholder|@label|@aria-label|\.(l|label|title|tip|msg|name|n|text|note|head)|log\(\)|num\(\)|freeName\(\)|\.(rows|steps|table|notes|cols))$/;
 const HIDDEN = /^(@className|@data-testid|@testid|@icon|@id|@type|@k|compare|key|\[*Set\(\)|test|\[?member|includes\(\)|SwitchCase|=fillStyle|\.icon|\w*EventListener\(\)|py:(compare|get|einsum|Subscript|startswith|Dict|zip|Assign)|py:)$/;
 const SMALL = /(^|[^\p{L}])(dk|sn|dev|ve|en|az|bu|su|no|ya|da|de|ki|ile|iç|dış)(?![\p{L}])/u;
