@@ -1,5 +1,5 @@
 // Studies of the model: what goes to the solver, when a result is out of date, and how values become colours and words
-import { curveText, material, propsOf, pullText, readCurve, readPull, readSn, sourceOf, setMaterial, snText, MECH } from "./materials";
+import { curveText, material, propsOf, pullText, readCurve, readPull, readSn, stateOf, setMaterial, snText, MECH } from "./materials";
 import { MATERIALS } from "./featuredefs";
 import { FIXES, LOADS, OPTS, TYPES, freshStudy, itemName, loadFits, missing, patchItem, sameStamp, stampOf, studiesOf, toSolver } from "./studies";
 import { at, autoScale, fieldsOf, firstFrame, follows, frameName, part, ramp, read, scaleOf, show, shown, valuesOfField } from "./results";
@@ -144,7 +144,7 @@ test("rubber has its own values, and ready materials name their source", () => {
   expect(propsOf(material(null, "Çelik")).map(([k]) => k)).not.toContain("shore");
   expect(readPull(pullText([[0.2, 0.5], [1, 1.6], [2, 2.7]]))).toEqual([[0.2, 0.5], [1, 1.6], [2, 2.7]]);
   expect(readPull("20 0,5; 100 1,6; 200 2,7")).toEqual([[0.2, 0.5], [1, 1.6], [2, 2.7]]);
-  expect(sourceOf(null, "Çelik")).toMatch("Salzgitter");
-  expect(sourceOf({ matprops: { Çelik: { sy: 240 } } }, "Çelik")).toMatch("bu çizimde");
-  expect(sourceOf(null, "Pirinç")).toBe(null);
+  expect(stateOf(null, "Çelik")).toMatch("S235");
+  expect(stateOf({ matprops: { Çelik: { sy: 240 } } }, "Çelik")).toMatch("bu çizimde");
+  expect(stateOf(null, "Pirinç")).toBe(null);
 });

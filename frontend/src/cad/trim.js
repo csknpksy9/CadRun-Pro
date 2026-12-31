@@ -107,7 +107,7 @@ export const TRIMS = {
     group: "kalip",
     title: "Dövme Kalıpları",
     icon: "Scissors",
-    src: "Kesme kuvveti (1,5-1,8·L·t·Rm, kapanmama payı, 900 °C'de 77 MPa): dövme projesi, bibliofond.ru 8376; boşluk 0,3-1,5 mm, ağız yüksekliği 5-8 mm, sabit sıyırıcı: bibt.ru; aşınma payı ve sıcak kesme sınırı: VUT Brno tezi 18927; boşluğun derinliğe göre dağılımı ve öteki malzemelerin dayanımı yaygın değerler",
+    // Source: Kesme kuvveti (1,5-1,8·L·t·Rm, kapanmama payı, 900 °C'de 77 MPa): dövme projesi, bibliofond.ru 8376; boşluk 0,3-1,5 mm, ağız yüksekliği 5-8 mm, sabit sıyırıcı: bibt.ru; aşınma payı ve sıcak kesme sınırı: VUT Brno tezi 18927; boşluğun derinliğe göre dağılımı ve öteki malzemelerin dayanımı yaygın değerler
     note: "Dövülen parçanın çevresindeki çapağı alır. Parça çapağıyla kesme plakasına oturur, zımba onu plakanın ağzından aşağı iter; çapak plakanın üstünde kalır, zımbaya sarılanı sıyırıcı ayırır. Dövme kalıbında okunan parça ve aynı çapak değerleri kullanılır.",
     inputs: [
       { k: "part", l: "Dövme parça", t: "part", d: HUBSAMPLE },
