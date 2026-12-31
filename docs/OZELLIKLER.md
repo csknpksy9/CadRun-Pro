@@ -3,6 +3,7 @@
 Bu sayfa her bölümün ne yaptığını, neyle denendiğini ve neyi yapmadığını ayrıntılı anlatır. Kısa tanıtım için [ana sayfaya](../README.md), adım adım kullanım için [eğitim kitabına](../frontend/public/manual/cadrun-tr.pdf) bakın.
 
 - [Arayüz dili](#arayüz-dili)
+- [Telefon ve tablet](#telefon-ve-tablet)
 - [Dosya türleri](#dosya-türleri)
 - [Ölçülendirme](#ölçülendirme)
 - [Analiz](#analiz)
@@ -15,6 +16,14 @@ Bu sayfa her bölümün ne yaptığını, neyle denendiğini ve neyi yapmadığ�
 - Menüler, komut soruları, iletiler, hesap ve analiz raporları seçilen dildedir. Yeni kurulan otomatik teknik resimlerin yazıları ve parça listeleri de o dilde yazılır; önceden kurulmuş resimlerin yazıları olduğu gibi kalır, antet etiketleri dile uyar
 - Komutların Türkçe ve İngilizce adları her dilde çalışır. İngilizcede sayılar ekranda noktayla gösterilir, kutulara nokta ya da virgülle yazılabilir
 - Hazır metinli G-kodu açıklamaları, hesaptan kurulan gövdelerin STEP dosyasına yazılan adları, kurulum programının ve masaüstü pencerelerinin birkaç iletisi Türkçedir
+
+## Telefon ve tablet
+
+- Android ve iOS sürümleri tek bir ortak yapıdan çıkar: masaüstündeki arayüz ve aynı 3B motoru, cihazın içinde. Bilgisayar ya da internet gerekmez; Android paketinin internet izni yoktur
+- Bir parmak çizer, seçer ve 3B'de döndürür; iki parmak kaydırır ve yakınlaştırır. Komut satırında klavye yerine Tamam ve Vazgeç düğmeleri vardır. Tablette masaüstü yerleşimi, telefonda tek satırlık üst çubuk ve açılır panel görünür
+- Projeler cihazın Belgeler > CADRUN klasörüne kaydedilir; PDF, STEP gibi çıktılar paylaşma penceresiyle istenen yere gönderilir
+- **Denenen:** paket, sanal bir telefonda (Android 16) açılıp parça çizme, kaydetme ve 11.898 elemanlık analiz ağıyla denenir. Motorun testleri cihazdaki derlemesiyle de çalıştırıldı. Gerçek telefon ve tabletlerde henüz denenmedi
+- **Sınırlar:** SolidWorks, CATIA ve NX dosyaları açılmaz. Motor yaklaşık 1 GB bellek kullanır; açılışta hazır olması cihaza göre 10 saniye ile bir dakika sürer. Analiz sürerken 3B motoru başka işe bakmaz; büyük montaj ve ince ağlar bilgisayarın işidir
 
 ## Dosya türleri
 

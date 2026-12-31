@@ -9,7 +9,7 @@
 [![Release](https://img.shields.io/github/v/release/csknpksy9/CadRun-Pro?label=release&color=00b8d4)](https://github.com/csknpksy9/CadRun-Pro/releases/latest)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-**[Download for Windows, Mac and Linux](https://github.com/csknpksy9/CadRun-Pro/releases/latest)** · [User manual](frontend/public/manual/cadrun-en.pdf) · [Videos (Turkish)](https://github.com/csknpksy9/CadRun-Pro/tree/videolar) · [Türkçe](README.md)
+**[Download for Windows, Mac, Linux and Android](https://github.com/csknpksy9/CadRun-Pro/releases/latest)** · [User manual](frontend/public/manual/cadrun-en.pdf) · [Videos (Turkish)](https://github.com/csknpksy9/CadRun-Pro/tree/videolar) · [Türkçe](README.md)
 
 <img src="docs/resimler/freze-simulasyonu.gif" alt="Milling simulation of a flange in CADRUN: the stock is machined step by step" width="880">
 
@@ -110,6 +110,15 @@ The program is in the menu as CADRUN. A newer version installs over it the same 
 chmod +x CADRUN-Kurulum-*-Linux.AppImage
 ./CADRUN-Kurulum-*-Linux.AppImage --install
 ```
+
+### Android
+
+1. On your phone or tablet, get `CADRUN-…-Android.apk` from the [newest release](https://github.com/csknpksy9/CadRun-Pro/releases/latest) and open it. It joins a release some time after Windows; if it is not there yet, see [earlier releases](https://github.com/csknpksy9/CadRun-Pro/releases).
+2. Android asks once for a file from outside its store: allow your browser through "Settings", go back and tap "Install".
+
+It needs Android 8 or later, an up to date "Android System WebView" and at least 4 GB of memory. The 3D engine runs inside the device; the program has no permission to reach the internet. SolidWorks, CATIA and NX files do not open on a phone yet. Details (in Turkish): [phones and tablets](docs/OZELLIKLER.md#telefon-ve-tablet).
+
+The iPhone and iPad version is built from the same code but has no ready package yet: Apple asks for a paid developer membership to give one out. With a Mac you can [build it yourself](mobile/README.md).
 
 ## File types
 
