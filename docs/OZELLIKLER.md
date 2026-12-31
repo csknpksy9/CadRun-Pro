@@ -43,13 +43,13 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 
 | Tür | Komut | Ne yapar |
 | --- | --- | --- |
-| Tam | `SECTIONFULL` | Bir düzlemle boydan boya keser |
-| Yarım | `SECTIONHALF` | Bir çeyreği açar, öbür yan dışarıdan görünür |
-| Köşe | `SECTIONCORNER` | Üç düzlemle bir köşeyi çıkarır (yalnız 3B) |
-| Kademeli | `SECTIONSTEP` | Tıklanan deliklerin hepsinden basamaklı geçer |
-| Döndürülmüş | `SECTIONALIGNED` | Ortadaki eksenden ve açılı duran bir delikten geçer |
-| Kısmi | `SECTIONLOCAL` | Dikdörtgen veya daire biçimli bir bölgeyi istenen derinliğe kadar açar |
-| Profil | `SECTIONSLICE` | Yalnız kesilen yerdeki ince dilimi gösterir |
+| Tam | `SECTION3DFULL` | Bir düzlemle boydan boya keser |
+| Yarım | `SECTION3DHALF` | Bir çeyreği açar, öbür yan dışarıdan görünür |
+| Köşe | `SECTION3DCORNER` | Üç düzlemle bir köşeyi çıkarır (yalnız 3B) |
+| Kademeli | `SECTION3DSTEP` | Tıklanan deliklerin hepsinden basamaklı geçer |
+| Döndürülmüş | `SECTION3DALIGNED` | Ortadaki eksenden ve açılı duran bir delikten geçer |
+| Kısmi | `SECTION3DLOCAL` | Dikdörtgen veya daire biçimli bir bölgeyi istenen derinliğe kadar açar |
+| Profil | `SECTION3DSLICE` | Yalnız kesilen yerdeki ince dilimi gösterir |
 
 - Düzlem Sağ, Ön, Üst, herhangi bir referans düzlemi veya düz yüz olabilir; kaydırılır, iki yönde eğilir, ters çevrilir. **Delikten geçir** (`SECTIONPASS`) kesiti tıklanan deliğin veya milin ekseninden geçirir.
 - Kesilen yüzler taranır, komşu parçaların taraması farklıdır. **Kesilmeyecekler** (`SECTIONWHOLE`) mil ve cıvata gibi gövdeleri bütün bırakır.
@@ -74,6 +74,15 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 - **Yere Göre Tolerans** seçilen yüze uyan geometrik toleransları referanslarıyla önerir: 3B'de `PMIGTOLAUTO`, modelden yapılmış paftada ve düz 2B çizimde `TOLERANCEAUTO`. Düz 2B çizimde parça çizgilerden okunur: boydan boya eksen çizgisi olan görünüş mil sayılır, daireler delik, çizgiler kenar sayılır. Değerler ölçünün tolerans derecesinden hesaplanan öneridir, işe göre denetlenmelidir.
 - **Yüzeye Not** (`PMINOTE`) ve **Kaynak** (`PMIWELD`) modele işaret koyar, **Parça Notu** (`PARTNOTE`) genel not ekler.
 - Hiçbir görünüşte görünmeyen ölçüler sayılarıyla bildirilir; uygun görünüş ya da kesit eklenince gelirler. İzometrik ve detay görünüşlere ölçü gelmez.
+
+### Ölçüden standart özellik tanıma
+
+Dışarıdan açılan bir parçada yalnız şekil vardır, neyin ne için yapıldığı yazmaz. **Standartları Bul** (`STANDARDS`, 3B Ölçü menüsü) ölçüleri standart tablolarla karşılaştırır ve uyan yerleri liste halinde önerir. Katı dosya açılınca kaç yer bulunduğu komut satırında, teknik resim penceresinde de yazar.
+
+- Tanınanlar: silindir başlı (ISO 4762) ve havşa başlı (ISO 10642) cıvata yuvaları, geçiş delikleri (ISO 273), segman kanalları (DIN 471 ve DIN 472), O-ring kanalları, kama yuvaları (DIN 6885), rulman oturan mil ve yuva yüzeyleri.
+- Adına tıklanan önerinin yeri modelde renklenir. Birden çok olasılık varsa listeden seçilir. Az kesin olanlar ayrı ve işaretsiz durur.
+- Hiçbir şey onaysız yazılmaz. **Seçilenleri ekle** denince ölçüsü, toleransı ve notu modele, oradan teknik resme gelir ve geri alınabilir. Çarpıyla kapatılan öneri o dosyada bir daha çıkmaz.
+- Öneriler yalnız ölçüye bakar, parçanın görevini bilmez; tolerans yaygın değerdir, tasarımcı denetlemelidir. O-ring kesiti kanalın derinliğinden yaklaşık bulunur. Sırt boşlukları (DIN 509), punta delikleri ve eğik delikteki yuvalar tanınmaz. Montajda her parça kendi dosyasında incelenir.
 
 ## Analiz
 

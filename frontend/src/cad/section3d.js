@@ -3,13 +3,13 @@
 import { STD_FRAMES, fromFrame, toFrame } from "./solid";
 
 export const KINDS = [
-  { k: "full", l: "Tam Kesit", label: "Tam Kesit", icon: "SquareSplitHorizontal", c: "SECTIONFULL", tip: "Modeli bir düzlemle boydan boya keser" },
-  { k: "half", l: "Yarım Kesit", label: "Yarım", icon: "ChartPie", c: "SECTIONHALF", tip: "Bir çeyreği açar: bir yan kesit, öbür yan dış görünüş" },
-  { k: "corner", l: "Köşe Kesiti", label: "Köşe", icon: "Box", c: "SECTIONCORNER", tip: "Üç düzlemle bir köşeyi çıkarır" },
-  { k: "step", l: "Kademeli Kesit", label: "Kademeli", icon: "ChartNoAxesColumnIncreasing", c: "SECTIONSTEP", tip: "Aynı doğruda olmayan deliklerden basamaklı geçer" },
-  { k: "aligned", l: "Döndürülmüş Kesit", label: "Döndürülmüş", icon: "RotateCw", c: "SECTIONALIGNED", tip: "Kesişen iki düzlem: biri eksenden, öbürü açılı duran delikten geçer" },
-  { k: "local", l: "Kısmi Kesit", label: "Kısmi", icon: "SquareDashed", c: "SECTIONLOCAL", tip: "Yalnız seçilen bölgeyi istenen derinliğe kadar açar" },
-  { k: "slice", l: "Profil Kesiti", label: "Profil", icon: "Layers", c: "SECTIONSLICE", tip: "Yalnız kesilen yerdeki ince dilimi gösterir" },
+  { k: "full", l: "Tam Kesit", label: "Tam Kesit", icon: "SquareSplitHorizontal", c: "SECTION3DFULL", tip: "Modeli bir düzlemle boydan boya keser" },
+  { k: "half", l: "Yarım Kesit", label: "Yarım", icon: "ChartPie", c: "SECTION3DHALF", tip: "Bir çeyreği açar: bir yan kesit, öbür yan dış görünüş" },
+  { k: "corner", l: "Köşe Kesiti", label: "Köşe", icon: "Box", c: "SECTION3DCORNER", tip: "Üç düzlemle bir köşeyi çıkarır" },
+  { k: "step", l: "Kademeli Kesit", label: "Kademeli", icon: "ChartNoAxesColumnIncreasing", c: "SECTION3DSTEP", tip: "Aynı doğruda olmayan deliklerden basamaklı geçer" },
+  { k: "aligned", l: "Döndürülmüş Kesit", label: "Döndürülmüş", icon: "RotateCw", c: "SECTION3DALIGNED", tip: "Kesişen iki düzlem: biri eksenden, öbürü açılı duran delikten geçer" },
+  { k: "local", l: "Kısmi Kesit", label: "Kısmi", icon: "SquareDashed", c: "SECTION3DLOCAL", tip: "Yalnız seçilen bölgeyi istenen derinliğe kadar açar" },
+  { k: "slice", l: "Profil Kesiti", label: "Profil", icon: "Layers", c: "SECTION3DSLICE", tip: "Yalnız kesilen yerdeki ince dilimi gösterir" },
 ];
 export const kindOf = (q) => KINDS.find((x) => x.k === (q?.kind || "full"));
 export const POINTS = new Set(["step", "aligned"]);

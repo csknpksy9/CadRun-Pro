@@ -46,6 +46,7 @@ register("SYMEDIT", function* () {
   let ids = getState().selection;
   if (ids.length !== 1 || byId(ids[0])?.type !== "sym") { const r = yield { kind: "entity", msg: "Düzenlenecek sembolü seçin" }; ids = r.type === "entity" ? [r.id] : []; }
   const e = byId(ids[0]);
+  if (e?.kind === "view" && e.cut) { setState({ selection: [e.id] }); return void run("SECTIONEDIT"); }
   if (e?.type === "sym" && !FORMS[e.kind]) return log("Bu görünüş etiketi komutuyla birlikte oluşturulur", "warn");
   if (e?.type === "sym") setState({ dialog: "symbol", symKind: e.kind, symId: e.id, sym3d: null });
 }, { alias: ["SEMBOLDUZENLE"] });
