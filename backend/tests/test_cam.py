@@ -295,6 +295,58 @@ def test_thread_passes():
     assert (np.diff(d[:-1]) < 1e-3).all()  # each pass no deeper than the one before
 
 
+def shouldered(undercut=0.0):
+    """Ø20 over 25 mm, then Ø30 and Ø50, 85 long; undercut: the width of a groove of Ø17 before the shoulder"""
+    u = [(8.5, 60), (8.5, 60 + undercut), (10, 60 + undercut)] if undercut else [(10, 60)]
+    P = [(0, 0), (25, 0), (25, 30), (15, 30), (15, 60), *u, (10, 85), (0, 85)]
+    return [sketch("s1", {"std": "XZ"}, [{"id": f"q{i}", "t": "line", "p1": P[i], "p2": P[(i + 1) % len(P)]} for i in range(len(P))]), F("r", "revolve", sketch="s1", axis={"axis": "Z"}, op="new")]
+
+
+def cut_thread(part, **o):
+    return J.compute(part, LATHE, [{"id": "a", "k": "thread", "tool": "th", "d": 20, "pitch": 1.5, "s": 800, **o}], CUTTERS)["ops"]["a"]
+
+
+def end_of(r):
+    assert "error" not in r, r
+    assert max(m[3] for m in r["moves"] if m[0] != "comp") > 0
+    return {m[3] for m in r["moves"] if m[0] == "thread"}
+
+
+def test_a_thread_stops_before_the_shoulder():
+    r = cut_thread(shouldered())
+    assert end_of(r) == {-21.25} and "boşaltma kanalı yok" in r["notes"][0]  # shoulder at -25, 2.5 pitches before it
+    assert end_of(cut_thread(shouldered(4))) == {-23}  # the middle of the undercut
+    # what is typed is what is cut, whichever of the two boxes older files have it in
+    assert end_of(cut_thread(shouldered(), z0=-20)) == end_of(cut_thread(shouldered(), z0=0, z1=-20)) == end_of(cut_thread(shouldered(), z0=-20, z1=0)) == {-20}
+    # a drawn thread that goes up to the shoulder is cut as far as the tool gets
+    assert end_of(cut_thread(shouldered(), z0=-25, z1=0, auto=1)) == {-21.25}
+
+
+@pytest.mark.parametrize("o, says", [({"z0": -85}, "omuzun içinde"), ({"z0": -25}, "omuzun içinde"), ({"z1": -10}, "malzemenin içinde"), ({"z0": 0, "z1": -40}, "omuzun içinde"), ({"z1": -40, "z0": -50}, "parçaya girer"), ({"d": 12}, "parçaya girer"), ({"z0": -25.5, "auto": 1, "z1": -30}, "omuzun içinde|parçaya girer|yer yok")])
+def test_a_thread_that_would_run_into_the_part_is_refused(o, says):
+    assert re.search(says, cut_thread(shouldered(), **o)["error"])
+    with pytest.raises(ValueError):
+        J.program(shouldered(), {"post": "fanuc", "prog": {}, "tools": CUTTERS}, [{**LATHE, "ops": [{"id": "a", "name": "Diş", "k": "thread", "tool": "th", "d": 20, "pitch": 1.5, "s": 800, **o}]}])
+
+
+def test_an_inside_thread_stops_before_the_bottom_of_its_hole():
+    r = cut_thread(shaft(), d=11, inside=1, pilot=9.8)  # a hole of Ø10, 30 deep
+    (z,) = end_of(r)
+    assert -30 + 2 < z < -25
+    assert "omuzun içinde" in cut_thread(shaft(), d=11, inside=1, pilot=9.8, z0=-40)["error"]
+
+
+@pytest.mark.parametrize("o, a, b", [({}, 0, 21.25), ({"z0": -20}, 0, 20), ({"z1": 0, "z0": -18.5}, 0, 18.5)])
+def test_programs_end_the_thread_where_the_path_does(o, a, b):
+    op = {"id": "a", "name": "Diş", "k": "thread", "tool": "th", "d": 20, "pitch": 1.5, "s": 800, **o}
+    for post in ("fanuc", "mazak"):
+        t = J.program(shouldered(), {"post": post, "prog": {}, "tools": CUTTERS}, [{**LATHE, "ops": [op]}])["files"][0]["text"]
+        assert min(float(z) for z in re.findall(r"G(?:32|76)[^\n]*Z(-?[\d.]+)", t)) == -b
+    t = J.program(shouldered(), {"post": "mazatrol", "prog": {}, "tools": CUTTERS}, [{**LATHE, "ops": [op]}])["files"][0]["text"]
+    row = next(q for q in t.splitlines()[next(i for i, q in enumerate(t.splitlines()) if "DIS ACMA" in q):] if "20." in q and f"{b:g}" in q)
+    assert row
+
+
 # ---------- programs ----------
 
 def read(text, turn=False):
@@ -588,7 +640,7 @@ def test_mazatrol_file_says_what_it_cannot_write():
     with pytest.raises(ValueError, match="kumandadaki adını"):
         J.program(shaft(), {**PBQ, "mach": {}}, [{**LATHE, "ops": [face]}])
     with pytest.raises(ValueError, match="Diş: .*henüz görmedik"):
-        J.program(shaft(), PBQ, [{**LATHE, "ops": [face, {"id": "9", "k": "thread", "name": "Diş", "tool": "th", "d": 50, "pitch": 1.5, "z0": -78, "z1": -62, "s": 500}]}])
+        J.program(shaft(), PBQ, [{**LATHE, "ops": [face, {"id": "9", "k": "thread", "name": "Diş", "tool": "th", "d": 30, "pitch": 1.5, "z0": -20, "z1": 0, "s": 500}]}])
     with pytest.raises(ValueError, match="torna"):
         J.program(PART, {**PBQ, "tools": TOOLS}, [{**MILL, "ops": [{"id": "1", "k": "face", "tool": "f50", "ap": 1, "ae": 30, "s": 3000, "f": 500}]}])
     for bad in (b"", b"PK" * 500, pbq.assemble([pbq.rec_mat("X", 1, 0, 1, 1, 0), pbq.rec_mat2(1)])[:-100] + bytes(300)):

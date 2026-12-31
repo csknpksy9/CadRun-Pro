@@ -8870,7 +8870,6 @@
   "aralarında en az {0} mm": "at least {0} mm between them",
   "aralarında {0} mm": "{0} mm between them",
   "aralık {0} mm": "gap {0} mm",
-  "arka": "back",
   "arm{0}sk": "arm{0}sk",
   "assembly import: %r": "assembly import: %r",
   "aynalı": "mirrored",
@@ -11343,5 +11342,14 @@
   "Konik diş: yüzey önce 1:16 konik işlenmeli; ölçüyü diş mastarıyla denetleyin": "Tapered thread: the surface has to be machined to a 1:16 taper first; check the size with a thread gauge",
   "dış çap {0}": "outer diameter {0}",
   "matkap çapı {0}": "drill diameter {0}",
-  "diş dibi çapı {0}": "core diameter {0}"
+  "diş dibi çapı {0}": "core diameter {0}",
+  "omuzdan önce": "before the shoulder",
+  "bitmiş parçanın içine giriyor": "cuts into the finished part",
+  "Diş çapı ve hatve sıfırdan büyük olmalı": "Thread diameter and pitch must be greater than zero",
+  "Z {0} ile {1} arasında çap, diş çapı Ø{2} için fazla {3}: diş kalemi parçaya girer. Diş çapını ve Başlangıç Z değerini denetleyin": "Between Z {0} and {1} the diameter is too {3} for the thread diameter Ø{2}: the threading tool would run into the part. Check the thread diameter and Start Z",
+  "Başlangıç Z {0} malzemenin içinde: kalem dişe girmeden önce {1} mm boşluk ister. Dişi alından başlatın veya önüne kanal açın; dişin bittiği yer Bitiş Z kutusuna yazılır": "Start Z {0} lies inside the material: the tool needs {1} mm of free space before it enters the thread. Start the thread at the face or cut a groove before it; the place where the thread ends goes into the End Z box",
+  "Omuzun önünde diş boşaltma kanalı yok: diş omuza {0} mm kala, Z {1} konumunda biter": "There is no thread undercut before the shoulder: the thread ends {0} mm before it, at Z {1}",
+  "Diş için yer yok: omuz Z {0} konumunda": "No room for the thread: the shoulder is at Z {0}",
+  "Bitiş Z {0} omuzun içinde kalıyor: Z {1} konumundan sonra çap Ø{2} dişten {3}. Bitiş Z en az {4} olmalı": "End Z {0} lies inside the shoulder: beyond Z {1} the diameter is {3} compared with the Ø{2} thread. End Z must be at least {4}",
+  "Diş omuza {0} mm kala bitiyor; diş ucunun genişliği sığmayabilir": "The thread ends {0} mm before the shoulder; the width of the insert may not fit"
 }
