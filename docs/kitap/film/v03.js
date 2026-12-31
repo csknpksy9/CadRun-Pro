@@ -1,0 +1,12 @@
+const { film } = require('./lib');
+film('v03', async (h) => { const { t, esc, S, say, p } = h, tr = async (...P) => { await h.cmd('TR'); for (const q of P) { await h.at(...q); await S(350); } await esc(); };
+  await h.id('start-flat'); await h.rec();
+  await say('Simetrik bir kolun yalnız sağ yanını çiziyoruz'); for (const L of [['0,0', '20'], ['0,0', '32'], ['60,0', '6'], ['60,0', '14']]) await t('C', ...L); await t('ZE', 'ZOOMOUT', 'ZOOMOUT'); await S(300); await h.cal();
+  await say('Kolun üst kenarı, sonra MI ile alt kenarı'); await t('L', '0,9', '60,9', ''); await t('MI', 'L', '', '0,0', '10,0', 'H'); await S(400);
+  await say('TR (Buda): fazla kalan parçalara tıkla'); await h.shot('03-once'); await tr([5, 9], [25, 9], [55, 9], [5, -9], [25, -9], [55, -9], [46, 0]); await S(400);
+  await say('Kolu düşey eksende aynala: MI, W ile pencere seç'); await t('MI', 'W', '28,-15', '75,15', '', '0,0', '0,10', 'H'); await S(400); await t('ZE', 'ZOOMOUT'); await h.cal(); await tr([32, 0], [-32, 0]); await S(400); await h.shot('03-t1');
+  await say('İç köşeleri yuvarlat: F, R, 5'); for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { await h.cmd(...(a + b === 2 ? ['F', 'R', '5'] : ['F'])); await h.at(a * 40, b * 9); await h.at(a * 25, b * 20); await S(300); await esc(); } await h.shot('03-t2');
+  await say('H (Tarama): kapalı bölgenin içine tıkla'); await t('H'); await h.at(0, 26); await S(500); console.log(await h.log(5)); await t(''); await esc(); await S(600); await h.go(940, 240); await h.shot('03-kol'); await S(700);
+  await say('LA ile katmanları yönet'); await t('LA'); await S(900); await h.box('03-katman', '[data-testid=katman-yoneticisi-modal]'); await S(900); await esc();
+  await h.save('kol.cadrun');
+});

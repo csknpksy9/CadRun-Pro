@@ -1,6 +1,6 @@
 # Özellikler ve sınırları
 
-Bu sayfa her bölümün ne yaptığını, neyle denendiğini ve neyi yapmadığını ayrıntılı anlatır. Kısa tanıtım için [ana sayfaya](../README.md), adım adım kullanım için [kılavuza](../frontend/public/manual/cadrun-tr.pdf) bakın.
+Bu sayfa her bölümün ne yaptığını, neyle denendiğini ve neyi yapmadığını ayrıntılı anlatır. Kısa tanıtım için [ana sayfaya](../README.md), adım adım kullanım için [eğitim kitabına](../frontend/public/manual/cadrun-tr.pdf) bakın.
 
 - [Arayüz dili](#arayüz-dili)
 - [Dosya türleri](#dosya-türleri)

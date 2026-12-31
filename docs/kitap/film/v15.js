@@ -1,0 +1,10 @@
+const { film } = require('./lib');
+film('v15', async (h) => { const { t, esc, S, say, p } = h;
+  await h.load('govde.cadrun'); await h.iso(2); await h.rec();
+  await say('Teknik Resim alanına geç, pencere kendiliğinden açılır (VIEWBASE)'); await h.id('area-resim'); await S(800); if (!await p.$('[role=dialog]')) await t('VIEWBASE'); await p.waitForSelector('[data-testid=drawing-create]:not([disabled])'); await S(1200); await h.box('15-pencere'); console.log((await p.locator('[role=dialog]').innerText()).slice(0, 1200));
+  await say('Kâğıt, ölçek ve görünüşler seçilir; Paftayı oluştur'); await S(1000); await h.id('drawing-create'); await S(3000); await h.idle(); await t('ZE'); await S(700); await h.shot('15-pafta');
+  await say('Modeldeki ölçüler kendiliğinden gelir; eksikler DDI ve DIM ile eklenir'); await h.cmd('DDI'); await h.click(472 + 26.3, 454.6 - 26.3); await S(300); await h.click(548, 372); await S(300); await p.keyboard.press('Enter'); await S(300); await esc(); await h.cmd('DIM'); await h.click(472, 513.5); await h.click(472, 545); await S(300); await p.keyboard.press('Enter'); await S(300); await esc(); await S(500); await h.shot('15-olcu'); await S(500);
+  await say('Kesit görünüşü: SECTIONVIEW'); await t('SECTIONVIEW'); await S(300); await h.click(372, 454.6); await S(300); console.log(await h.log(4)); await h.click(572, 454.6); await S(400); console.log(await h.log(4)); await h.click(472, 590); await S(2500); await h.idle(); console.log(await h.log(4)); await h.shot('15-kesit'); await esc();
+  await say('Yüzey pürüzlülüğü: ROUGHNESS'); await t('ROUGHNESS'); await S(800); console.log(await h.log(4)); await h.shot('15-puruz'); await esc();
+  await say('PLOT ile PDF alın'); await t('PLOT'); await S(1300); await h.shot('15-cikti'); await esc();
+});

@@ -9,7 +9,7 @@
 [![Release](https://img.shields.io/github/v/release/csknpksy9/CadRun-Pro?label=release&color=00b8d4)](https://github.com/csknpksy9/CadRun-Pro/releases/latest)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-**[Download for Windows, Mac and Linux](https://github.com/csknpksy9/CadRun-Pro/releases/latest)** · [User manual](frontend/public/manual/cadrun-en.pdf) · [Türkçe](README.md)
+**[Download for Windows, Mac and Linux](https://github.com/csknpksy9/CadRun-Pro/releases/latest)** · [User manual](frontend/public/manual/cadrun-en.pdf) · [Videos (Turkish)](https://github.com/csknpksy9/CadRun-Pro/tree/videolar) · [Türkçe](README.md)
 
 <img src="docs/resimler/freze-simulasyonu.gif" alt="Milling simulation of a flange in CADRUN: the stock is machined step by step" width="880">
 
