@@ -11,6 +11,7 @@ import { setDyn, valueOf } from "@/cad/dyn";
 import { KINDS } from "@/cad/constrain";
 import { formOf, regular } from "@/cad/regular";
 import { dropCon, dropForm, makeRegular } from "@/cad/commandsCon";
+import { useSmall } from "@/cad/touch";
 import { Icon } from "./Icon";
 import { InfoList, MarkList, PmiList } from "./NoteLists";
 import { FeatureProps, ModelTree, PartList } from "./FeaturePanel";
@@ -124,16 +125,18 @@ export const RightPanel = () => {
   const features = useStore((s) => s.doc.features), parts = useStore((s) => s.doc.parts);
   const cam = useStore((s) => s.ribbon === "cam" && s.mode === "3d");
   const area = useStore((s) => s.area), mech = useStore((s) => s.doc.mech);
-  const [collapsed, setCollapsed] = useState(false);
+  const small = useSmall(), drawer = useStore((s) => !!s.panel); // on a phone it lies over the drawing and opens from the top row
+  const [shut, setShut] = useState(false), collapsed = small ? !drawer : shut, setCollapsed = (v) => (small ? setState({ panel: !v }) : setShut(v));
   const f = features.find((x) => x.id === selF);
   // While designing, the tree stays in its place above the properties: it must not move between the two clicks of a double click
   const first = mode === "3d" && !cam && !sim, tree = <><H>Model Ağacı ({features.length})</H><ModelTree /></>;
+  if (collapsed && small) return null;
   if (collapsed) return <button onClick={() => setCollapsed(false)} data-testid="right-panel-expand" className="w-[22px] border-l border-[#2B3240] bg-[#1A1E27] text-[#8C97A7] hover:text-[#00E5FF]"><Icon name="ChevronLeft" size={14} /></button>;
   return (
-    <div className="z-10 flex w-[300px] flex-col overflow-hidden border-l border-[#2B3240] bg-[#1A1E27] text-[#D1D7E0]" data-testid="right-panel">
+    <div className={`flex flex-col overflow-hidden border-l ${small ? "absolute inset-y-0 right-0 z-[34] w-[min(320px,88vw)] shadow-2xl shadow-black" : "z-10 w-[300px]"} border-[#2B3240] bg-[#1A1E27] text-[#D1D7E0]`} data-testid="right-panel">
       <div className="flex items-center justify-between border-b border-[#2B3240] px-3 py-1.5">
         <span className="text-[11px] font-semibold text-[#E6EDF3]">Özellikler</span>
-        <button onClick={() => setCollapsed(true)} className="text-[#5E6877] hover:text-white" data-testid="right-panel-collapse"><Icon name="ChevronRight" size={14} /></button>
+        <button onClick={() => setCollapsed(true)} className="text-[#5E6877] hover:text-white" data-testid="right-panel-collapse"><Icon name={small ? "X" : "ChevronRight"} size={small ? 20 : 14} /></button>
       </div>
       {first && <div className="max-h-[42%] shrink-0 overflow-y-auto border-b border-[#2B3240]">{tree}</div>}
       <div className="min-h-0 flex-1 overflow-y-auto">

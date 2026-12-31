@@ -41,12 +41,14 @@ export function arrange(boxes, at, gap, third) {
 
 // Entities of one projected view with its model origin at o. Ids are derived from the view so that an update keeps dimensions attached.
 // On paper the view is drawn at the scale k and carries it, so that dimensions show the size in the model.
-export function viewEntities(id, v, o, layers, anno, k = null, centers = true) {
+const rims = (L) => L.reduce((out, s) => { const q = out[out.length - 1]; if (q && dist(q[q.length - 1], s.p1) < 1e-3) q.push(s.p2); else out.push([s.p1, s.p2]); return out; }, []);
+export function viewEntities(id, v, o, layers, anno, k = null, centers = true, thin = false) {
   const has = (n) => (layers.some((l) => l.name === n) ? n : "0"), out = [], K = k || 1, P = (p) => add(mul(p, K), o), ext = 3 * anno;
   const mk = (tag, e) => out.push({ id: `${id}:${tag}`, view: id, group: id, layer: "0", color: "BYLAYER", ...(k ? { vs: k } : {}), ...e });
   const curve = (tag, s, extra) => mk(tag, { ...extra, ...(s.t === "line" ? { type: "line", p1: P(s.p1), p2: P(s.p2) } : s.t === "poly" ? { type: "polyline", pts: s.pts.map(P), closed: false } : { type: s.t, c: P(s.c), r: s.r * K, ...(s.t === "arc" ? { a0: s.a0, a1: s.a1 } : {}) }) });
   v.hatches.forEach((loops, i) => mk(`t${i}`, { type: "hatch", anno: true, pattern: "ANSI31", scale: 2.5, angle: (i % 2) * (Math.PI / 2), lw: 0.25, loops: loops.map((l) => l.map(P)) }));
-  v.visible.forEach((s, i) => curve(`v${i}`, s, {}));
+  v.visible.forEach((s, i) => curve(`v${i}`, s, thin ? { lw: 0.25 } : {}));
+  rims(v.breaks || []).forEach((pts, i) => mk(`b${i}`, { type: "polyline", pts: pts.map(P), closed: false, lw: 0.25, ltype: "Continuous" })); // the rim of a local section
   v.hidden.forEach((s, i) => curve(`h${i}`, s, { layer: has("Gizli"), ...(has("Gizli") === "0" ? { ltype: "Hidden", lw: 0.25 } : {}) }));
   (v.smooth || []).forEach((s, i) => curve(`s${i}`, s, { lw: 0.13 })); // where a rounding runs out
   // threads (ISO 6410-1): the thread line fine, its end full
@@ -55,7 +57,7 @@ export function viewEntities(id, v, o, layers, anno, k = null, centers = true) {
   const ax = { layer: has("Eksen"), ...(has("Eksen") === "0" ? { ltype: "Center", lw: 0.25 } : {}) };
   v.axes.forEach((s, i) => {
     if (s.t === "mark") { const c = P(s.c), L = s.r * K + ext; mk(`x${i}a`, { ...ax, type: "line", p1: add(c, [-L, 0]), p2: add(c, [L, 0]) }); mk(`x${i}b`, { ...ax, type: "line", p1: add(c, [0, -L]), p2: add(c, [0, L]) }); return; }
-    const L = dist(s.p1, s.p2) || 1, u = mul(sub(s.p2, s.p1), ext / L);
+    const L = dist(s.p1, s.p2) || 1, u = mul(sub(s.p2, s.p1), ext / K / L); // as long on the paper at every scale
     mk(`x${i}`, { ...ax, type: "line", p1: P(sub(s.p1, u)), p2: P(add(s.p2, u)) });
   });
   return out;
@@ -219,7 +221,7 @@ export function offSheet(ents, sheet) {
 export function renewViews(ents, got, layers, anno) {
   const L = ents.filter((e) => e.type === "sym" && e.kind === "view" && got.has(e.view));
   if (!L.length) return ents;
-  const fresh = L.flatMap((s) => viewEntities(s.view, got.get(s.view), s.p, layers, anno, s.k || null, s.centers !== false));
+  const fresh = L.flatMap((s) => viewEntities(s.view, got.get(s.view), s.p, layers, anno, s.k || null, s.centers !== false, !!s.thin));
   let out = [...ents.filter((e) => !(got.has(e.view) && e.type !== "sym")), ...fresh];
   // enlarged details are cut out of the new views
   for (const d of out.filter((e) => e.type === "sym" && e.kind === "view" && e.times)) {

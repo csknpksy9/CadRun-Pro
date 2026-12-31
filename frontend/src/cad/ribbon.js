@@ -27,6 +27,7 @@ const MAKESURF = [["SURFEXTRUDE", "Yüzey Uzat", "ArrowUpFromLine"], ["SURFREVOL
 const MOLDCHECK = [["DRAFTANALYSIS", "Eğim", "TriangleRight"], ["UNDERCUTANALYSIS", "Ters Açı", "CornerDownLeft"], ["THICKNESSANALYSIS", "Et Kalınlığı", "Layers"]];
 const EXPORT2D = [["EXPORTDWG", "DWG", "FileCheck2"], ["EXPORTDXF", "DXF", "FileCode2"], ["EXPORTSVG", "SVG", "FileImage"], ["EXPORTPDF", "PDF", "FileText"], ["EXPORTPNG", "PNG", "Image"]];
 const LIVE = ["INSTANT3D", "Anında3B", "MoveVertical", 1];
+const SECTIONS = [["SECTIONVIEW", "Tam Kesit", "Scissors"], ["SECTIONHALF", "Yarım Kesit", "SquareSplitHorizontal"], ["SECTIONSTEP", "Kademeli Kesit", "ChartNoAxesGantt"], ["SECTIONALIGNED", "Döndürülmüş Kesit", "RotateCw"], ["SECTIONLOCAL", "Kısmi Kesit", "Lasso"], ["SECTIONSLICE", "Profil Kesiti", "Slice"], ["SECTIONQUARTER", "Çeyrek Açık İzometrik", "Box"], "-", ["SECTIONEDIT", "Kesit Ayarları", "SlidersHorizontal"]];
 const measure = (big) => ["MEASURE3D", "Ölç", "Ruler", big, [["MEASURE3D", "Ölç", "Ruler"], ["MASSPROP", "Kütle ve Hacim", "Scale3d"], ["SECTION3D", "Kesit Görünüşü", "SquareSplitHorizontal"]]];
 
 const DRAW = { title: "Çiz", tools: [
@@ -76,7 +77,7 @@ export const RIBBON = {
   ] },
   teknik: { label: "Teknik Resim", panels: [
     { title: "Pafta", tools: [["VIEWBASE", "Yeni Teknik Resim", "FilePlus2", 1], ["PLOT", "Antet ve Sayfa", "PanelBottom", 1, [["PLOT", "Antet ve Sayfa", "PanelBottom"], ["TITLEBLOCK", "Anteti Düzenle (logo, boyut)", "Table"], ["PUBLISH", "Paftaları Bas", "Printer"], ["SHEETSET", "Pafta Seti", "BookOpen"], "-", ["LAYOUTDELETE", "Paftayı Sil", "Trash2"]]]] },
-    { title: "Görünüşler", tools: [["VIEWADD", "Görünüş Ekle", "Box", 1], ["SECTIONVIEW", "Kesit", "Scissors", 1, [["SECTIONVIEW", "Kesit", "Scissors"], ["DETAILVIEW", "Detay", "ZoomIn"], ["BREAKLINE", "Kırılma", "Activity"]]], ["VIEWUPDATE", "Güncelle", "RefreshCw", 1]] },
+    { title: "Görünüşler", tools: [["VIEWADD", "Görünüş Ekle", "Box", 1], ["SECTIONVIEW", "Kesit", "Scissors", 1, SECTIONS], ["DETAILVIEW", "Detay", "ZoomIn", 1, [["DETAILVIEW", "Detay", "ZoomIn"], ["BREAKLINE", "Kırılma", "Activity"]]], ["VIEWUPDATE", "Güncelle", "RefreshCw", 1]] },
     { title: "Ölçüler", tools: [["MODELITEMS", "Modelden Al", "Download", 1], ["DIM", "Akıllı Ölçü", "Ruler", 1, [["DIM", "Akıllı Ölçü", "Ruler"], ["DIMLINEAR", "Doğrusal", "MoveHorizontal"], ["DIMDIAMETER", "Çap", "Diameter"], ["DIMRADIUS", "Yarıçap", "Radius"], ["DIMANGULAR", "Açı", "Triangle"], ["DIMCHAMFER", "Pah", "TriangleRight"]]], ["DIMCHAMFER", "Pah Ölçüsü", "TriangleRight", 1], ["QDIM", "Hızlı Ölçü", "Sparkles", 1, [["QDIM", "Hızlı Ölçü", "Sparkles"], ["DIMCONTINUE", "Zincir", "ChevronsRight"], ["DIMBASELINE", "Tabandan", "AlignStartVertical"]]], ["DIMCENTER", "Merkez", "Crosshair", 0, CENTERS], ["THREAD", "Diş", "CircleDashed"], ["DIMTEDIT", "Ölçü Yazısı", "AlignCenter"]] },
     { title: "Toleranslar", tools: [["TOLERANCEAUTO", "Yere Göre Tolerans", "Crosshair", 1], ["TOLERANCE", "Geometrik Tolerans", "Frame", 1], ["DATUM", "Referans", "Triangle", 1], ["DIMTOL", "Boyut Toleransı", "Diff", 1, [["DIMTOL", "Boyut Toleransı", "Diff"], ["FITS", "Geçme Sorgula", "Calculator"], ["MACHTOL", "Modelden Aktar", "FileOutput"]]]] },
     { title: "Semboller", tools: [["ROUGHNESS", "Yüzey Pürüzlülüğü", "Check", 1, [["ROUGHNESS", "Yüzey Pürüzlülüğü", "Check"], ["WELD", "Kaynak", "Flame"], ["EDGE", "Kenar Durumu", "CornerDownRight"], "-", ["SYMEDIT", "Sembolü Düzenle", "PencilLine"]]], ["WELD", "Kaynak", "Flame", 1]] },
@@ -175,7 +176,7 @@ export const RIBBON = {
     { title: "Kenar", tools: [["FILLETEDGE", "Fillet", "CornerDownRight", 1, ROUNDS], LIVE] },
   ] },
   mbd: { label: "MBD Ölçüler", d3: 1, panels: [
-    { title: "Ölçü", tools: [["PMIAUTO", "Otomatik", "Wand2", 1], ["PMIDIM", "3B Ölçü", "Ruler", 1]] },
+    { title: "Ölçü", tools: [["PMIAUTO", "Otomatik", "Wand2", 1], ["PMIDIM", "3B Ölçü", "Ruler", 1], ["STANDARDS", "Standartları Bul", "BookCheck", 1]] },
     { title: "Tolerans", tools: [["PMIGTOLAUTO", "Yere Göre Tolerans", "Crosshair", 1], ["PMIGTOL", "Tolerans", "Frame", 1, [["PMIGTOL", "Geometrik (elle)", "Frame"], ["PMIDATUM", "Referans", "Triangle"], ["PMIROUGH", "Yüzey", "Check"], ["PMIWELD", "Kaynak", "Flame"]]]] },
     { title: "Notlar", tools: [["PMINOTE", "Yüzeye Not", "MessageSquareText", 1], ["PARTNOTE", "Parça Notu", "StickyNote", 1]] },
     { title: "Düzenle", tools: [["PMIEDIT", "Toleransı Değiştir", "PencilLine", 1, [["PMIEDIT", "Toleransı Değiştir", "PencilLine"], ["PMIDELETE", "Sil", "Trash2"]]], ["PMISHOW", "Göster / Gizle", "Eye", 1]] },

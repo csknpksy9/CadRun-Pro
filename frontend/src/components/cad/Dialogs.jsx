@@ -30,6 +30,7 @@ import { ParamDialog } from "./ParamDialog";
 import { MaterialDialog, StudyDialog } from "./SimDialogs";
 import { ConfigDialog } from "./ConfigDialog";
 import { GridDialog } from "./GridDialog";
+import { SectionDialog } from "./SectionDialog";
 import { LookDialog } from "./LookDialog";
 import { CostDialog } from "./CostDialog";
 import { MachineDialog } from "./MachineDialog";
@@ -315,7 +316,7 @@ const HELP = [
   ["Parametrik", "AUTOCONSTRAIN, CONSTRAINTINFER, GEOMCONSTRAINT (GCON), GCCOINCIDENT, GCCOLLINEAR, GCCONCENTRIC, GCFIX, GCPARALLEL, GCPERPENDICULAR, GCHORIZONTAL, GCVERTICAL, GCTANGENT, GCSMOOTH, GCSYMMETRIC, GCEQUAL, GCREGULAR, DCLINEAR, DCALIGNED, DCRADIUS, DCDIAMETER, DCANGULAR, DCCONVERT, PARAMETERS (PAR), CONSTRAINTBAR (CBAR), DELCONSTRAINT (DELCON)"],
   ["Ölçü", "DIM, DIMLINEAR (DLI), DIMALIGNED (DAL), DIMRADIUS (DRA), DIMDIAMETER (DDI), DIMANGULAR (DAN), DIMCHAMFER (pah), DIMARC, DIMJOGGED, DIMORDINATE (DOR), DIMCONTINUE (DCO), DIMBASELINE (DBA), QDIM, DIMCENTER (DCE), DIMSPACE, DIMBREAK, DIMEDIT (DED), DIMTEDIT, DIMREASSOCIATE, DIMSTYLE (D), LEADER (LE)"],
   ["Teknik resim", "DIMTOL (boyut toleransı ve geçme), FITS (ISO 286 sorgusu), TOLERANCE (TOL, geometrik tolerans), DATUM, ROUGHNESS (yüzey), WELD (KAYNAK), EDGE (kenar), THREAD (diş), BALLOON (poz), PARTSLIST (parça listesi), SECTIONMARK (kesit çizgisi), BREAKLINE (kırılma)"],
-  ["Görünüşler", "VIEWBASE (3B modelden ayrı paftada teknik resim: kâğıt, antet, ölçek ve görünüş seçimi), VIEWADD (paftaya görünüş ekle), SECTIONVIEW (kesit), DETAILVIEW (detay), VIEWUPDATE (görünüşleri güncelle; pafta açılırken kendiliğinden de yapılır)"],
+  ["Görünüşler", "VIEWBASE (3B modelden ayrı paftada teknik resim: kâğıt, antet, ölçek ve görünüş seçimi), VIEWADD (paftaya görünüş ekle), SECTIONVIEW (tam kesit), SECTIONHALF (yarım), SECTIONSTEP (kademeli), SECTIONALIGNED (döndürülmüş), SECTIONLOCAL (kısmi), SECTIONSLICE (profil kesiti), SECTIONQUARTER (çeyreği açık izometrik), SECTIONEDIT (kesilmeyecek parçalar ve kesit ayarları), DETAILVIEW (detay), VIEWUPDATE (görünüşleri güncelle; pafta açılırken kendiliğinden de yapılır)"],
   ["Çıktı", "SHEETSET (SSM: pafta seti), SHEETLIST, PLOT (Ctrl+P: kâğıt A4-A0, ölçek, antet), EXPORTPDF, EXPORTPNG, EXPORTSVG, PUBLISH (tüm paftalar)"],
   ["Pafta", "LAYOUT, LAYOUTNEW, LAYOUTCOPY, LAYOUTRENAME, LAYOUTDELETE, MVIEW (MV: 1-4 pencere, çokgen, nesne), VPSCALE, VPLOCK, VPCLIP, VPLAYER (pencerede dondur), VPONOFF, MSPACE, PSPACE, CHSPACE, MODELSPACE · pencereye çift tık içine girer, dışına çift tık çıkar"],
   ["3B taslak", "SKETCH3D (TASLAK, SK: düzlem veya düz yüz seçip çizim yapma; düz bir yüz seçiliyken bir çizim komutu, EXTRUDE veya KES de o yüzde yeni taslak açar), SKETCHEDIT, SKETCHCLOSE, parçaya veya ağaçtaki özelliğe çift tıklama (ölçülerini model üzerinde değiştirme), CONVERTEDGES (model kenarını taslağa alma), CONSTRUCTION (yardımcı çizgi), PLANE (yeni düzlem), PARAMETERS (ölçü adları ve formüller) · taslağa çift tık açar"],
@@ -325,7 +326,7 @@ const HELP = [
   ["Resim", "VSREAL (gerçekçi görünüş), APPEARANCE (gövdenin veya seçili yüzün malzemesi ve rengi), SCENE (arka plan, zemin, ışık), RENDER3D (yüksek çözünürlüklü resim), IMAGE3D (görünüşü ölçüleriyle resim olarak kaydet)"],
   ["Elle çizim", "INK (MUREKKEP: elle çizilen çizgi, daire, yay, elips, dikdörtgen ve eğri düzeltilir, karalama siler) · PREDICT (komut tahmini: sıradaki olası komutlar)"],
   ["3B ölçü (MBD)", "PMIAUTO (otomatik), PMIDIM (3B ölçü), PMIDATUM (referans), PMIGTOL (geometrik tolerans), PMIROUGH (yüzey), PMIEDIT (çift tık), PMIDELETE, PMISHOW · yazıları fareyle sürükleyin · MARKUP (görünüşün üzerine not ve çizim)"],
-  ["Modelden resme", "MODELITEMS (modeldeki ölçü, tolerans, sembol ve notları açık paftaya alır; yeni teknik resimde kendiliğinden gelir), TOLERANCEAUTO (görünüşte seçilen yere uyan geometrik tolerans ve referansı), PMIGTOLAUTO (aynısı 3B modelde), PMINOTE (yüzeye not), PMIWELD (3B kaynak sembolü), PARTNOTE (parçanın genel notu)"],
+  ["Modelden resme", "MODELITEMS (modeldeki ölçü, tolerans, sembol ve notları açık paftaya alır; yeni teknik resimde kendiliğinden gelir), TOLERANCEAUTO (görünüşte seçilen yere uyan geometrik tolerans ve referansı), PMIGTOLAUTO (aynısı 3B modelde), STANDARDS (ölçüsü standarda uyan yerleri bulur: vida yuvası, segman ve O-ring kanalı, kama yuvası, rulman yeri), PMINOTE (yüzeye not), PMIWELD (3B kaynak sembolü), PARTNOTE (parçanın genel notu)"],
   ["Doğrudan", "ROUNDSIZE (çap değiştir), DELETEHOLE (delik sil), COPYBODY (gövde kopyala), MOVEFACE, REPLACEFACE, DELETEFACE"],
   ["Hesapla", "MASSPROP, SECTIONPROP, SENSOR, CHECK3D, DFMCHECK, THICKNESSANALYSIS, DRAFTANALYSIS, DESIGNSTUDY, COSTING (MALIYET: imalat maliyeti ve karbon ayak izi; CAM planı varsa süreler, takım değişimi ve takım aşınması plandan gelir)"],
   ["Referans", "PLANE (düzlem: türü seçtiklerinizden anlaşılır; yüz + kenar açılı, yüz + nokta paralel, üç nokta, iki yüz ortası), PLANEANGLE (açılı), PLANEOFFSET, PLANE3P, PLANEPARALLEL, PLANENORMAL (eğriye dik), PLANETANGENT (silindire teğet), PLANEMID, SKETCHANGLE (açılı düzlem kurup taslak açma), REFAXIS (eksen), CSYS (koordinat sistemi), REFPOINT (nokta), CENTEROFMASS (kütle merkezi), BOUNDINGBOX (sınırlandırıcı kutu), MATEREFERENCE (montaj ilişkisi referansı) · eğriler: PROJECTCURVE (yansıt), COMPOSITECURVE (kompozit), CURVEXYZ, CURVEREFPOINTS, HELIX, SPIRAL"],
@@ -403,6 +404,7 @@ export const Dialogs = () => {
       {d === "look" && <LookDialog />}
       {d === "lang" && <LangDialog />}
       {d === "grid" && <GridDialog />}
+      {d === "section" && <SectionDialog />}
       {d === "machine" && <MachineDialog />}
       {d === "gallery" && <ProjectsGallery />}
       <CamDialog d={d} />

@@ -4,6 +4,7 @@ import os
 import sys
 
 import pytest
+from shapely.geometry import Polygon
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import drawing  # noqa: E402
@@ -152,3 +153,102 @@ def test_bodies_behind_others_are_left_out():
     v, t = views([big, small], {**FRONT, "hidden": False, "spots": True}, {**TOP, "hidden": False, "spots": True})
     assert len(v["visible"]) == 4 and len(v["spots"]) == 1
     assert len(t["visible"]) == 8 and len(t["spots"]) == 2
+
+
+# ---------- kinds of sections (ISO 128-3) ----------
+def area(v):
+    total = 0
+    for loops in v["hatches"]:
+        g = Polygon()
+        for p in loops:
+            g = g.symmetric_difference(Polygon(p).buffer(0))
+        total += g.area
+    return total
+
+
+def upright(v, u):
+    return sum(abs(s["p1"][1] - s["p2"][1]) for s in v["visible"] if s["t"] == "line" and abs(s["p1"][0] - u) < 1e-3 and abs(s["p2"][0] - u) < 1e-3)
+
+
+# a plate 100 × 60 × 20 from the origin with holes Ø10 at (20, 15) and (80, 45)
+def _plate(*holes):
+    from test_parametric import F, rect, sketch
+    return [sketch("s", {"std": "XY"}, *rect(0, 0, 100, 60)), F("b", "extrude", sketch="s", h=20, op="new"),
+            *[F(f"h{i}", "hole", face={"f": "b/end"}, u=u, v=w, d=10) for i, (u, w) in enumerate(holes)]]
+
+
+SEC = {**FRONT, "hidden": False}
+
+
+def test_half_section_shows_one_side_whole_and_no_line_between():
+    v, w = views(_plate((50, 30)), {**SEC, "cut": {"kind": "half", "o": [50, 30, 0], "along": "x", "side": 1}}, {**SEC, "cut": [0, 30, 0]})
+    assert area(v) == pytest.approx(45 * 20, abs=0.1) and area(w) == pytest.approx(90 * 20, abs=0.1)
+    assert upright(v, 50) == 0 and upright(v, 55) == pytest.approx(20) and upright(v, 45) == 0 and upright(w, 45) == pytest.approx(20)
+    assert size(v) == [100, 20]
+
+
+def test_stepped_section_goes_through_both_holes_as_one_plane():
+    cut = {"kind": "step", "o": [0, 0, 0], "along": "x", "line": [[0, -15], [50, -15], [50, -45], [100, -45]]}
+    v = views(_plate((20, 15), (80, 45)), {**SEC, "cut": cut})[0]
+    assert area(v) == pytest.approx(80 * 20, abs=0.1) and len(v["hatches"]) == 1 and len(v["hatches"][0]) == 3
+    assert upright(v, 50) == 0 and [upright(v, u) for u in (15, 25, 75, 85)] == [20] * 4
+    back = views(_plate((20, 15), (80, 45)), {**SEC, "cut": {**cut, "line": cut["line"][::-1]}})[0]
+    assert area(back) == pytest.approx(area(v))
+    down = views(_plate((20, 15), (80, 45)), {**SEC, "x": [-1, 0, 0], "cut": {**cut, "n": [0, -1, 0], "x": [1, 0, 0]}})[0]
+    assert area(down) == pytest.approx(area(v)) and upright(down, -50) == 0 and [upright(down, -u) for u in (15, 25, 75, 85)] == [20] * 4
+
+
+def test_a_step_inside_a_hole_keeps_the_end_of_the_material():
+    v = views(_plate((50, 15)), {**SEC, "cut": {"kind": "step", "o": [0, 0, 0], "along": "x", "line": [[0, -15], [50, -15], [50, -45], [100, -45]]}})[0]
+    assert upright(v, 50) == pytest.approx(20) and area(v) == pytest.approx(95 * 20, abs=0.1)
+
+
+def test_aligned_section_is_turned_into_the_view():
+    r = 20 * math.sqrt(2)
+    v = views(_plate((50, 30), (70, 50)), {**SEC, "cut": {"kind": "aligned", "o": [50, 30, 0], "along": "x", "line": [[-50, 0], [0, 0], [20, -20]]}})[0]
+    # the slanted leg leaves the plate after 30·√2; its hole stands at its true distance from the corner
+    assert area(v) == pytest.approx((45 + 30 * math.sqrt(2) - 5 - 10) * 20, rel=2e-3)
+    assert upright(v, 50 + r - 5) == pytest.approx(20) and upright(v, 50 + r + 5) == pytest.approx(20) and upright(v, 50) == 0
+
+
+def test_local_section_opens_only_what_is_inside_its_rim():
+    ring = [[12 * math.cos(i * math.pi / 20), 6 * math.sin(i * math.pi / 20)] for i in range(40)]
+    v, w = views(_plate((20, 15)), {**FRONT, "cut": {"kind": "local", "o": [20, 15, 10], "loop": ring}}, FRONT)
+    want = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:] + ring[:1])) / 2
+    inside = 2 * 2 * 5 * 6 * 0.96  # the bare hole inside the rim, about
+    assert area(v) == pytest.approx(want - inside, rel=0.02)
+    assert len(v["breaks"]) >= 38 and 0 < upright(v, 15) < 12 and size(v) == size(w) == [100, 20]
+    assert all(s["p1"][1] >= 15 or s["p1"][1] <= 5 for s in v["hidden"]) and v["hidden"]  # hidden lines go on outside of it
+    with pytest.raises(ValueError):
+        views(_plate(), {**FRONT, "cut": {"kind": "local", "o": [20, 15, 10], "loop": [[0, 0], [5, 5], [5, 0], [0, 5]]}})
+
+
+def test_open_quarter_in_an_isometric_view():
+    iso = {"id": "i", "n": [1, -1, 1], "x": [1, 1, 0], "hidden": False}
+    v = views(_plate((50, 30)), {**iso, "cut": {"kind": "half", "o": [50, 30, 0], "along": "x", "side": 1, "n": [0, -1, 0], "x": [1, 0, 0]}})[0]
+    assert len(v["hatches"]) == 2
+
+
+def test_slice_and_bodies_left_whole():
+    two = [*_plate((50, 30)), {"id": "p", "type": "cylinder", "params": {"r": 5, "h": 20, "x": 50, "y": 30}}]
+    s = views(_plate((50, 30)), {**SEC, "cut": {"kind": "slice", "o": [0, 30, 0]}})[0]
+    assert area(s) == pytest.approx(1800, abs=0.1)
+    assert s["visible"] == views(_plate((50, 30)), {**SEC, "cut": [0, 30, 0], "slice": True})[0]["visible"]
+    for kind in ({"kind": "step", "line": [[0, -30], [60, -30], [60, -45], [100, -45]], "o": [0, 0, 0]}, {"kind": "half", "o": [50, 30, 0]}):
+        a, b = views(two, {**SEC, "cut": kind}, {**SEC, "cut": kind, "whole": ["p"]})
+        assert len(a["hatches"]) == 2 and len(b["hatches"]) == 1
+
+
+def test_threads_are_drawn_where_each_section_shows_them():
+    model = [{**f, "params": {**f["params"], "kind": "tap", "size": "M12", "d": 10.2, "depth": 0}} if f["type"] == "hole" else f for f in _plate((50, 30), (70, 50))]
+    got = lambda cut: views(model, {**SEC, "cut": cut})[0]["threads"]  # noqa: E731
+    us = lambda t: sorted({round(p, 2) for c in t["curves"] if c["s"]["t"] == "line" for p in (c["s"]["p1"][0], c["s"]["p2"][0])})  # noqa: E731
+    full = got([0, 30, 0])
+    assert [us(t) for t in full][0] == [44, 56]
+    half = got({"kind": "half", "o": [50, 30, 0], "along": "x", "side": 1})
+    assert 56 in us(half[0]) and 44 not in us(half[0])
+    step = {t["i"]: us(t) for t in got({"kind": "step", "o": [0, 0, 0], "along": "x", "line": [[0, -30], [60, -30], [60, -50], [100, -50]]})}
+    assert step == {0: [44, 56], 1: [64, 76]}
+    r = 20 * math.sqrt(2)
+    turned = {t["i"]: us(t) for t in got({"kind": "aligned", "o": [50, 30, 0], "along": "x", "line": [[-50, 0], [0, 0], [20, -20]]})}
+    assert turned[1] == [pytest.approx(50 + r - 6, abs=0.02), pytest.approx(50 + r + 6, abs=0.02)]
