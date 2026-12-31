@@ -4,6 +4,7 @@ import { ghostPicture } from "@/cad/ghost3d";
 import { getState, setState, setEntities, subscribe, setCursor, layerOf, layerShown, runtime, expandGroups, goSpace } from "@/cad/store";
 import { gripsOf } from "@/cad/grips";
 import { zoomStep } from "@/cad/mac";
+import { reach, touchCanvas } from "@/cad/touch";
 import { startGrip } from "@/cad/commands2dx";
 import { openValue } from "@/cad/commandsValue";
 import { sizesOf, measured } from "@/cad/drive";
@@ -63,7 +64,7 @@ function objectSnap(ents, w, tol, pr, on, once) {
 function computeSnap(doc, w, v, pr, S, st) {
   // the far corner of a rectangle: anything measured from the first corner would flatten it to a line
   if (pr?.corner) { pr = { ...pr, base: undefined }; S = { ...S, angleLock: null }; }
-  const tol = 12 / v.scale, once = S.snapOnce, on = (k) => (once ? once === k : S.snaps[k]);
+  const tol = reach(12) / v.scale, once = S.snapOnce, on = (k) => (once ? once === k : S.snaps[k]);
   if ((S.osnap || once) && once !== "none" && pr) {
     let best = objectSnap(visible(doc, aroundPoint(doc.entities, w, tol)), w, tol, pr, on, once);
     if (!best && doc.space?.kind === "layout") for (const vp of doc.entities) {
@@ -345,7 +346,7 @@ export const Canvas2D = () => {
     canvas.addEventListener("mouseenter", () => { runtime.view2d = self; });
 
     const pickEnt = (w, locked) => {
-      const s = getState(), tol = 7 / view().scale;
+      const s = getState(), tol = reach(7) / view().scale;
       let best = null, bd = tol;
       for (const e of visible(s.doc, aroundPoint(s.doc.entities, w, tol))) {
         if (!locked && layerOf(s.doc, e.layer).locked) continue;
@@ -357,10 +358,10 @@ export const Canvas2D = () => {
       }
       return best;
     };
-    const under = (w) => { const tol = 7 / view().scale; return usable(getState().doc, aroundPoint(getState().doc.entities, w, tol)).filter((e) => { const b = boxOf(e); return (endless(e) || (w[0] >= b[0] - tol && w[0] <= b[2] + tol && w[1] >= b[1] - tol && w[1] <= b[3] + tol)) && hitDist(e, w) <= tol; }); };
+    const under = (w) => { const tol = reach(7) / view().scale; return usable(getState().doc, aroundPoint(getState().doc.entities, w, tol)).filter((e) => { const b = boxOf(e); return (endless(e) || (w[0] >= b[0] - tol && w[0] <= b[2] + tol && w[1] >= b[1] - tol && w[1] <= b[3] + tol)) && hitDist(e, w) <= tol; }); };
 
     const nearGhost = (w) => {
-      const tol = 8 / view().scale; let best = null, bd = tol;
+      const tol = reach(8) / view().scale; let best = null, bd = tol;
       for (const g of getState().ghost?.edges || []) for (let i = 1; i < g.pts.length; i++) {
         const a = g.pts[i - 1], u = sub(g.pts[i], a), k = Math.max(0, Math.min(1, dot(sub(w, a), u) / (dot(u, u) || 1))), d = dist(w, add(a, mul(u, k))) + (g.on ? 0 : tol * 0.2);
         if (d < bd) { bd = d; best = g; }
@@ -435,7 +436,7 @@ export const Canvas2D = () => {
         if (s.conSel) setState({ conSel: null });
       }
       if (!pr && s.selection.length && !ev.shiftKey) {
-        const tol = 6 / view().scale;
+        const tol = reach(6) / view().scale;
         for (const id of s.selection) {
           const ent = entById(s.doc.entities, id);
           const g = ent && gripsOf(ent).find((q) => Math.abs(q.p[0] - w[0]) < tol && Math.abs(q.p[1] - w[1]) < tol);
@@ -508,6 +509,13 @@ export const Canvas2D = () => {
     canvas.addEventListener("contextmenu", onCtx);
     canvas.addEventListener("mouseleave", onLeave);
     canvas.addEventListener("auxclick", onDbl);
+    const noTouch = touchCanvas(canvas, {
+      aims: () => { const k = getState().prompt?.kind; return ["point", "dist", "point3d"].includes(k) ? "point" : k === "ink" ? "ink" : null; },
+      pan: (d) => { const k = view().scale; pan([d[0] / k, -d[1] / k]); },
+      zoom: (k, p) => zoomAt(k, view().toW(...p)),
+      drop: () => { S.win = S.downAt = S.ink = S.press = null; onLeave(); },
+      after: () => { if (!getState().prompt) onLeave(); }, // the cross stays only while a command asks for something
+    });
     const ro = new ResizeObserver(redraw); ro.observe(canvas);
     let last = {};
     const unsub = subscribe(() => {
@@ -523,7 +531,7 @@ export const Canvas2D = () => {
     document.fonts?.ready.then(() => { runtime.fonts = true; redraw(); });
     redraw();
     return () => {
-      unsub(); clearTimeout(S.rest); ro.disconnect();
+      unsub(); noTouch(); clearTimeout(S.rest); ro.disconnect();
       canvas.removeEventListener("mousemove", onMove); canvas.removeEventListener("mousedown", onDown);
       window.removeEventListener("mouseup", onUp); canvas.removeEventListener("wheel", onWheel);
       canvas.removeEventListener("contextmenu", onCtx); canvas.removeEventListener("mouseleave", onLeave);

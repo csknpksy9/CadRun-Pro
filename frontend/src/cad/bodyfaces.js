@@ -23,7 +23,7 @@ export const facePoints = (b, f) => [...new Set(b.indices.slice(f.s, f.s + f.c))
 export const hollow = (b, f) => { const i = b.indices[f.s]; return dot(b.normals.slice(i * 3, i * 3 + 3), offAxis(corner(b, i), f.ax)) < 0; };
 const twins = (b, f) => b.faces.filter((q) => q.t === "cylinder" && Math.abs(q.r - f.r) < 1e-6 && sameAxis(q.ax, f.ax));
 // Round all the way, unlike an inner fillet
-export const fullRound = (b, f) => { const P = twins(b, f).flatMap((q) => facePoints(b, q)).map((p) => offAxis(p, f.ax)); return P.some((p) => dot(p, P[0]) < -0.8 * f.r * f.r); };
+export const fullRound = (b, f) => { const P = twins(b, f).flatMap((q) => facePoints(b, q)).map((p) => offAxis(p, f.ax)); const a = P[0], s = cross(f.ax.n, a || [0, 0, 0]), r2 = f.r * f.r; return !!a && P.some((p) => dot(p, a) < -0.8 * r2) && [1, -1].every((k) => P.some((p) => k * dot(p, s) > 0.7 * r2)); }; // the round end of a slot is only half of one
 // One face for each cylindrical hole of a body
 export const holesOf = (b) => b.faces.filter((f) => f.t === "cylinder" && hollow(b, f) && twins(b, f)[0] === f && fullRound(b, f));
 // All faces of the hole that a round face belongs to: steps, countersinks and the bottom

@@ -57,7 +57,7 @@ export function viewEntities(id, v, o, layers, anno, k = null, centers = true, t
   const ax = { layer: has("Eksen"), ...(has("Eksen") === "0" ? { ltype: "Center", lw: 0.25 } : {}) };
   v.axes.forEach((s, i) => {
     if (s.t === "mark") { const c = P(s.c), L = s.r * K + ext; mk(`x${i}a`, { ...ax, type: "line", p1: add(c, [-L, 0]), p2: add(c, [L, 0]) }); mk(`x${i}b`, { ...ax, type: "line", p1: add(c, [0, -L]), p2: add(c, [0, L]) }); return; }
-    const L = dist(s.p1, s.p2) || 1, u = mul(sub(s.p2, s.p1), ext / L);
+    const L = dist(s.p1, s.p2) || 1, u = mul(sub(s.p2, s.p1), ext / K / L); // as long on the paper at every scale
     mk(`x${i}`, { ...ax, type: "line", p1: P(sub(s.p1, u)), p2: P(add(s.p2, u)) });
   });
   return out;

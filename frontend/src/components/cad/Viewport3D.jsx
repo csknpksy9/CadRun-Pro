@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { area, tone } from "@/cad/theme";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { TOUCH, reach } from "@/cad/touch";
 import { commit, getState, log, setState, subscribe, useStore, setCursor, entColor, layerOf, runtime } from "@/cad/store";
 import { threadLines } from "@/cad/threads";
 import { cornerPlace, cornerRef } from "@/cad/bodyfaces";
@@ -580,14 +581,14 @@ export const Viewport3D = () => {
     const hits = (ev, groups) => {
       const r = renderer.domElement.getBoundingClientRect();
       ray.setFromCamera(new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), camera);
-      ray.params.Line.threshold = camera.position.distanceTo(controls.target) / 250;
+      ray.params.Line.threshold = camera.position.distanceTo(controls.target) * reach(1 / 250);
       return { list: ray.intersectObjects(groups, true).filter((h) => !cut || !h.object.userData.b || cut.whole.has(h.object.userData.body) || !cut.gone(h.point.toArray())), ray: ray.ray };
     };
 
     // What of the model lies under the cursor, of the kinds asked for; an edge wins over the face behind it.
     const pickAt = (ev, accept) => {
       if (accept.includes("area")) { const h = hits(ev, [cellG]).list[0]; return h ? { ref: { area: h.object.userData.area } } : null; }
-      const { list } = hits(ev, [bodiesG, sketchG, planeG]), tol = pixel() * 7, out = [];
+      const { list } = hits(ev, [bodiesG, sketchG, planeG]), tol = pixel() * reach(7), out = [];
       const solid = list.find((h) => h.object.isMesh && h.object.userData.b), near = solid ? solid.distance : Infinity;
       if (accept.includes("pt")) { const c = pointNear(ev); if (c) return c; }
       if (accept.includes("corner")) { const c = cornerAt(ev, true); if (c) return c; }
@@ -618,12 +619,12 @@ export const Viewport3D = () => {
     // A reference point close to the cursor
     const pointNear = (ev) => {
       const r = renderer.domElement.getBoundingClientRect(), s = getState(), L = s.doc.features.map((f) => [f, !f.suppressed && (s.refs3d[f.id]?.p || (f.type === "csys" && s.frames[f.id]?.o))]).filter(([, p]) => p).map(([f, p]) => { const q = new THREE.Vector3(...p).project(camera); return { off: Math.hypot(((q.x + 1) / 2) * r.width - (ev.clientX - r.left), ((1 - q.y) / 2) * r.height - (ev.clientY - r.top)), f, p }; }).sort((a, b) => a.off - b.off);
-      return L[0]?.off < 11 ? { ref: { pt: L[0].f.id }, p: [...L[0].p] } : null;
+      return L[0]?.off < reach(11) ? { ref: { pt: L[0].f.id }, p: [...L[0].p] } : null;
     };
     // A corner of the model close to the cursor
     const cornerAt = (ev, named) => {
       const r = renderer.domElement.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
-      let best = null, off = 10;
+      let best = null, off = reach(10);
       const v = new THREE.Vector3(), close = ({ bbox: c }) => { // whether the cursor is on the picture of the box
         let l = Infinity, t = Infinity, w = -Infinity, h = -Infinity;
         for (let i = 0; i < 8; i++) { v.set(c[i & 1 ? 3 : 0], c[i & 2 ? 4 : 1], c[i & 4 ? 5 : 2]).project(camera); if (v.z > 1) return true; const px = ((v.x + 1) / 2) * r.width, py = ((1 - v.y) / 2) * r.height; l = Math.min(l, px); w = Math.max(w, px); t = Math.min(t, py); h = Math.max(h, py); }
@@ -701,11 +702,12 @@ export const Viewport3D = () => {
       if (q.mark.k === "note") { const id = addMark({ ...q.mark, text: "…" }), [x, y] = spot(ev); setState((s) => ({ markup: { ...s.markup, edit: { id, x, y } } })); }
       else if (far > 4 || q.mark.pts.length > 4) addMark(q.mark);
     };
-    const onDown = (ev) => { if (startSlide(ev)) { down = null; return; } down = grab(ev) ? null : [ev.clientX, ev.clientY]; };
+    const onDown = (ev) => { if (!ev.isPrimary) { down = null; return; } // a second finger turns or moves the view
+      if (startSlide(ev)) { down = null; return; } down = grab(ev) ? null : [ev.clientX, ev.clientY]; };
     const onUp = (ev) => {
       if (slide) return endSlide(ev);
       if (hold) return drop();
-      if (!down || ev.button !== 0 || Math.hypot(ev.clientX - down[0], ev.clientY - down[1]) > 4) return;
+      if (!down || ev.button !== 0 || Math.hypot(ev.clientX - down[0], ev.clientY - down[1]) > reach(4)) return;
       down = null;
       const s = getState(), pr = s.prompt;
       if (pr?.kind === "probe") { hits(ev, []); const node = results.hit(ray); if (node != null) respond({ type: "probe", node }); return; }
@@ -913,7 +915,8 @@ export const Viewport3D = () => {
       <ResultBar />
       <ViewCube ref={cubeRef} onPick={(v) => runtime.view3d?.pickView(v)} />
       <div className="pointer-events-none absolute bottom-3 left-3 font-mono text-[10px] text-[#5E6877]" data-testid="viewport-hint">
-        Sol: döndür · Orta/Sağ: kaydır · Tekerlek: yakınlaştır · Yüz, kenar veya taslağa tıkla: seç · Ctrl: birden çok · Parçaya veya taslağa çift tıkla: ölçülerini düzenle
+        {TOUCH ? "Bir parmak: döndür · İki parmak: kaydır ve yakınlaştır · Yüz, kenar veya taslağa dokun: seç · Çift dokun: ölçülerini düzenle"
+          : "Sol: döndür · Orta/Sağ: kaydır · Tekerlek: yakınlaştır · Yüz, kenar veya taslağa tıkla: seç · Ctrl: birden çok · Parçaya veya taslağa çift tıkla: ölçülerini düzenle"}
       </div>
     </div>
   );
