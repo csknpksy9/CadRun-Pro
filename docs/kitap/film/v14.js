@@ -1,0 +1,12 @@
+const { film } = require('./lib');
+film('v14', async (h) => { const { t, esc, S, say, p } = h;
+  const add = async (f) => { await h.cmd('INSERTPART'); const [c] = await Promise.all([p.waitForEvent('filechooser'), h.cmd('D')]); await c.setFiles(__dirname + '/dosya/' + f); await S(1300); await h.idle(); console.log(await h.log(3)); };
+  await h.id('start-asm'); await S(700); await h.rec();
+  await say('INSERTPART, D: dosyadan gövdeyi ekle. İlk parça sabittir'); await add('govde.cadrun'); await h.iso(0);
+  await say('Aynı yolla pimi ekle'); await add('pim.cadrun'); await h.iso(1); 
+  await say('MATE: pim başının alt yüzü ile göbeğin üst yüzü'); await t('MATE'); await h.turn(0, -330); await S(700); await h.click(660, 501); console.log(await h.log(3)); await h.id('viewcube-iso'); await S(900); await h.pick(40, 40, 35); console.log(await h.log(4)); await h.shot('14-cakisik'); await t(''); await h.idle(); console.log(await h.log(3)); await h.iso(1);
+  await say('MATE: pimin silindiri ile göbeğin silindiri eş merkezli'); await t('MATE'); await S(200); const c = JSON.parse(await p.evaluate(() => JSON.stringify([...document.querySelectorAll('input')].map((e) => e.value)))); console.log(c.join('|')); await h.shot('14-t2'); await h.pick(132 - 10.6, -10.6, 0); console.log(await h.log(3)); await h.pick(60 - 17.7, 40 - 17.7, 25); await S(400); console.log(await h.log(3)); await t(''); await h.idle(); await h.iso(2); await h.shot('14-montaj'); await h.save('montaj.cadrun');
+  await say('INTERFERE: birbirine giren parça var mı?'); await t('INTERFERE'); await S(500); console.log(await h.log(3)); await h.cmd(''); await h.idle(); await S(1200); console.log(await h.log(4));
+  await say('SECTION3D: kesit görünüşü'); await t('SECTION3D', 'Y'); await S(1400); await h.shot('14-kesit'); await S(700); await t('SECTION3D'); await S(500);
+  await say('EXPLODEVIEW: patlatılmış görünüş'); await t('EXPLODEVIEW'); await t('0.7'); await S(1500); await h.iso(1); await h.shot('14-patlat'); await S(900);
+});

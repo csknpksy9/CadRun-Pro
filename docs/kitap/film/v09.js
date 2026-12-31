@@ -1,0 +1,11 @@
+const { film } = require('./lib');
+film('v09', async (h) => { const { t, esc, S, say, p } = h;
+  await h.id('start-part'); await S(700); await h.id('tree-plane-XY'); await t('TASLAK'); await S(700); await t('REC', '-50,-30', '50,30'); await t('EXTRUDE', '40'); await h.idle(); await h.iso(3); await h.rec();
+  await say('100 × 60 × 40 dolu bir kutudan başlıyoruz'); await S(1200);
+  await say('DRAFT: üst düzlem sabit, yan yüzlere 2° eğim'); await t('DRAFT'); await h.pick(0, 0, 40); await S(400); await h.pick(-50, 0, 20); await h.pick(0, -30, 20); await h.turn(-520, 0); await S(500); await h.pick(50, 0, 20); await h.pick(0, 30, 20); await S(300); await t('', '2'); await h.idle(); console.log(await h.log(5)); await h.iso(3);
+  await say('FILLETEDGE: bir yüz seçilirse bütün kenarları yuvarlanır'); await h.turn(0, -330); await S(500); await t('FILLETEDGE'); await h.pick(10, 10, 0); await S(300); await t('', '4'); await h.idle(); console.log(await h.log(5)); await h.iso(3);
+  await say('SHELL: üst yüzü aç, 3 mm et bırak'); await t('SHELL'); await h.pick(0, 0, 40); await t('', '3'); await h.idle(); console.log(await h.log(5)); await S(900); await h.shot('09-kabuk');
+  await say('Ön Düzlem taslağına bir yarık çiz, EXTRUDECUT ile kes'); await h.id('tree-plane-XZ'); await h.cmd('TASLAK'); await S(900); await t('REC', '-38,12', '-32,30'); await S(500); await t('EXTRUDECUT', ''); await h.idle(); console.log(await h.log(4)); await h.iso(3);
+  await say('LINEARPATTERN: üst kenar yönünde 7 yarık, 11 mm arayla'); await t('LINEARPATTERN'); await S(300); await h.pick(0, -30, 40); console.log(await h.log(4)); await t('7', '11'); await h.idle(); console.log(await h.log(4)); await S(700); await h.iso(3); await h.shot('09-t6');
+  await say('MIRRORFEATURE: karşı duvara aynala'); await t('MIRRORFEATURE'); await S(300); await h.id('tree-item-6'); await h.id('tree-item-7'); await h.cmd(''); await h.id('tree-plane-XZ'); console.log(await h.log(4)); await h.idle(); await h.iso(3); await h.shot('09-desen'); await h.turn(180, 80); await S(900); await h.save('kutu.cadrun');
+});

@@ -1,0 +1,10 @@
+const { film } = require('./lib');
+film('v33', async (h) => { const { t, esc, S, say, p } = h;
+  await h.load('masa.cadrun'); await h.id('area-cae'); await h.id('ribbon-tab-sim'); await h.iso(1); await h.rec();
+  await say('Profil çerçevesi: Statik dayanım analizi'); await t('SIMNEW'); await S(700); await h.on('[role=dialog] >> text=Statik dayanım'); await S(700); console.log(await h.log(3));
+  await say('SIMBEAM: profiller kiriş elemanı olur'); await t('SIMBEAM'); await S(600); console.log(await h.log(4));
+  await say('Bütün gövdelere çelik malzeme'); const m = p.locator('[data-testid=sim-mat-all]'); const o = (await m.locator('option').allInnerTexts()); console.log(o.slice(0, 8).join('|')); await m.selectOption({ label: o.find((x) => /S235/.test(x)) || o.find((x) => /S355|çelik/i.test(x)) }); await S(800);
+  await say('SIMFIXED: dört taban levhasının altı sabit'); await t('SIMFIXED'); await h.turn(0, -330); await S(700); for (const [x, y] of [[0, 0], [800, 0], [0, 500], [800, 500]]) { await h.pick(x, y, -8); } await S(300); await h.cmd(''); console.log(await h.log(3)); await h.iso(1);
+  await say('SIMFORCE: iki uzun kirişin üstüne toplam 2000 N aşağı'); await t('SIMFORCE'); await h.pick(400, 0, 720); await h.pick(400, 500, 720); console.log(await h.log(3)); await t('', '2000', '-Z'); console.log(await h.log(4)); await S(600); await h.shot('33-kosul');
+  await say('Çöz'); await t('SIMRUN'); await h.saw(/MPa|tamamlanamadı|err/, 100000); console.log(await h.log(5)); await S(1200); await h.shot('33-sonuc'); await S(900);
+});

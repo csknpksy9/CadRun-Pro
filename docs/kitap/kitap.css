@@ -1,0 +1,25 @@
+@page { size: A4; margin: 17mm 18mm 18mm }
+@page :first { margin: 0 }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact }
+body { font: 10.4pt/1.5 "Liberation Sans", "DejaVu Sans", sans-serif; color: #1c2430; margin: 0 }
+a { color: #0b63b5; text-decoration: none }
+.cover { height: 297mm; background: #0f141b; color: #fff; padding: 34mm 22mm 16mm; display: flex; flex-direction: column; break-after: page }
+.cover .logo { display: flex; align-items: center; gap: 5mm; font-size: 25pt; letter-spacing: 1px } .cover .logo svg { width: 18mm; height: 18mm }
+.cover h2 { font-size: 40pt; margin: 14mm 0 3mm; line-height: 1.1; color: #fff } .cover p { font-size: 13pt; color: #b9c4d2; margin: 0 0 12mm; max-width: 140mm }
+.cover img { width: 166mm; border-radius: 2mm; border: 1px solid #2d3440 } .cover footer { margin-top: auto; color: #8c97a7; font-size: 10.5pt }
+nav { break-after: page } nav h2 { font-size: 20pt; margin: 0 0 5mm }
+nav a { display: flex; justify-content: space-between; color: inherit; padding: .75mm 0; border-bottom: 1px dotted #c9d1dc; font-size: 10pt } nav a.tp { font-weight: bold; margin-top: 2.6mm; color: #0b63b5 } nav a.tc { padding-left: 5mm }
+h1 { font-size: 20pt; line-height: 1.2; margin: 11mm 0 4mm; padding-bottom: 2.2mm; border-bottom: 2.5px solid #ffc400; break-after: avoid }
+h1.part { break-before: page; background: #0f141b; color: #fff; border: 0; padding: 14mm 12mm; margin: 0 0 8mm; font-size: 26pt; border-radius: 2mm } h1.part small { display: block; font-size: 11pt; color: #ffc400; letter-spacing: 2px }
+h1.part + h1, main > h1:first-child { margin-top: 0 }
+h2 { font-size: 14pt; margin: 6mm 0 2mm; break-after: avoid } h3 { font-size: 11.5pt; margin: 5mm 0 1.5mm; break-after: avoid }
+p { margin: 0 0 2.6mm; orphans: 3; widows: 3 } ol, ul { margin: 0 0 3mm; padding-left: 6.5mm } li { margin-bottom: 1.1mm } li p { margin: 0 }
+code { font: 9.2pt "Liberation Mono", monospace; background: #eaf0f7; padding: .2mm .6mm; border-radius: .8mm; white-space: nowrap }
+table { width: 100%; border-collapse: collapse; margin: 1mm 0 4mm; font-size: 9.6pt } th { text-align: left; background: #e6ecf4 } th, td { padding: 1.3mm 2mm; border-bottom: 1px solid #d5dce6; vertical-align: top } tr { break-inside: avoid } thead { break-after: avoid }
+table.tools { font-size: 8.4pt } table.tools td:first-child { width: 30mm; font-weight: bold } table.tools code { font-size: 7.4pt }
+figure { margin: 2mm auto 4mm; break-inside: avoid } figure img { width: 100%; display: block; border-radius: 1.2mm; border: 1px solid #c3ccd8 } figcaption { font-size: 8.8pt; color: #51607a; margin-top: 1.2mm }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; align-items: start; break-inside: avoid; margin: 2mm 0 4mm } .pair figure { margin: 0 } figure.half:not(.pair *) { width: 105mm; margin-left: 0 }
+.video { break-after: avoid; display: flex; align-items: center; gap: 4mm; background: #fff6d6; border: 1px solid #ffc400; border-radius: 1.6mm; padding: 2.4mm 4mm; margin: 0 0 4mm; color: #1c2430; break-inside: avoid; line-height: 1.35 } .video i { font-style: normal; font-size: 8.8pt; color: #6a5a1e }
+.play { width: 9mm; height: 9mm; border-radius: 50%; background: #0f141b; position: relative; flex: none } .play::after { content: ""; position: absolute; left: 3.4mm; top: 2.5mm; border-left: 3.4mm solid #ffc400; border-top: 2mm solid transparent; border-bottom: 2mm solid transparent }
+blockquote { margin: 2mm 0 4mm; padding: 2.4mm 4mm; background: #eef4fb; border-left: 3px solid #0b63b5; break-inside: avoid } blockquote p { margin: 0 }
+.try { margin: 4mm 0; padding: 2.8mm 4mm; border: 1px solid #58a86b; background: #eef8f0; border-radius: 1.6mm; break-inside: avoid } .try p { margin: 0 }
