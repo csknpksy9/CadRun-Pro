@@ -479,15 +479,3 @@ export function* repick(f, def) {
   setState({ selectedFeature: f.id, pick3d: [] });
 }
 register("REPICK", function* () { const { repickFor } = getState(), f = repickFor && doc().features.find((x) => x.id === repickFor.id); if (f) yield* repick(f, repickFor.def); }, {});
-
-
-// Cutting the picture open to look inside; the model itself is not changed
-register("SECTION3D", function* () {
-  if (getState().section) return setState({ section: null });
-  const q = yield* pick("Kesit düzlemini veya düz yüzü seçin", ["plane"], { options: [{ key: "Y", label: "Ortadan, Ön Düzleme paralel" }] });
-  if (!q) return;
-  const B = getState().bodies, mid = [0, 1, 2].map((i) => (Math.min(...B.map((b) => b.bbox[i])) + Math.max(...B.map((b) => b.bbox[i + 3]))) / 2);
-  if (!B.length) return log("Kesilecek gövde yok", "err");
-  const F = q === "Y" ? { ...STD_FRAMES.XZ, o: mid } : q.frame || STD_FRAMES[q.ref.std] || getState().frames[q.ref.plane];
-  setState({ section: { F, d: 0, flip: false }, pick3d: [] });
-}, { alias: ["KESIT3B"], mode: "3d" });

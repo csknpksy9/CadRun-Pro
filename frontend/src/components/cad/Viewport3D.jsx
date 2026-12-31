@@ -13,6 +13,8 @@ import { CURVES } from "@/cad/featuredefs";
 import { PLANES, STD_FRAMES, areasOf, fromFrame, needs, sameRef, sketchLines, toFrame } from "@/cad/solid";
 import { lookOf, placeOn, strip } from "@/cad/analysis";
 import { SectionBar } from "./SectionBar";
+import { capShape, hatchOf, planesOf } from "./sectionLayer";
+import { cutting, goneAt } from "@/cad/section3d";
 import { AnalysisBar } from "./AnalysisBar";
 import { ResultBar } from "./ResultBar";
 import { SIGN, drawSigns, resultLayer } from "./resultLayer";
@@ -94,7 +96,8 @@ export const Viewport3D = () => {
     scene.add(signG, results.group);
     renderer.localClippingEnabled = true;
     const cam = camScene(scene);
-    let cut = null; // the plane that opens the picture, or null
+    let cut = null; // what opens the picture: { planes, gone(point), whole }, or null
+    const opened = (m, id) => { const on = cut && !(id && cut.whole.has(id)); m.clippingPlanes = on ? cut.planes : null; m.clipIntersection = m.clipShadows = !!on; return m; };
     const ray = new THREE.Raycaster();
     ray.params.Line.threshold = 2;
     const ground = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
@@ -205,7 +208,7 @@ export const Viewport3D = () => {
       const s = getState(), a = s.analysis, L = a && lookOf(a), own = new Set(a?.data?.bodies?.map((b) => b.id)), plain = a?.kind === "zebra";
       for (const m of bodiesG.children) if (m.isMesh) m.visible = !a || !(plain || own.has(m.userData.body) || L.ghost);
       if (!a) return;
-      const add = (m, id) => { if (m) { m.material.clippingPlanes = cut ? [cut] : null; lookG.add(id ? moveTo(m, id) : m); } };
+      const add = (m, id) => { if (m) { opened(m.material, id); lookG.add(id ? moveTo(m, id) : m); } };
       if (plain) for (const m of [...bodiesG.children]) if (m.isMesh && !m.userData.coat) add(like(m, zebra(a.o.n)), m.userData.body);
       if (L.ghost) for (const m of [...bodiesG.children]) if (m.isMesh && !m.userData.coat) add(like(m, new THREE.MeshStandardMaterial({ color: 0x7d8796, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide })), m.userData.body);
       if (a.data?.bodies?.length && L.range) {
@@ -226,20 +229,36 @@ export const Viewport3D = () => {
     const buildSection = () => {
       clear(capG);
       const s = getState(), q = s.section;
+      for (const m of bodiesG.children) { const w = m.userData.own; if (w) { if (m.material === w.now) m.material = w.was; w.now.dispose(); m.userData.own = null; } }
       cut = null;
       if (q && s.bodies.length) {
-        const k = q.flip ? -1 : 1, n = new THREE.Vector3(...q.F.n).multiplyScalar(k), at = new THREE.Vector3(...fromFrame(q.F, 0, 0, q.d));
-        cut = new THREE.Plane(n.clone().negate(), n.dot(at));
-        const planes = [cut], pass = (side, op) => new THREE.MeshBasicMaterial({ side, clippingPlanes: planes, colorWrite: false, depthWrite: false, depthTest: false, stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilFail: op, stencilZFail: op, stencilZPass: op });
-        const sheets = new Set(s.bodies.filter((b) => !b.solid).map((b) => b.id)); // nothing to fill inside a sheet
-        for (const m of bodiesG.children) if (m.isMesh && !m.userData.coat && !sheets.has(m.userData.body)) for (const [side, op] of [[THREE.BackSide, THREE.IncrementWrapStencilOp], [THREE.FrontSide, THREE.DecrementWrapStencilOp]]) { const x = like(m, pass(side, op)); x.renderOrder = 1; capG.add(moveTo(x, m.userData.body)); }
-        const b = modelBox(), R = b.getSize(new THREE.Vector3()).length() + 10, c = b.getCenter(new THREE.Vector3()), foot = cut.projectPoint(c, new THREE.Vector3());
-        const g = new THREE.PlaneGeometry(2 * R, 2 * R), cap = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xd08a4a, metalness: 0, roughness: 0.9, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp }));
-        cap.position.copy(foot); cap.lookAt(foot.clone().add(n)); cap.renderOrder = 2;
-        cap.onAfterRender = (r) => r.clearStencil();
-        capG.add(cap);
+        const b = modelBox(), R = b.getSize(new THREE.Vector3()).length() * 2 + b.getCenter(new THREE.Vector3()).distanceTo(new THREE.Vector3(...q.F.o)) + 10, { groups, faces } = cutting(q, R), whole = new Set(q.whole);
+        cut = { planes: planesOf(groups), gone: (p) => goneAt(groups, p), whole };
+        const sheets = new Set(s.bodies.filter((x) => !x.solid).map((x) => x.id)); // nothing to fill inside a sheet
+        const solids = bodiesG.children.filter((m) => m.isMesh && !m.userData.coat && !sheets.has(m.userData.body) && !whole.has(m.userData.body));
+        // every body gets its own hatching as long as there are few; the small walls around a partial section are left open in a large assembly
+        const apart = solids.length <= 40, box = new THREE.Box3(), corner = new THREE.Vector3(), span = b.getSize(new THREE.Vector3()).length() / 34;
+        let order = 1;
+        for (const f of faces) {
+          if (f.wall && solids.length > 40) continue;
+          const plane = new THREE.Plane(new THREE.Vector3(...f.n).negate(), f.n[0] * f.p[0] + f.n[1] * f.p[1] + f.n[2] * f.p[2]), planes = [plane];
+          const met = solids.map((m, i) => ({ m, i })).filter(({ m }) => { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); return box.copy(m.geometry.boundingBox).applyMatrix4(moveTo(like(m, null), m.userData.body).matrix).intersectsPlane(plane); });
+          const pass = (side, op) => new THREE.MeshBasicMaterial({ side, clippingPlanes: planes, colorWrite: false, depthWrite: false, depthTest: false, stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilFail: op, stencilZFail: op, stencilZPass: op });
+          for (const lot of apart ? met.map((x) => [x]) : met.length ? [met] : []) {
+            for (const { m } of lot) for (const [side, op] of [[THREE.BackSide, THREE.IncrementWrapStencilOp], [THREE.FrontSide, THREE.DecrementWrapStencilOp]]) { const x = like(m, pass(side, op)); x.renderOrder = order; capG.add(moveTo(x, m.userData.body)); }
+            const cap = new THREE.Mesh(capShape(f, span), new THREE.MeshStandardMaterial({ color: 0xd08a4a, map: q.hatch === false ? null : hatchOf(apart ? lot[0].i : 0), metalness: 0, roughness: 0.9, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp }));
+            cap.renderOrder = order + 0.0005; cap.frustumCulled = false;
+            cap.onAfterRender = (r) => r.clearStencil();
+            capG.add(cap);
+            order += 0.001;
+          }
+        }
       }
-      for (const m of [...bodiesG.children, ...markG.children, ...hoverG.children]) m.material.clippingPlanes = cut ? [cut] : null;
+      for (const m of bodiesG.children) {
+        if (cut?.whole.has(m.userData.body)) { const was = m.material; m.material = was.clone(); m.material.userData.cached = false; m.userData.own = { was, now: m.material }; }
+        opened(m.material, m.userData.body);
+      }
+      for (const m of [...markG.children, ...hoverG.children]) opened(m.material);
     };
     // ---------- analyses ----------
     // Results take the place of the model, except while something has to be picked on it
@@ -487,7 +506,7 @@ export const Viewport3D = () => {
       return b.isEmpty() ? new THREE.Box3(new THREE.Vector3(-50, -50, 0), new THREE.Vector3(50, 50, 50)) : b;
     };
     // How far away a thing of this size fills most of the picture; deep: how far its front stands before its middle
-    const reach = (w, h, deep) => Math.max(h, w / camera.aspect, 1e-3) / 0.85 / 2 / Math.tan((camera.fov * Math.PI) / 360) + deep;
+    const standOff = (w, h, deep) => Math.max(h, w / camera.aspect, 1e-3) / 0.85 / 2 / Math.tan((camera.fov * Math.PI) / 360) + deep;
     // ---------- turning to a sketch and back ----------
     let flight = null;
     const stop = () => { if (!flight) return; flight = null; planeG.visible = true; controls.enabled = true; if (getState().turning) setState({ turning: false }); };
@@ -511,7 +530,7 @@ export const Viewport3D = () => {
       const b = modelBox(), n = new THREE.Vector3(...F.n), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
       for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) toFrame(F, [x, y, z]).forEach((v, i) => { lo[i] = Math.min(lo[i], v); hi[i] = Math.max(hi[i], v); });
       const t = fromFrame(F, (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2);
-      return { t, u: F.y, p: new THREE.Vector3(...t).addScaledVector(n, reach(hi[0] - lo[0], hi[1] - lo[1], Math.max(0, hi[2]))).toArray() };
+      return { t, u: F.y, p: new THREE.Vector3(...t).addScaledVector(n, standOff(hi[0] - lo[0], hi[1] - lo[1], Math.max(0, hi[2]))).toArray() };
     };
     let left = null; // the sketch that was turned to, and how the model was seen before
     const square = (F) => { left = { F, was: lookingAt(camera, controls) }; setState({ turning: true }); planeG.visible = false; const to = facing(F); swing(to); planeG.visible = false; };
@@ -539,7 +558,7 @@ export const Viewport3D = () => {
       let far = r * 2.2;
       if (Math.max(...d.toArray().map(Math.abs)) > 0.999) { // square onto a plane: it fills the picture
         const s = getState(), size = modelBox().getSize(new THREE.Vector3()), none = !s.bodies.length && !meshG.children.length, R = size.length() * 1.24, side = new THREE.Vector3().crossVectors(camera.up, d);
-        if (none) { if (sketchG.children.length === 0) c.set(0, 0, 0); far = reach(R, R, 0); } else { const b2 = box().getSize(new THREE.Vector3()), along = (a) => Math.abs(a.x) * b2.x + Math.abs(a.y) * b2.y + Math.abs(a.z) * b2.z; far = reach(along(side), along(camera.up), along(d) / 2); }
+        if (none) { if (sketchG.children.length === 0) c.set(0, 0, 0); far = standOff(R, R, 0); } else { const b2 = box().getSize(new THREE.Vector3()), along = (a) => Math.abs(a.x) * b2.x + Math.abs(a.y) * b2.y + Math.abs(a.z) * b2.z; far = standOff(along(side), along(camera.up), along(d) / 2); }
       }
       camera.position.copy(c).addScaledVector(d, far);
       controls.target.copy(c);
@@ -563,7 +582,7 @@ export const Viewport3D = () => {
       const r = renderer.domElement.getBoundingClientRect();
       ray.setFromCamera(new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), camera);
       ray.params.Line.threshold = camera.position.distanceTo(controls.target) * reach(1 / 250);
-      return { list: ray.intersectObjects(groups, true).filter((h) => !cut || !h.object.userData.b || cut.distanceToPoint(h.point) >= -1e-6), ray: ray.ray };
+      return { list: ray.intersectObjects(groups, true).filter((h) => !cut || !h.object.userData.b || cut.whole.has(h.object.userData.body) || !cut.gone(h.point.toArray())), ray: ray.ray };
     };
 
     // What of the model lies under the cursor, of the kinds asked for; an edge wins over the face behind it.
@@ -798,7 +817,7 @@ export const Viewport3D = () => {
         if (!whole && m.visible && !Array.isArray(m.material) && m.material !== GHOST) small.push(m);
       });
       if (!small.length || !bodiesG.visible) return;
-      crates = new THREE.InstancedMesh(crate, new THREE.MeshStandardMaterial({ metalness: 0.25, roughness: 0.55, clippingPlanes: cut ? [cut] : null }), small.length);
+      crates = new THREE.InstancedMesh(crate, opened(new THREE.MeshStandardMaterial({ metalness: 0.25, roughness: 0.55 })), small.length);
       small.forEach((m, i) => { const q = m.geometry.boundingBox; at.makeScale(...q.getSize(size).toArray().map((x) => Math.max(x, 1e-3))).setPosition(q.getCenter(v)); crates.setMatrixAt(i, at.premultiply(m.matrixWorld)); crates.setColorAt(i, m.material.color); });
       crates.frustumCulled = false;
       scene.add(crates);
