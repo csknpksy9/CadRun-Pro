@@ -27,6 +27,7 @@ import "./commandsPlane";
 import "./commandsMesh";
 import "./commandsDirect";
 import "./commandsPmi";
+import "./commandsSection";
 import "./commandsGeotol";
 import "./commandsMark";
 import "./commandsInk";
