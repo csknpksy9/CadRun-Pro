@@ -186,9 +186,9 @@ async function planned(sid, tbm) {
   if (s.sub) rows.splice(0, rows.length, ...leftFor(c, s, rows));
   if (!rows.length && !(kept && rows.sides.length)) return log(`${s.name}: bu yönden işlenecek bir şey bulunmadı`, "warn");
   const o = { features: d.features, own: ownTools(), square: [], live: machineOf(c).live !== undefined };
-  if (!s.on) await otherSides(s, rows);
+  const seen = !s.on ? await otherSides(s, rows) : null; // what the new directions show, so as not to ask twice
   for (const t of c.setups.filter((q) => q.on === sid)) { // left to the tilted planes: their slopes, holes and pockets with their walls
-    const R = await find(t), slope = t.dir?.f?.split("/")[0];
+    const R = seen?.get(t.id) || await find(t), slope = t.dir?.f?.split("/")[0];
     if (t.dir?.f) o.square.push(t.dir);
     for (const r of R) { if (r.k === "hole") o.square.push(...r.refs); if (r.k === "pocket") o.square.push(...r.refs, ...r.refs.map((q) => q.f.split("/")[0]).filter((q) => q !== slope).map((all) => ({ all }))); }
   }
@@ -221,7 +221,8 @@ async function planned(sid, tbm) {
 // Directions that the machine can turn to the tool in the same clamping, for what can not be made from the main one
 async function otherSides(s, rows) {
   const c = cam(), M = machineOf(c), turn = s.kind === "turn";
-  if (!c.mach?.kind || !(turn ? M.live : M.tilt) || c.setups.some((q) => q.on === s.id)) return;
+  if (!c.mach?.kind || !(turn ? M.live : M.tilt) || c.setups.some((q) => q.on === s.id)) return null;
+  const seen = new Map();
   let n = 0;
   for (const q of rows.sides) {
     if (!turn && !q.holes && (Math.abs(q.n[2]) < 1e-6 || Math.abs(q.n[2]) > 1 - 1e-6)) continue; // upright walls are cut from above
@@ -230,12 +231,13 @@ async function otherSides(s, rows) {
     if (n >= 24) { log("24'ten çok yön var; kalanları Eğik Düzlem ile kendiniz ekleyin", "warn"); break; }
     const t = { ...newTilt(cam(), s, q.ref), flip: q.flip, auto: 1 };
     try {
-      const left = await leftTo(s), all = await find(t), found = (left ? onlyLeft(cam(), t, all, left) : all).filter((r) => ["hole", "pocket", "step", "top"].includes(r.k) && r.refs?.length && !(r.k === "hole" && turn && q.n[2] > 1 - 1e-6));
+      const left = await leftTo(s), all = await find(t), found = seen.set(t.id, all) && (left ? onlyLeft(cam(), t, all, left) : all).filter((r) => ["hole", "pocket", "step", "top"].includes(r.k) && r.refs?.length && !(r.k === "hole" && turn && q.n[2] > 1 - 1e-6));
       if (!found.length) continue;
     } catch (e) { log(`${t.name}: ${why(e)}`, "warn"); continue; }
     setCam((x) => putTilt(x, t)); n++;
   }
   if (n) log(`${n} yön daha bulundu; aynı bağlamada işlenecek`, "result");
+  return seen;
 }
 // The tools that were worked out for this part go into the user's own library, each once
 function keepMade() {
