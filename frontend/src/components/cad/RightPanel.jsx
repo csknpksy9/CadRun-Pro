@@ -1,6 +1,7 @@
 import { idSet, layerCounts } from "@/cad/lookup";
 import { useState } from "react";
 import { useStore, getState, setState, setEntities, commit, log } from "@/cad/store";
+import { named, namedLayer } from "@/cad/madeby";
 import { HATCH_NAMES, entArea, entLength, fmt, isClosed } from "@/cad/geom";
 import { parseTol, tolText } from "@/cad/dims";
 import { ltypesOf } from "@/cad/render2d";
@@ -36,7 +37,7 @@ const EntityProps = () => {
       <Row k="Tür">{one ? TYPE_TR[e.type] || e.type : `${ents.length} nesne`}</Row>
       <Row k="Katman">
         <select data-testid="props-layer" value={e.layer} onChange={(ev) => upd({ layer: ev.target.value })} className="h-[22px] w-full rounded border border-[#2F3746] bg-[#0F1217] text-[11px] outline-none">
-          {doc.layers.map((l) => <option key={l.name}>{l.name}</option>)}
+          {doc.layers.map((l) => <option key={l.name} value={l.name} translate={namedLayer(l.name)}>{l.name}</option>)}
         </select>
       </Row>
       <Row k="Renk">
@@ -109,7 +110,7 @@ const LayersQuick = () => {
           <button title="Dondur / çöz" onClick={() => l.name !== doc.currentLayer && upd(l.name, { frozen: !l.frozen })} className={l.frozen ? "text-[#64D2FF]" : "text-[#3E485C]"}><Icon name="Snowflake" size={13} /></button>
           <button onClick={() => upd(l.name, { locked: !l.locked })} className={l.locked ? "text-[#FF9F0A]" : "text-[#5E6877]"}><Icon name={l.locked ? "Lock" : "LockOpen"} size={13} /></button>
           <span className="h-3 w-3 rounded-sm border border-[#3E485C]" style={{ background: l.color }} />
-          <button className="flex-1 truncate text-left" onClick={() => setState((s) => ({ doc: { ...s.doc, currentLayer: l.name } }))}>{l.name}</button>
+          <button translate={namedLayer(l.name)} className="flex-1 truncate text-left" onClick={() => setState((s) => ({ doc: { ...s.doc, currentLayer: l.name } }))}>{l.name}</button>
           <span className="font-mono text-[10px] text-[#5E6877]">{layerCounts(doc.entities).get(l.name) || 0}</span>
         </div>
       ))}
@@ -122,7 +123,7 @@ export const RightPanel = () => {
   const selF = useStore((s) => s.selectedFeature), sim = useStore((s) => s.ribbon === "sim" || !!s.sim.view), studied = useStore((s) => !!s.doc.studies?.length);
   const features = useStore((s) => s.doc.features), parts = useStore((s) => s.doc.parts);
   const cam = useStore((s) => s.ribbon === "cam" && s.mode === "3d");
-  const area = useStore((s) => s.area);
+  const area = useStore((s) => s.area), mech = useStore((s) => s.doc.mech);
   const [collapsed, setCollapsed] = useState(false);
   const f = features.find((x) => x.id === selF);
   // While designing, the tree stays in its place above the properties: it must not move between the two clicks of a double click
@@ -138,7 +139,7 @@ export const RightPanel = () => {
       <div className="min-h-0 flex-1 overflow-y-auto">
         {cam && <CamPanel />}
         {mode === "3d" && sim && !cam && <><H>Analiz</H><StudyPanel /></>}
-        {mode === "3d" && !f ? null : mode === "3d" ? <><H>Özellik: {f.name}</H><FeatureProps f={f} /></> : <><H>Seçili nesne</H><EntityProps /></>}
+        {mode === "3d" && !f ? null : mode === "3d" ? <><H>Unsur: <span translate={named({ mech }, f.id)}>{f.name}</span></H><FeatureProps f={f} /></> : <><H>Seçili nesne</H><EntityProps /></>}
         {mode === "3d" && !sim && !cam && studied && !f && <><H>Analiz</H><StudyPanel /></>}
         {!first && (area !== "2d" || features.length > 0) && tree}
         {parts && Object.keys(parts).length > 0 && <><H>Parçalar</H><PartList /></>}

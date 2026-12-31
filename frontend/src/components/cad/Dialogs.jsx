@@ -6,6 +6,7 @@ import { LangDialog } from "./LangDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { layerCounts } from "@/cad/lookup";
 import { useStore, setState, getState, commit, resetDoc, log, runtime, newTab, untouched } from "@/cad/store";
+import { namedLayer } from "@/cad/madeby";
 import { API, authHeaders, saveCloud } from "@/cad/io";
 import { commandNames } from "@/cad/engine";
 import { ltypesOf, drawEntity, makeView } from "@/cad/render2d";
@@ -72,7 +73,7 @@ const LayerDialog = () => {
   const setS = (k, v) => setDoc({ settings: { ...S, [k]: +v || S[k] } });
   return (
     <DialogContent className={`${DLG} max-h-[92vh] max-w-[940px] overflow-y-auto`} data-testid="katman-yoneticisi-modal">
-      <DialogHeader><DialogTitle className="text-[14px] text-white">Katman Özellikleri Yöneticisi</DialogTitle><DialogDescription className="text-[11px] text-[#8C97A7]">Geçerli katman: {doc.currentLayer}</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle className="text-[14px] text-white">Katman Özellikleri Yöneticisi</DialogTitle><DialogDescription className="text-[11px] text-[#8C97A7]">Geçerli katman: <span translate={namedLayer(doc.currentLayer)}>{doc.currentLayer}</span></DialogDescription></DialogHeader>
       <div className="overflow-hidden rounded border border-[#2F3746]">
         <table className="w-full text-[11.5px]">
           <thead className="bg-[#151820] text-[10.5px] uppercase tracking-wider text-[#6B7585]">
