@@ -9,7 +9,7 @@ import { openValue } from "./commandsValue";
 import { pairDim } from "./pairdim";
 import { chamferDim, chamferNear, quickDims } from "./quickdim";
 import { spineOf } from "./features2d";
-import { diameters, onPaper, placeDiameters, roundIn, turnedAlong, viewOf } from "./pmiview";
+import { diameters, onPaper, placeDiameters, roundIn, roundsIn, turnedAlong, viewOf } from "./pmiview";
 import { saysOf } from "./commandsView";
 import { layoutSheet, layoutsOf } from "./spaces";
 import { word, wordsIn } from "@/i18n";
@@ -76,17 +76,20 @@ register("DIMJOGGED", function* () {
   if (off) addEnts(make(off));
 }, { alias: ["DJO", "JOG"] });
 
+// A view that looks at the model askew shows no true lengths
+const slanted = (id) => { const v = doc().entities.find((e) => e.kind === "view" && e.view === id); return v?.role === "iso"; };
 register("QDIM", function* () {
   const ids = yield* sel("Ölçülendirilecek geometriyi seçin");
   if (!ids) return;
   const E = ids.map(byId).filter(Boolean);
   const o = yield { kind: "point", msg: "Ölçü yönü [Yatay (H) / Dikey (V)] <H>", options: opts("H:Yatay V:Dikey") };
   const vert = o.type === "keyword" && o.key === "V";
+  if (E.some((e) => e.view) && E.filter((e) => e.view).every((e) => slanted(e.view))) return log("Bu görünüş eğik bakıyor, ölçüleri gerçek boyunu göstermez. Ön, üst, yan ya da kesit görünüşü seçin", "err");
   // round faces of the model make the sizes across an axis diameters
   const { bodies } = getState(), views = [...new Set(E.map((e) => e.view).filter(Boolean))], V = views.length === 1 ? viewOf(doc().entities, views[0]) : null, faces = bodies.flatMap((x) => x.faces || []).filter((f) => f.t === "cylinder").map((f) => 2 * f.r), round = V ? roundIn(bodies, V, V.ents, vert ? 0 : 1) : (v) => faces.some((d) => Math.abs(d - v) < 1e-2);
   // the tolerances that the model has for its diameters
   const M = doc().space?.kind === "layout" ? saysOf(doc(), layoutsOf(doc()).find((l) => l.id === doc().space.id)?.part) : {}, tols = (M.pmi || []).filter((p) => p.k === "dia" && p.v);
-  const there = doc().entities.filter((e) => e.type === "dim"), make = (c) => quickDims(E, vert, c, { mk: mkDim, gap: th() * 3 * gctx.anno, there, round });
+  const there = doc().entities.filter((e) => e.type === "dim"), make = (c) => quickDims(E, vert, c, { mk: mkDim, gap: th() * 3 * gctx.anno, there, round, ...(V ? { rounds: roundsIn(bodies, V, vert) } : {}) });
   if (!make([0, 0]).length) return log("Yeterli nokta yok", "err");
   const off = yield* pt("Ölçü çizgisi konumu", { preview: make });
   if (!off) return;

@@ -7,6 +7,7 @@ import { SOLID } from "@/cad/featuredefs";
 import { evalFormula, isFormula, namesOf, readValue } from "@/cad/solid";
 import { colName, colNow, columnsFor, sameCol } from "@/cad/varpat";
 import { cellsOf, checkRows, csvOf } from "@/cad/grids";
+import { download } from "@/cad/io";
 import { DLG, Head, MAIN, inputCls } from "./DraftDialogs";
 import { Icon } from "./Icon";
 import { tr } from "@/i18n";
@@ -25,7 +26,7 @@ const Table = ({ id, def, cols, rows, put, onDrop, bad }) => {
   };
   const paste = (e, n, i) => { const t = e.clipboardData.getData("text"); if (!/[\t\n]/.test(t.trim())) return; e.preventDefault(); fill(n, i, cellsOf(t)); };
   const load = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; const L = cellsOf(await f.text(), cols); put(L.map((cells) => { const row = make(); cells.forEach((v, i) => { const c = cols[i]; if (!c) return; const own = c.o ? c.o.find(([k, l]) => k === v || [l, tr(l)].some((x) => x.toLocaleLowerCase("tr") === v.toLocaleLowerCase("tr")))?.[0] ?? c.d : v; if (Array.isArray(row)) row[i] = own; else row[c.k] = own; }); return row; })); };
-  const save = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff", csvOf(cols.map((c) => tr(c.l)), rows.map((r) => cols.map((c, i) => nice(get(r, c, i)))))], { type: "text/csv" })); a.download = `${tr(def.l)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+  const save = () => download(new Blob(["\ufeff", csvOf(cols.map((c) => tr(c.l)), rows.map((r) => cols.map((c, i) => nice(get(r, c, i)))))], { type: "text/csv" }), `${tr(def.l)}.csv`);
   return (
     <div className="space-y-1.5" data-testid={`grid-${id}`}>
       <div className="flex items-center gap-2"><b className="text-[12px] text-white">{def.l}</b><span className="flex-1" />
