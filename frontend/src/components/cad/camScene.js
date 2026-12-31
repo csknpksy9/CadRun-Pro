@@ -22,7 +22,7 @@ const upright = (q, r) => { const f = (p, d) => p.map((v, i) => v + r * d[i] - (
 const WHOLE = ["under", "five", "rotary", "rline", "fgroove"], needs = (q) => WHOLE.includes(q.op.k) || (q.leg.turn && LIVE.includes(q.op.k));
 
 // What the simulation finds, and what it says when it finds nothing: only what it has looked at
-export const HITS = { rapid: "hızlı hareket malzemeye giriyor", body: "kalemin gövdesi parçaya çarpıyor", chuck: "kalem aynaya çarpıyor", hold: "takım bağlamaya çarpıyor" };
+export const HITS = { rapid: "hızlı hareket malzemeye giriyor", body: "kalemin gövdesi parçaya çarpıyor", chuck: "kalem aynaya çarpıyor", hold: "takım bağlamaya çarpıyor", gouge: "bitmiş parçanın içine giriyor" };
 const clean = (list) => {
   const turned = list.filter((q) => q.leg.turn), blind = turned.filter((q) => q.op.k === "fgroove" || LIVE.includes(q.op.k));
   return `Simülasyon bitti: hızlı hareketlerde çarpma yok${turned.length > blind.length ? ", torna kalemlerinin gövdesi parçaya ve aynaya değmiyor (ayna, ham parçanın arka ucunda sayılır)" : ""}${blind.length ? `. Takım gövdesine bakılmayan işlemler: ${[...new Set(blind.map((q) => opName(q.o)))].join(", ")}` : ""}`;
@@ -297,6 +297,7 @@ export function camScene(scene) {
       if (deep > 0.02) hit(me, q, p, deep, "rapid");
       const jaw = q.leg.r.ops[q.o.id].clash;
       if (jaw && p.i === jaw.move) hit(me, q, p, jaw.deep, "hold");
+      if (me.turn && !piece.rapid) { const G = me.stock.gouge(q.op); if (G) hit(me, q, p, G, "gouge"); }
       if (me.turn) { const T = me.stock.body(piece, q.t, q.op); if (T.part) hit(me, q, p, T.part, "body"); if (T.chuck) hit(me, q, p, T.chuck, "chuck"); }
       me.pos = piece.b; me.dir = piece.db; me.cur = q; me.move = p.i;
       if (f < 1) { me.part_ = f; me.now = end; return true; }

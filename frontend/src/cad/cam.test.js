@@ -229,3 +229,12 @@ test("a probe is offered for measuring only", () => {
   const crib = new Crib([], []), t = suits("probe", crib);
   expect(t).toMatchObject({ k: "probe", d: 6 }); expect(autoValues({ k: "probe" }, t, { mat: "steel" })).toEqual({ s: 0, f: 100, fz: 1000 }); expect(fitsOp("pocket", t)).toBe(false); expect(fitsOp("probe", { k: "flat" })).toBe(false);
 });
+test("the simulation tells when a turning tool goes into the finished part", () => {
+  const ring = [0, 0, 0, 10, -25, 10, -25, 15, -55, 15, -55, 25, -85, 25, -85, 0, 0, 0], res = { box: [-26, -26, -90, 26, 26, 1], shape: [ring] }, tool = { k: "thread" }, op = { k: "thread", d: 20, pitch: 1.5 };
+  const far = new TurnStock(res), near = new TurnStock(res), at = (S, z) => S.cut({ a: [9.1, 0, 5], b: [9.1, 0, z], rapid: false }, tool, op);
+  at(far, -85); expect(far.gouge(op)).toBeGreaterThan(5);
+  at(near, -21.25); expect(near.gouge(op)).toBe(0);
+  const S = new TurnStock(res), od = { k: "tod", rc: 0.4, ang: 80, lead: 5 }, rough = { k: "trough" };
+  S.cut({ a: [10, 0, 3], b: [10, 0, -24.9], rapid: false }, od, rough); expect(S.gouge(rough)).toBe(0);
+  S.cut({ a: [10, 0, 3], b: [10, 0, -30], rapid: false }, od, rough); expect(S.gouge(rough)).toBeGreaterThan(4);
+});
