@@ -43,7 +43,27 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 
 - Eşit pahlar ve kavisler tek ölçüyle, sayılarıyla yazılır: 2× 1×45°, 3× R1. Düz 2B çizimde bu ölçünün değeri değişince eşit olanların hepsi değişir.
 - Milde eksene dik ölçülünce çaplar gelir. Kama yuvasının boyu, en yakın kademeye uzaklığı, genişliği ve tabanından karşı yüze ölçüsü de yazılır. Uçları açık kama yuvaları tanınmaz.
+- Kesit görünüşünde deliklerin eksen aralıkları, çapları ve havşa derinlikleri gelir. Eşit delikler modelden sayılarak tek ölçüyle yazılır: 4× Ø9. Döner parçada iç ve dış çaplar, karşılıklı deliklerde delik çemberi yazılır; yarım kesitte iç çapın ölçü çizgisi ekseni biraz geçer ve tek okludur.
+- Ara ölçüler zincir olarak yazılınca toplam boy en dışta, yardımcı ölçü olarak parantez içindedir: (140). İzometrik gibi eğik görünüşler ölçülendirilmez.
 - Pahlar yatay ya da dikey bir kenarla ona dik bir kenar arasındaysa tanınır; eğik duran pahlar için **Pah Ölçüsü** (`DIMCHAMFER`) kullanılır.
+
+### Kesit görünüşleri
+
+Teknik Resim sekmesindeki **Kesit** düğmesinin listesinde yedi tür vardır. Kesit, çizgisinin üzerinde durduğu görünüşe bağlıdır ve modelle birlikte yenilenir.
+
+| Tür | Komut | Nasıl seçilir |
+| --- | --- | --- |
+| Tam Kesit | `SECTIONVIEW` | Kesit çizgisinin iki ucu, kesitin yeri |
+| Yarım Kesit | `SECTIONHALF` | Simetri ekseninde bir nokta, açılacak yarı, kesitin yeri |
+| Kademeli Kesit | `SECTIONSTEP` | Geçeceği noktalar (örneğin delik merkezleri), Enter, kesitin yeri |
+| Döndürülmüş Kesit | `SECTIONALIGNED` | Köşe (parçanın ekseni), duran kolun ucu, döndürülen kolun ucu, kesitin yeri |
+| Kısmi Kesit | `SECTIONLOCAL` | Görünüşün üzerinde sınır noktaları, Enter, başka bir görünüşte derinlik |
+| Profil Kesiti | `SECTIONSLICE` | Çizginin iki ucu, kesitin yeri; yalnız kesilen yüzey çizilir |
+| Çeyrek Kesit | `SECTIONQUARTER` | İzometrik görünüşün yeri |
+
+- Kesit çizgisi tutamaçlarından taşınınca **Güncelle** (`VIEWUPDATE`) kesiti yeni yerinden alır.
+- **Kesit Ayarları** (`SECTIONEDIT`): görünüşün adı, yalnız kesilen yüzey, 180° çevirme ve montajda kesilmeden bırakılacak parçalar (cıvata, mil, pim). Kısmi kesit buradan kaldırılır.
+- Sınırlar: bir görünüşte tek kısmi kesit olur. Döndürülmüş kesitte kolların arası en az 90° olmalıdır. Tek gövdenin içindeki kaburga kesilmeden bırakılamaz.
 
 ### 3B modelin ölçü ve toleransları teknik resimde
 
