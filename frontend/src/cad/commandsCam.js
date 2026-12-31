@@ -8,6 +8,7 @@ import { payload } from "./solid";
 import { number, pick } from "./commandsSketch";
 import { Crib, OPS, autoValues, camOf, dropSetup, featureText, mapSetup, newCam, newOp, newSetup, newTilt, newSub, handedOver, leftFor, blank, R2, opName, plan, postName, putTilt, leftOut, machining, otherMaterial, ready, suits, fitsMachine, spindleOf, toolName, machineOf } from "./cam";
 import { sentTool } from "./camtools";
+import { caution, isMade, sameMade } from "./toolfit";
 import { asks, demands, feedForRa, lensOn, sizesOn, turnedTo } from "./tbm";
 
 // every command of CAM opens its tab: paths and simulation are only shown there
@@ -140,8 +141,8 @@ register("CAMAVOID", function* () {
 }, { alias: ["YASAKBOLGE"], mode: "3d" });
 
 // ---------- features and plan ----------
-async function find(s, c = cam()) {
-  const { ops, ...setup } = sent(s, c), { data } = await axios.post(`${API}/cam/features`, { features: payload(doc(), MESHES), setup, mach: c.mach });
+async function find(s, c = cam(), reach) {
+  const { ops, ...setup } = { ...sent(s, c), ...(reach ? { reach: 1 } : {}) }, { data } = await axios.post(`${API}/cam/features`, { features: payload(doc(), MESHES), setup, mach: c.mach });
   setState((q) => ({ camFound: { ...q.camFound, [s.id]: data.features } }));
   data.features.frame = data.frame;
   data.features.sides = data.sides || []; data.features.base = getState().camFound[s.on]?.frame;
@@ -163,7 +164,7 @@ export const matText = (M, now) => (M.use ? `Parçanın malzemesi ${M.name}, kes
 export const leftText = (c) => `${leftOut(c).join(", ")}: frezeleme Mazatrol birimi olarak yazılamıyor; tornadan sonra çalışacak ayrı bir EIA programı olarak verilir. Hepsini tek programda almak için kumandayı Mazak (EIA/ISO) seçin; tezgahınızda EIA/ISO programlamanın açık olması gerekir`;
 const facesNow = () => getState().bodies.flatMap((b) => b.faces || []);
 export async function makePlan(sid, tbm) {
-  const s = cam().setups.find((q) => q.id === sid), rows = await find(s), c = cam(), d = doc();
+  const s = cam().setups.find((q) => q.id === sid), rows = await find(s, cam(), true), c = cam(), d = doc();
   if (s.sub) rows.splice(0, rows.length, ...leftFor(c, s, rows));
   if (!rows.length) return log(`${s.name}: bu yönden işlenecek bir şey bulunmadı`, "warn");
   const o = { features: d.features, own: ownTools(), square: [], live: machineOf(c).live !== undefined };
@@ -180,14 +181,16 @@ export async function makePlan(sid, tbm) {
     if (s.kind === "turn") { const t = turnedTo(d.pmi, c, facesNow(), rows, rows.frame); D.table = withTurned(D.table, t.table); o.turned = { ...lensOn(t.out, sizesOn(t.out.sizes)), ...(t.out.ra ? { f: feedForRa(t.out.ra, 0.4) } : {}) }; o.tight = [...D.ways.keys()].some((h) => !h.off); o.bore = lensOn(t.out, sizesOn(t.out.bore)); o.lens = t.out; o.grooves = t.out.sizes; }
     table = D.table;
   }
-  const { ops, tools, notes } = plan(rows, s, { ...c, tools: cam().tools }, o);
-  setCam((x) => ({ ...mapSetup(x, sid, (q) => ({ ...q, ops })), tools }));
+  const { ops, tools, notes, left } = plan(rows, s, { ...c, tools: cam().tools }, o);
+  setCam((x) => ({ ...mapSetup(x, sid, (q) => ({ ...q, ops, left })), tools }));
   selCam(sid);
   log(`${s.name}: ${ops.length} işlem oluşturuldu${s.ops.length ? `. Önceki ${s.ops.length} işlemin yerine geçti; Ctrl+Z geri alır` : ""}`, "result");
   ops.forEach((q, i) => log(`${i + 1}. ${opName(q)}: ${toolName(tools.find((t) => t.id === q.tool))}`));
   notes.forEach((n) => log(n, "warn"));
+  left.forEach((q) => log(q.t, "warn"));
   if (table) setState({ camTbm: { setup: sid, table, left: (d.pmi || []).filter(asks).length - new Set(table.map((q) => q.id)).size, done: ops.length } });
   if (!s.on) await planSides(sid);
+  keepMade();
   const L = machining(cam(), sid);
   if (L.length > 1 && L[L.length - 1].last) log("Parçayı kesme en son yapılır: aynı bağlamadaki bütün frezelemeden sonra", "result");
   const M = otherMaterial(doc(), getState().bodies, s);
@@ -204,7 +207,7 @@ async function otherSides(s, rows) {
     if (!turn && !q.holes && (Math.abs(q.n[2]) < 1e-6 || Math.abs(q.n[2]) > 1 - 1e-6)) continue; // upright walls are cut from above
     if (turn && q.n[2] < -1e-6 && !M.b) continue;
     if (s.sub && (q.n[2] < 1e-6 || c.setups.some((x) => x.on === s.sub && x.dir?.f && x.dir.f === q.ref.f))) continue; // the first spindle has these
-    if (n >= 12) { log("On ikiden çok yön var; kalanları Eğik Düzlem ile kendiniz ekleyin", "warn"); break; }
+    if (n >= 24) { log("24'ten çok yön var; kalanları Eğik Düzlem ile kendiniz ekleyin", "warn"); break; }
     const t = { ...newTilt(cam(), s, q.ref), flip: q.flip, auto: 1 };
     try {
       const found = (await find(t)).filter((r) => ["hole", "pocket", "step", "top"].includes(r.k) && r.refs?.length && !(r.k === "hole" && turn && q.n[2] > 1 - 1e-6));
@@ -214,11 +217,19 @@ async function otherSides(s, rows) {
   }
   if (n) log(`${n} yön daha bulundu; aynı bağlamada işlenecek`, "result");
 }
+// The tools that were worked out for this part go into the user's own library, each once
+function keepMade() {
+  const own = ownTools(), used = new Set(cam().setups.flatMap((s) => s.ops.map((o) => o.tool))), L = cam().tools.filter((t) => isMade(t) && used.has(t.id)), fresh = L.filter((t) => !own.some((q) => sameMade(q, t)));
+  if (!L.length) return;
+  if (fresh.length && keepTools([...own, ...fresh])) log(`${fresh.length} takım parçadan hesaplandı ve kitaplığınıza (Kendi takımlarım) eklendi`, "result");
+  for (const t of L) { const c = caution(t); if (c) log(`T${t.n} ${toolName(t)}: ${c}`, "warn"); }
+}
 async function planSides(sid) {
   for (const t of cam().setups.filter((q) => q.on === sid && q.auto && !q.ops.length)) {
-    const rows = await find(t), front = cam().setups.find((q) => q.id === sid).kind === "turn", { ops, tools, notes } = plan(front ? rows.filter((r) => !(r.k === "hole" && Math.abs(rows.frame.n[0] * rows.base.n[0] + rows.frame.n[1] * rows.base.n[1] + rows.frame.n[2] * rows.base.n[2] - 1) < 1e-6)) : rows, t, cam(), { features: doc().features, own: ownTools(), noY: front && !machineOf(cam()).y && Math.abs(rows.frame.n.reduce((a, v, i) => a + v * rows.base.n[i], 0)) < 1e-6 });
-    if (!ops.length) { setCam((x) => dropSetup(x, t.id)); continue; }
-    setCam((x) => ({ ...mapSetup(x, t.id, (q) => ({ ...q, ops })), tools }));
+    const rows = await find(t, cam(), true), front = cam().setups.find((q) => q.id === sid).kind === "turn", { ops, tools, notes, left } = plan(front ? rows.filter((r) => !(r.k === "hole" && Math.abs(rows.frame.n[0] * rows.base.n[0] + rows.frame.n[1] * rows.base.n[1] + rows.frame.n[2] * rows.base.n[2] - 1) < 1e-6)) : rows, t, cam(), { features: doc().features, own: ownTools(), noY: front && !machineOf(cam()).y && Math.abs(rows.frame.n.reduce((a, v, i) => a + v * rows.base.n[i], 0)) < 1e-6 });
+    left.forEach((q) => log(`${t.name}: ${q.t}`, "warn"));
+    if (!ops.length && !left.length) { setCam((x) => dropSetup(x, t.id)); continue; }
+    setCam((x) => ({ ...mapSetup(x, t.id, (q) => ({ ...q, ops, left })), tools }));
     log(`${t.name}: ${ops.length} işlem`, "result");
     notes.forEach((n) => log(`${t.name}: ${n}`, "warn"));
   }
