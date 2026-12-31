@@ -102,6 +102,12 @@ code {
 [data-touch] [data-testid="doc-tabs"] button { min-width: 26px; font-size: 18px; }
 [data-touch] :is([data-testid="space-tabs"], [data-testid="sketch-bar"], [data-testid="block-bar"], [data-testid="predict-bar"], [data-testid="status-bar"]) { height: 34px; scrollbar-width: none; }
 [data-touch] :is([data-testid="space-tabs"], [data-testid="sketch-bar"], [data-testid="block-bar"], [data-testid="predict-bar"], [data-testid="status-bar"]) button { min-height: 28px; flex-shrink: 0; font-size: 12.5px; }
+/* On a phone what stands side by side in a dialog comes one under the other, and wide tables move sideways. */
+@media (max-width: 639px) {
+  [data-touch] [role="dialog"] :is([class*="grid-cols-[1fr_380px]"], [class*="grid-cols-[1fr_430px]"], [class*="grid-cols-[190px_"], [class*="grid-cols-[230px_"], [class*="grid-cols-[320px_"]) { grid-template-columns: minmax(0, 1fr); }
+  [data-touch] [role="dialog"] .max-h-\[380px\] { max-height: 34dvh; }
+  [data-touch] [role="dialog"] .overflow-hidden:has(> table) { overflow-x: auto; }
+}
 @media (max-height: 519px) { [data-touch] :is([data-testid="status-bar"], [data-testid="viewport-hint"]) { display: none; } }
 [data-touch] [data-testid="menubar"] { height: 32px; }
 [data-touch] [data-testid="menubar"] button { min-height: 30px; padding-left: 9px; padding-right: 9px; font-size: 13px; }
