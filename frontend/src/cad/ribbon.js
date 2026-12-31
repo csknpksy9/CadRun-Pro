@@ -28,7 +28,7 @@ const MOLDCHECK = [["DRAFTANALYSIS", "Eğim", "TriangleRight"], ["UNDERCUTANALYS
 const EXPORT2D = [["EXPORTDWG", "DWG", "FileCheck2"], ["EXPORTDXF", "DXF", "FileCode2"], ["EXPORTSVG", "SVG", "FileImage"], ["EXPORTPDF", "PDF", "FileText"], ["EXPORTPNG", "PNG", "Image"]];
 const LIVE = ["INSTANT3D", "Anında3B", "MoveVertical", 1];
 const measure = (big) => ["MEASURE3D", "Ölç", "Ruler", big, [["MEASURE3D", "Ölç", "Ruler"], ["MASSPROP", "Kütle ve Hacim", "Scale3d"]]];
-const CUTS = [["SECTIONFULL", "Tam Kesit", "SquareSplitHorizontal"], ["SECTIONHALF", "Yarım Kesit", "ChartPie"], ["SECTIONCORNER", "Köşe Kesiti", "Box"], ["SECTIONSTEP", "Kademeli Kesit", "ChartNoAxesColumnIncreasing"], ["SECTIONALIGNED", "Döndürülmüş Kesit", "RotateCw"], ["SECTIONLOCAL", "Kısmi Kesit", "SquareDashed"], ["SECTIONSLICE", "Profil Kesiti", "Layers"], "-", ["SECTIONWHOLE", "Kesilmeyecek Gövdeler", "Shield"], ["SECTIONSAVE", "Kesiti Kaydet", "Bookmark"], ["SECTION3D", "Aç / Kapat", "Eye"]];
+const CUTS = [["SECTIONFULL", "Tam Kesit", "SquareSplitHorizontal"], ["SECTIONHALF", "Yarım Kesit", "ChartPie"], ["SECTIONCORNER", "Köşe Kesiti", "Box"], ["SECTIONSTEP", "Kademeli Kesit", "ChartNoAxesColumnIncreasing"], ["SECTIONALIGNED", "Döndürülmüş Kesit", "RotateCw"], ["SECTIONLOCAL", "Kısmi Kesit", "SquareDashed"], ["SECTIONSLICE", "Profil Kesiti", "Layers"], "-", ["SECTIONWHOLE", "Kesilmeyecek Gövdeler", "Shield"], ["SECTIONTODRAWING", "Teknik Resme Aktar", "FileText"], ["SECTIONSAVE", "Kesiti Kaydet", "Bookmark"], ["SECTION3D", "Aç / Kapat", "Eye"]];
 const section = (label = "Kesit") => ["SECTION3D", label, "SquareSplitHorizontal", 1, CUTS];
 
 const DRAW = { title: "Çiz", tools: [

@@ -37,6 +37,25 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 - SolidWorks çizimi (`backend/swdrw.py`), SolidWorks'te son kaydedildiği andaki görüntüsüyle açılır: görünüşlerin görünen ve gizli çizgileri, ölçüler, notlar, kaynak işaretleri ve antet ayrı katmanlara gelir. Kâğıt ölçüsündedir; ölçüler çizgi ve yazıdır, modele bağlı değildir. Düzeni tek bir örnekten çözüldü, başka sürümlerin çizimleri eksik açılabilir.
 - Açılmayanlar: CATIA çizimleri (CATDrawing), eski NX biçimleri. Bunlar STEP, DWG ya da DXF olarak alınmalıdır.
 
+## 3B modelde kesit
+
+3B sekmelerindeki **Kesit** düğmesi (`SECTION3D`) modelin görüntüsünü açar; modelin kendisi değişmez. Türü soldaki panelden değiştirilir:
+
+| Tür | Komut | Ne yapar |
+| --- | --- | --- |
+| Tam | `SECTIONFULL` | Bir düzlemle boydan boya keser |
+| Yarım | `SECTIONHALF` | Bir çeyreği açar, öbür yan dışarıdan görünür |
+| Köşe | `SECTIONCORNER` | Üç düzlemle bir köşeyi çıkarır (yalnız 3B) |
+| Kademeli | `SECTIONSTEP` | Tıklanan deliklerin hepsinden basamaklı geçer |
+| Döndürülmüş | `SECTIONALIGNED` | Ortadaki eksenden ve açılı duran bir delikten geçer |
+| Kısmi | `SECTIONLOCAL` | Dikdörtgen veya daire biçimli bir bölgeyi istenen derinliğe kadar açar |
+| Profil | `SECTIONSLICE` | Yalnız kesilen yerdeki ince dilimi gösterir |
+
+- Düzlem Sağ, Ön, Üst, herhangi bir referans düzlemi veya düz yüz olabilir; kaydırılır, iki yönde eğilir, ters çevrilir. **Delikten geçir** (`SECTIONPASS`) kesiti tıklanan deliğin veya milin ekseninden geçirir.
+- Kesilen yüzler taranır, komşu parçaların taraması farklıdır. **Kesilmeyecekler** (`SECTIONWHOLE`) mil ve cıvata gibi gövdeleri bütün bırakır.
+- **Kaydet** (`SECTIONSAVE`) kesiti dosyayla birlikte saklar. **Teknik Resme Aktar** (`SECTIONTODRAWING`) aynı kesiti paftaya görünüş olarak koyar.
+- Sınırlar: analiz sonuçlarında yalnız tam kesit vardır. 40'tan çok gövdede tarama ortaktır ve kısmi kesitin yan duvarları doldurulmaz.
+
 ## Ölçülendirme
 
 **Hızlı Ölçü** (`QDIM`) seçilen görünüşü ya da 2B şekli tek seferde ölçülendirir; ölçü çizgileri ve yazılar üst üste binmez.
@@ -51,6 +70,7 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 
 - Model değişince pafta açıldığında bunlar da yenilenir. Elle taşınan ya da toleransı elle değiştirilen ölçü öyle kalır, silinen geri gelmez. **Modelden Al** (`MODELITEMS`) hepsini, silinenleri de yeniden getirir.
 - Parça Bilgileri'ndeki notlar "Notlar" listesi olarak paftaya yazılır. Dosyadan okunan notlar da buna girer.
+- Dişler metrikle sınırlı değildir: M, G, Rp, Rc, R, NPT, UNC, UNF, UNEF, BSW, BSF, Tr ve Pg ölçüleri listeden seçilir ya da adıyla yazılır (`HOLE`, `THREAD3D`, `STUD`, `ADVANCEDHOLE`, 2B'de `THREAD`). Paftada diş ISO 6410'a göre ince çizgiyle ve "G 3/8", "4× M8 × 16 / Ø6,8 × 20" gibi notuyla çizilir. Diş bilgisi taşımayan dosyalarda (STEP gibi) `THREAD3D` seçilen yüzün çapına uyan dişleri önerir. Konik dişler (Rc, R, NPT) modelde sade gösterilir.
 - **Yere Göre Tolerans** seçilen yüze uyan geometrik toleransları referanslarıyla önerir: 3B'de `PMIGTOLAUTO`, modelden yapılmış paftada ve düz 2B çizimde `TOLERANCEAUTO`. Düz 2B çizimde parça çizgilerden okunur: boydan boya eksen çizgisi olan görünüş mil sayılır, daireler delik, çizgiler kenar sayılır. Değerler ölçünün tolerans derecesinden hesaplanan öneridir, işe göre denetlenmelidir.
 - **Yüzeye Not** (`PMINOTE`) ve **Kaynak** (`PMIWELD`) modele işaret koyar, **Parça Notu** (`PARTNOTE`) genel not ekler.
 - Hiçbir görünüşte görünmeyen ölçüler sayılarıyla bildirilir; uygun görünüş ya da kesit eklenince gelirler. İzometrik ve detay görünüşlere ölçü gelmez.
