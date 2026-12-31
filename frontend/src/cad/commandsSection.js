@@ -81,13 +81,11 @@ register("SECTIONSAVE", () => {
   setState({ section: one });
   log(`${one.name} kaydedildi (${kindOf(one).l})`, "result");
 }, { alias: ["KESITKAYDET"], mode: "3d" });
-register("SECTIONTODRAWING", function* () {
+register("SECTIONTODRAWING", () => {
   if (!now()) return log("Önce bir kesit açın", "warn");
   const cut = forDrawing(now());
   if (!cut) return log("Köşe kesiti yalnız 3B görünüş içindir. Teknik resme yarım kesiti aktarabilirsiniz.", "warn");
-  const r = placeSection(cut);
-  if (r?.next) yield* r;
-  else yield* []; // it asks nothing
+  placeSection(cut);
 }, { alias: ["KESITIAKTAR"], mode: "3d" });
 export const openSaved = (id) => { const q = getState().doc.sections?.find((x) => x.id === id); setState((s) => ({ section: q ? fitted(q, s.bodies) : s.section && { ...s.section, id: null, name: null } })); };
 export const dropSaved = (id) => { commit((d) => ({ ...d, sections: d.sections.filter((x) => x.id !== id) })); setState((s) => ({ section: s.section && { ...s.section, id: null, name: null } })); };
