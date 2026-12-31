@@ -1,6 +1,6 @@
 # CADRUN eğitim videoları
 
-[Eğitim kitabının](https://github.com/csknpksy9/CadRun-Pro/blob/main/frontend/public/manual/cadrun-tr.pdf) kısa ekran kayıtları. Sessizdir, açıklamalar altta yazar. Resme tıklayınca açılır.
+[Eğitim kitabının](https://github.com/csknpksy9/CadRun-Pro/blob/main/frontend/public/manual/cadrun-tr.pdf) kısa ekran kayıtları. Sessizdir, açıklamalar altta yazar. Resme tıklayınca açılır; oynatıcı çıkmazsa indirme düğmesiyle alıp bilgisayarınızda izleyebilirsiniz.
 
 Bu dal yalnız kitabın videolarını ve resimlerini tutar; program [ana daldadır](https://github.com/csknpksy9/CadRun-Pro).
 
@@ -43,6 +43,7 @@ Bu dal yalnız kitabın videolarını ve resimlerini tutar; program [ana daldad�
 
 <table>
 <tr><td width="33%"><a href="v24.mp4"><img src="kucuk/v24.jpg" alt=""><br><b>CAM: frezeleme</b></a><br>0:56</td><td width="33%"><a href="v25.mp4"><img src="kucuk/v25.jpg" alt=""><br><b>CAM: tornalama</b></a><br>0:45</td><td width="33%"><a href="v26.mp4"><img src="kucuk/v26.jpg" alt=""><br><b>CAM: çok görevli tezgah</b></a><br>0:34</td></tr>
+<tr><td width="33%"><a href="v34.mp4"><img src="kucuk/v34.jpg" alt=""><br><b>CAM: ikinci bağlama</b></a><br>1:05</td></tr>
 </table>
 
 ## Kalıp araçları
