@@ -29,7 +29,10 @@ jobs:
       - name: Measure
         run: bash desktop/net_audit_unix.sh "$EXE" ${{ matrix.mode }} 420
   mac:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-26, macos-15] }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7

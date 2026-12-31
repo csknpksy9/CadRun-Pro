@@ -24,7 +24,8 @@ else
 fi
 sleep 4
 as curl -s -o /dev/null https://example.com # proof that a connection is seen
-sleep 3; cp "$out/packets" "$out/proof"
+sleep 6; cp "$out/packets" "$out/proof"
+[ $mac ] || { echo BEGIN | sudo tee /dev/kmsg > /dev/null; sleep 1; }
 
 start() { # what else it is given goes into its environment
   if [ $mac ]; then env "$@" "$exe" > "$out/program" 2>&1 &
@@ -35,7 +36,9 @@ end() { if [ $mac ]; then pkill -f "$exe"; else sudo pkill -u auditor; fi; sleep
 case $mode in
   control) sleep "$wait" ;;
   idle) start A=1; sleep "$wait"; running || echo "FAILED: the program ended by itself"; end; start A=1; sleep 60; end ;;
-  used) if [ $mac ]; then (cd "$here" && node smoke.mjs "$exe" "$out/smoke") > "$out/program" 2>&1; else as sh "$here/smoke-linux.sh" "$exe" "$out/smoke" > "$out/program" 2>&1; fi
+  used) # a computer without a graphics card starts the program twice the first time, see watch() in linux.py
+    start A=1; sleep 45; end
+    if [ $mac ]; then (cd "$here" && node smoke.mjs "$exe" "$out/smoke") > "$out/program" 2>&1; else as sh "$here/smoke-linux.sh" "$exe" "$out/smoke" > "$out/program" 2>&1; fi
     echo "trial ended with $?"; grep '^ok ' "$out/program" | tail -4; grep -E 'FAILED|TIMEOUT|Error' "$out/program" | head ;;
   crash) start CADRUN_DEBUG_PORT=9222; sleep 60
     ps axo pid,ppid,command | grep -iE 'webkit|webengine' | grep -v grep | cut -c1-160
@@ -57,9 +60,12 @@ if [ $mac ]; then
 else
   echo "===== packets of the program out of this computer, and names it asked for ($mode) ====="
   sum() { grep AUDIT "$1" | grep -oE 'OUT=\S*|DST=\S+|PROTO=\S+|DPT=\S+' | paste -sd' ' | sed 's/OUT=/\nOUT=/g' | sort | uniq -c; }
-  echo "proof:"; sum "$out/proof"; echo "all:"; sum "$out/packets"; echo "names asked for on this computer:"; grep -oE '(A|AAAA|HTTPS|PTR)\? \S+' "$out/names" | sort | uniq -c
+  sed '1,/BEGIN/d' "$out/packets" > "$out/after"; grep -q BEGIN "$out/packets" || { echo "FAILED: no mark"; bad=1; }
+  echo "proof:"; sum "$out/proof"; echo "the program:"; sum "$out/after"; grep AUDIT "$out/after" | head; echo "names asked for on this computer:"; grep -oE '(A|AAAA|HTTPS|PTR)\? \S+' "$out/names" | sort | uniq -c
   grep -q AUDIT "$out/proof" || { echo "FAILED: the control connection was not seen"; bad=1; }
-  [ "$(grep -c AUDIT "$out/packets")" = "$(grep -c AUDIT "$out/proof")" ] || { echo "FAILED: the program reached outside"; bad=1; }
+  ! grep -q AUDIT "$out/after" || { echo "FAILED: the program reached outside"; bad=1; }
 fi
 tail -c 600 "$out/program" 2>/dev/null
+log="$HOME/Library/Application Support/CADRUN/cadrun.log"; [ $mac ] || log=/home/auditor/.local/share/CADRUN/cadrun.log
+[ "$mode" = control ] || { echo "pages the window asked its own program for: $(sudo grep -c 'HTTP/1.1" 200' "$log")"; }
 exit $bad
