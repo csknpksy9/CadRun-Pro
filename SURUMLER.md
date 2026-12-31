@@ -10,7 +10,8 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
-| 0.64 | 31 Aralık | CAM planı hazır takımın yetmediği yerde gereken takımı parçadan hesaplar (çap, boyun, boy, tutucu) ve kitaplığınıza ekler; uzun ve riskli takımları işaretler, hiçbir takımın ulaşamadığı yerleri nedeni ve önerisiyle listeler |
+| 0.65 | 1 Ocak | CAM planı hazır takımın yetmediği yerde gereken takımı parçadan hesaplar (çap, boyun, boy, tutucu) ve kitaplığınıza ekler; uzun ve riskli takımları işaretler, hiçbir takımın ulaşamadığı yerleri nedeni ve önerisiyle listeler |
+| 0.64 | 31 Aralık | Metrik dışı dişler: G, Rp, Rc, R, NPT, UNC, UNF, UNEF, BSW, BSF, Tr ve Pg. Delik, Diş, Saplama ve Gelişmiş Delik'te ölçü listeden seçilir ya da yazılır (G 3/8, NPT 1/2); program yüzün çapına uyan dişleri önerir. Teknik Resim dişi ISO 6410'a göre ince çizgi ve notuyla çizer; CAM uygun matkabı, kılavuzu, diş frezesini ya da 55°, 60°, 30° diş ucunu seçer |
 | 0.63 | 31 Aralık | Resimli ve videolu eğitim kitabı: 2B çizimden kalıba bütün modüller, adım adım örnekler, 34 kısa video ve bütün araçların listesi. Yardım > Kullanım Kılavuzu'ndan açılır, videolar GitHub'dadır |
 | 0.62 | 30 Aralık | Tek bağlamada çıkmayan parçalar için ikinci (gerekirse üçüncü) bağlama önerisi: parçanın duruşu ve neyle tutulacağı seçilir, kalan işlemler kendiliğinden planlanır. Mengene, yumuşak çene, pabuç, ayna gibi bağlamalar simülasyonda görünür, takım çarparsa uyarır, sıkma kuvveti hesaplanır. Parçaya özel çene, plaka ya da ayna ayağı 3B montaj ve teknik resim olarak çıkar |
 | 0.61 | 30 Aralık | Linux masaüstü programı: Ubuntu, Debian, Pardus ve Mint için kurulum paketi (.deb), diğer dağıtımlar için AppImage; menüde simgesi, dosyayı çift tıklayıp açma |

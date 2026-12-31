@@ -5,6 +5,7 @@ import numpy as np
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Cylinder, GeomAbs_Plane
 
+import threads
 from kernel import mesh as picture
 
 from .geom import Point, grow, polys, union
@@ -112,6 +113,21 @@ def refs(job):
     return job.names
 
 
+def screwed(job):
+    """The threads along the tool axis, seen from this clamping: [{n, d, pitch, a, t, h, left, inner, r, x, y, z1, z0, blind, deep}], z1 the end near the tool"""
+    if job.screwed is None:
+        T, out = job.mesh.T, []
+        for q in threads.listed(job.st):
+            d = T[:, :3] @ np.array(q["dir"])
+            if abs(d[2]) < 1 - 1e-6 or q["body"] not in job.bodies:
+                continue
+            o = T[:, :3] @ np.array(q["o"]) + T[:, 3]
+            z = sorted((float(o[2]), float(o[2] + d[2] * q["len"])))
+            out.append({"n": q["n"], "d": q["major"], "pitch": q["P"], "a": q["a"], "t": q["t"], "g": q["g"], "h": round((q["major"] - q["minor"]) / 2, 4), "left": q["left"], "inner": q["inner"], "r": q["r"], "x": float(o[0]), "y": float(o[1]), "z1": round(z[1], 4), "z0": round(z[0], 4), "part": q["len"] < q["deep"] - 1e-3, "blind": q["blind"]})
+        job.screwed = out
+    return job.screwed
+
+
 def features(job):
     """What can be machined from this side, as rows for the screen."""
     M, R, out = job.mesh, refs(job), []
@@ -122,8 +138,9 @@ def features(job):
     taken = {k for h in H for k in h["floors"]}
     for h in H:
         own = [R[k] for k in h["faces"] if R[k]]
+        th = next((q for q in screwed(job) if q["inner"] and math.hypot(q["x"] - h["x"], q["y"] - h["y"]) < 1e-2 and any(abs(2 * q["r"] - s["d"]) < 0.02 for s in h["steps"])), None)
         main = max(h["steps"], key=lambda s: s["d"])
-        out.append({"k": "hole", "d": h["d"], "depth": h["top"] - h["bot"], "top": h["top"], "bot": h["bot"], "through": h["through"], "x": h["x"], "y": h["y"], "refs": own,
+        out.append({"k": "hole", "d": h["d"], "depth": h["top"] - h["bot"], "top": h["top"], "bot": h["bot"], "through": h["through"], "x": h["x"], "y": h["y"], "refs": own, **({"th": th} if th else {}),
                     "sink": h.get("sink"), "bore": {"d": main["d"], "depth": main["top"] - main["bot"], "bot": main["bot"], "refs": [R[k] for k in h["faces"] if abs(M.span(k)[0][2] - main["bot"]) < 1e-3 and R[k]], "floors": [R[k] for k in h["floors"] if abs(M.span(k)[0][2] - main["bot"]) < 1e-3 and R[k]]} if main["d"] > h["d"] + 1e-3 else None})
     by = {}
     if job.base is not None and job.base.kind == "turn":

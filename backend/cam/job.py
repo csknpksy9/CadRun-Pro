@@ -10,6 +10,7 @@ import numpy as np
 import shapely
 
 import cad_engine
+import threads
 from features import curve_edge
 from kernel import Frame
 
@@ -35,7 +36,7 @@ class Job:
         if not self.bodies:
             raise ValueError("Modelde işlenecek gövde yok. Önce bir parça çizin veya açın" if not want else "Seçilen gövde artık modelde yok")
         self.open = [k for k in self.bodies if k not in solid]
-        self.rounds = self.found = self.names = self._prof = None
+        self.rounds = self.found = self.screwed = self.names = self._prof = None
         self.base = Job(st, setup["base"]) if setup.get("base") else None  # a tilted plane of the same clamping
         self.frame = self.axes()
         self.mesh = Mesh(self.bodies, self.matrix(self.frame), loose=self.open)
@@ -221,7 +222,7 @@ SETUP = ("kind", "bodies", "dir", "flip", "rot", "stock", "org", "clear", "avoid
 
 def job_of(feats, setup):
     key = text([[f["id"], f["type"], f.get("params", {}), bool(f.get("suppressed"))] for f in feats], {k: setup.get(k) for k in SETUP})
-    return key, keep(_jobs, key, lambda: Job(cad_engine.build_state(feats, "solid"), setup), 6)
+    return key, keep(_jobs, key, lambda: Job(cad_engine.build_state(threads.plain(feats), "solid"), setup), 6)
 
 
 def one(key, job, op, tool, top, before, cleared=(), after=""):
@@ -329,7 +330,7 @@ def compute(feats, setup, ops, tools, mach=None):
                 top = min(top, min(zs)) if zs and not op.get("refs") else top
             if tool and op["k"] in ("pocket", "rough"):
                 last[op["id"]] = float(tool.get("d") or 0) / 2
-        res = {**job.json(), "ops": out}
+        res = {**job.json(), "ops": out, **({"shape": job.turned()["json"]} if any(o["k"] in Turn.KINDS and "error" not in out.get(o["id"], {"error": 1}) for o in ops) and job.kind == "turn" else {})}  # shape: what has to be left of the stock
         if job.kind == "turn":
             res["profile"] = job.turned()["json"]
             if setup.get("after"):

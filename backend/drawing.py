@@ -10,6 +10,7 @@ from OCP.HLRBRep import HLRBRep_Algo, HLRBRep_HLRToShape
 from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
 
 import cad_engine
+import threads
 from drawing2d import EPS, _flat, _q, _r
 
 
@@ -272,10 +273,10 @@ def _covered(shapes, n, x, y):
     return out
 
 
-def project(shapes, n, x, hidden=True, cut=None, smooth=False, whole=(), thin=False, names=None):
+def project(shapes, n, x, hidden=True, cut=None, smooth=False, whole=(), thin=False, names=None, screwed=(), solids=()):
     """One view. cut: a point of the cutting plane; whole: indexes of shapes that are not cut (shafts, bolts; ISO 128-3);
     thin: only what lies in the cutting plane, not what is seen behind it;
-    names: ids of the shapes, to be told where each of them can be seen."""
+    names: ids of the shapes, to be told where each of them can be seen; screwed: the threads of the model, solids: bodies that are not cut."""
     n = _unit(n)
     x = _unit(cq.Vector(*map(float, x)) - n * cq.Vector(*map(float, x)).dot(n))
     y = n.cross(x)
@@ -337,7 +338,8 @@ def project(shapes, n, x, hidden=True, cut=None, smooth=False, whole=(), thin=Fa
         ys += [b for _, b in q]
     spots = {"spots": _spots(grid, names)} if names else {}
     axes = [a for i, s in enumerate(shapes) if i not in back for a in _axes(s, n, x, y)]
-    return {**spots, "visible": vis, "hidden": hid, "smooth": soft, "axes": axes, "hatches": hatches, "bbox": [min(xs), min(ys), max(xs), max(ys)] if xs else [0, 0, 0, 0],
+    said = {"threads": threads.drawn(screwed, shapes, n, x, y, cut=None if cut is None else cq.Vector(*map(float, cut)), hidden=hidden, whole=solids)} if screwed else {}
+    return {**spots, **said, "visible": vis, "hidden": hid, "smooth": soft, "axes": axes, "hatches": hatches, "bbox": [min(xs), min(ys), max(xs), max(ys)] if xs else [0, 0, 0, 0],
             "x": [x.x, x.y, x.z], "y": [y.x, y.y, y.z], "n": [n.x, n.y, n.z]}
 
 
@@ -430,11 +432,12 @@ def _facts(s):
 
 
 def drawing(features, views):
-    st = cad_engine.build_state(features, False)
+    st = cad_engine.build_state(threads.plain(features), False)
     bodies, errors = {k: b.cq() for k, b in st.bodies.items()}, list(st.errors)
     ids = [k for k, s in bodies.items() if s.Faces()]
     shapes = [bodies[k] for k in ids]
     if not shapes:
         raise ValueError("Görünüşü alınacak katı gövde yok")
-    return {"views": [{"id": v.get("id"), **project(shapes, v["n"], v["x"], v.get("hidden", True), v.get("cut"), v.get("smooth", False), {i for i, k in enumerate(ids) if k.split("/")[0] in set(v.get("whole") or ())}, bool(v.get("slice")), ids if v.get("spots") else None)} for v in views],
+    rows = threads.listed(st)
+    return {**({"threads": rows} if rows else {}), "views": [{"id": v.get("id"), **project(shapes, v["n"], v["x"], v.get("hidden", True), v.get("cut"), v.get("smooth", False), {i for i, k in enumerate(ids) if k.split("/")[0] in set(v.get("whole") or ())}, bool(v.get("slice")), ids if v.get("spots") else None, rows, set(v.get("whole") or ()))} for v in views],
             "bodies": [{"id": k, "src": st.src.get(k, k), **_facts(s)} for k, s in zip(ids, shapes)], "errors": errors}

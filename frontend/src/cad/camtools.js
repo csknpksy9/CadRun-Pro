@@ -1,5 +1,6 @@
 // The tools of CAM: their kinds, sizes, shape as a turned outline, cutting values, and the library. Pure functions.
 // A tool: { id, n, k, name?, mat: carb|hss|coated|cer|cbn|pcd, the sizes of its kind, vc?, fz?, fn?, ap?, ae? }. Everything in mm and degrees.
+import { threadOf as namedThread } from "./threads";
 import { uid } from "./geom";
 
 const R2 = (v, n = 2) => +v.toFixed(n), rad = (a) => (a * Math.PI) / 180, tan = (a) => Math.tan(rad(a));
@@ -22,7 +23,7 @@ export const TOOL_KINDS = {
   chamfer: { l: "Pah frezesi", g: "form", f: ["d", "ang", "tip", "z", "l"] }, vee: { l: "V kazıma ucu", g: "form", as: "chamfer", f: ["d", "ang", "tip", "z", "l"] }, round: { l: "Kenar yuvarlatma frezesi", g: "form", as: "round", on: ["chamfer"], f: ["d1", "rc", "z", "l"] },
   tslot: { l: "T-kanal frezesi", g: "form", as: "form", under: 1, on: ["under"], f: ["d", "w", "dn", "z", "l"] }, saw: { l: "Testere / disk freze", g: "form", as: "form", under: 1, on: ["under"], f: ["d", "w", "dn", "z", "l"] },
   dove: { l: "Kırlangıç kuyruğu frezesi", g: "form", as: "form", under: 1, on: ["under"], f: ["d", "ang", "w", "dn", "z", "l"] }, lolli: { l: "Lolipop (alttan kesme) freze", g: "form", as: "form", under: 1, on: ["under"], f: ["d", "dn", "z", "l"] },
-  form: { l: "Özel form freze (kendi çiziminiz)", g: "form", as: "form", on: ["rough", "pocket", "contour", "engrave", "under"], f: ["z"], own: 1 }, tmill: { l: "Diş frezesi", g: "form", f: ["d", "pitch", "rows", "z", "l"] },
+  form: { l: "Özel form freze (kendi çiziminiz)", g: "form", as: "form", on: ["rough", "pocket", "contour", "engrave", "under"], f: ["z"], own: 1 }, tmill: { l: "Diş frezesi", g: "form", f: ["d", "pitch", "rows", "ang", "z", "l"] },
   drill: { l: "Matkap", g: "hole", f: ["d", "ang", "l"] }, idrill: { l: "Takma uçlu matkap (U-drill)", g: "hole", as: "drill", f: ["d", "z", "l"] }, sdrill: { l: "Kademeli matkap", g: "hole", as: "drill", f: ["d", "ang", "l1", "ds", "l"] }, center: { l: "Punta matkabı (A tipi)", g: "hole", as: "spot", f: ["d", "d1", "l1", "ang", "l"] },
   probe: { l: "Ölçme probu (tastır)", g: "hole", f: ["d", "l"] }, spot: { l: "NC punta matkabı", g: "hole", f: ["d", "ang", "l"] }, csink: { l: "Konik havşa", g: "hole", as: "spot", f: ["d", "ang", "tip", "z", "l"] }, cbore: { l: "Silindirik havşa", g: "hole", as: "drill", f: ["d", "z", "l"] },
   tap: { l: "Kılavuz", g: "hole", f: ["d", "pitch", "l", "left"] }, ftap: { l: "Ovalama kılavuzu", g: "hole", as: "tap", f: ["d", "pitch", "l", "left"] }, ream: { l: "Rayba", g: "hole", f: ["d", "z", "l"] }, bore: { l: "Delik işleme barası", g: "hole", f: ["d", "rc", "l"] },
@@ -125,13 +126,14 @@ export function toolName(t) {
   if (!t) return "Takım seçilmedi";
   if (t.name) return t.name;
   const k = TOOL_KINDS[t.k]?.l || t.k;
+  if (t.th && (t.k === "tap" || t.k === "ftap")) { const q = namedThread(t.th); if (q && Math.abs(q.d - t.d) < 0.01 && Math.abs(q.P - t.pitch) < 2e-3) return `${k} ${t.th}${t.left ? " sol" : ""}`; }
   if (t.k === "tap" || t.k === "ftap") return `${k} M${mm(t.d)}×${mm(t.pitch || 1)}${t.left ? " sol" : ""}`;
   if (t.k === "tod" || t.k === "tid") return t.ins === "R" ? `${k} yuvarlak uç Ø${mm(2 * (t.rc || 0))}` : `${k} ${t.ins && t.ins !== "X" ? `${t.ins} ` : ""}${t.ang}° R${mm(t.rc || 0)}`;
   if (["groove", "cutoff", "gin", "gface"].includes(t.k)) return `${k} ${mm(t.w || 3)} mm`;
-  if (t.k === "thread") return k;
+  if (t.k === "thread") return `${k} ${t.ang || 60}° P${mm(t.pitch || 1.5)}`;
   if (t.k === "form") return `${k} Ø${mm(2 * widest(t))}`;
   if (t.k === "round") return `${k} R${mm(t.rc || 1)}`;
-  const more = { bull: ` R${mm(t.rc || 0)}`, hfeed: ` R${mm(t.rc || 0)}`, chamfer: ` ${t.ang}°`, vee: ` ${t.ang}°`, spot: ` ${t.ang}°`, csink: ` ${t.ang}°`, dove: ` ${t.ang || 60}°`, taper: ` ${mm(t.taper)}°`, tball: ` ${mm(t.taper)}°`, tslot: `×${mm(t.w)}`, saw: `×${mm(t.w)}`, tmill: ` P${mm(t.pitch)}` }[t.k] || (t.k === "face" && +t.kr && +t.kr < 90 ? ` ${t.kr}°` : "");
+  const more = { bull: ` R${mm(t.rc || 0)}`, hfeed: ` R${mm(t.rc || 0)}`, chamfer: ` ${t.ang}°`, vee: ` ${t.ang}°`, spot: ` ${t.ang}°`, csink: ` ${t.ang}°`, dove: ` ${t.ang || 60}°`, taper: ` ${mm(t.taper)}°`, tball: ` ${mm(t.taper)}°`, tslot: `×${mm(t.w)}`, saw: `×${mm(t.w)}`, tmill: ` P${mm(t.pitch)}${t.ang && +t.ang !== 60 ? ` ${t.ang}°` : ""}` }[t.k] || (t.k === "face" && +t.kr && +t.kr < 90 ? ` ${t.kr}°` : "");
   return `${k} Ø${mm(t.d)}${more}${t.made ? (+t.ln > 0 ? ` boyunlu ${mm(t.ln)} mm` : ` uzun ${mm(t.out)} mm`) : ""}`;
 }
 
@@ -157,11 +159,12 @@ export const LIBRARY = [
   ...[[1, 3.15], [1.6, 4], [2, 5], [2.5, 6.3], [3.15, 8], [4, 10], [5, 12.5]].map(([d1, d]) => ({ k: "center", d, d1, l1: R2(d1 * 1.25, 2), ang: 60, l: R2(d * 1.4, 1), mat: "hss" })), ...[6, 8, 12, 16].map((d) => ({ k: "spot", d, ang: 90, l: 2 * d, mat: "carb" })), { k: "spot", d: 10, ang: 120, l: 20, mat: "carb" }, { k: "spot", d: 10, ang: 142, l: 20, mat: "carb" },
   ...[[6.3, 1.5], [8.3, 2], [10.4, 2.5], [12.4, 2.8], [16.5, 3.2], [20.5, 3.5], [25, 3.8], [31, 4.2]].map(([d, tip]) => ({ k: "csink", d, tip, ang: 90, z: 3, l: R2(d * 0.7, 1), mat: "hss" })), ...[6.5, 8, 10, 11, 15, 18, 20, 26].map((d) => ({ k: "cbore", d, z: 3, l: R2(d * 1.5, 1), mat: "hss" })),
   ...THREADS.map(([d, pitch]) => hole("tap", +d, { pitch, l: R2(d * 2.5, 1) })), ...[3, 4, 5, 6, 8, 10, 12].map((d) => hole("ftap", d, { pitch: COARSE[d], l: R2(d * 2.5, 1) })), ...[3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20].map((d) => hole("ream", d, { z: 6, l: d * 4 })), ...[20, 25, 32, 40, 50].map((d) => ({ k: "bore", d, rc: 0.4, l: d * 3, mat: "carb" })),
+  ...["G 1/8", "G 1/4", "G 3/8", "G 1/2", "G 3/4", "Rc 1/8", "Rc 1/4", "Rc 3/8", "Rc 1/2", "NPT 1/8", "NPT 1/4", "NPT 3/8", "NPT 1/2", "1/4-20 UNC", "5/16-18 UNC", "3/8-16 UNC", "1/2-13 UNC", "1/4-28 UNF", "3/8-24 UNF", "1/2-20 UNF"].map(namedThread).map((t) => ({ k: "tap", d: R2(t.d, 3), pitch: t.P, th: t.n, a: t.a, ...(t.t ? { t: t.t } : {}), l: R2(Math.max(20, t.d * 2.5), 1), mat: "hss" })),
   { k: "tod", rc: 0.8, ang: 80, lead: 5, ins: "C", le: 12, kw: "25x25", mat: "carb" }, { k: "tod", rc: 0.4, ang: 35, lead: 3, ins: "V", le: 16, kw: "25x25", mat: "carb" },
   ...[["C", 80, 5, 1.2, 12], ["C", 80, 5, 0.4, 12], ["W", 80, 5, 0.8, 8], ["D", 55, 3, 0.4, 15], ["D", 55, 3, 0.8, 15], ["V", 35, 3, 0.8, 16], ["T", 60, 1, 0.8, 16], ["S", 90, -15, 0.8, 12], ["R", 0, 0, 4, 8], ["R", 0, 0, 6, 12]].map(([ins, ang, lead, rc, le]) => ({ k: "tod", ins, ang, lead, rc, le, kw: "25x25", mat: "carb" })),
   { k: "tid", rc: 0.4, ang: 55, lead: 3, ins: "D", d: 8, mat: "carb" }, ...[["C", 80, 5, 0.4, 12], ["C", 80, 5, 0.8, 20], ["D", 55, 3, 0.4, 16], ["T", 60, 1, 0.4, 10], ["W", 80, 5, 0.8, 25], ["V", 35, 3, 0.4, 20]].map(([ins, ang, lead, rc, d]) => ({ k: "tid", ins, ang, lead, rc, d, out: d * 4, mat: "carb" })),
   { k: "groove", w: 3, rc: 0.2, dep: 15, mat: "carb" }, ...[[2, 17], [3, 26], [4, 40], [5, 60]].map(([w, dep]) => ({ k: "cutoff", w, rc: 0.2, dep, mat: "carb" })), ...[[1.5, 0.1, 8], [2, 0.2, 12], [2.5, 0.2, 12], [4, 0.4, 18], [5, 0.4, 20], [6, 0.4, 22]].map(([w, rc, dep]) => ({ k: "groove", w, rc, dep, mat: "carb" })), ...[[2, 12], [3, 16], [4, 25]].map(([w, d]) => ({ k: "gin", w, rc: 0.2, dep: w * 1.5, d, mat: "carb" })), ...[3, 4, 6].map((w) => ({ k: "gface", w, rc: 0.2, dep: 12, mat: "carb" })),
-  { k: "thread", pitch: 1.5, ang: 60, mat: "carb" }, { k: "thread", pitch: 1, ang: 60, mat: "carb" }, { k: "thread", pitch: 2, ang: 60, mat: "carb" }, { k: "thread", pitch: 3, ang: 60, mat: "carb" }, { k: "thread", pitch: 2.309, ang: 55, name: "Diş kateri Whitworth 55° (G1, 11 diş)", mat: "carb" }, { k: "form", z: 3, mat: "carb", pts: NEW_FORM },
+  { k: "thread", pitch: 1.5, ang: 60, mat: "carb" }, { k: "thread", pitch: 1, ang: 60, mat: "carb" }, { k: "thread", pitch: 2, ang: 60, mat: "carb" }, { k: "thread", pitch: 3, ang: 60, mat: "carb" }, { k: "thread", pitch: 1.3368, ang: 55, mat: "carb" }, { k: "thread", pitch: 1.8143, ang: 55, mat: "carb" }, { k: "thread", pitch: 2.3091, ang: 55, mat: "carb" }, { k: "thread", pitch: 4, ang: 30, mat: "carb" }, { k: "form", z: 3, mat: "carb", pts: NEW_FORM },
 ];
 // A new tool of a kind to start designing from
 export const freshTool = (k) => { const L = LIBRARY.filter((q) => q.k === k), t = L.find((q) => +q.d === 10) || L[Math.floor(L.length / 2)] || { k, d: 10, l: 25, mat: "carb" }, { name, ...q } = t; return { ...q, ...(q.pts ? { pts: q.pts.map((p) => ({ ...p })) } : {}) }; };

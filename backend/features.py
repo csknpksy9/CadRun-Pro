@@ -36,6 +36,7 @@ import shaping
 import sheet
 import sheetwork
 import surfaces
+import threads
 from kernel import (
     STD, Body, Frame, Lost, axis_of, boolean, carry, edges_of_face, face_frame, find_edge, find_face, listed, middle,
     mirroring, rotation, solid, transformed, translation, vec,
@@ -68,11 +69,12 @@ class State:
         self.bodies, self.frames, self.sketches, self.tools, self.gone, self.ext, self.paths = {}, {}, {}, {}, {}, {}, {}
         self.flips, self.parts, self.comps, self.mates, self.src, self.bars, self.lines, self.refs, self.errors = {}, {}, {}, {}, {}, {}, {}, {}, []
         self.loose = set()  # cuts that needed some play
+        self.threads = {}  # see threads.py
         self.folds, self.mends, self.creases = {}, {}, {}  # of sheet metal, see bending.py and sheetwork.py
 
     def copy(self):
         s = State()
-        for k in ("bodies", "frames", "sketches", "tools", "gone", "ext", "paths", "flips", "parts", "comps", "mates", "src", "bars", "lines", "refs", "folds", "mends", "creases"):
+        for k in ("bodies", "frames", "sketches", "tools", "gone", "ext", "paths", "flips", "parts", "comps", "mates", "src", "bars", "lines", "refs", "threads", "folds", "mends", "creases"):
             setattr(s, k, dict(getattr(self, k)))
         s.errors, s.loose = list(self.errors), set(self.loose)
         return s
@@ -1113,6 +1115,12 @@ def make_hole(st, fid, p):
     P += [(0, -depth - (r / math.tan(math.radians(tip / 2)) if 0 < tip < 180 else 0))]
     names = [str(i) for i in range(len(P) - 1)]
     st.apply(fid, [turned(fr.at(*q[:2]), fr, P, names, pid, fid) for pid, q in at], "cut", p.get("target"))
+    th = threads.said(p) if kind == "tap" else None
+    if th:
+        if d >= th["d"] and p.get("th"):
+            raise ValueError(f"Delik çapı {th['n']} dişinden küçük olmalı")
+        if d < th["d"]:
+            threads.note(st, fid, th, r, True, [(fr.at(*q[:2]), fr.n * -1) for _, q in at], max(0.0, num(p, "tdepth")), left=bool(p.get("left")))
 
 
 # ---------- repeating ----------
@@ -1122,6 +1130,9 @@ def repeat(st, fid, p, moves):
     seeds = [x for x in p.get("feats") or [] if x]
     if seeds:
         for x in seeds:
+            threads.repeated(st, x, moves)
+            if x in st.threads and x not in st.tools:
+                continue  # a thread goes along with the faces it stands on
             if x not in st.tools:
                 raise ValueError("Yalnızca ekleyen veya kesen özellikler çoğaltılabilir; fillet ve kabuk için gövdeyi çoğaltın")
             tools, op, target = st.tools[x]

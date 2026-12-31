@@ -148,7 +148,7 @@ export function insertOf(t, op) {
   if (t.d && ["drill", "spot", "tap", "ream", "flat"].includes(kindOf(t))) return null;
   const s = op.inside || op.k === "bore" || op.k === "borefin" ? -1 : 1, H = 60;
   if (kindOf(t) === "groove") { const w = t.w || 3; return [[0, 0], [w, 0], [w, s * H], [0, s * H]]; }
-  if (t.k === "thread") return [[0, 0], [H * 0.577, s * H], [-H * 0.577, s * H]];
+  if (t.k === "thread") { const w = Math.max(1, 0.75 * (+op.pitch || 1.5)); return [[0, 0], [w, (s * w) / 0.577], [w, s * H], [-w, s * H], [-w, (s * w) / 0.577]]; } // the tooth stands near the edge of its insert
   const rn = Math.max(t.rc || 0, 1e-3), lead = ((t.lead ?? 5) * Math.PI) / 180, e = lead + ((t.ang ?? 80) * Math.PI) / 180, P = [];
   // the nose from the flank at the left, under it, to the flank at the right
   for (let i = 0; i <= 12; i++) { const u = Math.PI - lead + ((Math.PI + lead - e) * i) / 12; P.push([rn + rn * Math.cos(u), rn + rn * Math.sin(u)]); }
@@ -210,22 +210,38 @@ export class TurnStock {
     const [x0, , z0, , , z1] = res.box;
     n ||= Math.round(Math.max(700, Math.min(1400, (z1 - z0) / 0.1)));
     Object.assign(this, { z0, z1, R: -x0, n, dz: (z1 - z0) / n, out: new Float32Array(n + 1).fill(-x0), in: new Float32Array(n + 1).fill(hole / 2), dirty: true });
-    if (res.handed) { // the part as another spindle has left it, as rings of z, r
-      this.out.fill(0); this.in.fill(1e9);
-      for (const c of res.handed) for (let i = 0; i + 3 < c.length; i += 2) {
-        const [za, ra, zb, rb] = c.slice(i, i + 4), lo = Math.min(za, zb), hi = Math.max(za, zb);
-        for (let k = Math.max(0, Math.ceil((lo - z0) / this.dz - 1e-3)); k <= Math.min(n, Math.floor((hi - z0) / this.dz + 1e-3)); k++) { const r = hi - lo < 1e-9 ? Math.max(ra, rb) : ra + ((rb - ra) * (Math.min(hi, Math.max(lo, z0 + k * this.dz)) - za)) / (zb - za), r0 = hi - lo < 1e-9 ? Math.min(ra, rb) : r; this.out[k] = Math.max(this.out[k], r); this.in[k] = Math.min(this.in[k], r0); }
-      }
-      for (let k = 0; k <= n; k++) if (this.in[k] > this.out[k]) this.in[k] = this.out[k];
-    }
+    if (res.handed) this.fill(res.handed, this.out, this.in); // the part as another spindle has left it
+    if (res.shape) { this.want = { out: new Float32Array(n + 1), in: new Float32Array(n + 1) }; this.fill(res.shape, this.want.out, this.want.in); }
     Object.assign(this, { bodyOut: this.out.slice(), bodyIn: this.in.slice() }); // what the real inserts leave, for the holders behind them
+  }
+  // Rings of z, r as the radii at every step
+  fill(rings, out, into) {
+    const { z0, dz, n } = this;
+    out.fill(0); into.fill(1e9);
+    for (const c of rings) for (let i = 0; i + 3 < c.length; i += 2) {
+      const [za, ra, zb, rb] = c.slice(i, i + 4), lo = Math.min(za, zb), hi = Math.max(za, zb);
+      for (let k = Math.max(0, Math.ceil((lo - z0) / dz - 1e-3)); k <= Math.min(n, Math.floor((hi - z0) / dz + 1e-3)); k++) { const r = hi - lo < 1e-9 ? Math.max(ra, rb) : ra + ((rb - ra) * (Math.min(hi, Math.max(lo, z0 + k * dz)) - za)) / (zb - za), r0 = hi - lo < 1e-9 ? Math.min(ra, rb) : r; out[k] = Math.max(out[k], r); into[k] = Math.min(into[k], r0); }
+    }
+    for (let k = 0; k <= n; k++) if (into[k] > out[k]) into[k] = out[k];
+  }
+  // How deep the last cut went into the finished part, away from its walls, where a step says little. A thread is deeper than the
+  // drawn shape: there only what stands higher than the thread counts
+  gouge(op) {
+    const { want, seen, n } = this;
+    if (!want || !seen || seen[0] > seen[1]) return 0;
+    const inside = op.inside || op.k === "bore" || op.k === "borefin", d = op.k === "thread" ? +op.d / 2 || 0 : 0; let deep = 0;
+    for (let k = Math.max(2, seen[0]); k <= Math.min(n - 2, seen[1]); k++) {
+      const L = [k - 2, k - 1, k, k + 1, k + 2];
+      if (inside) { const w = Math.max(...L.map((i) => want.in[i])); if (want.out[k] > w && Number.isFinite(w) && !(d && w > d - 1.5 * (+op.pitch || 1.5))) deep = Math.max(deep, Math.min(this.in[k], want.out[k]) - w); } else { const w = Math.min(...L.map((i) => want.out[i])); if (!(d && w < d + 0.1)) deep = Math.max(deep, w - this.out[k]); }
+    }
+    return deep > 0.1 ? deep : 0;
   }
   solid(q) { const k = Math.round((q[2] - this.z0) / this.dz), r = Math.hypot(q[0], q[1]); return k >= 0 && k <= this.n && r <= this.out[k] && r >= this.in[k]; }
   cut(q, tool, op) {
-    const { z0, dz, n } = this, { a, b, rapid } = q;
+    const { z0, dz, n } = this, { a, b, rapid } = q, seen = (this.seen = [Infinity, -Infinity]), at = (k) => { if (k < seen[0]) seen[0] = k; if (k > seen[1]) seen[1] = k; };
     let bad = 0;
-    const lower = (k, r) => { if (k >= 0 && k <= n && r < this.out[k]) { if (rapid && this.out[k] > this.in[k]) bad = Math.max(bad, this.out[k] - Math.max(r, this.in[k])); this.out[k] = Math.max(r, 0); this.dirty = true; } };
-    const raise = (k, r) => { if (k >= 0 && k <= n && r > this.in[k]) { if (rapid && this.in[k] < this.out[k]) bad = Math.max(bad, Math.min(r, this.out[k]) - this.in[k]); this.in[k] = Math.min(r, this.R); this.dirty = true; } };
+    const lower = (k, r) => { if (k >= 0 && k <= n && r < this.out[k]) { if (rapid && this.out[k] > this.in[k]) bad = Math.max(bad, this.out[k] - Math.max(r, this.in[k])); this.out[k] = Math.max(r, 0); this.dirty = true; at(k); } };
+    const raise = (k, r) => { if (k >= 0 && k <= n && r > this.in[k]) { if (rapid && this.in[k] < this.out[k]) bad = Math.max(bad, Math.min(r, this.out[k]) - this.in[k]); this.in[k] = Math.min(r, this.R); this.dirty = true; at(k); } };
     if (LIVE.includes(op.k) || op.k === "fgroove") return 0; // a driven tool beside the axis: not to be seen in a turned shape
     const shape = insertOf(tool, op);
     if (!shape) { // a drill on the axis
