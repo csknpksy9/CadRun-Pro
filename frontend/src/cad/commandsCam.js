@@ -30,11 +30,11 @@ export function keepTools(L) { try { localStorage.setItem(KEY, JSON.stringify(L.
 
 // ---------- paths follow the model and the operations while the CAM tab is open ----------
 export const sent = (s, c) => { const { ops, name, wcs, ...q } = s; const { ops: o, name: n, ...base } = c.setups.find((x) => x.id === s.on) || {}, turned = base.kind === "turn" && o.some((x) => !x.off && ["trough", "tfinish"].includes(x.k)); return { ...q, ...(s.sub || s.from ? { after: handedOver(c, s) } : {}), ...(s.on ? { base: { ...base, ...(turned ? { turned: 1 } : {}), ...(base.sub || base.from ? { after: handedOver(c, base) } : {}) } } : {}), ops: (ops || []).map((x) => ready(x, c)) }; };
-let last = [], timer = null, seq = 0;
+let last = [], timer = null, seq = 0, planning = 0;
 const inputs = (d) => [d.features, d.params, d.parts, d.rollback, d.cam.setups, d.cam.tools, d.cam.mat, d.cam.mach];
 subscribe(() => {
   const s = getState();
-  if (s.ribbon !== "cam" || !s.doc.cam) return;
+  if (planning || s.ribbon !== "cam" || !s.doc.cam) return;
   const now = inputs(s.doc);
   if (now.every((v, i) => v === last[i])) return;
   last = now;
@@ -175,7 +175,12 @@ async function leftTo(s, fresh) {
   keptLeft = { id: main.id, set: leftSet(data.left) };
   return keptLeft.set;
 }
+// While a plan grows, direction by direction, its paths wait: they are made once, at the end
 export async function makePlan(sid, tbm) {
+  planning++;
+  try { return await planned(sid, tbm); } finally { planning--; setState({}); }
+}
+async function planned(sid, tbm) {
   const s = cam().setups.find((q) => q.id === sid), rows = await find(s, cam(), true), c = cam(), d = doc(), kept = await leftTo(s, true), sides = rows.sides;
   if (kept) { const all = [...rows]; rows.splice(0, rows.length, ...onlyLeft(c, s, all, kept)); rows.sides = sides.filter((q) => kept.has(`${q.ref.f}/${q.ref.i || 0}`)); }
   if (s.sub) rows.splice(0, rows.length, ...leftFor(c, s, rows));

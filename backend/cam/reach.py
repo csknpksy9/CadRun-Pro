@@ -12,6 +12,7 @@ from .geom import grow, polys, union
 from .holes import INLINE, find, refs
 
 SIZES = [16, 14, 12, 11, 10, 9, 8, 7, 6, 5.5, 5, 4.5, 4, 3.5, *(round(v / 10, 1) for v in range(30, 2, -1))]
+USUAL = [16, 12, 10, 8, 6, 5, 4, 3, 2.5, 2, 1.5, 1, 0.8, 0.6, 0.5]  # a little smaller but on every shelf
 SHANKS = [3, 4, 6, 8, 10, 12, 16, 20]
 LONG, SPECIAL, DRILL = 5.0, 16.0, 30.0  # length to diameter: more than usual; the most that is still made; the same for drills
 HOLD = [(28.0, 40.0), (0.0, 60.0)]  # holders: collet chuck, then a slim one of the shank and 8 mm more
@@ -125,7 +126,8 @@ def floor_tools(job, row):
         while i < j:  # the smaller, the more it reaches
             k = (i + j) // 2
             i, j = (i, k) if at(L[k], left)[1] >= share * most else (k + 1, j)
-        for d in L[i:]:
+        L = L[i:]
+        for d in [*[q for q in USUAL if L and 0.75 * L[0] <= q <= L[0]][:1], *L]:
             A = at(d, left)[0]
             if A.is_empty:
                 continue
