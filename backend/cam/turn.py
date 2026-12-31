@@ -13,7 +13,7 @@ from shapely.ops import substring
 from kernel import find_face, solid
 
 from .geom import EMPTY, LineString, Point, edge_points, fit, grow, lines, polys, union
-from .holes import refs, rounds
+from .holes import refs, rounds, screwed
 from .path import Path, arc_points
 
 FAR = 400.0
@@ -101,6 +101,12 @@ def features(job, g):
         z = max(z, job.part_bottom)
         r = min(lower(g, t) for t in np.linspace(z + 0.05, job.part_top - 0.05, 200))
         out.append({"k": "inside", "d": round(2 * r, 4), "big": round(2 * max(lower(g, t) for t in np.linspace(z + 0.05, job.part_top - 0.05, 200)), 4), "z": round(z, 4), "l": round(job.part_top - z, 4), "through": thru, **({} if any(q["hollow"] for q in S) or not rounds(job) else {"milled": True}), "rounds": [names[q["k"]] for q in S if q["hollow"] and names[q["k"]]]})
+    for q in screwed(job):
+        if math.hypot(q["x"], q["y"]) < 1e-3:
+            ends = [(z + s * (0.05 + 0.1 * k), s) for z, s in ((q["z1"], 1), (q["z0"], -1)) for k in range(31)]
+            # the insert needs room in front of the thread, on the way in
+            ok = {s: all((lower(g, z) == 0 and upper(g, z) == 0 or lower(g, z) > q["r"] - 0.02) if q["inner"] else upper(g, z) < q["r"] + 0.02 for z, w in ends if w == s) for s in (1, -1)}
+            out.append({"k": "thread", **{k: v for k, v in q.items() if k not in ("x", "y")}, "clear": ok[1], "rear": ok[-1]})
     return out
 
 
@@ -789,18 +795,27 @@ class Turn:
         D = [(h - last) * math.sqrt((i + 1) / n) for i in range(n)] + ([h] if last > 0 else []) if n > 1 else [h]
         D += [h] * int(fnum(self.op, "spring"))
         starts = max(1, int(fnum(self.op, "starts", 1)))
-        if starts == 1:
-            self.path.cycle = {"k": "g76", "h": h, "first": min(first, h), "last": last, "spring": int(fnum(self.op, "spring")), "ang": 55 if abs(fnum(self.tool, "ang", 60) - 55) < 1 else 60, "pitch": P, "x": 2 * abs(r0 - h), "z": z1, "start": [abs(r0 + 2 if self.s > 0 else r0 + min(2.0, max(0.3, -r0 - 1))), z0 + run]}
+        ang = fnum(self.tool, "ang", 60) or 60
+        lean, near = math.tan(math.radians(max(ang / 2 - 0.5, 0))), min((29, 30, 55, 60, 80), key=lambda v: abs(v - ang))
+        # tapered pipe threads grow along the shaft and shrink into the hole; the diameter holds at the gauge plane
+        t, zg = fnum(self.op, "t") / 2, z0 - (fnum(self.op, "g") if self.s > 0 else 0.0)
+        at = lambda z: t * (zg - z)  # noqa: E731
+        if fnum(self.op, "a") and abs(fnum(self.op, "a") - ang) > 1:
+            self.path.note(f"{self.op.get('std') or 'Bu diş'} {fnum(self.op, 'a'):g}° uç ister, seçili uç {ang:g}°")
+        if t:
+            self.path.note("Konik diş: yüzey önce 1:16 konik işlenmeli; ölçüyü diş mastarıyla denetleyin")
+        if starts == 1 and not t and abs(near - ang) < 1:
+            self.path.cycle = {"k": "g76", "h": h, "first": min(first, h), "last": last, "spring": int(fnum(self.op, "spring")), "ang": near, "pitch": P, "x": 2 * abs(r0 - h), "z": z1, "start": [abs(r0 + 2 if self.s > 0 else r0 + min(2.0, max(0.3, -r0 - 1))), z0 + run]}
         safe = r0 + 2 if self.s > 0 else r0 + min(2.0, max(0.3, -r0 - 1))
         self.start()
         self.rapid(z=z0 + run + 1)
         self.rapid(r=safe)
         for k in range(starts):
             for a in D:
-                z = z0 + run + k * P / starts - a * math.tan(math.radians(29.5)) * (0 if self.op.get("radial") else 1)
+                z = z0 + run + k * P / starts - a * lean * (0 if self.op.get("radial") else 1)
                 self.rapid(z=z)
-                self.rapid(r=r0 - a)
-                self.path.moves.append(["thread", round((r0 - a) * self.s, 4), 0.0, round(z1, 4), P * (starts if starts > 1 else 1)])
+                self.rapid(r=r0 - a + at(z))
+                self.path.moves.append(["thread", round((r0 - a + at(z1)) * self.s, 4), 0.0, round(z1, 4), P * (starts if starts > 1 else 1)])
                 self.rapid(r=safe)
                 self.rapid(z=z0 + run + 1)
         self.leave()

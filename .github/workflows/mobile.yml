@@ -3,7 +3,6 @@ name: mobile
 on:
   push:
     branches: [main]
-    paths: ["backend/**", "frontend/**", "mobile/**", ".github/workflows/mobile.yml"]
   workflow_dispatch:
 concurrency: { group: "mobile-${{ github.ref }}", cancel-in-progress: false }
 permissions:

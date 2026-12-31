@@ -18,7 +18,7 @@ export function onlyLeft(cam, s, rows, left) {
   const main = cam.setups.find((q) => q.id === s.on) || s, st = main.stock || {}, there = (r) => (r.refs || []).filter((q) => left.has(key(q)));
   if (s.kind === "turn") {
     const done = handedOver(cam, s);
-    return rows.filter((r) => (r.k === "front" ? true : ["outside", "groove", "behind"].includes(r.k) ? !done : r.k === "inside" ? done !== 2 : there(r).length > 0));
+    return rows.filter((r) => (r.k === "front" ? true : ["outside", "groove", "behind"].includes(r.k) ? !done : r.k === "thread" ? !done || !r.rear : r.k === "inside" ? done !== 2 : there(r).length > 0));
   }
   return rows.flatMap((r) => {
     if (r.k === "outline") return main.walls ? [r] : [];
