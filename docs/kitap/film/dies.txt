@@ -1,0 +1,14 @@
+k1 levha.cadrun DIECUT
+k2 levha.cadrun DIECOMP
+k3 ubraket.cadrun DIEBEND
+k4 ubraket.cadrun DIEPROG
+k5 kap.cadrun DIEDRAW
+k6 kutukapak.cadrun MOULD
+k7 sise.cadrun MOULDBLOW
+k8 tepsi.cadrun MOULDVACUUM
+k9 dokum.cadrun DIECAST
+ka dokum.cadrun DIEGRAVITY
+kb kolt.cadrun DIEFORGE
+kc profil.cadrun DIEEXTRUDE
+kd kutuprofil.cadrun DIEPORTHOLE
+ke toz.cadrun DIEPOWDER

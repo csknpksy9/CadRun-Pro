@@ -9,7 +9,7 @@
 [![Sürüm](https://img.shields.io/github/v/release/csknpksy9/CadRun-Pro?label=s%C3%BCr%C3%BCm&color=00b8d4)](https://github.com/csknpksy9/CadRun-Pro/releases/latest)
 [![GPL-3.0](https://img.shields.io/badge/lisans-GPL--3.0-blue)](LICENSE)
 
-**[Windows, Mac ve Linux için indir](https://github.com/csknpksy9/CadRun-Pro/releases/latest)** · [Kullanım kılavuzu](frontend/public/manual/cadrun-tr.pdf) · [Özellikler](docs/OZELLIKLER.md) · [Sürüm geçmişi](SURUMLER.md) · [English](README.en.md)
+**[Windows, Mac ve Linux için indir](https://github.com/csknpksy9/CadRun-Pro/releases/latest)** · [Eğitim kitabı](frontend/public/manual/cadrun-tr.pdf) · [Videolar](https://github.com/csknpksy9/CadRun-Pro/tree/videolar) · [Özellikler](docs/OZELLIKLER.md) · [Sürüm geçmişi](SURUMLER.md) · [English](README.en.md)
 
 <img src="docs/resimler/freze-simulasyonu.gif" alt="CADRUN'da bir flanşın freze simülasyonu: ham blok adım adım işleniyor" width="880">
 
@@ -109,7 +109,7 @@ chmod +x CADRUN-Kurulum-*-Linux.AppImage
 ./CADRUN-Kurulum-*-Linux.AppImage --install
 ```
 
-Arayüz Türkçe, İngilizce ve Almancadır. Kılavuz dört dildedir: [Türkçe](frontend/public/manual/cadrun-tr.pdf), [English](frontend/public/manual/cadrun-en.pdf), [Deutsch](frontend/public/manual/cadrun-de.pdf), [Español](frontend/public/manual/cadrun-es.pdf).
+Arayüz Türkçe, İngilizce ve Almancadır. Bütün modülleri anlatan resimli ve videolu [eğitim kitabı](frontend/public/manual/cadrun-tr.pdf) Türkçedir ([videolar](https://github.com/csknpksy9/CadRun-Pro/tree/videolar)). Kısa kılavuz öteki dillerdedir: [English](frontend/public/manual/cadrun-en.pdf), [Deutsch](frontend/public/manual/cadrun-de.pdf), [Español](frontend/public/manual/cadrun-es.pdf).
 
 ## Dosya türleri
 

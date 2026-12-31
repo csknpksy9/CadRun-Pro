@@ -1,0 +1,11 @@
+const { film } = require('./lib');
+film('v25', async (h) => { const { t, esc, S, say, p } = h;
+  await h.load('mil.cadrun'); await h.id('area-cam'); await h.iso(3); await h.rec();
+  await say('Tezgah: 2 eksen torna'); await t('CAMMACHINE'); await S(900); console.log((await p.locator('[data-testid=cammachine-modal]').innerText()).slice(0, 700)); await h.on('[data-testid=cammachine-modal] >> text=2 eksen torna'); await S(500); await h.on('[data-testid=cammachine-modal] >> text=Tamam'); await S(400);
+  await say('CAMTURN: dönme ekseni Z'); await t('CAMTURN', ''); await h.idle(); console.log(await h.log(3)); await S(500);
+  await say('CAMPLAN: alın, kaba, finiş'); await t('CAMPLAN'); await S(3500); await h.idle(); console.log(await h.log(8)); await h.shot('25-plan');
+  await say('CAMTHREAD: uca diş ekle'); await t('CAMTHREAD'); await S(300); for (let i = 0; i < 6 && !/Komut:\s*$/.test(await h.log(1)); i++) { console.log(await h.log(1)); await h.cmd(''); } await h.idle(); await S(500); console.log(await h.log(4)); await h.shot('25-t1'); await esc();
+  await say('Simülasyon'); await t('CAMSIM'); await S(7000); await h.shot('25-sim'); await S(3000);
+  await say('CAMSHEET: tezgahçı için ayar sayfası'); await t('CAMSHEET'); await S(1500); console.log(await h.log(3)); await h.shot('25-t2'); await esc();
+  await say('COSTING: işleme süresinden maliyet'); await t('COSTING'); await S(1500); await h.shot('25-maliyet'); await S(600); await esc();
+});

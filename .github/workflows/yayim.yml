@@ -92,7 +92,7 @@ jobs:
             fi
             echo "**Bu sürümde:** $news"
             echo
-            echo "[Sürüm geçmişi](https://github.com/$GH_REPO/blob/main/SURUMLER.md) · [Kullanım kılavuzu](https://github.com/$GH_REPO/tree/main/frontend/public/manual)"
+            echo "[Sürüm geçmişi](https://github.com/$GH_REPO/blob/main/SURUMLER.md) · [Eğitim kitabı ve kılavuzlar](https://github.com/$GH_REPO/tree/main/frontend/public/manual) · [Videolar](https://github.com/$GH_REPO/tree/videolar)"
             echo
             echo "**English:** download and run the \`.exe\` below. No administrator rights are needed. The installer is not signed yet; if Windows warns, choose \"More info\", then \"Run anyway\". On a Mac with Apple silicon use the \`.dmg\`, if there is one below; [how to open it the first time](https://github.com/$GH_REPO/blob/main/README.en.md#mac). On Linux use the \`.deb\` (Ubuntu, Debian, Mint) or the \`.AppImage\`, if they are below; [how to install](https://github.com/$GH_REPO/blob/main/README.en.md#linux). The interface comes in English, German and Turkish, the manual also in Spanish."
             echo

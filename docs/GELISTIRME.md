@@ -41,6 +41,17 @@ bash desktop/linux-package.sh         # yalnız Linux: dist/ içinde .deb ve App
 
 Kurulumu herkese açık sürüm olarak yayımlamak için Actions sayfasındaki `yayim` işi, denemelerden geçmiş bir `windows` çalışmasının numarasıyla elle başlatılır. Aynı değişikliğin `macos` ve `linux` çalışmaları da geçmişse paketleri sürüme eklenir; sonradan geçerlerse paketler kendiliğinden eklenir.
 
+## Eğitim kitabı ve videoları
+
+Kitabın metni `docs/kitap/metin` içindedir, resimleri ve videoları ise ana dalı büyütmemek için `videolar` dalındadır. Metin değişince kitap yeniden üretilir (Python'da `markdown`, `pypdf`, `pillow`; ayrıca Playwright ve ffmpeg gerekir):
+
+```bash
+git clone --depth 1 -b videolar https://github.com/csknpksy9/CadRun-Pro /tmp/videolar
+python docs/kitap/uret.py /tmp/videolar/resimler /tmp/videolar frontend/public/manual/cadrun-tr.pdf
+```
+
+`docs/kitap/film` videoları çeken betiklerdir: programı 8001 numaralı bağlantı noktasında kendisi kullanır, resimleri ve kareleri kaydeder, `film.py` alt yazılı videoya çevirir. 3B noktaya tıklayan betikler için `Viewport3D.jsx` içinde kamera kurulduktan sonra `window.__cam = [camera, renderer]` yazan geçici bir derleme gerekir. Örnek parçaların hepsi kitap için çizilmiştir; başkasının dosyası kullanılmaz.
+
 ## İsteğe bağlı bulut kaydı
 
 Program bu ayarlar olmadan da çalışır; çizimler tarayıcıda saklanır ve `.cadrun` olarak indirilir. Google ile giriş ve bulut projeleri için `backend/.env` dosyasına şunlar yazılır:
