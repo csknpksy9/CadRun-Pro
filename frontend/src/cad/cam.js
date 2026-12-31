@@ -107,7 +107,7 @@ export const OPS = {
   borefin: { l: "Finiş delik tornalama", icon: "Circle", turn: 1, tools: ["tid"], p: [T.pilot, { ...T.allow, l: "Talaş payı" }, T.spring, T.bot] },
   groove: { l: "Kanal açma", icon: "AlignVerticalSpaceAround", turn: 1, tools: ["groove"], p: [{ k: "z0", l: "Sol Z", d: 0 }, { k: "z1", l: "Sağ Z", d: 0 }, { k: "inside", l: "Delik içinde", t: "bool" }, { ...T.allow, l: "Talaş payı" }, { k: "q", l: "Gaga boyu", d: 0 }] },
   fgroove: { l: "Alın kanalı", icon: "AlignHorizontalSpaceAround", turn: 1, tools: ["gface"], p: [{ k: "d0", l: "İç çap", d: 20 }, { k: "d1", l: "Dış çap", d: 30 }, { k: "depth", l: "Derinlik", d: 3 }, { k: "top", l: "Başlangıç Z", none: "alın" }, { k: "q", l: "Gaga boyu", d: 0 }] },
-  thread: { l: "Diş çekme", icon: "Tornado", turn: 1, tools: ["thread"], p: [{ k: "std", l: "Diş", t: "thread" }, { k: "d", l: "Diş çapı", none: "dış çap" }, { k: "pitch", l: "Hatve", d: 1.5 }, { k: "h", l: "Diş derinliği", none: "hatveden" }, { k: "z1", l: "Başlangıç Z", none: "alın" }, { k: "z0", l: "Bitiş Z", none: "arka" }, { k: "inside", l: "İç diş", t: "bool" }, { ...T.pilot, when: (o) => o.inside }, { k: "ap", l: "İlk paso", d: 0.25 }, { k: "last", l: "Son paso", d: 0.05 }, { k: "starts", l: "Ağız sayısı", d: 1 }, { ...T.spring, l: "Boş paso" }] },
+  thread: { l: "Diş çekme", icon: "Tornado", turn: 1, tools: ["thread"], p: [{ k: "std", l: "Diş", t: "thread" }, { k: "d", l: "Diş çapı", none: "dış çap" }, { k: "pitch", l: "Hatve", d: 1.5 }, { k: "h", l: "Diş derinliği", none: "hatveden" }, { k: "z1", l: "Başlangıç Z", none: "alın" }, { k: "z0", l: "Bitiş Z", none: "omuzdan önce" }, { k: "inside", l: "İç diş", t: "bool" }, { ...T.pilot, when: (o) => o.inside }, { k: "ap", l: "İlk paso", d: 0.25 }, { k: "last", l: "Son paso", d: 0.05 }, { k: "starts", l: "Ağız sayısı", d: 1 }, { ...T.spring, l: "Boş paso" }] },
   partoff: { l: "Kesme (kopartma)", icon: "Scissors", turn: 1, tools: ["groove"], p: [T.bot, { k: "q", l: "Gaga boyu", d: 0 }, { k: "pilot", l: "Ön delik çapı", d: 0 }] },
 };
 
@@ -392,7 +392,7 @@ function turning(rows, crib, add, notes, o, setup) {
   for (const q of of("thread")) {
     const name = `${q.inner ? "İç" : "Dış"} diş ${q.n}${q.left ? " sol" : ""}`;
     if (!q.clear) { notes.push(`${name}: önünde daha ${q.inner ? "dar" : "büyük"} bir çap var, bu yönden çekilemez; parçayı çevirip ikinci bağlamada çekin`); continue; }
-    add("thread", crib.insert(q), { std: q.n, a: q.a, d: q.d, pitch: q.pitch, h: q.h, z1: q.z1, z0: q.z0, ...(q.inner ? { inside: 1, pilot: R2(2 * q.r, 3) } : {}), ...(q.t ? { t: q.t, g: q.g } : {}), ...(q.left ? { left: 1 } : {}), name });
+    add("thread", crib.insert(q), { std: q.n, a: q.a, d: q.d, pitch: q.pitch, h: q.h, z1: q.z1, z0: q.z0, auto: 1, ...(q.inner ? { inside: 1, pilot: R2(2 * q.r, 3) } : {}), ...(q.t ? { t: q.t, g: q.g } : {}), ...(q.left ? { left: 1 } : {}), name });
     if (q.left) notes.push(`${name}: sol diş için iş mili dönüş yönünü ve takımın duruşunu kumandada denetleyin`);
   }
   // holes beside the axis, with a driven tool and the spindle as a C axis
