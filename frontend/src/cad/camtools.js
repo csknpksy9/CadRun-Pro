@@ -132,7 +132,7 @@ export function toolName(t) {
   if (t.k === "form") return `${k} Ø${mm(2 * widest(t))}`;
   if (t.k === "round") return `${k} R${mm(t.rc || 1)}`;
   const more = { bull: ` R${mm(t.rc || 0)}`, hfeed: ` R${mm(t.rc || 0)}`, chamfer: ` ${t.ang}°`, vee: ` ${t.ang}°`, spot: ` ${t.ang}°`, csink: ` ${t.ang}°`, dove: ` ${t.ang || 60}°`, taper: ` ${mm(t.taper)}°`, tball: ` ${mm(t.taper)}°`, tslot: `×${mm(t.w)}`, saw: `×${mm(t.w)}`, tmill: ` P${mm(t.pitch)}` }[t.k] || (t.k === "face" && +t.kr && +t.kr < 90 ? ` ${t.kr}°` : "");
-  return `${k} Ø${mm(t.d)}${more}`;
+  return `${k} Ø${mm(t.d)}${more}${t.made ? (+t.ln > 0 ? ` boyunlu ${mm(t.ln)} mm` : ` uzun ${mm(t.out)} mm`) : ""}`;
 }
 
 // ---------- library ----------

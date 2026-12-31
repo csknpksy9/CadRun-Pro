@@ -13,7 +13,7 @@ import cad_engine
 from features import curve_edge
 from kernel import Frame
 
-from . import holes, machine, post
+from . import holes, machine, post, reach
 from .geom import EMPTY, LineString, Mesh, edge_points, lines, polys, union
 from .machine import plane
 from .mill import Mill, num
@@ -143,7 +143,7 @@ class Job:
         self.box = [box[0] - o[0], box[1] - o[1], z0 - o[2], box[2] - o[0], box[3] - o[1], z1 - o[2]]
         self.bottom, self.top = z0 - o[2], z1 - o[2]
         self.part_bottom, self.part_top = float(M.lo[2]), float(M.hi[2])
-        self.skin = np.concatenate(skin) - o if skin else None
+        self.skin, self.over = np.concatenate(skin) - o if skin else None, None  # over: heights of the raw stock, made when they are asked for
         self.top_now, self.clear = self.top, self.top + num(s, "clear", 10)
         M.region_line = lambda k: union([LineString(t[[0, 1, 2, 0], :2]) for t in M.tris[M.own == k]])
         self.avoid = union([q for sid in s.get("avoid") or [] for q in polys(shapely.polygonize([LineString(c[:, :2]) for c in self.sketch_lines(sid)]))]) if s.get("avoid") else EMPTY
@@ -354,9 +354,10 @@ def recognise(feats, setup, mach=None):
     with cad_engine._lock:
         key, job = job_of(feats, setup)
         machine.check(job, mach)
+        fit = (lambda L: reach.fit(job, L)) if setup.get("reach") else lambda L: L  # which tool gets there
         if job.kind == "turn":
-            return {**job.json(), "sides": holes.sides(job), "features": job.turned()["features"] + behind(job) + [{**f, **({"off": True} if math.hypot(f["x"], f["y"]) > 1e-3 else {})} for f in holes.features(job) if f["k"] == "hole"]}
-        return {**job.json(), "sides": holes.sides(job) if not job.base else [], "features": holes.features(job)}
+            return {**job.json(), "sides": holes.sides(job), "features": job.turned()["features"] + behind(job) + fit([{**f, **({"off": True} if math.hypot(f["x"], f["y"]) > 1e-3 else {})} for f in holes.features(job) if f["k"] == "hole"])}
+        return {**job.json(), "sides": holes.sides(job) if not job.base else [], "features": fit(holes.features(job))}
 
 
 def program(feats, cam, setups):

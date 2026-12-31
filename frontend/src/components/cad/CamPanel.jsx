@@ -127,6 +127,7 @@ const SetupTree = ({ cam, s, res, sel, list, last }) => {
         {time > 0 && <span className="font-mono text-[10px] font-normal text-[#8C97A7]">{minutes(time)}</span>}
         <span className="hidden gap-1 group-hover:flex"><Mini id="cam-setup-drop" icon="Trash2" title="Bağlamayı sil" onClick={() => { setCam((c) => dropSetup(c, s.id)); setState({ camSel: null }); }} /></span>
       </div>}
+      {!last && s.left?.length > 0 && <details data-testid={`cam-unreached-${s.name}`} className="mx-3 my-1 rounded border border-[#FFB74D]/50 bg-[#33290F] px-2 py-1 text-[11px] text-[#FFD27A]"><summary className="cursor-pointer">Takımın ulaşamadığı yer: {s.left.length}</summary>{s.left.map((q, i) => <p key={i} className="mt-1 cursor-pointer hover:underline" title="Modelde göster" onClick={() => setState({ pick3d: q.refs.map((ref) => ({ ref, flat: true, round: true })) })}>{q.t}</p>)}</details>}
       {list.map(([o, i], n) => {
         const r = res?.ops?.[o.id], t = cam.tools.find((x) => x.id === o.tool), here = sel?.op === o.id;
         return (
