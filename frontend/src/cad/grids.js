@@ -19,6 +19,7 @@ export function checkRows(rows, cols, def, read, worth) {
       const c = cols[col], raw = list ? r[col] : r[c.k] ?? c.d, put = (v) => { if (list) next[col] = v; else next[c.k] = v; }, no = (t) => ({ error: `${row + 1}. satır, ${c.l}: ${t}`, row, col });
       if (c.o) { put(raw); continue; }
       if (c.when && !c.when(r)) continue;
+      if (c.text && String(raw ?? "").trim() !== "") { const t = c.text(String(raw)); if (!t) return no(`"${raw}" anlaşılamadı`); put(t); continue; }
       if (raw == null || String(raw).trim() === "") { if (c.blank) { put(""); continue; } if (c.d === 0 && list) { put(0); continue; } return no("bir sayı yazın"); }
       const v = typeof raw === "number" ? raw : read(raw), n = v == null ? null : worth(v);
       if (v == null || n == null || !isFinite(n)) return no(`"${raw}" anlaşılamadı`);

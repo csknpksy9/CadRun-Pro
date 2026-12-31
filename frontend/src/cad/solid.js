@@ -12,6 +12,7 @@ import { variant } from "./configs";
 import { sectionFor } from "./profiles";
 import { densityOf } from "./materials";
 import { instances } from "./varpat";
+import { threadData, threadOf } from "./threads";
 
 // ---------- sketches ----------
 export const CONSTRUCTION = "Konstrüksiyon";
@@ -113,6 +114,8 @@ export function payload(open, o = {}) {
 }
 // A part is sent once for each of its variants in use.
 const partKey = (doc, f) => (variant(doc, f.params.part, f.params.cfg) ? `${f.params.part}@${f.params.cfg}` : f.params.part);
+// The standard sizes of a named thread go along, so that the server needs no table of its own
+const THREADED = new Set(["hole", "thread", "stud", "advhole"]), screwIn = (p) => { const th = p.size && threadData(p.size); if (th) p.th = th; for (const k of ["near", "far"]) if (p[k]?.some?.((r) => r.size)) p[k] = p[k].map((r) => (r.k === "tap" && threadOf(r.size) ? { ...r, d: threadOf(r.size).d, th: threadData(r.size) } : r)); };
 // Each part that is placed comes first, once, however often it is placed.
 function listed(doc, features, names, o) {
   const L = features.filter((f) => !f.suppressed && (o.mesh || f.type !== "mesh")), used = new Map(L.filter((f) => isComponent(f) && doc.parts?.[f.params.part]).map((f) => [partKey(doc, f), f.params]));
@@ -123,6 +126,7 @@ function listed(doc, features, names, o) {
     if (isComponent(f)) return { id: f.id, type: f.type, name: f.name, params: { part: partKey(doc, f), m: f.params.m } };
     if (f.type === "mate") return { id: f.id, type: f.type, name: f.name, params: { a: f.params.a, b: f.params.b } };
     const { src, link, ents, ...p } = f.params;
+    if (THREADED.has(f.type)) screwIn(p);
     if (f.type === "sketch") return { id: f.id, type: f.type, name: f.name, params: { plane: deep(p.plane, names), ...sketchData(ents || []) } };
     if (["member", "subs"].includes(f.type)) return { id: f.id, type: f.type, name: f.name, params: { ...deep(p, names), sec: sectionFor(p, doc) } };
     if (f.type === "com") return { id: f.id, type: f.type, name: f.name, params: { rho: Object.fromEntries(Object.entries(doc.mats || {}).map(([k, m]) => [k, densityOf(doc, m)]).filter(([, r]) => r > 0)) } };
