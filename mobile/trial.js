@@ -12,6 +12,7 @@
   try {
     (await until("the start screen", () => $("start-part"))).click();
     say("page", `${innerWidth}x${innerHeight}`, navigator.userAgent);
+    await until("the note about the engine", () => $("engine-note"));
     await until("the engine", () => !$("engine-note"), 300);
     say("engine ready");
     const bodies = () => +($("status-counts")?.textContent.match(/(\d+) gövde/) || [])[1] || 0;
@@ -22,9 +23,11 @@
     await cmd("CYLINDER", "100,0,0", "10", "30");
     await until("a cylinder", () => bodies() === 2);
     await cmd("QSAVE");
-    await until("the drawing saved", () => /CADRUN\/.*kaydedildi/.test(log()), 20);
-    say("saved", log().match(/CADRUN\/.*kaydedildi/)[0]);
-    for (const f of window.cadrunTrials || []) say(await f({ cmd, until, $, log }));
+    await until("the drawing saved", () => /\.cadrun kaydedildi/.test(log()), 20);
+    say("saved", log().match(/\S*\.cadrun kaydedildi/)[0]);
+    await cmd("SIMMESH");
+    await until("the mesh of an analysis", () => /[\d.]+ eleman, /.test(log()), 180);
+    say("mesh", log().match(/[\d.]+ eleman, .*/)[0]);
     say("PASSED");
   } catch (e) { say("FAILED", e.message); }
 })();
