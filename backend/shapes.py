@@ -32,6 +32,7 @@ import features
 import planes
 import shaping
 import surfaces
+import threads
 from kernel import Body, Frame, Lost, boolean, carry, edges_of_face, face_frame, face_map, find_face, solid, translation
 
 A = lambda v: np.array(v.toTuple() if isinstance(v, cq.Vector) else v, float)  # noqa: E731
@@ -246,14 +247,6 @@ def face_inwards(face):
 
 # ---------- threads ----------
 
-# ISO 261 coarse pitches by diameter
-COARSE = {1: 0.25, 1.2: 0.25, 1.6: 0.35, 2: 0.4, 2.5: 0.45, 3: 0.5, 4: 0.7, 5: 0.8, 6: 1, 8: 1.25, 10: 1.5, 12: 1.75, 14: 2, 16: 2, 18: 2.5, 20: 2.5, 22: 2.5, 24: 3, 27: 3, 30: 3.5, 33: 3.5, 36: 4, 39: 4, 42: 4.5, 48: 5, 56: 5.5, 64: 6}
-
-
-def coarse(d):
-    return COARSE[min(COARSE, key=lambda k: abs(k - d))]
-
-
 def groove(o, d, x, r, pitch, turns, left, prof):
     """The space that a thread cutter takes: prof = [(radius, height)] of its section, moved along a helix. One face for each side and turn."""
     y, sew = d.cross(x), BRepBuilderAPI_Sewing(1e-4)
@@ -314,14 +307,25 @@ def make_thread(st, fid, p):
     d = cq.Vector(ax.Direction().X(), ax.Direction().Y(), ax.Direction().Z())
     ends = [float((cq.Vector(s.Value(s.FirstUParameter(), v)) - cq.Vector(ax.Location())).dot(d)) for v in (s.FirstVParameter(), s.LastVParameter())]
     lo, hi = min(ends), max(ends)
-    pitch = features.num(p, "pitch") or coarse(2 * r if not inner else 2 * r * 1.15)
-    H = 0.5412658774 * pitch
+    th, pitch = threads.said(p), features.num(p, "pitch")
+    if th:
+        pitch = th["P"]
+        if inner and not th["d"] / 2 - 1.6 * th["hi"] < r < th["d"] / 2 or not inner and not th["d"] / 2 - 0.5 * th["ho"] < r < th["d"] / 2 + 0.1 * th["ho"] + 0.05:
+            raise ValueError(f"{th['n']} dişi bu yüze uymuyor: {'delik çapı' if inner else 'mil çapı'} {2 * r:.2f} mm, olması gereken {th['drill'] if inner else th['d']:.2f} mm")
+    else:
+        pitch = pitch or threads.coarse(2 * r if not inner else 2 * r * 1.15)
+        th = {**threads.metric(2 * r + (1.0825 * pitch if inner else 0), pitch), "bare": True}
+    H = 0.5412658774 * pitch if th.get("bare") else th["d"] / 2 - r if inner and th["d"] / 2 - r > 0.3 * th["hi"] else th["hi"] if inner else th["ho"]
     if pitch <= 0 or (not inner and H >= r * 0.9):
         raise ValueError("Hatve bu çap için çok büyük")
     o = cq.Vector(ax.Location())
     if (cq.Vector(*p["from"]) - o).dot(d) > (lo + hi) / 2 if p.get("from") else p.get("flip"):
         d, lo, hi = d * -1, -hi, -lo
     L = features.num(p, "len")
+    if not p.get("real", 1) or th["t"]:  # drawn as a plain cylinder; tapered ones always
+        name = next((n for f, ns in st.bodies[bid].faces() if f.IsSame(face) for n in ns), None)
+        threads.note(st, fid, th, r, inner, [(o + d * lo, d)], max(L, 0.0), face=name, left=bool(p.get("left")))
+        return
     whole = L <= 0 or L >= hi - lo - 1e-6
     x = cq.Vector(c.Position().XDirection().X(), c.Position().XDirection().Y(), c.Position().XDirection().Z())
     body = st.bodies[bid]
@@ -339,8 +343,16 @@ def make_thread(st, fid, p):
         raise ValueError("Yüz bu hatve için çok kısa")
     if turns > 80:
         raise ValueError("Gerçek diş en çok 80 tur olabilir; hatveyi büyütün veya diş boyunu kısaltın")
-    tan = math.tan(math.radians(30))
-    if inner:
+    tan = math.tan(math.radians(th["a"] / 2))
+    if not th.get("bare") and not (th["a"] == 60 and not inner):
+        # pointed no further than the standard: the flat at the root, then both flanks
+        half = 0.25 * pitch + 0.25 * pitch * tan if th["a"] == 30 else pitch / 4 + (th["hi"] if inner else th["ho"]) * tan / 2
+        if inner and th["a"] != 30:
+            half -= max(0.0, th["hi"] - H) * tan  # a bore drilled larger than the core
+        way, e = (1, 0.1 * pitch) if inner else (-1, 0.08 * pitch)
+        root = max(half - H * tan, 0.02 * pitch)
+        prof = [(r - way * e, -(half + e * tan)), (r + way * H, -root), (r + way * H, root), (r - way * e, half + e * tan)]
+    elif inner:
         e = 0.1 * pitch
         prof = [(r - e, -(0.375 * pitch + e * tan)), (r + H, -pitch / 16), (r + H, pitch / 16), (r - e, 0.375 * pitch + e * tan)]
     else:
