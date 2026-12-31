@@ -22,6 +22,19 @@
     say("box", `${Math.round(performance.now() - t)} ms`);
     await cmd("CYLINDER", "100,0,0", "10", "30");
     await until("a cylinder", () => bodies() === 2);
+    // An edge is touched: the fingers of a browser that nobody touches are made here
+    const view = $("cad-viewport-3d"), tap = async (x, y) => {
+      const at = { clientX: x, clientY: y, pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, bubbles: true, cancelable: true };
+      view.setPointerCapture = view.releasePointerCapture = () => {}; // refused for a finger that the system does not know
+      for (const [kind, buttons] of [["pointermove", 0], ["pointerdown", 1], ["pointerup", 0]]) view.dispatchEvent(new PointerEvent(kind, { ...at, buttons }));
+      await sleep(30);
+    };
+    await cmd("REFPOINT", "E");
+    const r = view.getBoundingClientRect(), asks = () => $("command-prompt").innerText, edge = asks();
+    for (let i = 1; i < 60 && asks() === edge; i++) await tap(r.left + r.width / 2, r.top + (r.height * i) / 60);
+    if (asks() === edge) throw new Error(`no edge can be touched; the page asks: ${edge}`);
+    await cmd("50");
+    say("edge touched");
     await cmd("QSAVE");
     await until("the drawing saved", () => /\.cadrun kaydedildi/.test(log()), 20);
     say("saved", log().match(/\S*\.cadrun kaydedildi/)[0]);
