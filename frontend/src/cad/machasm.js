@@ -20,6 +20,7 @@ import { forge } from "./forgemodel";
 import { extrusion } from "./extrusionmodel";
 import { powder } from "./powdermodel";
 import { rimCut } from "./rimcutmodel";
+import { fixture } from "./fixturemodel";
 import { fineCut } from "./finecutmodel";
 import { trim } from "./trimmodel";
 import { pierce } from "./piercemodel";
@@ -340,6 +341,6 @@ function vise(v, o) {
   return q;
 }
 
-const MAKE = { ...DRIVE, trim: (v, o) => trim(o), finecut: (v, o) => fineCut(o), rimcut: (v, o) => rimCut(o), pierce: (v, o) => pierce(o), porthole: (v, o) => porthole(o), gravity: (v, o) => gravity(o), lowpress: (v, o) => gravity(o), diecut: (v, o) => dieCut(o), diebend: (v, o) => dieBend(o), diecomp: (v, o) => dieComp(o), diehem: (v, o) => dieHem(o), diecurl: (v, o) => dieCurl(o), diedraw: (v, o) => dieDraw(o), dieprog: (v, o) => dieProg(o), mould: (v, o) => mould(o), thermoset: (v, o) => mould(o), diecast: (v, o) => mould(o), blow: (v, o) => blow(o), forge: (v, o) => forge(o), thermoform: (v, o) => thermoform(o), extrusion: (v, o) => extrusion(o), powder: (v, o) => powder(o), vise, jib, bridge: (v, o) => bridge(v, o, false), mono: (v, o) => bridge(v, o, true), tackle, elevator, tower: (v, o) => hoistOf("Kule vinç kaldırma takımı", v, o), winch: (v, o) => hoistOf("Çekme vinci", v, o) };
+const MAKE = { ...DRIVE, fixture: (v, o) => fixture({ ...o, mat: v.mat || "Çelik" }), trim: (v, o) => trim(o), finecut: (v, o) => fineCut(o), rimcut: (v, o) => rimCut(o), pierce: (v, o) => pierce(o), porthole: (v, o) => porthole(o), gravity: (v, o) => gravity(o), lowpress: (v, o) => gravity(o), diecut: (v, o) => dieCut(o), diebend: (v, o) => dieBend(o), diecomp: (v, o) => dieComp(o), diehem: (v, o) => dieHem(o), diecurl: (v, o) => dieCurl(o), diedraw: (v, o) => dieDraw(o), dieprog: (v, o) => dieProg(o), mould: (v, o) => mould(o), thermoset: (v, o) => mould(o), diecast: (v, o) => mould(o), blow: (v, o) => blow(o), forge: (v, o) => forge(o), thermoform: (v, o) => thermoform(o), extrusion: (v, o) => extrusion(o), powder: (v, o) => powder(o), vise, jib, bridge: (v, o) => bridge(v, o, false), mono: (v, o) => bridge(v, o, true), tackle, elevator, tower: (v, o) => hoistOf("Kule vinç kaldırma takımı", v, o), winch: (v, o) => hoistOf("Çekme vinci", v, o) };
 export const isProject = (kind) => kind in MAKE;
 export function projectOf(kind, v, r) { const q = MAKE[kind]?.(v, r.out); return q || null; }
