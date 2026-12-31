@@ -1,0 +1,13 @@
+const { film } = require('./lib');
+film('v10', async (h) => { const { t, esc, S, say, p } = h, it = (i) => h.id(`tree-item-${i}`);
+  await h.id('start-part'); await S(700); await h.rec();
+  await say('Loft farklı kesitleri birleştirir. İlk kesit: kare'); await h.id('tree-plane-XY'); await t('TASLAK'); await S(700); await t('REC', '-30,-30', '30,30'); await S(400); await t('SKETCHCLOSE'); await S(600);
+  await say('PLANEOFFSET: 60 mm yukarıya yeni düzlem'); await t('PLANEOFFSET'); await h.id('tree-plane-XY'); await t('60'); await S(500);
+  await say('İkinci kesit: Ø30 daire'); await it(1); await S(300); await t('TASLAK'); await S(700); await t('C', '0,0', '15'); await S(300); await t('SKETCHCLOSE'); await h.iso(0); await S(300); await h.shot('10-t1');
+  await say('LOFT: iki taslağı sırayla seç'); await t('LOFT'); await it(0); await it(2); console.log(await h.log(3)); await h.cmd('', ''); await h.idle(); console.log(await h.log(3)); await h.iso(3); await h.shot('10-loft'); await h.turn(200, 60); await S(700);
+  await h.save('huni.cadrun');
+  await say('Yeni parça: süpürme için yol taslağı'); await t('NEW'); await S(900); await h.id('start-part').catch(() => {}); await S(700); await h.id('tree-plane-XZ'); await t('TASLAK'); await S(600); await t('PL', '0,0', '0,60', '80,60', '80,100', ''); await h.fit(); await h.cmd('F', 'R', '20', 'P'); await h.at(40, 60); await S(400); console.log(await h.log(3)); await t('SKETCHCLOSE'); await S(500);
+  await say('SWEEP, D (daire profil): dış çap 16, et 2'); await t('SWEEP', 'D'); await it(0); await t('', '16', '2'); await h.idle(); await h.iso(3); await h.shot('10-boru'); await S(700);
+  await t('NEW'); await S(700); await h.id('start-part'); await S(600);
+  await say('SPRING ile yay: yarıçap 15, hatve 8, tel 3'); await t('SPRING'); await h.id('tree-plane-XY'); await t('15'); console.log(await h.log(3)); await t('8'); console.log(await h.log(3)); await t('6'); console.log(await h.log(3)); await h.cmd('3'); await h.idle(); await h.iso(3); await h.shot('10-yay'); await S(900);
+});
