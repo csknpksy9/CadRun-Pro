@@ -9,6 +9,7 @@ from kernel import find_face
 
 from .drop import Dropper
 from .geom import grow, polys, union
+from .holes import INLINE, find, refs
 
 SIZES = [16, 14, 12, 11, 10, 9, 8, 7, 6, 5.5, 5, 4.5, 4, 3.5, *(round(v / 10, 1) for v in range(30, 2, -1))]
 SHANKS = [3, 4, 6, 8, 10, 12, 16, 20]
@@ -146,9 +147,30 @@ def floor_tools(job, row):
     return {"clear": clear, "wall": wall, "share": round(min(1.0, at(wall["d"], 0)[1]), 3)}
 
 
+def near_wall(job, row):
+    """Of a small hole through two walls in line only the near one, with the faces of the two; None when it is one hole"""
+    h = next((h for h in find(job) if abs(h["x"] - row["x"]) < 1e-6 and abs(h["y"] - row["y"]) < 1e-6), None)
+    if not h or h["top"] - h["bot"] <= INLINE * h["d"]:
+        return None
+    S = sorted(h["steps"], key=lambda s: -s["top"])
+    i = next((i for i in range(1, len(S)) if S[i]["top"] < S[i - 1]["bot"] - 0.5), 0)
+    if not i or abs(S[i - 1]["d"] - h["d"]) > 1e-3:
+        return None
+    R = refs(job)
+    return {"bot": S[i - 1]["bot"], "near": [R[k] for s in S[:i] for k in s["faces"] if R[k]], "far": [R[k] for s in S[i:] for k in s["faces"] if R[k]]}
+
+
 def hole_tools(job, row):
+    W = near_wall(job, row)
+    if W:
+        t = hole_tools_to(job, row, W["bot"])
+        return t if t.get("why") else {**t, "near": W["near"], "far": W["far"], "depth": round(row["top"] - W["bot"] + 0.3 * row["d"] + min(1.0, row["d"]), 3)}
+    return hole_tools_to(job, row, row["bot"])
+
+
+def hole_tools_to(job, row, bot):
     F = free_at(job, shapely.Point(row["x"], row["y"]), row["top"])
-    d, deep = row["d"], row["top"] - row["bot"]
+    d, deep = row["d"], row["top"] - bot
     if F[0][1] < d / 2 - 0.02:  # something stands over the hole
         return {"why": "dar", "room": round(2 * F[0][1], 2), "h": round(deep, 1)}
     t = drill(F, d, deep)
@@ -170,4 +192,4 @@ def fit(job, rows):
     return rows
 
 
-__all__ = ["DRILL", "LONG", "SPECIAL", "end_mill", "fit", "polys"]
+__all__ = ["DRILL", "LONG", "SPECIAL", "end_mill", "fit"]

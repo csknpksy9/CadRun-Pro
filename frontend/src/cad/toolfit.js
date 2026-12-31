@@ -28,5 +28,6 @@ export function unreached(r) {
   if (f.why === "dar") return r.k === "hole" ? `${what}: üstünde yer yok, bu yönden matkap girmiyor. Karşı yönden delin ya da deliğin yerini değiştirin` : `${what}: boşluk yalnızca ${mm(f.room)} mm, buraya freze girmiyor. Dalma erozyonla işleyin veya tasarımda boşluğu genişletin`;
   return `${what}: ${mm(f.h)} mm derinlikte takım Ø${mm(f.d)} olabiliyor ve boyu çapının ${mm(f.ld)} katı çıkıyor; böyle bir takım yapılamaz. ${r.k === "hole" ? "Karşı yönden delin, ikinci bağlama yapın veya erozyonla delin" : "Parçayı başka yönden bağlayın, erozyonla işleyin veya tasarımda burayı açın"}`;
 }
+export const farText = (r) => `Ø${mm(r.d)} delik: karşı duvardaki devamına bu yönden uzanılamıyor. İkinci bağlamada karşı yönden delin`;
 export const isMade = (t) => !!t.made && !TOOL_KINDS[t.k]?.turn;
 export const sameMade = (a, b) => a.k === b.k && toolName(a) === toolName(b) && ["d", "l", "dn", "ln", "ds", "out", "hd", "hl"].every((f) => (a[f] ?? null) === (b[f] ?? null));
