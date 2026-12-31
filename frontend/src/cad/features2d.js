@@ -13,12 +13,14 @@ const ends = (a) => [polar(a.c, a.r, a.a0), polar(a.c, a.r, a.a1)];
 const segs = (e) => (e.type === "line" ? [{ t: "line", p1: e.p1, p2: e.p2 }] : e.type === "arc" ? [{ t: "arc", c: e.c, r: e.r, a0: e.a0, a1: e.a1 }] : e.type === "polyline" ? polySegs(e) : []).map((s) => ({ ...s, id: e.id }));
 const linesOf = (ents) => ents.flatMap(segs).filter((s) => s.t === "line" && dist(s.p1, s.p2) > 1e-3).map((s) => Object.assign([s.p1, s.p2], { id: s.id }));
 
-// The axis of a turned part along k: a centre line over the whole length. → its place across, or null
+// The axis of a turned part along k: a centre line over the whole length with as much on one side as on the other (that of a hole in a
+// plate is none). → its place across, or null
 export function spineOf(ents, k) {
   const v = ents.filter((e) => !isAxis(e)).flatMap(segs).flatMap((s) => (s.t === "line" ? [s.p1[k], s.p2[k]] : ends(s).map((p) => p[k]))), lo = Math.min(...v), hi = Math.max(...v);
-  const a = ents.find((e) => isAxis(e) && e.type === "line" && along([e.p1, e.p2], k) && Math.min(e.p1[k], e.p2[k]) < lo + 1e-3 && Math.max(e.p1[k], e.p2[k]) > hi - 1e-3);
+  const a = ents.find((e) => isAxis(e) && e.type === "line" && along([e.p1, e.p2], k) && Math.min(e.p1[k], e.p2[k]) < lo + 1e-3 && Math.max(e.p1[k], e.p2[k]) > hi - 1e-3 && even(ents, k, e.p1[1 - k]));
   return a ? a.p1[1 - k] : null;
 }
+const even = (ents, k, y) => { const real = ents.filter((e) => !isAxis(e) && !isThread(e)), w = [...real.flatMap(segs).flatMap((s) => (s.t === "line" ? [s.p1[1 - k], s.p2[1 - k]] : ends(s).map((p) => p[1 - k]))), ...real.filter((e) => e.c && e.r && (e.type === "circle" || span(e.a0, e.a1) > 170 * DEG)).flatMap((e) => [e.c[1 - k] - e.r, e.c[1 - k] + e.r])], a = y - Math.min(...w), b = Math.max(...w) - y; return Math.abs(a - b) < 0.02 * Math.max(a, b) + 0.02; };
 // Is there a line straight across the axis from p to its mirror image, as the edge of a turned part is seen?
 function across(p, y0, lines, k) {
   const h = Math.abs(p[1 - k] - y0), got = lines.filter((l) => along(l, 1 - k) && Math.abs(l[0][k] - p[k]) < 1e-3).reduce((s, l) => s + Math.max(0, Math.min(Math.max(l[0][1 - k], l[1][1 - k]), y0 + h) - Math.max(Math.min(l[0][1 - k], l[1][1 - k]), y0 - h)), 0);
@@ -29,7 +31,7 @@ function grouped(L, k, y0) {
   const out = new Map();
   for (const f of L) {
     const g = out.get(f.size) || { ...f, all: [], keys: new Set(), ids: [] }, side = f.turned ? Math.abs(f.at[1 - k] - y0) : f.at[1 - k];
-    g.keys.add(`${f.at[k].toFixed(2)}|${side.toFixed(2)}`); g.all.push(f); if (!g.ids.includes(f.id)) g.ids.push(f.id);
+    if (![...g.keys].some(([x, y]) => Math.abs(x - f.at[k]) < 0.02 && Math.abs(y - side) < 0.02)) g.keys.add([f.at[k], side]); g.all.push(f); if (!g.ids.includes(f.id)) g.ids.push(f.id);
     out.set(f.size, g);
   }
   return [...out.values()].map(({ keys, ...g }) => ({ ...g, n: keys.size }));

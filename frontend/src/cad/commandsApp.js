@@ -1,7 +1,7 @@
 // Application-level commands (file, view, settings) and the background 3D rebuild loop.
 import axios from "axios";
 import { register, run } from "./engine";
-import { getState, setState, subscribe, log, selectable, layerOf } from "./store";
+import { runtime, getState, setState, subscribe, log, selectable, layerOf } from "./store";
 import { API, exportSolid, exportDXF, exportDWG, openFiles, pickFiles, pickOpen, saveDrawing, savePLT, savePart, saveProject } from "./io";
 import { IMPORT_ACCEPT } from "./formats";
 import { closeDoc, save, startNew } from "./session";
@@ -27,7 +27,9 @@ import "./commandsPlane";
 import "./commandsMesh";
 import "./commandsDirect";
 import "./commandsPmi";
+import "./commandsSection";
 import "./commandsGeotol";
+import "./commandsStandards";
 import "./commandsMark";
 import "./commandsInk";
 import "./predict";
@@ -145,6 +147,7 @@ export async function rebuild() {
       log(`${e.warn ? "Uyarı" : "Özellik hatası"} (${f?.name || e.id}): ${e.message}`, e.warn ? "warn" : "err");
     });
     told = say;
+    if (!data.errors.some((e) => !e.warn)) runtime.modelReady?.();
     // edges copied into sketches come along with the model; the next round builds what stands on them
     const doc = getState().doc, next = data.ext && followModel(doc, data.ext, (e) => !!layerOf(doc, e.layer).locked);
     if (next) return setState({ doc: next, dirty: true });
