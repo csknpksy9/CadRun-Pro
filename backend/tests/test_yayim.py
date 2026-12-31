@@ -44,6 +44,14 @@ def test_only_newer_versions_with_a_change_come_out_by_themselves():
     assert inside == ["backend/cam/post.py", "frontend/public/manual/a.pdf", "desktop/main.py"]
 
 
+def test_a_commit_with_a_known_fault_is_held_back():
+    text = "# note\nabcdef1 why\n"
+    assert yayim.held("abcdef1" + "0" * 33, text) == "why"
+    assert yayim.held("abcdef2" + "0" * 33, text) is None
+    lines = (ROOT / ".github" / "yayim-tutulan.txt").read_text(encoding="utf-8").splitlines()
+    assert all(yayim.held(line.split(" ")[0].ljust(40, "0"), line) for line in lines if not line.startswith("#"))
+
+
 def test_the_newest_run_of_a_commit_counts():
     run = lambda id, name, status, conclusion=None, **more: dict(id=id, name=name, status=status, conclusion=conclusion, event="push", head_branch="main") | more
     got = yayim.newest([run(1, "macos", "completed", "failure"), run(5, "macos", "in_progress"), run(2, "windows", "completed", "success"), run(3, "linux", "completed", "cancelled"), run(9, "windows", "queued", head_branch="x")])
