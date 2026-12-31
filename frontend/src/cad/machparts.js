@@ -7,6 +7,7 @@ import { fit } from "./iso286";
 import { arc, at2, axis, circle, corners, flatOf, keySeat, line, MODELS, outline, slotEnts } from "./machmodel";
 import { BEARINGS, keyFor } from "./machtables";
 import { ready } from "./profiles";
+import { threadData } from "./threads";
 
 const PI = Math.PI, rad = (a) => (a * PI) / 180;
 // The place of a part from its origin and the directions its own axes point in; under: a place given inside another one
@@ -85,23 +86,50 @@ export function shaftSpec(seg, bearings) {
   return spec;
 }
 const threadLines = (x, s) => [1, -1].map((q) => ({ v: "front", p: [x, (q * s.d3) / 2], q: [x + s.L, (q * s.d3) / 2] }));
-export const shaftPart = ({ key, name, seg, bearings, mat = C45, text = "C45", spec }) => ({ key, name, mat, text, build: (m, ref) => m.L.push(...MODELS.shaft({ seg: seg.map((s) => ({ r: 0, fit: "", key: 0, ...s })) }, null, [0, 0, 0], ref).L), spec: { ...shaftSpec(seg, bearings), ...spec } });
+// rings: [{ x: where the groove begins, r: row of the ring (machhard.js), from: what it is measured from }]; taps: { left, right: [size, depth] };
+// slots: [{ x, w, f: depth from the round side, dir: 1 on top, -1 below }] for lock plates; twin: steps with a second key opposite the first
+export function shaftPart({ key, name, seg, bearings, mat = C45, text = "C45", spec, rings = [], taps = {}, slots = [], twin = [] }) {
+  const S = seg.map((s) => ({ r: 0, fit: "", key: 0, ...s })), X = starts(S), L = X.at(-1) + S.at(-1).L, own = { ...shaftSpec(seg, bearings), ...spec }, v = "front";
+  const more = { dims: [], words: [], thin: [] };
+  rings.forEach((g, i) => {
+    const r = g.r.d2 / 2, a = g.from ?? X[X.findLastIndex((x) => x <= g.x + 1e-6)];
+    if (Math.abs(g.x - a) > 1e-6) more.dims.push({ v, k: "h", a: [a, r], b: [g.x, r], side: 1, tol: "±0,1" });
+    if (rings.findIndex((q) => q.r.d === g.r.d) === i) { more.dims.push({ v, k: "h", a: [g.x, r], b: [g.x + g.r.m, r], side: 1, tol: "H13" }); more.words.push({ v, p: [g.x + g.r.m / 2, -r], text: `DIN 471 segman kanalı Ø${txt(g.r.d2)} h12` }); }
+  });
+  Object.entries(taps).forEach(([side, [M, deep]]) => more.words.push({ v, p: [side === "left" ? 0 : L, 0], text: `M${M}-6H, derinlik ${deep}, merkez deliği DIN 332-2 D${M}` }));
+  slots.forEach((q) => { const i = X.findLastIndex((x) => x <= q.x + 1e-6), r = S[i].d / 2; more.dims.push({ v, k: "h", a: [q.x, q.dir * r], b: [q.x + q.w, q.dir * r], side: q.dir, tol: "H11" }); more.words.push({ v, p: [q.x + q.w / 2, q.dir * (r - q.f)], text: `Pim kilidi yuvası, derinlik ${txt(q.f)}` }); });
+  if (twin.length) own.notes = [...own.notes, "Kama yuvaları karşılıklı iki tanedir (180°)"];
+  return { key, name, mat, text, spec: { ...own, dims: [...own.dims, ...more.dims], words: [...(own.words || []), ...more.words] }, build: (m, ref) => {
+    m.L.push(...MODELS.shaft({ seg: S }, null, [0, 0, 0], ref).L); const target = ref("body");
+    twin.forEach((i) => { const k = keySeat(S[i]); if (k) m.add(`twin${i}`, "extrude", "Karşı kama yuvası", { sketch: m.sketch(`twinsk${i}`, "Karşı kama yuvası taslağı", { std: "XY", d: -(S[i].d / 2 - k.t1) }, slotEnts(k, X[i] + flatOf(S, i)[2], 0)), op: "cut", h: k.t1 + 1, target }); });
+    rings.forEach((g, i) => m.add(`ring${i}`, "revolve", "Segman kanalı", { sketch: m.sketch(`ringsk${i}`, "Segman kanalı kesiti", { std: "XY", d: 0 }, [...outline(corners([[g.x, g.r.d2 / 2], [g.x + g.r.m, g.r.d2 / 2], [g.x + g.r.m, g.r.d / 2 + 1], [g.x, g.r.d / 2 + 1]])), axis(0, g.x - 5, g.x + 5)]), angle: 360, op: "cut", target }));
+    slots.forEach((q, i) => { const r = S[X.findLastIndex((x) => x <= q.x + 1e-6)].d / 2, z = q.dir * (r - q.f); m.add(`slot${i}`, "extrude", "Pim kilidi yuvası", { sketch: m.sketch(`slotsk${i}`, "Pim kilidi yuvası taslağı", { std: "XY", d: z }, outline(corners([[q.x, -r - 1], [q.x + q.w, -r - 1], [q.x + q.w, r + 1], [q.x, r + 1]]))), op: "cut", h: q.f + 1, target, ...(q.dir > 0 ? { flip: 1 } : {}) }); });
+    Object.entries(taps).forEach(([side, [M, deep]]) => tapHole(m, `tap${side}`, { std: "YZ", d: side === "left" ? 0 : L }, [[0, 0]], M, target, { depth: deep, flip: side === "left" }));
+  } };
+}
+// A threaded hole: points in the plane of a sketch, going against its normal (with flip along it). depth 0: right through
+export function tapHole(m, role, plane, pts, M, target, { depth = 0, flip = false } = {}) { const th = threadData(`M${M}`); return m.add(role, "hole", `M${M} diş`, { sketch: m.sketch(`${role}sk`, `M${M} diş yerleri`, plane, pts.map((p, i) => circle(`c${i}`, p, th.drill / 2))), kind: "tap", d: th.drill, depth: depth ? depth + 1.5 * th.P : 0, tdepth: depth, th, target, ...(flip ? { flip: 1 } : {}) }); }
 
 // ---------- a turned part with a bore: hub, pulley, sheave, drum, bush ----------
+// taps: [{ n, pcd, M, depth, side: 1 from the right end, -1 from the left, half }]; blind: the bore ends inside
 // S: outer steps [{ L, d, fit, tolL, prof(x): corners instead of a plain cylinder }]; bore: [{ L, d, fit }] from the left end;
 // void: corners [x, r] of a closed hollow; holes: { n, pcd, d, fit } through the disc; key: keyway in the bore
-export function discPart({ key, name, S, bore = [], hollow, holes, keyed, mat = STEEL, text = "S355", dims = [], notes = [], tols = [], rough = [], faces = true, thin = [], turn, views, table }) {
+export const around = (t, c = [0, 0]) => Array.from({ length: t.n }, (_, i) => at2(t.pcd / 2, PI / 2 + ((i + (t.half ? 0.5 : 0)) * 2 * PI) / t.n, c));
+export function discPart({ key, name, S, bore = [], hollow, holes, keyed, mat = STEEL, text = "S355", dims = [], notes = [], tols = [], rough = [], faces = true, thin = [], turn, views, table, blind, taps = [], words = [], extra }) {
   const X = starts(S), L = X.at(-1) + S.at(-1).L, B = bore, XB = starts(B), main = B.reduce((m, b, i) => (b.fit && (!B[m].fit || b.L > B[m].L) ? i : m), 0), D = B[main]?.d, k = keyed ? keyFor(D) : null, top = Math.max(...S.map((s) => s.d)), ti = S.findIndex((s) => s.d === top);
   const build = (m) => {
     const P = []; let n = 0; const put = (p, a) => P.push({ id: n++, p, ...(a ? { arc: a } : {}) });
     S.forEach((s, i) => { if (s.prof) s.prof(X[i]).forEach((q) => put(q.p || q, q.arc)); else { put([X[i], s.d / 2]); put([X[i] + s.L, s.d / 2]); } });
     [...B].reverse().forEach((b, j) => { const i = B.length - 1 - j; put([Math.min(L, XB[i] + b.L), b.d / 2]); put([XB[i], b.d / 2]); });
-    if (!B.length) { put([L, 0]); put([0, 0]); }
+    if (!B.length) { put([L, 0]); put([0, 0]); } else if (blind) { const cut = P.findIndex((q, i) => i && q.p[0] === XB.at(-1) + B.at(-1).L && P[i + 1]?.p[0] === XB.at(-1) && q.p[1] === P[i + 1].p[1]); P.splice(cut, 0, { id: "z0", p: [L, 0] }, { id: "z1", p: [XB.at(-1) + B.at(-1).L, 0] }); }
     const ents = [...outline(P), ...(hollow || []).flatMap((H, i) => outline(corners(H), `v${i}_`)), axis(0, -5, L + 5)], body = m.add("body", "revolve", name, { sketch: m.sketch("sk", `${name} kesiti`, { std: "XY", d: 0 }, ents), angle: 360, op: "new" });
     if (k) m.add("key", "extrude", "Kama kanalı", { sketch: m.sketch("keysk", "Kama kanalı taslağı", { std: "YZ", d: 0 }, holeEnts([0, 0], D, k)), op: "cut", h: L, flip: 1, target: body });
     if (holes) m.add("holes", "extrude", "Cıvata delikleri", { sketch: m.sketch("holesk", "Delik taslağı", { std: "YZ", d: 0 }, Array.from({ length: holes.n }, (_, i) => circle(`c${i}`, at2(holes.pcd / 2, PI / 2 + ((i + (holes.half ? 0.5 : 0)) * 2 * PI) / holes.n), holes.d / 2))), op: "cut", h: L, flip: 1, target: body });
+    taps.forEach((t, i) => tapHole(m, `taps${i}`, { std: "YZ", d: t.side > 0 ? L : 0 }, around(t), t.M, body, { depth: t.depth || 0, flip: !(t.side > 0) }));
+    extra?.(m, body);
   };
-  const spec = { views: views || [SECTION, ...(k || holes ? [{ ...LEFT, hidden: false }] : [])], dims: [...diaDims(S, X).map((q) => ({ ...q, side: q.side || 1 })), ...stepDims(S, X), ...dims], datums: [], tols: [...tols], rough: [...rough], cuts: [], thin, notes: [...GENERAL, ...notes], table, turn };
+  const spec = { words: [...words, ...taps.map((t) => { const [y, z] = around(t)[0]; return { v: "left", p: [-y, z], text: `${t.n}×M${t.M}-6H${t.depth ? `, derinlik ${t.depth}` : ""}` }; })], views: views || [SECTION, ...(k || holes || taps.length ? [{ ...LEFT, hidden: false }] : [])], dims: [...diaDims(S, X).map((q) => ({ ...q, side: q.side || 1 })), ...stepDims(S, X), ...dims], datums: [], tols: [...tols], rough: [...rough], cuts: [], thin, notes: [...GENERAL, ...notes], table, turn };
+  taps.forEach((t) => { spec.dims.push({ v: "left", k: "dia", c: [0, 0], r: t.pcd / 2, ang: 215, tol: "[]" }); spec.pitch = [...(spec.pitch || []), { v: "left", c: [0, 0], r: t.pcd / 2 }]; });
   B.forEach((b, i) => { if (!b.noDia && B.findIndex((q) => q.d === b.d) === i) spec.dims.push({ v: "front", k: "v", a: [XB[i] + (i === main ? 0 : b.L / 2), -b.d / 2], b: [XB[i] + (i === main ? 0 : b.L / 2), b.d / 2], side: i === main || !i ? -1 : 0, pre: "Ø", tol: b.fit, name: i === main ? "bore" : `b${i}` }); if (B.length > 1 && i !== main && !b.open) spec.dims.push({ v: "front", k: "h", a: [XB[i], b.d / 2], b: [XB[i] + b.L, b.d / 2], side: 1 }); });
   if (B[main]?.fit) {
     const bx = XB[main] + B[main].L;
@@ -112,7 +140,7 @@ export function discPart({ key, name, S, bore = [], hollow, holes, keyed, mat = 
     if (k) { spec.dims.push({ v: "left", k: "h", a: [-k.b / 2, D / 2 + k.t2], b: [k.b / 2, D / 2 + k.t2], side: 1, tol: "JS9" }, { v: "left", k: "v", a: [0, -D / 2], b: [k.b / 2, D / 2 + k.t2], side: 1, tol: deep(k) }); spec.tols.push({ v: "left", p: [k.b / 2, D / 2 + k.t2 / 2], rows: [row("⌯", geoTol(k.b, 8), "A")] }); }
     if (holes) spec.tols.push({ v: "left", p: at2(holes.d / 2, PI / 4, at2(holes.pcd / 2, PI / 2 + (((holes.half ? 0.5 : 0) + holes.n - 1) * 2 * PI) / holes.n).map((q, i) => (i ? q : -q))), rows: [row("⌖", `Ø${geoTol(holes.pcd, holes.fit ? 7 : 10)}`, "A")] });
   }
-  if (holes) { const c = at2(holes.pcd / 2, PI / 2 + ((holes.half ? 0.5 : 0) * 2 * PI) / holes.n).map((q, i) => (i ? q : -q)); spec.dims.push({ v: "left", k: "dia", c, r: holes.d / 2, ang: 140, pre: `${holes.n}×`, tol: holes.fit }, { v: "left", k: "dia", c: [0, 0], r: holes.pcd / 2, ang: 215, tol: "[]" }); spec.pitch = [{ v: "left", c: [0, 0], r: holes.pcd / 2 }]; }
+  if (holes) { spec.pitch = [...(spec.pitch || []), { v: "left", c: [0, 0], r: holes.pcd / 2 }]; const c = at2(holes.pcd / 2, PI / 2 + ((holes.half ? 0.5 : 0) * 2 * PI) / holes.n).map((q, i) => (i ? q : -q)); spec.dims.push({ v: "left", k: "dia", c, r: holes.d / 2, ang: 140, pre: `${holes.n}×`, tol: holes.fit }, { v: "left", k: "dia", c: [0, 0], r: holes.pcd / 2, ang: 215, tol: "[]" }); }
   return { key, name, mat, text, build, spec };
 }
 
@@ -124,21 +152,33 @@ export const rounded = (P) => { // corners with a radius become arcs
     const u = unit(a, p), w = unit(b, p), h = Math.acos(Math.max(-1, Math.min(1, u[0] * w[0] + u[1] * w[1]))) / 2, t = r / Math.tan(h), from = [p[0] + u[0] * t, p[1] + u[1] * t], to = [p[0] + w[0] * t, p[1] + w[1] * t], m = [u[0] + w[0], u[1] + w[1]], s = r / Math.sin(h) / Math.hypot(...m), c = [p[0] + m[0] * s, p[1] + m[1] * s], A = Math.atan2(from[1] - c[1], from[0] - c[0]), Z = Math.atan2(to[1] - c[1], to[0] - c[0]), ccw = u[0] * w[1] - u[1] * w[0] < 0;
     E.push({ id: `${i}r`, p: from, arc: ccw ? [c, r, A, Z] : [c, r, Z, A] }, { id: `${i}`, p: to }); }); return E; };
 const unit = (a, p) => { const l = Math.hypot(a[0] - p[0], a[1] - p[1]); return [(a[0] - p[0]) / l, (a[1] - p[1]) / l]; };
-export function platePart({ key, name, P, t, holes = [], mat = STEEL, text = "S355", notes = [], dims = [], tols = [], tolT, extra, loc = "±0,05", pos = "0,05", cutX, top = 0.4 }) {
+export function platePart({ key, name, P, t, holes = [], mat = STEEL, text = "S355", notes = [], dims = [], tols = [], tolT, extra, loc = "±0,05", pos = "0,05", cutX, top = 0.4, taps = [], boss, words = [], welds = [] }) {
   const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), main = holes.find((h) => h.main), v = "front", base = main ? [main.x, main.y] : null, spec = { views: [{ ...TOP, id: "front", at: undefined, hidden: false }, { id: "side", n: [-1, 0, 0], x: [0, 0, 1], at: "right", ...(main || cutX != null ? cutAt([cutX ?? main.x, 0, 0]) : { hidden: true }) }], dims: [{ v, k: "h", a: [x0, y0], b: [x1, y0], side: -1 }, { v, k: "v", a: [x0, y0], b: [x0, y1], side: -1 }, { v: "side", k: "h", a: [0, y0], b: [t, y0], side: -1, tol: tolT }, ...dims], datums: [], tols: [...tols], rough: [], cuts: [], thin: [], notes: [...GENERAL, ...notes] };
+  // threads: single ones { x, y, M, depth, low: from below } or on a circle { x, y, M, n, pcd, half }; boss: { x, y, d, h }: a round one through the plate, h long, in its middle
+  const tapPts = (q) => (q.n ? around(q, [q.x, q.y]) : [[q.x, q.y]]), kinds = new Map(); spec.words = [...words]; spec.welds = [...welds];
+  taps.forEach((q) => { const id = `${q.M}|${q.depth || 0}|${q.pcd || 0}|${q.low ? 1 : 0}`; kinds.set(id, [...(kinds.get(id) || []), q]); });
+  for (const L of kinds.values()) { const q = L[0], n = L.reduce((c, e) => c + (e.n || 1), 0), p = tapPts(q)[0]; spec.words.push({ v, p, text: `${n > 1 ? `${n}×` : ""}M${q.M}-6H${q.depth ? `, derinlik ${q.depth}` : ""}${q.low ? " (arka yüz)" : ""}` }); if (q.pcd) { spec.dims.push({ v, k: "dia", c: [q.x, q.y], r: q.pcd / 2, ang: 215, tol: "[]" }); L.forEach((e) => { (spec.pitch ||= []).push({ v, c: [e.x, e.y], r: e.pcd / 2 }); }); } }
+  if (boss) { spec.dims.push({ v: "side", k: "h", a: [(t - boss.h) / 2, boss.y + boss.d / 2], b: [(t + boss.h) / 2, boss.y + boss.d / 2], side: 1, tol: "±0,1" }, { v, k: "dia", c: [boss.x, boss.y], r: boss.d / 2, ang: 65 }); spec.welds.push({ v: "side", p: [t, boss.y - boss.d / 2], size: `a${boss.a || 6}`, around: 1 }); }
   const seenX = new Set(), seenY = new Set(), sizes = new Map(), rs = [...new Set(P.map((p) => p[2]).filter(Boolean))];
   if (rs.length) spec.notes.push(`Köşe yarıçapları: ${rs.map((r) => `R${txt(r)}`).join(", ")}`);
-  for (const h of holes) { // each place is measured once, from the main hole or from the edges
+  for (const h of [...holes, ...taps.filter((q) => !q.n || !holes.some((e) => e.x === q.x && e.y === q.y))]) { // each place is measured once, from the main hole or from the edges
     if (h !== main) { const fx = base ? base[0] : x0, fy = base ? base[1] : y0; if (Math.abs(h.x - fx) > 1e-6 && !seenX.has(h.x.toFixed(3))) { seenX.add(h.x.toFixed(3)); spec.dims.push({ v, k: "h", a: [fx, base ? fy : y0], b: [h.x, h.y], side: -1, tol: h.fit ? loc : undefined }); } if (Math.abs(h.y - fy) > 1e-6 && !seenY.has(h.y.toFixed(3))) { seenY.add(h.y.toFixed(3)); spec.dims.push({ v, k: "v", a: [base ? fx : x0, fy], b: [h.x, h.y], side: 1, tol: h.fit ? loc : undefined }); } }
+    if (h.M) continue;
     const s = `${h.d}${h.fit || ""}`; sizes.set(s, [...(sizes.get(s) || []), h]);
   }
   if (main) spec.dims.push({ v, k: "h", a: [x0, y0], b: [main.x, main.y], side: -1 }, { v, k: "v", a: [x0, y0], b: [main.x, main.y], side: 1, tol: "±0,1" });
   let j = 0; for (const L of sizes.values()) { const h = L[0], ang = [130, 50, 230, 310][j++ % 4]; spec.dims.push({ v, k: "dia", c: [h.x, h.y], r: h.d / 2, ang, pre: L.length > 1 ? `${L.length}×` : "", tol: h.fit, text: h.text }); if (!h.main) spec.tols.push({ v, p: at2(h.d / 2, rad(ang + 180), [L.at(-1).x, L.at(-1).y]), rows: [row("⌖", `Ø${h.fit ? pos : "0,3"}`, ...(main ? ["A", "B"] : ["A"]))] }); }
   spec.datums.push({ v: "side", p: [0, y0 + (y1 - y0) * 0.2], dir: [-1, 0], letter: "A" });
   spec.tols.push({ v: "side", p: [t, y0 + (y1 - y0) * top], dir: [1, 0], rows: [row("∥", geoTol(Math.max(x1 - x0, y1 - y0), 9), "A")] });
-  if (main) { spec.dims.push({ v: "side", k: "v", a: [t, main.y - main.d / 2], b: [t, main.y + main.d / 2], side: 1, pre: "Ø", tol: main.fit, name: "main" }); spec.datums.push({ v: "side", on: "main", letter: "B" }); spec.tols.push({ v: "side", p: [t * 0.6, main.y + main.d / 2], rows: [row("⊥", `Ø${geoTol(main.d, 7)}`, "A")] }); spec.rough.push({ v: "side", p: [t * 0.4, main.y - main.d / 2], a: "Ra 1,6", inside: 1 }); }
+  if (main) { spec.dims.push({ v: "side", k: "v", a: [boss ? (t + boss.h) / 2 : t, main.y - main.d / 2], b: [boss ? (t + boss.h) / 2 : t, main.y + main.d / 2], side: 1, pre: "Ø", tol: main.fit, name: "main" }); spec.datums.push({ v: "side", on: "main", letter: "B" }); spec.tols.push({ v: "side", p: [t * 0.6, main.y + main.d / 2], rows: [row("⊥", `Ø${geoTol(main.d, 7)}`, "A")] }); spec.rough.push({ v: "side", p: [t * 0.4, main.y - main.d / 2], a: "Ra 1,6", inside: 1 }); }
   spec.rough.push({ v: "side", p: [0, y0 + (y1 - y0) * 0.45], dir: [-1, 0], a: "Ra 3,2" });
-  return { key, name, mat, text, spec, build: (m) => { const body = m.add("body", "extrude", name, { sketch: m.sketch("sk", `${name} taslağı`, { std: "XY", d: 0 }, outline(rounded(P))), op: "new", h: t }); holes.forEach((h, i) => m.add(`h${i}`, "extrude", "Delik", { sketch: m.sketch(`hsk${i}`, "Delik taslağı", { std: "XY", d: 0 }, [circle("c", [h.x, h.y], h.d / 2)]), op: "cut", h: t, flip: 1, target: body })); extra?.(m, body); } };
+  return { key, name, mat, text, spec, build: (m) => { const body = m.add("body", "extrude", name, { sketch: m.sketch("sk", `${name} taslağı`, { std: "XY", d: 0 }, outline(rounded(P))), op: "new", h: t });
+    if (boss) m.add("boss", "extrude", "Yatak göbeği", { sketch: m.sketch("bosssk", "Göbek taslağı", { std: "XY", d: (t - boss.h) / 2 }, [circle("c", [boss.x, boss.y], boss.d / 2)]), op: "add", h: boss.h, target: body });
+    const lo = boss ? Math.min(0, (t - boss.h) / 2) : 0, hi = t - lo;
+    holes.forEach((h, i) => { if (h.sink) return m.add(`h${i}`, "hole", "Havşa başlı cıvata deliği", { sketch: m.sketch(`hsk${i}`, "Delik taslağı", { std: "XY", d: t }, [circle("c", [h.x, h.y], h.d / 2)]), kind: "csink", d: h.d, cd: h.sink, ca: 90, depth: 0, target: body }); m.add(`h${i}`, "extrude", "Delik", { sketch: m.sketch(`hsk${i}`, "Delik taslağı", { std: "XY", d: lo }, [circle("c", [h.x, h.y], h.d / 2)]), op: "cut", h: hi - lo, flip: 1, target: body }); });
+    [...kinds.values()].forEach((L, i) => { const q = L[0], z = q.n && boss ? (q.low ? lo : hi) : q.low ? 0 : t; tapHole(m, `taps${i}`, { std: "XY", d: z }, L.flatMap(tapPts), q.M, body, { depth: q.depth || 0, flip: !!q.low }); });
+    extra?.(m, body);
+  } };
 }
 export const box4 = (x0, y0, x1, y1, r) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map((p) => (r ? [...p, r] : p));
 

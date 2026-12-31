@@ -68,6 +68,8 @@ export function ropeGroove(m, i, { d, Dt, p, n, x, left, body, crest }) {
   // in drawings the helix is shown as rings
   for (let j = 0; j < n; j++) { const c = x + (j + 0.5) * p; P.push(arc(`a${j}`, [c, R], r, PI + A, 2 * PI - A), line(`c${j}`, [c + h, crest], [c - h, crest])); }
   const id = m.id(`cut${i}`), sid = `${id}_r`, ring = [{ id: sid, type: "sketch", name: "Kanal halkaları", params: { plane: { std: "XY", d: 0 }, ents: [...P, axis(0, x - 5, x + n * p + 5)].map((e) => ({ ...e, id: `${sid}${e.id}` })) }, suppressed: false }, { id, type: "revolve", name: "Halat kanalları", params: { sketch: sid, angle: 360, op: "cut", target: body }, suppressed: false }];
-  const path = m.add(`helix${i}`, "helix", left ? "Sol helis" : "Sağ helis", { base: { std: "YZ", d: +(x + p / 2).toFixed(6) }, u: 0, v: 0, r: R, pitch: p, turns: n - 1, left: left ? 1 : 0, drawn: [] });
-  return m.add(`cut${i}`, "sweep", "Halat kanalı", { round: 1, d: +(2 * r).toFixed(6), wall: 0, path, op: "cut", target: body, frenet: 0, drawn: ring });
+  // a long helix is cut in parts of 20 turns that meet each other; one long sweep would take minutes
+  const N = Math.max(1, Math.ceil((n - 1) / 20)), one = (n - 1) / N > 1 ? Math.ceil((n - 1) / N) : n - 1; let last;
+  for (let j = 0, from = 0; from < n - 1; j++, from += one) { const k = j ? `${i}_${j}` : `${i}`, path = m.add(`helix${k}`, "helix", left ? "Sol helis" : "Sağ helis", { base: { std: "YZ", d: +(x + p / 2 + from * p).toFixed(6) }, u: 0, v: 0, r: R, pitch: p, turns: Math.min(one, n - 1 - from), left: left ? 1 : 0, drawn: [] }); last = m.add(`cut${k}`, "sweep", "Halat kanalı", { round: 1, d: +(2 * r).toFixed(6), wall: 0, path, op: "cut", target: body, frenet: 0, drawn: j ? [] : ring }); }
+  return last;
 }
