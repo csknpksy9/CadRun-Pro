@@ -35,7 +35,7 @@ export const StatusBar = () => {
     return () => runtime.cursorSubs.delete(f);
   }, []);
   return (
-    <div className="z-30 flex h-[26px] select-none items-center justify-between border-t border-[#2A313E] bg-[#181B22] px-3 text-[11px] text-[#8C97A7]" data-testid="status-bar">
+    <div className="z-30 flex h-[26px] shrink-0 select-none items-center justify-between overflow-x-auto overflow-y-hidden whitespace-nowrap border-t border-[#2A313E] bg-[#181B22] px-3 text-[11px] text-[#8C97A7]" data-testid="status-bar">
       <div className="flex items-center gap-3">
         <span ref={coord} className="w-[190px] font-mono text-[#C9D1D9]" data-testid="status-coords">0.000, 0.000, 0.000</span>
         <div className="flex rounded border border-[#2A313E]">

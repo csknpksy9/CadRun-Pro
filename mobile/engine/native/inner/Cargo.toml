@@ -1,0 +1,10 @@
+[package]
+name = "inner"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+wasm-encoder = { version = "0.264", features = ["wasmparser"] }
+wasmparser = "0.264"
+anyhow = "1"
+[profile.release]
+opt-level = 2
