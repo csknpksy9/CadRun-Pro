@@ -27,6 +27,8 @@ Mac paketini `macos` işi Apple Silicon üzerinde üretir, disk görüntüsünde
 
 Linux paketlerini (`.deb` ve AppImage) `linux` işi Ubuntu 22.04 üzerinde üretir; Ubuntu 24.04 ve 26.04'te kurup dener, Debian 12 ve Fedora'da açar. Pencere Qt WebEngine ile çizilir. Linux'a özgü kod `desktop/linux.py`, paketleme `desktop/linux-package.sh` içindedir. Pencere bir ekran kartı sürücüsü yüzünden boş kalırsa program bunu görür, kartı pencere için kullanmadan yeniden açılır ve bunu `~/.local/share/CADRUN/graphics.txt` dosyasında o sürüm için hatırlar.
 
+Telefon ve tablet paketini `mobile` işi üretir: motor WebAssembly'ye derlenir, Android paketi sanal telefonda, iOS projesi sanal iPhone'da denenir. Kendiniz derlemek için: [mobile/README.md](../mobile/README.md). `backend` içine yazılan kod orada da çalışmalıdır: iş parçacığı, alt süreç ve `mobile/engine/engine.lock.json` dışında paket kullanılamaz.
+
 Programın ve WebView2'nin hangi adreslere bağlandığını `ag-denetimi` işi (elle başlatılır) son yayımlanan kurulumla ölçer: `desktop/net_audit.py`.
 
 Sürüm numaralarının anlamı ve her sürümün getirdikleri: [SURUMLER.md](../SURUMLER.md).
@@ -95,4 +97,5 @@ Eksik metinleri iki sözlüğe de ekleyin; `{0}` gibi boşluklar çeviride de bu
 - `backend`: OpenCASCADE ile katı model, STEP/IGES/DXF okuma, 3B modelden 2B görünüş ve kesit çıkarma, analiz (`simulate.py`, `fem.py`, `meshing.py`, `nonlinear.py`, `thin.py`, `shells.py`, `impact.py`)
 - `backend/cam`: takım yolları (freze, torna) ve kumandaların G-kodu çıktısı
 - `dwg`: DWG dosyalarını DXF'e ve geri çeviren Rust kodu, derlenmişi `frontend/public/dwg` içinde
+- `mobile`: Android ve iOS projeleri, motorun cihaz için derlenmesi; sayfadaki karşılığı `frontend/src/device` ve `frontend/src/cad/touch.js`
 - `desktop`: masaüstü penceresi, kurulum dosyası ve paket denemesi

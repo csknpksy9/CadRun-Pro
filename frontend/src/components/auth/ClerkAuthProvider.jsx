@@ -23,6 +23,7 @@ export default function ClerkAuthProvider({ children }) {
 
   // Sign-in is optional: without keys, without a server or offline, the program opens anyway.
   useEffect(() => {
+    if (process.env.REACT_APP_DEVICE) { setConfig({ enabled: false }); return undefined; } // no server and no sign-in there
     let cancelled = false;
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 4000);
     fetch(`${BACKEND_URL}/api/clerk/config`, { signal: ctl.signal })

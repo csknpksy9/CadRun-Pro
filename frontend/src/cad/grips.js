@@ -37,6 +37,11 @@ export function gripsOf(e) {
     case "xline": case "ray": return [{ p: e.p, to: (p) => ({ ...e, p }) }, { p: add(e.p, e.dir), to: (p) => ({ ...e, dir: sub(p, e.p).map((v, _, a) => v / (Math.hypot(...a) || 1)) }) }];
     case "image": return [{ p: e.p, to: mv(e, e.p) }, ...(e.fl ? [] : [{ p: imageCorners(e)[2], to: (p) => { const k = Math.max(0.01, dist(p, e.p) / Math.hypot(e.w, e.h)); return { ...e, w: e.w * k, h: e.h * k }; } }])];
     case "insert": { const b = gctx.blocks?.[e.name]; return [{ p: e.p, to: (p) => ({ ...e, p }) }, ...(b ? dynGrips(e, insertMatrix(e, b)) : [])]; }
+    case "sym": {
+      if (e.kind !== "cut") return e.p ? [{ p: e.p, to: mv(e, e.p) }] : [];
+      if (e.pts) return e.pts.map((q, i) => ({ p: q, to: (p) => { const pts = e.pts.map((x, j) => (j === i ? p : x)); return { ...e, pts, p: pts[0], q: pts[pts.length - 1] }; } }));
+      return [{ p: e.p, to: (p) => ({ ...e, p }) }, { p: e.q, to: (q) => ({ ...e, q }) }];
+    }
     case "point": case "text": case "table": return [{ p: e.p, to: (p) => ({ ...e, p }) }];
     case "viewport": {
       if (e.clip) return [{ p: e.p, to: mv(e, e.p) }, ...e.clip.map((q, i) => ({ p: q, to: (p) => ({ ...e, clip: e.clip.map((x, j) => (j === i ? p : x)) }) }))];
