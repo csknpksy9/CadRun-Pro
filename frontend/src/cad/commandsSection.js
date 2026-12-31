@@ -10,7 +10,7 @@ import { KINDS, POINTS, fitted, forDrawing, holding, kindOf, leaned, lineThrough
 const now = () => getState().section, bodies = () => getState().bodies;
 export const changeSection = (x) => setState((s) => ({ section: s.section && fitted({ ...s.section, ...x }, s.bodies) }));
 export const startSection = (F, kind = "full", more = {}) => setState((s) => ({ section: fitted({ kind, base: F, F, d: 0, flip: false, ...more }, s.bodies), pick3d: [] }));
-export const setKind = (kind) => changeSection({ kind, line: null });
+export const setKind = (kind) => changeSection({ kind, line: null, id: null, name: null }); // a saved section stays as it was
 // A plane of its own through the middle, or the one there is leaned
 export const setPlane = (F) => changeSection({ base: F, F, tilt: 0, turn: 0, d: 0, line: null, c: null });
 export const lean = (x) => { const q = { ...now(), ...x }; changeSection({ tilt: q.tilt || 0, turn: q.turn || 0, F: leaned(q.base || q.F, q.tilt, q.turn) }); };
