@@ -1,0 +1,12 @@
+const { film } = require('./lib');
+film('v05', async (h) => { const { t, esc, S, say, p } = h, c = async (cmd, ...P) => { await h.cmd(cmd); for (const q of P) await h.at(...q); await S(450); console.log(cmd, await h.log(3)); await esc(); };
+  await h.id('start-flat'); await t('L', '0,0', '62,6', '58,41', '-5,34', 'C'); await t('C', '30,20', '7'); await t('ZE', 'ZOOMOUT'); await h.cal(); await h.id('ribbon-tab-parametrik'); await h.shot('05-once'); await h.rec();
+  await say('Eğri büğrü bir dörtgen: ölçüsü ve kuralı yok'); await S(1500);
+  await say('Köşeleri birbirine bağla: AUTOCONSTRAIN'); await t('AUTOCONSTRAIN', 'ALL', '', '', ''); await S(600);
+  await say('Sol alt köşeyi sabitle: GCFIX'); await h.cmd('GCFIX'); await h.at(0, 0); await S(400); console.log('FIX', await h.log(3)); await esc();
+  await say('Alt ve üst kenar yatay: GCHORIZONTAL'); await c('GCHORIZONTAL', [31, 3]); await S(300); await h.shot('05-t1'); await c('GCHORIZONTAL', [28, 37]);
+  await h.shot('05-t2');
+  await say('Yan kenar düşey: GCVERTICAL'); await c('GCVERTICAL', [60, 23]); await h.shot('05-t3'); await c('GCVERTICAL', [-2.5, 17]); await h.shot('05-t4');
+  await say('İki ölçü ver: 60 ve 40'); await h.cmd('DCLINEAR', '0,0'); await h.at(60, 0); await h.at(30, -10); console.log('D', await h.log(3)); await S(300); await p.keyboard.type('60'); await p.keyboard.press('Enter'); await S(400); await esc(); await h.cmd('DIM'); await h.at(0, 20); await h.at(-12, 20); await S(300); await p.keyboard.type('40'); await p.keyboard.press('Enter'); await S(500); await esc(); await h.fit(); await h.cmd('ZOOMOUT'); await S(400); await h.shot('05-sonra');
+  await say('PARAMETERS: ölçüye ad ve formül'); await t('PARAMETERS'); await S(900); console.log((await h.p.locator('[role=dialog]').innerHTML()).replace(/class="[^"]*"/g, '').slice(0, 3000)); await h.box('05-parametre'); await esc();
+});
