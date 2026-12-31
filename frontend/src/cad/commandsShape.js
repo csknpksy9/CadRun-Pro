@@ -5,6 +5,9 @@ import { add, ang, dist, norm, sub, uid } from "./geom";
 import { FONT, FONTS } from "./font";
 import { addFeature } from "./commands3d";
 import { toFrame } from "./solid";
+import { hollow } from "./bodyfaces";
+import { find } from "./pmi";
+import { familiesFor, matching, threadOf } from "./threads";
 import { choose, chooseSketch, closeSketch, curvesIn, freeName, number, oneBody, pick, seeds } from "./commandsSketch";
 
 const doc = () => getState().doc;
@@ -34,10 +37,18 @@ register("THREAD3D", function* () {
   const f = yield* pick("Diş açılacak silindirik yüzü seçin (mil veya delik)", ["face"]);
   if (!f) return;
   if (f.kind !== "cylinder") return log("Diş için silindirik bir yüz seçin", "err");
-  const pitch = yield* number("Hatve (0: çapa göre ISO kaba diş)", 0);
-  if (pitch == null || pitch < 0) return;
+  const q = find(getState().bodies, f.ref); if (!q?.f) return;
+  const inner = hollow(q.b, q.f), dia = 2 * q.r;
+  const L = matching(dia, inner), first = L[0]?.n || "";
+  if (L.length > 1) log(`Ø${+dia.toFixed(3)} ${inner ? "delik" : "mil"} için uyan dişler: ${L.slice(0, 6).map((t) => t.n).join(", ")}`);
+  const r = yield { kind: "text", msg: `${inner ? "İç" : "Dış"} diş, Ø${+dia.toFixed(3)} (örn. G 3/8, M16×1,5, NPT 1/2, 1/4-20 UNC)${first ? ` <${first}>` : ""}` }, t = (r.s || "").trim() || first;
+  if (r.type === "cancel" || !t) return;
+  const th = threadOf(t); if (!th || !familiesFor(inner).includes(th.f)) return log(`"${t}" anlaşılamadı`, "err");
+  const want = inner ? th.drill : th.d; if (inner ? dia >= th.d || dia < th.d - 3.2 * th.hi : dia > th.d + 0.1 || dia < th.d - th.ho) return log(`${th.n} dişi bu yüze uymuyor: çap Ø${+dia.toFixed(3)}, olması gereken Ø${want}`, "err");
   const len = yield* number("Diş boyu (0: bütün yüz)", 0);
-  if (len != null) addFeature("thread", { face: f.ref, pitch, len: Math.abs(len), flip: len < 0 ? 1 : 0, left: 0 }, freeName("Diş"));
+  if (len == null) return;
+  const real = th.t ? 0 : yield* choose("Görünüş", [["S", "Sade (hızlı; teknik resimde diş olarak çizilir)", 0], ["G", "Gerçek diş yüzeyi", 1]]);
+  if (real != null) addFeature("thread", { face: f.ref, size: th.n, pitch: 0, len: Math.abs(len), flip: len < 0 ? 1 : 0, left: 0, real }, freeName("Diş"));
 }, { alias: ["DISAC", "VIDADISI"], mode: "3d" });
 register("SPLITLINE", function* () {
   closeSketch();

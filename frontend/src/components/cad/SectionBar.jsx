@@ -52,6 +52,7 @@ export const SectionBar = () => {
         <span className="w-full border-t border-[#2B3240]" />
         <button className={`${btn} ${q.whole.length ? on : ""}`} data-testid="section-whole" title="Mil, cıvata gibi parçalar kesitte bütün kalabilir" onClick={() => run("SECTIONWHOLE")}>Kesilmeyecekler{q.whole.length ? ` (${q.whole.length})` : ""}</button>
         <button className={`${btn} ${q.hatch !== false ? on : ""}`} data-testid="section-hatch" aria-pressed={q.hatch !== false} onClick={() => put({ hatch: q.hatch === false })}>Tarama</button>
+        {kind !== "corner" && <button className={`${btn} text-[#FFD60A]`} data-testid="section-drawing" title="Bu kesiti paftada görünüş olarak açar" onClick={() => run("SECTIONTODRAWING")}>Teknik Resme Aktar</button>}
         <button className={btn} data-testid="section-save" title="Kesiti dosyayla birlikte saklar" onClick={() => run("SECTIONSAVE")}>Kaydet</button>
         {saved?.length > 0 && <select data-testid="section-saved" aria-label="Kayıtlı kesitler" value={q.id || ""} disabled={asked} onChange={(e) => openSaved(e.target.value)} className="h-[22px] rounded border border-[#2F3746] bg-[#0F1217]"><option value="">Yeni kesit</option>{saved.map((x) => <option key={x.id} value={x.id}>{`${x.name}: `}{kindOf(x).l}</option>)}</select>}
         {q.id && <button className={btn} data-testid="section-delete" onClick={() => dropSaved(q.id)}>Sil</button>}
