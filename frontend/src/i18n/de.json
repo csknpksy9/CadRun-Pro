@@ -11333,5 +11333,8 @@
   "{0}° uç ister, seçili takım {1}°": "braucht eine {0}°-Schneide, das gewählte Werkzeug hat {1}°",
   "{0}° uç ister, seçili uç {1}°": "braucht eine {0}°-Schneide, die gewählte hat {1}°",
   "Bu diş": "Dieses Gewinde",
-  "Konik diş: yüzey önce 1:16 konik işlenmeli; ölçüyü diş mastarıyla denetleyin": "Kegeliges Gewinde: die Fläche muss zuerst mit Kegel 1:16 bearbeitet werden; prüfen Sie das Maß mit der Gewindelehre"
+  "Konik diş: yüzey önce 1:16 konik işlenmeli; ölçüyü diş mastarıyla denetleyin": "Kegeliges Gewinde: die Fläche muss zuerst mit Kegel 1:16 bearbeitet werden; prüfen Sie das Maß mit der Gewindelehre",
+  "dış çap {0}": "Außendurchmesser {0}",
+  "matkap çapı {0}": "Bohrerdurchmesser {0}",
+  "diş dibi çapı {0}": "Kerndurchmesser {0}"
 }
