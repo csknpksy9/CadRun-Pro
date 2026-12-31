@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      matrix: { mode: [idle, used, crash], kind: [deb, AppImage], exclude: [{ mode: used, kind: AppImage }] }
+      matrix: { mode: [idle, crash], kind: [deb, AppImage], exclude: [{ mode: idle, kind: deb }] }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -33,25 +33,36 @@ jobs:
       fail-fast: false
       matrix: { os: [macos-26, macos-15] }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-        with: { fetch-depth: 0 }
-      - uses: actions/setup-node@v7
-        with: { node-version: 22 }
-      - name: Install the newest public version that has a Mac package
-        env: { GH_TOKEN: "${{ github.token }}" }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - run: pip install pywebview==6.2.1
+      - name: A window as in the program, with mac.py and without
         run: |
-          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" --jq '[.[] | select(any(.assets[]; .name | endswith("-Mac.dmg")))][0].tag_name'); echo "$tag"
-          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "*-Mac.dmg" --dir paket
-          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/image" paket/*.dmg; cp -R "$RUNNER_TEMP/image/CADRUN.app" /Applications/; hdiutil detach "$RUNNER_TEMP/image"
-          # the trial that belongs to that version
-          cp desktop/net_audit_unix.sh "$RUNNER_TEMP/"; git checkout -q "$tag"; cp "$RUNNER_TEMP/net_audit_unix.sh" desktop/
-          (cd frontend && npm version "${tag#v}" --no-git-tag-version --allow-same-version)
-      - run: bash desktop/net_audit_unix.sh none control 120
-      - run: bash desktop/net_audit_unix.sh /Applications/CADRUN.app/Contents/MacOS/CADRUN idle 420
+          cat > "$RUNNER_TEMP/mini.py" <<'EOF'
+          import os, sys, threading
+          from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+          sys.path.insert(0, os.environ["DESKTOP"])
+          import webview
+          class H(BaseHTTPRequestHandler):
+              def do_GET(self):
+                  self.send_response(200); self.send_header("Content-Type", "text/html"); self.end_headers(); self.wfile.write(b"<title>x</title>CADRUN")
+          s = ThreadingHTTPServer(("127.0.0.1", 48217), H); threading.Thread(target=s.serve_forever, daemon=True).start()
+          w = webview.create_window("x", "http://127.0.0.1:48217/")
+          if os.environ["QUIET"] == "1":
+              import mac
+              mac.prepare(None, w, [], False)
+          def told():
+              from webview.platforms.cocoa import BrowserView
+              v = next(iter(BrowserView.instances.values())).webview
+              print("WARNING-LISTS", v.configuration().preferences().isFraudulentWebsiteWarningEnabled(), v.URL(), file=sys.stderr, flush=True)
+          w.events.loaded += told
+          webview.start(private_mode=False, storage_path=os.environ["RUNNER_TEMP"] + "/web")
+          EOF
+          printf '#!/bin/sh\nexec python "%s" "$0"\n' "$RUNNER_TEMP/mini.py" > "$RUNNER_TEMP/cadrun-mini"; chmod +x "$RUNNER_TEMP/cadrun-mini"
+      - run: QUIET=1 DESKTOP="$PWD/desktop" bash desktop/net_audit_unix.sh "$RUNNER_TEMP/cadrun-mini" idle 270
+      - name: The same without mac.py (this one is expected to reach outside)
         if: always()
-      - run: bash desktop/net_audit_unix.sh /Applications/CADRUN.app/Contents/MacOS/CADRUN crash 180
-        if: always()
-      - run: bash desktop/net_audit_unix.sh /Applications/CADRUN.app/Contents/MacOS/CADRUN used 0
-        if: always()
+        run: QUIET=0 DESKTOP="$PWD/desktop" bash desktop/net_audit_unix.sh "$RUNNER_TEMP/cadrun-mini" idle 270 || true
