@@ -506,7 +506,7 @@ export const Viewport3D = () => {
       return b.isEmpty() ? new THREE.Box3(new THREE.Vector3(-50, -50, 0), new THREE.Vector3(50, 50, 50)) : b;
     };
     // How far away a thing of this size fills most of the picture; deep: how far its front stands before its middle
-    const reach = (w, h, deep) => Math.max(h, w / camera.aspect, 1e-3) / 0.85 / 2 / Math.tan((camera.fov * Math.PI) / 360) + deep;
+    const standOff = (w, h, deep) => Math.max(h, w / camera.aspect, 1e-3) / 0.85 / 2 / Math.tan((camera.fov * Math.PI) / 360) + deep;
     // ---------- turning to a sketch and back ----------
     let flight = null;
     const stop = () => { if (!flight) return; flight = null; planeG.visible = true; controls.enabled = true; if (getState().turning) setState({ turning: false }); };
@@ -530,7 +530,7 @@ export const Viewport3D = () => {
       const b = modelBox(), n = new THREE.Vector3(...F.n), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
       for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) toFrame(F, [x, y, z]).forEach((v, i) => { lo[i] = Math.min(lo[i], v); hi[i] = Math.max(hi[i], v); });
       const t = fromFrame(F, (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2);
-      return { t, u: F.y, p: new THREE.Vector3(...t).addScaledVector(n, reach(hi[0] - lo[0], hi[1] - lo[1], Math.max(0, hi[2]))).toArray() };
+      return { t, u: F.y, p: new THREE.Vector3(...t).addScaledVector(n, standOff(hi[0] - lo[0], hi[1] - lo[1], Math.max(0, hi[2]))).toArray() };
     };
     let left = null; // the sketch that was turned to, and how the model was seen before
     const square = (F) => { left = { F, was: lookingAt(camera, controls) }; setState({ turning: true }); planeG.visible = false; const to = facing(F); swing(to); planeG.visible = false; };
@@ -558,7 +558,7 @@ export const Viewport3D = () => {
       let far = r * 2.2;
       if (Math.max(...d.toArray().map(Math.abs)) > 0.999) { // square onto a plane: it fills the picture
         const s = getState(), size = modelBox().getSize(new THREE.Vector3()), none = !s.bodies.length && !meshG.children.length, R = size.length() * 1.24, side = new THREE.Vector3().crossVectors(camera.up, d);
-        if (none) { if (sketchG.children.length === 0) c.set(0, 0, 0); far = reach(R, R, 0); } else { const b2 = box().getSize(new THREE.Vector3()), along = (a) => Math.abs(a.x) * b2.x + Math.abs(a.y) * b2.y + Math.abs(a.z) * b2.z; far = reach(along(side), along(camera.up), along(d) / 2); }
+        if (none) { if (sketchG.children.length === 0) c.set(0, 0, 0); far = standOff(R, R, 0); } else { const b2 = box().getSize(new THREE.Vector3()), along = (a) => Math.abs(a.x) * b2.x + Math.abs(a.y) * b2.y + Math.abs(a.z) * b2.z; far = standOff(along(side), along(camera.up), along(d) / 2); }
       }
       camera.position.copy(c).addScaledVector(d, far);
       controls.target.copy(c);
