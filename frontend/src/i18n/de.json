@@ -11503,6 +11503,7 @@
   "Teknik Resme Aktar": "In Zeichnung übernehmen",
   "Köşe kesiti yalnız 3B görünüş içindir. Teknik resme yarım kesiti aktarabilirsiniz": "Der Eckschnitt ist nur für die 3D-Ansicht. Ein Halbschnitt lässt sich in die Zeichnung übernehmen",
   "Bu kesiti paftada görünüş olarak açar": "Setzt diesen Schnitt als Ansicht auf ein Blatt",
+  "{0} ölçünün bağlı olduğu çizgi artık görünmüyor. Bu ölçüleri denetleyin": "Die Linie, an der {0} Maße hängen, ist nicht mehr sichtbar. Prüfen Sie diese Maße",
   "SolidWorks {0} çiziminin çizgileri (yerine dosyanın içindeki küçük resim kondu)": "die Linien der SolidWorks-{0}-Zeichnung (stattdessen wurde das kleine Bild aus der Datei eingefügt)",
   "çizimin çizgileri (yerine dosyanın içindeki küçük resim kondu)": "die Linien der Zeichnung (stattdessen wurde das kleine Bild aus der Datei eingefügt)",
   "SolidWorks {0} ile kaydedilmiş": "Gespeichert mit SolidWorks {0}",
