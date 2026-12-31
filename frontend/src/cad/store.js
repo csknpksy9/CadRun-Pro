@@ -141,6 +141,8 @@ export function within(space, fn) {
     return r;
   } finally { quiet = false; setState({ mode }); }
 }
+// What the next change adds belongs to the step before it, unless something else was done in between: call what this returns after it.
+export const asOneStep = () => { const from = state.doc; return () => { if (past.length > 1 && past[past.length - 1] === from) past.pop(); }; };
 export const updateDoc = (patch) => commit((d) => ({ ...d, ...patch }));
 export const setEntities = (fn) => commit((d) => ({ ...d, entities: fn(d.entities) }));
 export const setFeatures = (fn) => commit((d) => ({ ...d, features: fn(d.features) }));
