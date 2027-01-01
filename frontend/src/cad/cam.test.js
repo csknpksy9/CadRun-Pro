@@ -238,3 +238,14 @@ test("the simulation tells when a turning tool goes into the finished part", () 
   S.cut({ a: [10, 0, 3], b: [10, 0, -24.9], rapid: false }, od, rough); expect(S.gouge(rough)).toBe(0);
   S.cut({ a: [10, 0, 3], b: [10, 0, -30], rapid: false }, od, rough); expect(S.gouge(rough)).toBeGreaterThan(4);
 });
+
+test("a small turned part: the cone of a drilled hole, and a groove narrower than half a millimetre", () => {
+  const cam = { setups: [], tools: [], mat: "s235", mach: { type: "t2" } }, setup = { id: "s", kind: "turn", stock: { d: 24 }, ops: [] };
+  const rows = (d, big) => [{ k: "outside", d: 20, l: 40 }, { k: "groove", z0: -30, z1: -29.6, d: 17, h: 1.5, w: 0.4 }, { k: "inside", d, big, z: -14.4, l: 12, tip: 2.4, through: false }];
+  const r = plan(rows(8, 8), setup, cam), by = (k) => r.ops.find((q) => q.k === k);
+  expect(by("tdrill")).toMatchObject({ bot: -14.4, name: "Delme Ø8" });
+  expect(by("bore")).toBeUndefined();
+  expect(r.tools.find((t) => t.id === by("groove").tool).w).toBe(0.4);
+  const wide = plan([{ k: "outside", d: 60, l: 50 }, { k: "inside", d: 24, big: 24, z: -37, l: 30, tip: 7, through: false }], setup, cam);
+  expect(wide.ops.find((q) => q.k === "borefin").bot).toBeCloseTo(-37 + (7 * 20) / 24, 2);
+});

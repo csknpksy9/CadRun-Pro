@@ -1076,3 +1076,10 @@ def test_tools_of_holes_keep_the_holder_away_down_to_the_bottom():
         tool = {"id": "t", "n": 1, "k": kind, "d": t["d"], "l": t["l"], "a": 90 if kind == "spot" else 118, "rest": rest}
         q = J.compute(part, MILL, [op("a", "drill", "t", refs=r["refs"], cycle="spot" if kind == "spot" else "drill")], [tool])["ops"]["a"]
         assert not q.get("error") and not [n for n in q["notes"] if "değiyor" in n], (kind, t, q)
+
+
+def test_the_cone_of_a_drilled_hole_is_no_narrower_hole():
+    P = [(0, 0), (10, 0), (10, 40), (4, 40), (4, 28), (0, 25.6)]
+    part = [sketch("s1", {"std": "XZ"}, [{"id": f"q{i}", "t": "line", "p1": P[i], "p2": P[(i + 1) % len(P)]} for i in range(len(P))]), F("r", "revolve", sketch="s1", axis={"axis": "Z"}, op="new")]
+    hole = next(r for r in J.recognise(part, LATHE)["features"] if r["k"] == "inside")
+    assert (hole["d"], hole["big"]) == (8.0, 8.0) and hole["l"] == pytest.approx(12, abs=1e-3) and hole["z"] == pytest.approx(-14.4, abs=0.02)
