@@ -245,3 +245,18 @@ def test_faces_near_the_chuck_can_be_left_to_the_next_clamping():
     assert [q["ref"]["f"] for q in r["left"]] == [near[0]["f"]] and not r["same"]
     w = next(q for q in r["ways"] if q["flip"])
     assert w["need"] == 1 and any(h["ok"] and not h["cover"] for h in w["holds"])
+
+
+def test_jaws_reach_the_plate_above_a_hub_and_nothing_stands_under_its_bore():
+    """A plate with a hub below and a bore through both: flat jaws hold the plate, and the parallels lie under it, beside the bore"""
+    part = [sketch("s1", {"std": "XY"}, rect(0, 0, 120, 80)), F("e1", "extrude", sketch="s1", h=15, op="new"),
+            sketch("s2", {"f": "e1/end"}, circle(60, 40, 25)), F("e2", "extrude", sketch="s2", h=20, op="add"),
+            sketch("s3", {"std": "XY"}, circle(60, 40, 15)), F("e3", "extrude", sketch="s3", h=35, op="cut", flip=1)]
+    setup = {"kind": "mill", "flip": 1, "stock": {"k": "box", "side": 0, "top": 1, "low": 0}, "org": {"x": 0, "y": 0, "z": "part"}}
+    faces = [{"f": "e1/start", "i": 0}, {"f": "e3/c", "i": 0}]
+    vise = next(h for h in remain.holding(part, setup, faces) if h["k"] == "vise")
+    assert vise["h"] >= 20 + 7 and vise["w"] == 80
+    L = J.job_of(part, {**setup, "hold": vise})[1].held
+    rests = [q for q in L if q["name"] == "Paralel altlık"]
+    assert len(rests) == 2 and all(q["z1"] == pytest.approx(-15, abs=0.01) for q in rests)  # under the plate, 20 above the hub
+    assert all(shapely.distance(q["P"], shapely.Point(0, 0)) > 15 + 5 for q in rests)

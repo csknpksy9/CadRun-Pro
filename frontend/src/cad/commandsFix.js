@@ -6,10 +6,10 @@ import { API } from "./io";
 import { word } from "@/i18n";
 import { camOf, dropSetup, fitsMachine, mapOp, mapSetup, newSetup, opName, OPS, otherMaterial } from "./cam";
 import { sentTool } from "./camtools";
-import { here, makePlan, planAgain, selCam, sent, setCam, setupHere, setupNow, settled, shapes, why } from "./commandsCam";
+import { here, makePlan, planAgain, selCam, current, sent, setCam, setupHere, setupNow, shapes, why } from "./commandsCam";
 import { asked, kN, lighter, limitOf, MAY, mm } from "./flex";
 import { chain, followers, groupsOf, nearChuck, turnText } from "./camleft";
-import { GRIPS, f2, hardest, holdName, holding, isJaw, pickOf } from "./fixture";
+import { GRIPS, f2, hardest, holdName, holding, isJaw, orderOf, pickOf } from "./fixture";
 import { listOf, openCalc } from "./commandsMach";
 import { partName } from "./partname";
 
@@ -67,8 +67,17 @@ export async function further(sid) {
       break;
     }
     left = n; added = null;
-    const h = w.holds[pickOf(w.holds, forceOf(r.last.id).F)], next = await clampOn(w, h, r.last.id);
-    same();
+    const F = forceOf(r.last.id).F, order = orderOf(w.holds, F).map((i) => w.holds[i]).filter((q, i, L) => !i || !(q.cover?.length > (L[0].cover?.length || 0)));
+    let h = order[0], next = await clampOn(w, h, r.last.id);
+    same(); await current(); same();
+    for (const q of clashes(next.id) ? order.slice(1, 4) : []) { // a tool that hits what holds the part gives no program: another way to hold it
+      const before = cam(), first = next;
+      setCam((c) => dropSetup(c, first.id));
+      next = await clampOn(w, q, r.last.id);
+      same(); await current(); same();
+      if (!clashes(next.id)) { log(`${next.name}: ${holdName(h)} takıma çarpıyordu, ${holdName(q)} seçildi`, "warn"); h = q; break; }
+      setCam(() => before); next = first;
+    }
     if (!legsOf(next.id).some((q) => q.ops.length)) { setCam((c) => dropSetup(c, next.id)); log(`${n} yüzeye bu bağlamalarla ulaşılamıyor; ${next.name} için takım yolu bulunamadı, eklenmedi`, "warn"); break; }
     added = next;
     log(`DİKKAT: parça tek bağlamada bitmiyor (${n} yüzey kalıyor). ${next.name} eklendi: ${holdName(h)}, ${w.flip ? "parça ters çevrilir" : "parça yan yatırılır"}. ${turnText(cam(), next)}`, "warn");
@@ -97,7 +106,7 @@ async function leaveNear(sid, same) {
   const today = await post("remain", { groups: groups(undefined), steel: steel(c) });
   same();
   let why_ = today.ways.some((w) => w.need > 0 && pickOf(w.holds, 1) >= 0) || new Set(near.filter((q) => MILLED.includes(q.r.k)).flatMap((q) => q.r.refs.map(key))).size >= 3;
-  if (!why_) { await settled(); same(); why_ = near.some(({ t }) => Object.values(getState().camRes[t.id]?.ops || {}).some((o) => o.clash)); } // one slot alone is worth no clamping unless a tool hits the jaws
+  if (!why_) { await current(); same(); why_ = near.some(({ t }) => Object.values(getState().camRes[t.id]?.ops || {}).some((o) => o.clash)); } // one slot alone is worth no clamping unless a tool hits the jaws
   if (!why_) return;
   const all = near.flatMap((q) => q.r.refs).filter((q, i, L) => L.findIndex((w) => key(w) === key(q)) === i), r = await post("remain", { groups: groups(all), steel: steel(c) }), w = r.ways.find((q) => q.need > 0 && pickOf(q.holds, 1) >= 0);
   same();
@@ -120,7 +129,7 @@ export async function relieve(sid) {
   const s = mainOf(sid), at = here();
   if (!s || cam().stiff) return;
   const L = [s, ...followers(cam(), s.id)].filter((q) => !q.sub && legsOf(q.id).some((t) => t.ops.length)), found = {};
-  await settled();
+  await current();
   for (const q of L) {
     if (at !== here()) return;
     try {
@@ -144,7 +153,7 @@ export async function relieve(sid) {
       tellBend(q, found[q.id], less);
     } catch (e) { log(`${q.name}: esneme hesaplanamadı: ${why(e)}`, "warn"); }
   }
-  await settled();
+  await current();
   if (at === here()) setState({ camFlex: found });
 }
 // Three narrow jaws press a thin part out of round: wide ones in the shape of the part, where they fit and do press it less
@@ -153,10 +162,10 @@ async function wider(s, r) {
   const faces = before.length ? (await post("remain", { groups: groupsOf(c, before, sent), options: false })).left.map((q) => q.ref) : undefined;
   const h = (await post("holds", { setup, faces, steel: steel(c) })).holds.find((q) => q.k === "pie" && q.ok);
   if (!h || at !== here()) return null;
-  await settled();
+  await current();
   const was = clashes(s.id);
   put(kept(h));
-  await settled();
+  await current();
   if (at !== here()) return null;
   const w = clashes(s.id) > was ? null : await bend(cam().setups.find((q) => q.id === s.id));
   if (at !== here()) return null;
@@ -177,7 +186,7 @@ register("CAMFLEX", async () => {
   if (!m) return;
   try {
     if (!legsOf(m.id).some((q) => q.ops.length)) return log("Önce İşlem Planı'nı oluşturun", "warn");
-    await settled();
+    await current();
     log(`${m.name}: kesme ve sıkma kuvvetinde parçanın ne kadar esnediği hesaplanıyor...`);
     const at = here(), r = await bend(m);
     if (!r || at !== here()) return;
@@ -201,7 +210,7 @@ export async function addSecond(way, h, build) {
   try {
     const s = await clampOn(way, h, q.from);
     log(`${s.name} eklendi: ${h.name}${way.flip ? ", parça ters çevrilir" : ", parça yan yatırılır"}. ${turnText(cam(), s)}`, "warn");
-    await settled();
+    await current();
     const bad = clashes(s.id);
     const blind = unseen(s.id);
     if (blind) log(`${blind} işlemde takımın bağlamaya çarpması denetlenmez (5 eksen, döner eksen, tornada canlı takım); simülasyonda gözle bakın`, "warn");
