@@ -29,6 +29,11 @@ body:
       options: [2B çizim, 3B ve yüzey, Montaj, Teknik resim, Analiz (CAE), Üretim (CAM), Makine elemanları, Sac metal kalıpları, Dosya açma veya kaydetme, Kurulum, Diğer]
     validations: { required: true }
   - type: textarea
+    id: gunluk
+    attributes:
+      label: Günlük / Log
+      description: "Programda Yardım > Sorun Bildir ile kaydettiğiniz cadrun-gunluk dosyasını buraya sürükleyin. / Drag in the file saved with Help > Report a Problem."
+  - type: textarea
     id: ek
     attributes:
       label: Ekran görüntüsü veya örnek dosya / Screenshot or file

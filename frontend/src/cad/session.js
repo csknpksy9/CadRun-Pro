@@ -135,5 +135,5 @@ export function begin() {
   subscribe(watch);
   window.cadrunClose = leave;
   window.addEventListener("pywebviewready", watch);
-  window.addEventListener("beforeunload", (e) => { if (!gone && getState().tabs.some((t) => tabDirty(t.id))) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("beforeunload", (e) => { if (!gone && !runtime.broken && getState().tabs.some((t) => tabDirty(t.id))) { e.preventDefault(); e.returnValue = ""; } });
 }

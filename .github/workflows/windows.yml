@@ -35,6 +35,9 @@ jobs:
       - run: yarn install --frozen-lockfile && yarn build
         working-directory: frontend
         shell: bash
+      - name: The journal, also when the program is brought down
+        working-directory: backend
+        run: python -m pytest -n 0 tests/test_journal.py
       - run: pyinstaller --noconfirm desktop/cadrun.spec
       - name: Installer
         shell: pwsh

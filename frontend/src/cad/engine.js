@@ -2,6 +2,7 @@
 import { getState, setState, log, undo, redo, runtime } from "./store";
 import { add, polar, rad, dist, norm, sub, mul, mid } from "./geom";
 import { calc } from "./calc";
+import { command, fault } from "./journal";
 import { tr } from "@/i18n";
 import { answerOf, optionOf } from "@/i18n/answers";
 
@@ -33,6 +34,7 @@ export function run(raw) {
   const name = resolveName(raw);
   if (!name) { log(`Bilinmeyen komut: "${raw}". YARDIM yazın.`, "err"); return; }
   const cmd = registry[name];
+  command(name);
   if (gen && cmd.transparent) { log(`'${name}`, "cmd"); return nest(cmd.fn, name); }
   if (gen) cancel(true);
   lastCmd = name;
@@ -76,6 +78,7 @@ function step(value) {
   } catch (e) {
     log(`Hata: ${e.message}`, "err");
     console.error(e);
+    fault(e, "komut");
     finish();
   }
 }

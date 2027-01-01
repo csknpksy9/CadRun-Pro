@@ -3,6 +3,7 @@ import { ExportDialog } from "@/components/cad/ExportDialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { LangDialog } from "./LangDialog";
+import { ReportDialog } from "./ReportDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { layerCounts } from "@/cad/lookup";
 import { useStore, setState, getState, commit, resetDoc, log, runtime, newTab, untouched } from "@/cad/store";
@@ -346,7 +347,7 @@ const HELP = [
   ["Dosya", "NEW (YENI: yeni parça, montaj, teknik resim, 2B çizim ve son dosyalar), CLOSE (KAPAT), OPEN, QSAVE, SAVEAS, PROJECTS, IMPORT, EXPORTDWG (DWG), EXPORTDXF (DXF), EXPORTSTEP (STEP: 3B ölçü, tolerans ve renklerle), EXPORTSTL (STL), EXPORTIGES, EXPORT (biçim ve sürüm seçerek kaydet: DWG, DXF R12-2018, DWT, PLT, SVG, BREP, 3MF, OBJ, PLY, GLB, USD) · dosyaları pencereye sürükleyip bırakabilirsiniz"],
   ["Görünüm", "ZOOM (Z: kapsam, önceki, nesne, merkez, ölçek), VIEW (kayıtlı), UCS, VPORTS, LWDISPLAY, 2D, 3D, TOP/FRONT/RIGHT/ISO, VSWIRE, VSSHADED, VSEDGES, LAYER (LA)"],
   ["Koordinat", "x,y mutlak · @dx,dy göreli · @mesafe<açı kutupsal · x,y,z 3B · sayı = imleç yönünde mesafe · =12/7 hesap · <30 açı kilidi · FROM, M2P, END, MID, CEN, INT, TAN, PER... bir kezlik kenetleme · 'ZOOM gibi ' ile başlayan komut çalışan komutu bozmaz"],
-  ["Araçlar", "DIST (DI), AREA (AA), ID, LIST (LI), CAL, UNITS, LIMITS, DSETTINGS (DS), PTYPE, AUDIT, SCRIPT"],
+  ["Araçlar", "DIST (DI), AREA (AA), ID, LIST (LI), CAL, UNITS, LIMITS, DSETTINGS (DS), PTYPE, AUDIT, SCRIPT, REPORT (SORUNBILDIR)"],
   ["Tuşlar", "Enter/Boşluk/Sağ tık: onayla veya son komutu tekrarla · Esc: iptal · F3 OSNAP · F7 GRID (3B'de koordinat oklarıyla birlikte) · F8 ORTHO · F9 SNAP · F10 POLAR · F11 İZLEME · F12 DİNAMİK · Ctrl+Z/Y · Del · Orta tuş: kaydır · Tekerlek: zoom"],
 ];
 const HelpDialog = () => (
@@ -410,6 +411,7 @@ export const Dialogs = () => {
       <CamDialog d={d} />
       {d === "help" && <HelpDialog />}
       {d === "manual" && <ManualDialog />}
+      {d === "report" && <ReportDialog />}
       {d === "about" && <AboutDialog />}
     </Dialog>
   );

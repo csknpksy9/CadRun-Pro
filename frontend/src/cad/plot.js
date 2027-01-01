@@ -10,6 +10,7 @@ import { sheetGeom, placement, drawSheetFurniture, scaleLabel, visibleEnts as vi
 import { layoutsOf, layoutEnts, layoutSheet, activeLayout, pack, shownName } from "./spaces";
 import { PdfContext } from "./pdfctx";
 import { FONT, CAP } from "./font";
+import { fault } from "./journal";
 import { loaded } from "./pictures";
 
 function extents(doc) {
@@ -99,7 +100,7 @@ export async function plot(format = "PDF", all = false) {
       const blob = await new Promise((r) => c.toBlob(r, "image/png"));
       if (!(await download(blob, `${name}.png`))) return;
     } else if (!(await download((await sheetPDF(doc, sheet, await fontData(), pages, more)).output("blob"), `${name}.pdf`))) return;
-  } catch (e) { console.error(e); return log(`Çıktı oluşturulamadı: ${e.message}`, "err"); }
+  } catch (e) { console.error(e); fault(e, "plot"); return log(`Çıktı oluşturulamadı: ${e.message}`, "err"); }
   log(all ? `${pages.length} pafta tek PDF'e yazıldı` : `${sheet.paper} ${format} çıktısı oluşturuldu (ölçek ${scaleLabel(sheet.scale)})`, "result");
   if (!all && layoutEnts(doc, current(doc), sheet).some((e) => e.auto) && !placement(doc, sheet).fits) log("Çizim bu ölçekte kâğıda sığmıyor veya antetle çakışıyor. Daha küçük ölçek ya da daha büyük kâğıt seçin.", "warn");
 }
