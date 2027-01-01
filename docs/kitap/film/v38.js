@@ -1,0 +1,14 @@
+const { film } = require('./lib');
+film('v38', async (h) => { const { t, S, say, p } = h;
+  await h.load('kutukapak.cadrun'); await h.iso(3); await h.id('area-cae'); await h.id('ribbon-tab-sim'); await h.rec();
+  await say('Yeni Analiz: Kalıp dolumu'); await t('SIMNEW'); await S(900); await h.on('[role=dialog] >> text=Kalıp dolumu'); await S(900);
+  await say('Yolluk Girişi: plastiğin girdiği yere tıkla, çapını yaz'); await t('SIMGATE'); await h.pick(0, 0, 20); await S(300); await t('2'); await S(500); await h.shot('38-giris');
+  await say('Seçenekler: plastik ABS, ütüleme boş kalsın'); const o = p.locator('[data-testid=sim-part-opts]'); if (await o.count()) await o.scrollIntoViewIfNeeded(); await S(1200); await h.shot('38-secenek');
+  await say('Çöz: önce dolum, sonra soğuma ve çekme hesaplanır'); await t('SIMRUN'); await h.saw(/Kalıp dolumu:.*(s|MPa)|tamamlanamadı/, 280000); console.log(await h.log(8)); await S(1200); await h.shot('38-dolum');
+  const keys = await p.locator('[data-testid=result-field] option').evaluateAll((L) => L.map((e) => e.value + '=' + e.text)); console.log(keys.join(' | ')); console.log((await h.text()).match(/Sonuç\n[\s\S]{0,1300}/)?.[0].replace(/\n+/g, ' / '));
+  const see = async (re, cap, key, x) => { const k = keys.find((s) => re.test(s)); if (!k) return console.log('YOK', String(re)); await say(cap); await p.locator('[data-testid=result-field]').selectOption(k.split('=')[0]); await S(1500); if (x) await x(); await h.shot(key); await S(1000); };
+  await say('Canlandır: eriyik girişten kenarlara doğru ilerler'); await h.id('result-anim'); await S(5000); await h.id('result-anim').catch(() => {});
+  await see(/Çıkarılabilir/, 'Çıkarılabilir olduğu an: en geç soğuyan yer çevrimi belirler', '38-soguma');
+  await see(/Soğuma çekmesi|=.*çekme/i, 'Soğuma çekmesi: her yer aynı oranda küçülmez', '38-cekme');
+  await see(/Çarpılma/, 'Çarpılma: bu farktan kalan şekil bozukluğu, büyütülmüş çizilir', '38-carpilma', () => h.turn(0, -60));
+});
