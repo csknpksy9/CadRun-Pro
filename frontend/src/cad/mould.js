@@ -38,7 +38,8 @@ const PI = Math.PI;
 const f2 = (v) => String(+v.toFixed(2)).replace(".", ",");
 const pass = (x) => !!x;
 // al: thermal diffusivity mm²/s, Tm, Tw, Te: temperature of the melt, of the mould wall and when the part is pushed out, sh: shrinkage %, K: how much
-// harder the melt flows than PE, rho: density, E: modulus when pushed out, cp: heat capacity kJ/kgK, g: gate depth to wall, n: gate width constant, v: vent depth
+// harder the melt flows than PE, rho: density, E: modulus when pushed out, cp: heat capacity kJ/kgK, g: gate depth to wall, n: gate width constant, v: vent depth,
+// eats: what wears the steel. Melt and mould temperatures of SAN, PE-LD, PVC and PA 6 GF: published processing guides; their heat values, E, K: common values
 export const PLASTICS = {
   ABS: {
     n: "ABS",
@@ -189,6 +190,68 @@ export const PLASTICS = {
     g: 0.5,
     w: 0.7,
     v: 0.015,
+  },
+  SAN: {
+    n: "SAN",
+    al: 0.09,
+    Tm: 235,
+    Tw: 50,
+    Te: 85,
+    sh: 0.4,
+    K: 1.3,
+    rho: 1.08,
+    E: 1300,
+    cp: 1.9,
+    g: 0.55,
+    w: 0.65,
+    v: 0.04,
+  },
+  LDPE: {
+    n: "PE-LD",
+    al: 0.11,
+    Tm: 215,
+    Tw: 30,
+    Te: 65,
+    sh: 2,
+    K: 1,
+    rho: 0.92,
+    E: 120,
+    cp: 2.7,
+    g: 0.45,
+    w: 0.6,
+    v: 0.02,
+  },
+  PVC: {
+    n: "PVC, sert",
+    al: 0.08,
+    Tm: 195,
+    Tw: 35,
+    Te: 65,
+    sh: 0.2,
+    K: 2,
+    rho: 1.39,
+    E: 1500,
+    cp: 1.5,
+    g: 0.65,
+    w: 0.8,
+    v: 0.04,
+    eats: "gas",
+  },
+  PA6GF: {
+    n: "PA 6, %30 cam elyaflı",
+    al: 0.1,
+    Tm: 275,
+    Tw: 85,
+    Te: 150,
+    sh: 0.5,
+    K: 1.5,
+    rho: 1.36,
+    E: 2500,
+    cp: 1.8,
+    g: 0.55,
+    w: 0.8,
+    v: 0.02,
+    eats: "glass",
   },
 };
 // Mould units: width, risers, pillar, screw, return pin, the two ejector plates, clamping plate, how far it stands out, locating ring
@@ -825,6 +888,14 @@ export const MOULDS = {
       if (!set && core && Math.max(...p.cores) * k > 3 * d)
         warn.push(
           "Erkek taraf kanallara göre yüksek; içine su köprüsü (baffle) ya da hava/su borusu koymak soğumayı kısaltır",
+        );
+      if (q.eats === "gas" && v.steel !== "2083")
+        warn.push("PVC ısınınca aşındırıcı gaz çıkarır; lokmalar için paslanmaz çelik (1.2083) seçin");
+      if (q.eats === "glass" && v.steel === "2311")
+        warn.push("Cam elyafı çeliği aşındırır; lokmalar için sertleştirilmiş çelik (1.2343 ya da 1.2083) seçin");
+      if (p.steep > 0.02 * p.A)
+        warn.push(
+          `Parçanın ${say(p.steep / 100, 2)} cm² yan yüzünde eğim yok; kalıptan çıkarken çizilir. Derinliğine göre 1/8° ile 4° arası, çoğunlukla 1° eğim verin`,
         );
       if (s > 1.6 * p.sm * k) warn.push("Et kalınlığı yer yer çok değişiyor; kalın yerlerde çöküntü olabilir");
       if (n > 1 && !above && !pressed && Math.abs(gx) < 0.2 * w)

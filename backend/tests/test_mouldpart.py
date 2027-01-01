@@ -17,6 +17,12 @@ def test_a_cover_stands_on_its_core():
     assert q["pins"] and all(abs(x) + r < 28.7 and abs(y) + r < 18.7 and z == pytest.approx(18, abs=1e-2) for x, y, z, r in q["pins"])
 
 
+def test_walls_without_draft_are_measured():
+    assert cad_engine.mould_part(COVER, {})["steep"] == pytest.approx(2 * (60 + 40) * 20 + 2 * (56 + 36) * 18, rel=1e-3)
+    cone = [sketch("s", {"std": "XY"}, circle(0, 0, 30)), F("b", "extrude", sketch="s", op="new", h=10, taper=1)]
+    assert cad_engine.mould_part(cone, {})["steep"] == pytest.approx(0, abs=1)
+
+
 def test_an_open_tray_is_turned_over_and_a_round_cup_parts_at_its_rim():
     tray = [sketch("s", {"std": "YZ"}, *rect(-50, -30, 50, 30)), F("b", "extrude", sketch="s", op="new", h=12), sketch("t", {"std": "YZ", "d": 2.5}, *rect(-47.5, -27.5, 47.5, 27.5)), F("c", "extrude", sketch="t", op="cut", h=20, flip=1, target="b")]
     q = cad_engine.mould_part(tray, {})

@@ -228,6 +228,15 @@ def rim(part, core, b):
     return {"len": round(sum(f.outerWire().Length() for f in S), 3), "n": len(S), "apart": None if apart is None else round(apart, 3)}
 
 
+def steep(part):
+    """How much of the skin stands along the pull with no draft: less than 1/8 of a degree."""
+    q = evaluate.affordable(part, 1500)
+    T = np.array(q.T)
+    a, b, c = (q.P[T[:, i]] for i in range(3))
+    bare = (np.abs(q.N[T][:, :, 2]) < math.sin(math.radians(0.124))).all(axis=1)
+    return float(np.linalg.norm(np.cross(b - a, c - a), axis=1)[bare].sum() / 2)
+
+
 def read(st, p):
     ids = [k for k, b in st.bodies.items() if b.cq().Solids()]
     bid = p.get("body") or (ids[0] if len(ids) == 1 else None)
@@ -305,6 +314,6 @@ def read(st, p):
     outline = wires(shape, (gate or across or {"s": 1})["s"] * 1e-3)
     return {
         "box": [round(v, 4) for v in (b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax)], "V": round(vol, 3), "A": round(area, 3), "proj": round(float(seen.sum()) * cell, 2),
-        "s": round(wall(part) or 2 * vol / area, 3), "sm": round(2 * vol / area, 3), "side": stuck_left, "slides": slides, "lifts": lifts, "cores": heights, "rim": rim(part, core, b), "gate": gate, "across": across, "top": tops[0] if tops else None,
+        "s": round(wall(part) or 2 * vol / area, 3), "sm": round(2 * vol / area, 3), "side": stuck_left, "slides": slides, "lifts": lifts, "cores": heights, "rim": rim(part, core, b), "steep": round(steep(part), 1), "gate": gate, "across": across, "top": tops[0] if tops else None,
         "pins": pins[:: max(1, len(pins) // 400)], "outline": outline, "way": ("-" if str(p.get("dir") or "").startswith("-") else "") + way,
     }, shape

@@ -263,7 +263,7 @@ Sınırlar: adımlı kalıp bir büküm ya da bir büküm çifti yapar, bir vuru
 
 "Kalıp Araçları" sekmesindeki "Plastik" bölümünde **Enjeksiyon Kalıbı** (`ENJEKSIYONKALIBI`) açık modeldeki plastik parçayı okur ve iki ya da üç plakalı kalıbını kurar:
 
-- Modelden okunanlar: açılma yönü (elle de seçilir), ayırma düzeyi, et kalınlığı, hacim, izdüşüm alanı, erkeğe sarılan yükseklik, yolluğun ve itici pimlerin girebileceği yerler. Çekme payı ve soğuma değerleri 10 plastik için hazırdır
+- Modelden okunanlar: açılma yönü (elle de seçilir), ayırma düzeyi, et kalınlığı, hacim, izdüşüm alanı, erkeğe sarılan yükseklik, yolluğun ve itici pimlerin girebileceği yerler. Çekme payı ve soğuma değerleri 14 plastik için hazırdır (ABS, SAN, PS, PMMA, PC, PP, PE-HD, PE-LD, sert PVC, PA 6, %30 cam elyaflı PA 6, PA 66, POM, PBT). Eğimsiz yan yüzler ve plastiğin aşındıracağı lokma çeliği uyarılır
 - Hesap: kapama kuvveti ve makine, akış yolunun et kalınlığına oranı, soğuma ve çevrim süresi, soğutma gücü ve suyu, yolluk, dağıtıcı ve yolluk ağzı ölçüleri, itme kuvveti, pim sayısı ve çapı, erkek plakanın esnemesi ve destek kolonları
 - 1, 2 ya da 4 göz; parçadan kesilen dişi ve erkek lokmalar, kalıp seti plakaları, ayaklar, itici grubu, kılavuz sütun ve burçlar, geri itme pimleri, yolluk burcu, merkezleme bileziği, soğutma kanalları, O-ring ve rakorlar, cıvata ve pimler ayrı parçalar olarak; montaj ve parça resimleri "Teknik resim" düğmesiyle
 - Yan maça: açılma yönünde çıkmayan yan delikler ve dışa bakan girintiler bulunur, bunları kapatan burunlar dişi lokmadan ayrılır. Kızak yolu, çekme kuvveti, eğik pimin çapı ve açısı, kilit takozuna gelen kuvvet hesaplanır; kızak, eğik pim, kilit takozu, kılavuz çıtalar, bilyalı pimler ve dayama pimi plakalardaki yuvalarıyla kurulur. Parçanın bir yanında 1, 2 ya da 4 gözle, karşılıklı iki yanında tek gözle çalışır. "Yan maçayı çeken" seçeneğiyle kızağı hidrolik silindir de çeker: silindirin çapı çekme kuvvetinden, taşıyıcısı ve cıvataları silindirin kuvvetinden hesaplanır, kilit takozu maçayı yine tutar; eğik pim yetmediğinde silindire kendiliğinden geçilir.
@@ -297,7 +297,18 @@ Sınırlar: yan maçalı kalıp tek gözlüdür, maçalar tek eksende çalışı
 - Bir yanında delik olan parçada yan maça: sabit yarımda kayan maçayı, kalıp açılmadan önce yandaki hidrolik silindir çeker; çekme kuvveti, silindir, ayakları ve plakası hesaplanır, besleyiciler ve kılavuzlar maçaya yer açacak biçimde yerleşir
 - Malzemeler: AlSi7Mg, AlSi9Mg, AlSi12, AlSi8Cu3, AlCu4Ti
 
-Donmadan dolmayacak ince duvar, hızlı ağız, yetmeyen besleme ve geç soğuyan kalıp söylenir. Sınırlar: tek göz; yan delik yalnız bir yanda ve tek maçayla çıkarılır, silindirler yaygın ölçülerdedir ve hidrolik devresi çizilmez, maçayı metalin yüksekliği ittiği için ayrı kilit kaması yoktur; kum maça ve devirmeli döküm yoktur; hava kanalları ve kaplama resimde notla verilir; yolluğun alt çapı Ø10'dan küçük yapılmaz, küçük parçada hızı döken kişi belirler. Kaplamanın ısı iletimi, büzülme, besleyici verimi (% 14) ve havaya ısı geçişi yaygın değerlerdir; dolum ve gözenek benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+Donmadan dolmayacak ince duvar, hızlı ağız, yetmeyen besleme ve geç soğuyan kalıp söylenir. Sınırlar: tek göz; yan delik yalnız bir yanda ve tek maçayla çıkarılır, silindirler yaygın ölçülerdedir ve hidrolik devresi çizilmez, maçayı metalin yüksekliği ittiği için ayrı kilit kaması yoktur; kum maça yoktur; hava kanalları ve kaplama resimde notla verilir; yolluğun alt çapı Ø10'dan küçük yapılmaz, küçük parçada hızı döken kişi belirler. Kaplamanın ısı iletimi, büzülme, besleyici verimi (% 14) ve havaya ısı geçişi yaygın değerlerdir; dolum ve gözenek benzetimi yapılmaz. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+
+### Devirmeli döküm
+
+**Devirmeli Döküm Kalıbı** (`DEVIRMELIKALIP`) alüminyum parçayı okur ve yatarken üstündeki potaya metal dökülen, sonra yavaşça dikilirken dolan kalıbı kurar. Düşey yolluk yoktur: metal yüksekten düşmez, geniş bir ağızdan sakin akar, hava aynı ağızdan çıkar. Ağız aynı zamanda besleyicidir.
+
+- Hesap: besleyici ağzın ölçüsü (ısı ve hacim kuralı), potanın boyu, kalıp açı açı dikilirken içeri geçen metal, en büyük düşüş, ağızdaki hız (en çok 0,5 m/s), beş adımlık devirme programı, duvarın ve ağzın katılaşması, çevrim, devrilen kütle ve devirme momenti, itme kuvveti ve pim basıncı
+- Kalıp: hareketli yarımın üstüne kulaklarıyla cıvatalanan eğimli tabanlı pota, sabit yarımda metalin taşmasını önleyen eşik, itici pimler ve plakaları, kılavuzlar, ayaklar, bağlama plakaları. Montaj metalin döküldüğü gibi yatık çizilir
+- Bir yanında delik olan parçada, kokil kalıptaki gibi, silindirle çekilen yan maça
+- Malzemeler kokil kalıptakilerle aynıdır
+
+Donmadan dolmayacak ince duvar, hızlı ağız, yetmeyen besleme ve az eğik başlangıç söylenir. Sınırlar: tek göz; devirme tezgahı çizilmez, yalnız gereken moment ve adımlar verilir; momentte tezgahın tablaları yoktur; dolum sakin yüzey kabulüyle hesaplanır, akış benzetimi değildir. Başlangıç eğimi (10°), pota eğimi (45°), paylar ve en çok 30 °/s devirme hızı yaygın değerler ya da kendi seçimimizdir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ### Alçak basınçlı döküm
 
