@@ -345,7 +345,7 @@ async def cad_export(fmt: str, body: FeaturesIn):
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception as e:
-        logging.exception("export %s", fmt)
+        logging.exception("export", extra={"what": fmt})
         raise HTTPException(500, f"{fmt.upper()} dosyası oluşturulamadı: {e}")
     ext = {"step": "step", "stl": "stl", "brep": "brep", "iges": "igs"}.get(fmt, fmt)
     fname = quote(f"{(body.name or 'model').replace(' ', '_')}.{ext}", safe="", errors="replace")  # a header holds only plain letters
@@ -360,6 +360,7 @@ async def cad_import(file: UploadFile = File(...)):
     try:
         brep = await run_in_threadpool(cad_engine.import_cad, data, ext)
     except Exception as e:
+        logging.warning("import", exc_info=True, extra={"what": ext})
         raise HTTPException(400, f"Dosya okunamadı: {e}")
     return {"name": file.filename.rsplit(".", 1)[0], "brep": brep}
 
@@ -373,7 +374,7 @@ async def cad_assembly(file: UploadFile = File(...), beside: List[UploadFile] = 
             return await run_in_threadpool(native_cad.read, [(file.filename, data), *[(f.filename, await f.read()) for f in beside]])
         return await run_in_threadpool(exchange.import_assembly, data, ext)
     except Exception as e:
-        logging.info("assembly import: %r", e)
+        logging.warning("assembly import", exc_info=True, extra={"what": ext})
         raise HTTPException(400, f"Dosya okunamadı: {e}")
 
 
@@ -395,7 +396,7 @@ async def pdf_import(file: UploadFile = File(...)):
     try:
         return await run_in_threadpool(pdf_read.read, data)
     except Exception as e:
-        logging.info("pdf import: %r", e)
+        logging.warning("pdf import", exc_info=True)
         raise HTTPException(400, f"PDF okunamadı: {e}")
 
 
@@ -405,7 +406,7 @@ async def slddrw_import(file: UploadFile = File(...)):
     try:
         return await run_in_threadpool(swdrw.read, data)
     except Exception as e:
-        logging.info("slddrw import: %r", e)
+        logging.warning("slddrw import", exc_info=True)
         raise HTTPException(400, str(e) if isinstance(e, ValueError) else "SolidWorks çizimi okunamadı")
 
 
@@ -421,6 +422,7 @@ async def dxf_import(file: UploadFile = File(...)):
     try:
         return await run_in_threadpool(work)
     except Exception as e:
+        logging.warning("dxf import", exc_info=True)
         raise HTTPException(400, f"DXF okunamadı: {e}")
 
 

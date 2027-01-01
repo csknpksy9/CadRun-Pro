@@ -13,7 +13,7 @@ WORDS = {
 _keep = []  # objects that macOS holds without counting them
 
 
-def prepare(api, window, started_with, fill):
+def prepare(api, window, started_with, fill, ended):
     """Before the window opens. started_with: the files of the command line, which macOS hands over a second time."""
     import AppKit
     import Foundation
@@ -57,6 +57,7 @@ def prepare(api, window, started_with, fill):
 
     # leaving with Cmd+Q or by switching the computer off does not come back to main()
     def leave(note):
+        ended()
         logging.shutdown()
         os._exit(0)
 

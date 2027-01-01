@@ -346,7 +346,10 @@ def _build_state(feats, include_mesh):
             new = st if new is st else st.copy()
             msg = str(e).strip() if isinstance(e, (ValueError, KeyError)) else ""
             new.errors.append({"id": f["id"], "message": msg or REFUSED.get(f["type"], "Bu değerlerle geometri oluşturulamadı")})
-            logging.info("feature %s (%s): %r", f["id"], f["type"], e)
+            if isinstance(e, (ValueError, KeyError)):  # said on purpose, to the user
+                logging.info("feature %s (%s): %r", f["id"], f["type"], e)
+            else:
+                logging.warning("feature", exc_info=True, extra={"what": f["type"]})
         st = new
         _took.pop(k, None)
         _took[k] = time.perf_counter() - begun

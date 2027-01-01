@@ -145,6 +145,8 @@ Her bölümün kapsamı: [docs/OZELLIKLER.md](docs/OZELLIKLER.md).
 
 Programda ölçüm, reklam ya da izleme kodu yoktur; çizimleriniz bilgisayarınızda kalır. Masaüstü programının motoru yalnız kendi penceresine yanıt verir, sayfa kendi sunucusundan başka bir adrese bağlanamaz (Content-Security-Policy). Tek istisna, sunucuyu kendisi kuranların açabildiği [isteğe bağlı bulut kaydıdır](docs/GELISTIRME.md#isteğe-bağlı-bulut-kaydı); masaüstü programında kapalıdır.
 
+Program, yapılan işlemleri ve hataları bilgisayarınızdaki bir günlüğe yazar. Günlük hiçbir yere kendiliğinden gönderilmez; içinde dosya ve parça adları, klasörler ve çizimin içeriği bulunmaz. **Yardım > Sorun Bildir** onu gösterir, isterseniz dosya olarak kaydedip paylaşırsınız.
+
 Windows'ta pencereyi Microsoft'un WebView2 bileşeni çizer. Bu bileşen kendi başına Microsoft'a ayar ve güncelleme sorar, çökerse döküm gönderir; CADRUN bunları kapatır ([`desktop/quiet.py`](desktop/quiet.py)) ve her kurulum paketi, bileşenin dışarıya istek göndermediği denenerek hazırlanır. Linux'taki pencere bileşeni (Qt WebEngine) aynı yolla denenir. WebView2'nin güncelleyicisi ve Windows'un tanılama verisi Windows'a aittir, CADRUN onları değiştirmez. Linux ve Mac paketleri de sistem düzeyinde ölçüldü: Linux'ta program dışarı bağlanmaz; Mac'te programın penceresi macOS'un tehlikeli site listesi servisini (Safe Browsing) çağırmaz, macOS bu listeleri kendisi indirebilir.
 
 ## Katkı

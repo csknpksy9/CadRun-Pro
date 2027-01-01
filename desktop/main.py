@@ -51,6 +51,7 @@ def listen() -> socket.socket:
 
 
 OWN = (".cadrun", ".kadran", ".ocad")  # drawings of the program itself, saved again to the place they came from
+REPORT = "https://github.com/csknpksy9/CadRun-Pro/issues/new?template=hata.yml"  # opened only when the user presses the button for it
 SAY_WAIT = 4  # seconds the page has to answer that it is asking about unsaved work
 
 
@@ -77,10 +78,23 @@ def write_whole(path, data: bytes):
         raise
 
 
+def show(what):
+    """Opens a file, a folder or an address in the program the user has for it."""
+    if sys.platform == "win32":
+        os.startfile(what)
+    elif sys.platform == "darwin":
+        import subprocess
+        subprocess.run(["open", str(what)], check=True)
+    else:
+        import linux
+        linux.show(what)
+
+
 class Api:
     """Called from the page as window.pywebview.api."""
 
-    def __init__(self, files=(), data=None):
+    def __init__(self, files=(), data=None, journal=None):
+        self._journal = journal
         self._files = list(files)
         self._list = Path(data) / "recent.json" if data else None
         self._given = {}  # token → path of a file the page may read once
@@ -207,17 +221,30 @@ class Api:
                 raise FileNotFoundError("Kılavuz dosyası bulunamadı")
             if os.environ.get("CADRUN_TEST_SAVE_DIR"):  # automated tests have no reader to look at
                 return {"path": str(path)}
-            if sys.platform == "win32":
-                os.startfile(path)
-            elif sys.platform == "darwin":
-                import subprocess
-                subprocess.run(["open", str(path)], check=True)
-            else:
-                import linux
-                linux.show(path)
+            show(path)
             return {"path": str(path)}
         except Exception as e:
             logging.exception("open_manual")
+            return {"error": str(e)}
+
+    # ---------- the journal, see journal.py ----------
+    def journal(self, lines):
+        if self._journal:
+            self._journal.page(lines)
+
+    def journal_read(self):
+        return {"text": self._journal.text(), "crashed": self._journal.crashed} if self._journal else None
+
+    def journal_show(self, where, version=""):
+        """Opens the folder of the journal, or the page where problems are reported. It goes there empty: what the user adds is up to them."""
+        try:
+            to = str(self._journal.folder) if where == "folder" else f"{REPORT}&surum={version if re.fullmatch(r'[0-9.]+', version) else ''}"
+            if os.environ.get("CADRUN_TEST_SAVE_DIR"):
+                return {"path": to}
+            show(to)
+            return {"path": to}
+        except Exception as e:
+            logging.exception("journal_show")
             return {"error": str(e)}
 
     # ---------- closing the window ----------
@@ -275,21 +302,25 @@ def main():
     if sys.stdout is None or sys.stderr is None or ((mac or tux) and FROZEN and not debug_port):  # windowed programs have no console
         sys.stdout = sys.stderr = open(data / "cadrun.log", "w", encoding="utf-8", buffering=1)
 
-    if mac or tux:  # where the engine was, should it bring the program down
-        import faulthandler
-        faulthandler.enable(sys.stderr)
+    from journal import Journal
+    build = BUNDLE / "frontend" / "build"
+    journal = Journal(data / "gunluk")
+    logging.getLogger().addHandler(journal)  # before the engine, which would write names of files and parts into cadrun.log
+    if debug_port:
+        logging.getLogger().addHandler(logging.StreamHandler())
+    journal.begin(first_page(build)[1])
 
     words, look = {}, {}
     if tux:
         import linux
         words, look = linux.WORDS, {"gui": "qt", "icon": str(BUNDLE / "cadrun.png" if FROZEN else BUNDLE / "desktop" / "cadrun.png")}
-        linux.prepare(data, first_page(BUNDLE / "frontend" / "build")[1], debug_port)
+        linux.prepare(data, first_page(build)[1], debug_port)
 
     sock = listen()
     url = f"http://127.0.0.1:{sock.getsockname()[1]}"
     os.environ["CORS_ORIGINS"] = url
     os.environ["CADRUN_DESKTOP"] = "1"
-    os.environ["CADRUN_WEB_DIR"] = str(BUNDLE / "frontend" / "build")
+    os.environ["CADRUN_WEB_DIR"] = str(build)
     if not FROZEN:
         sys.path.insert(0, str(BUNDLE / "backend"))
 
@@ -299,7 +330,7 @@ def main():
     from fastapi.responses import FileResponse
     from server import app
 
-    api = Api(sys.argv[1:], data)
+    api = Api(sys.argv[1:], data, journal)
 
     def give_file(token: str):
         path = api.take(token)
@@ -311,6 +342,11 @@ def main():
     app.router.routes.insert(0, app.router.routes.pop())  # before the route that answers everything with the page
 
     engine = uvicorn.Server(uvicorn.Config(OwnPageOnly(app, url), log_level="info"))
+    talk = logging.getLogger("uvicorn")
+    talk.addHandler(journal)
+    if not debug_port:  # an error goes to the journal; its full text may hold names
+        for h in talk.handlers[:-1]:
+            h.formatter.formatException = lambda _: ""
     threading.Thread(target=engine.run, kwargs={"sockets": [sock]}, daemon=True).start()
     deadline = time.time() + 60
     while not engine.started:
@@ -323,21 +359,22 @@ def main():
         quiet.webview2()
     if debug_port and not mac and not tux:
         webview.settings["REMOTE_DEBUGGING_PORT"] = int(debug_port)
-    start, version = first_page(BUNDLE / "frontend" / "build")
+    start, version = first_page(build)
     window = webview.create_window(f"CADRUN {version}".strip(), url + start, js_api=api, width=1440, height=900, min_size=(1000, 640), maximized=not debug_port and not mac, background_color="#0B0D10")
     window.events.closing += api.closing
     if tux:
-        linux.watch(window, data, version)
+        linux.watch(window, data, version, journal.end)
     if mac:
         import mac as system
         words = system.WORDS
-        system.prepare(api, window, sys.argv[1:], fill=not debug_port)
+        system.prepare(api, window, sys.argv[1:], fill=not debug_port, ended=journal.end)
         if debug_port:
             import mac_trial
             mac_trial.serve(int(debug_port), window)
     webview.start(private_mode=False, storage_path=str(data / "web"), localization=words, **look)
     # The window is gone. Leave at once: a slow shutdown would keep the port, and a quick restart would then
     # open on another address where unsaved work is not found.
+    journal.end()
     logging.shutdown()
     if sys.platform == "win32":  # a normal exit first unloads .NET and the CAD engine, which can take many seconds
         import ctypes
@@ -348,4 +385,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:  # no window at all: the journal says why
+        logging.exception("start")
+        raise

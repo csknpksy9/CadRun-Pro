@@ -7,6 +7,7 @@ import { IMPORT_ACCEPT } from "./formats";
 import { closeDoc, save, startNew } from "./session";
 import { flipArrows, flipGrid } from "./theme";
 import { build } from "./link";
+import { hooks, step } from "./journal";
 import { followModel, linked as follows, payload } from "./solid";
 import { modelEnts } from "./spaces";
 import "./commands2d";
@@ -88,6 +89,7 @@ register("NEWTAB", () => startNew("flat"), { alias: ["YENISEKME"] });
 register("LAYER", () => setState({ dialog: "layers" }), { alias: ["LA", "KATMAN"] });
 register("HELP", () => setState({ dialog: "help" }), { alias: ["?", "YARDIM"] });
 register("MANUAL", () => setState({ dialog: "manual" }), { alias: ["KILAVUZ", "USERMANUAL"] });
+register("REPORT", () => setState({ dialog: "report" }), { alias: ["SORUNBILDIR", "HATABILDIR", "GUNLUK"], transparent: true });
 register("ABOUT", () => setState({ dialog: "about" }), {});
 register("OSNAP", toggle("osnap", "Nesne Kenetleme"), { transparent: true, alias: ["OS"] });
 register("ORTHO", toggle("ortho", "Orto"), { transparent: true });
@@ -113,6 +115,11 @@ register("RENAME", function* () {
   const t = yield { kind: "text", msg: `Çizim adı <${getState().doc.name}>` };
   if (t.s?.trim()) setState((s) => ({ doc: { ...s.doc, name: t.s.trim() } }));
 }, { alias: ["AD"] });
+
+// --- the journal
+hooks.names = () => { const { doc, tabs, file } = getState(); return [doc.name, file, ...tabs.map((t) => t.name), ...Object.keys(doc.blocks || {}), ...Object.keys(doc.params || {}), ...doc.layers.map((l) => l.name), ...doc.features.map((f) => f.name)].filter((n) => typeof n === "string" && n); };
+let said = false;
+hooks.fault = () => { if (!said) { said = true; log("Programda bir hata oluştu ve günlüğe yazıldı. Bize iletmek için: Yardım > Sorun Bildir (REPORT)", "warn"); } };
 
 // --- background rebuild of the B-rep model whenever features, named values or the shapes they are made from change
 let last = [], timer = null, seq = 0;
@@ -144,6 +151,7 @@ export async function rebuild() {
     const say = JSON.stringify(data.errors);
     if (say !== told) data.errors.forEach((e) => {
       const f = getState().doc.features.find((x) => x.id === e.id);
+      step(f?.type, e.warn);
       log(`${e.warn ? "Uyarı" : "Özellik hatası"} (${f?.name || e.id}): ${e.message}`, e.warn ? "warn" : "err");
     });
     told = say;

@@ -237,7 +237,7 @@ def one(key, job, op, tool, top, before, cleared=(), after=""):
         except ValueError as e:
             return {"error": str(e)}
         except Exception as e:
-            logging.exception("cam %s", op.get("k"))
+            logging.exception("cam", extra={"what": op.get("k")})
             return {"error": f"Bu değerlerle takım yolu hesaplanamadı ({type(e).__name__})"}
     skip = ("id", "name", "off", "s", "cool", "note")
     return keep(_paths, text(key, {k: v for k, v in op.items() if k not in skip or (k == "s" and op["k"] in ("drill",))}, tool, round(top, 6), before, after), make, 200)
