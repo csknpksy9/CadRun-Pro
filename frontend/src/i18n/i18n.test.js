@@ -32,7 +32,7 @@ test("texts, values in them and what stands around them", () => {
   speak("en", D.en);
   expect(tr("Parça")).toBe("Part"); expect(tr("  Parça: ")).toBe("  Part: ");
   expect(tr('"Parça" silinsin mi?')).toContain('"Parça"'); // a name in quotes is the user's
-  expect(tr("Gövde3")).toBe("Body3"); expect(tr("12,5 mm")).toBe("12.5 mm"); expect(word("Ø12,5")).toBe("Ø12,5"); expect(tr("0,0")).toBe("0,0");
+  expect(tr("Gövde3")).toBe("Body3"); expect(["1. ve 2. büküm", "mm, kalınlık 30 ve 40,5", "Ali ve Veli", "en çok 21,63", "Cıvata M6×20 ve pul_2"].map(tr)).toEqual(["1. and 2. bend", "mm, thickness 30 and 40.5", "Ali ve Veli", "at most 21.63", "Bolt M6×20 and washer_2"]); expect(tr("12,5 mm")).toBe("12.5 mm"); expect(word("Ø12,5")).toBe("Ø12,5"); expect(tr("0,0")).toBe("0,0");
   expect(tr("42CrMo4 (ıslah) (7.85 g/cm³)")).not.toMatch(/ıslah/); expect(tr("%40")).toBe("40%"); expect(tr("Ahmet'in notu 7")).toBe("Ahmet'in notu 7");
   expect(trHtml('<html lang="tr"><style>a{b: c}</style><td>Parça</td>')).toBe('<html lang="en"><style>a{b: c}</style><td>Part</td>');
   speak("de", D.de);

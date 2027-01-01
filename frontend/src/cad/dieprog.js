@@ -2,6 +2,7 @@
 // The bends run along the strip. Holes are pierced first, then the legs are freed by two notches between neighbouring parts; the parts
 // hang together by a web in their flat base. One stroke wipes the legs down beside an island of the die, the last one cuts the web.
 // The strip runs towards +X, its middle is y = 0; the part at station i has its middle at x = i·step.
+import { word } from "@/i18n";
 import { need, num, roundUp, say, sel, upTo } from "./machfields";
 import {
   CAPS,
@@ -948,7 +949,7 @@ export const PROGDIES = {
           hd,
         },
         rows: [
-          ["Kalıp", way.on.length > 1 ? "U parça" : "L parça", way.l.split(": ")[1]],
+          ["Kalıp", way.on.length > 1 ? "U parça" : "L parça", word(way.l).split(": ")[1]],
           [
             "Bant genişliği",
             wide,
