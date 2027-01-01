@@ -1,6 +1,6 @@
 {
   "name": "cadrun",
-  "version": "0.68.0",
+  "version": "0.69.0",
   "private": true,
   "dependencies": {
     "@clerk/react": "6.17.0",
