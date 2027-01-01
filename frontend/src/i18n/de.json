@@ -12216,5 +12216,8 @@
   "Parçanın birden çok yanında maça var; tek gözlü kalıp seçin": "Seitenschieber an mehr als einer Seite des Teils; Form mit einer Kavität wählen",
   "Y yönündeki kızakların eğik pimleri yanında soğutma kanalına yer kalmıyor; eğik pim açısını küçültün": "Neben den Schrägbolzen der Schieber in Y-Richtung bleibt kein Platz für Kühlkanäle; kleineren Winkel wählen",
   "İki eksende yan maçada kızakları yalnız eğik pim çeker; Yan maçayı çeken seçeneğini değiştirin": "Bei Schiebern in zwei Achsen ziehen nur Schrägbolzen; die Einstellung für den Schieberantrieb ändern",
-  "Yan maçalar iki eksende: kızak yolu {0} mm, eğik pim {1}°, takoz {2}°; üstte kalan kızağın ağırlığını bilyalı pimler taşır, açık kalıpta yerinden düşmediği denenecek": "Schieber in zwei Achsen: Weg {0} mm, Schrägbolzen {1}°, Verriegelung {2}°; die Kugelrasten tragen das Gewicht des oberen Schiebers, prüfen, dass er bei offener Form nicht herabfällt"
+  "Yan maçalar iki eksende: kızak yolu {0} mm, eğik pim {1}°, takoz {2}°; üstte kalan kızağın ağırlığını bilyalı pimler taşır, açık kalıpta yerinden düşmediği denenecek": "Schieber in zwei Achsen: Weg {0} mm, Schrägbolzen {1}°, Verriegelung {2}°; die Kugelrasten tragen das Gewicht des oberen Schiebers, prüfen, dass er bei offener Form nicht herabfällt",
+  "8 ve 16 göz yalnız yandan yolluklu, itici pimli, yan maçasız kalıpta kurulur; göz sayısını ya da seçenekleri değiştirin": "8 und 16 Kavitäten nur mit seitlichem Verteiler, Auswerferstiften und ohne Seitenschieber; Kavitätenzahl oder Einstellungen ändern",
+  "Lokmalar 796 mm genişliğe kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın": "Die Einsätze passen nicht in Formaufbauten bis 796 mm Breite; weniger Kavitäten wählen",
+  "Lokmalar 896 mm boya kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın": "Die Einsätze passen nicht in Formaufbauten bis 896 mm Länge; weniger Kavitäten wählen"
 }

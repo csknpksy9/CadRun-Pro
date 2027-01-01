@@ -12216,5 +12216,8 @@
   "Parçanın birden çok yanında maça var; tek gözlü kalıp seçin": "Side cores stand at more than one side of the part; choose a mould with one cavity",
   "Y yönündeki kızakların eğik pimleri yanında soğutma kanalına yer kalmıyor; eğik pim açısını küçültün": "No room for cooling channels beside the angle pins of the slides along Y; choose a smaller pin angle",
   "İki eksende yan maçada kızakları yalnız eğik pim çeker; Yan maçayı çeken seçeneğini değiştirin": "With slides along two axes only angle pins draw them; change the setting for what draws the side core",
-  "Yan maçalar iki eksende: kızak yolu {0} mm, eğik pim {1}°, takoz {2}°; üstte kalan kızağın ağırlığını bilyalı pimler taşır, açık kalıpta yerinden düşmediği denenecek": "Slides along two axes: travel {0} mm, angle pin {1}°, heel block {2}°; the ball catches carry the weight of the slide at the top, check that it does not drop while the mould is open"
+  "Yan maçalar iki eksende: kızak yolu {0} mm, eğik pim {1}°, takoz {2}°; üstte kalan kızağın ağırlığını bilyalı pimler taşır, açık kalıpta yerinden düşmediği denenecek": "Slides along two axes: travel {0} mm, angle pin {1}°, heel block {2}°; the ball catches carry the weight of the slide at the top, check that it does not drop while the mould is open",
+  "8 ve 16 göz yalnız yandan yolluklu, itici pimli, yan maçasız kalıpta kurulur; göz sayısını ya da seçenekleri değiştirin": "8 and 16 cavities are built only with a side runner, ejector pins and no side cores; change the number of cavities or the settings",
+  "Lokmalar 796 mm genişliğe kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın": "The inserts do not fit into mould sets up to 796 mm wide; choose fewer cavities",
+  "Lokmalar 896 mm boya kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın": "The inserts do not fit into mould sets up to 896 mm long; choose fewer cavities"
 }

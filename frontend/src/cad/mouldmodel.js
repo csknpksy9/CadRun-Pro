@@ -258,10 +258,10 @@ export function mould(o) {
   const spread = (P) => cav.flatMap(([cx, cy, t]) => P.map(([x, y]) => at([cx + t * x, cy + t * y])));
   const fixes = spread(o.hold);
   const pinsAll = spread(o.pins).map((c, i) => ({ ...c, d: wideOf(i % o.pins.length) }));
-  const cols = n === 1 ? [0] : [Xc, -Xc];
+  const cols = o.cols || (n === 1 ? [0] : [Xc, -Xc]);
   const lines = cols.flatMap((c) => o.cool.map((x) => neat(c + x)));
   const linesUp = o.coolUp ? cols.flatMap((c) => o.coolUp.map((x) => neat(c + x))) : lines; // the cover half of a die casting die with slides has channels of its own
-  const rows = n === 4 ? [-Yc, Yc] : [0];
+  const rows = o.rows || (n === 4 ? [-Yc, Yc] : [0]);
   const area = cav.map(([cx, cy]) => [cx - a / 2, cy - b / 2, cx + a / 2, cy + b / 2, RC]);
   const fine = { loc: "±0,01", pos: "0,02" };
   const dw = 10;
@@ -297,16 +297,23 @@ export function mould(o) {
   ];
   const runner = (m, body, z0) => {
     if (side) {
-      across(
-        m,
-        body,
-        "runner",
-        "Dağıtıcı kanal",
-        rows.map((y) => ({ y, z: z0, d: Dr })),
-        -o.xr,
-        o.xr,
-      );
-      if (n === 4) along(m, body, "mainrun", "Ana dağıtıcı", [{ x: 0, z: z0, d: Dm }], -Yc, Yc);
+      // those of the same length are cut together, the thinnest first
+      const alike = new Map();
+      for (const c of [...o.run].reverse())
+        alike.set(c.filter((_, i) => i !== 1).join(), [...(alike.get(c.filter((_, i) => i !== 1).join()) || []), c]);
+      [...alike.values()].forEach((C, i) => {
+        const [[ax, , from, to, D]] = C;
+        const thin = D === Dr;
+        (ax === "x" ? across : along)(
+          m,
+          body,
+          i ? `run${i}` : "runner",
+          thin ? "Dağıtıcı kanal" : "Ana dağıtıcı",
+          C.map((c) => ({ [ax === "x" ? "y" : "x"]: c[1], z: z0, d: D })),
+          from,
+          to,
+        );
+      });
     }
   };
   const channels = (m, body, zc, C = lines) => {
@@ -927,8 +934,8 @@ export function mould(o) {
           });
           if (n > 1)
             m.add("run", "extrude", "Dağıtıcı ağzı", {
-              sketch: m.sketch("runsk", "Dağıtıcı taslağı", { std: n === 4 ? "XZ" : "XY", d: -o.shankD }, [
-                circle("c", [bushL, 0], (n === 4 ? Dm : Dr) / 2),
+              sketch: m.sketch("runsk", "Dağıtıcı taslağı", { std: o.run[0][0] === "y" ? "XZ" : "XY", d: -o.shankD }, [
+                circle("c", [bushL, 0], o.run[0][4] / 2),
               ]),
               op: "cut",
               h: 2 * o.shankD,

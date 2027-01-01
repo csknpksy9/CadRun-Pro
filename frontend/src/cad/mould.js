@@ -274,6 +274,12 @@ export const UNITS = [
   [546, 56, 32, 16, 20, 20, 26, 36, 25, 160],
   [596, 56, 32, 16, 20, 20, 26, 36, 25, 160],
 ];
+// Wider ones for 8 and 16 cavities
+const WIDER = [
+  [696, 66, 32, 16, 20, 26, 36, 46, 25, 160],
+  [796, 66, 32, 16, 20, 26, 36, 46, 25, 160],
+];
+const LONGER = [746, 796, 846, 896];
 export const LONG = [156, 196, 246, 296, 346, 396, 446, 496, 546, 596, 646, 696];
 export const PLATES = [26, 36, 46, 56, 66, 76, 86, 96, 116, 136, 156, 196];
 export const RISERS = [46, 56, 66, 76, 86, 96, 106, 126, 146, 166, 196];
@@ -338,7 +344,7 @@ export function farthest(L, n, apart) {
 // The plate under the core bends between the risers under the force F: support columns where nothing is in the way, then a thicker plate.
 // beside: half length of the inserts, blocked: [x, y, r] of what the columns must not meet
 export const SAG = 0.02;
-export function stiffen({ T0, F, W, R, L, beside, blocked }) {
+export function stiffen({ T0, F, W, R, L, beside, blocked, many }) {
   const span = W - 2 * R;
   const bend = (T, ln) => (5 * F * ln ** 3) / (384 * 210000 * ((L * T ** 3) / 12) * 0.5);
   const dsup = W >= 296 ? 40 : 30;
@@ -362,6 +368,28 @@ export function stiffen({ T0, F, W, R, L, beside, blocked }) {
           if (!sup.some((c) => c[0] === i * x && c[1] === j * y)) sup.push([i * x, j * y]);
         }),
       );
+    }
+  }
+  // wide moulds stand on two rows of columns, as near to a third of the span as the pins let them
+  if (many) {
+    const open = (x, y) =>
+      [1, -1].every((i) =>
+        [1, -1].every((j) => blocked.every((c) => Math.hypot(c[0] - i * x, c[1] - j * y) >= c[2] + dsup / 2)),
+      );
+    let best = null;
+    for (let x = Math.ceil(dsup / 2 + 1); x <= span / 4; x++) {
+      const Y = [];
+      for (let y = 0; y <= beside && Y.length < 3; y += 2)
+        if ((!y || 2 * y >= dsup + 2) && (!Y.length || y - Y.at(-1) >= beside / 2.5) && open(x, y)) Y.push(y);
+      if (!Y.length || Y.at(-1) < beside / 3) continue; // one short row does not carry the length
+      const ln = Math.max(2 * x, span / 2 - x);
+      if (!best || ln < best.ln) best = { ln, x, Y };
+    }
+    if (best && bend(T0, span) > SAG) {
+      sup.length = 0;
+      for (const y of best.Y) for (const j of y ? [1, -1] : [1]) for (const i of [1, -1]) sup.push([i * best.x, j * y]);
+      const T = PLATES.find((t) => t >= T0 && bend(t, best.ln) <= SAG) || PLATES.at(-1);
+      return { T, T0, sag: bend(T, best.ln), sup, dsup, bend, free: best.ln };
     }
   }
   const free = sup.length ? span / 2 : span;
@@ -389,6 +417,8 @@ export const MOULDS = {
         ["1", "1"],
         ["2", "2"],
         ["4", "4"],
+        ["8", "8"],
+        ["16", "16"],
       ]),
       sel("eject", "Parçayı iten", "pins", [
         ["pins", "İtici pimler"],
@@ -448,6 +478,11 @@ export const MOULDS = {
         `Parçada tek eksende çalışan yan maça ve eğik iticilerle çıkmayan ${p.side} yer var (iç kaburgada delik, iki eksende yan delik ya da tırnak gibi); o yerleri değiştirin ya da açılma yönünü elle seçin`,
       );
       need(n === 1 || !(p.slides?.length > 1), "Parçanın birden çok yanında maça var; tek gözlü kalıp seçin");
+      const many = n > 4; // groups of four with a runner that branches evenly
+      need(
+        !many || (!set && !above && v.eject !== "plate" && !p.slides?.length && !hooks),
+        "8 ve 16 göz yalnız yandan yolluklu, itici pimli, yan maçasız kalıpta kurulur; göz sayısını ya da seçenekleri değiştirin",
+      );
       need(v.sh >= 0 && v.sh <= 5, "Çekme payı % 0 ile 5 arasında olmalı");
       need(v.P1 >= 50 && v.P1 <= 1500, "Göz basıncı 50 ile 1500 bar arasında olmalı");
       need(v.SF >= 1, "Kapama emniyeti 1 ya da daha büyük olmalı");
@@ -585,15 +620,14 @@ export const MOULDS = {
       const bars = heated ? 2 * (manifoldOf(nozzle, over3, [[0, 0, 1]]).h + HOT.side + 6) - b : 0; // rows of a manifold stand apart
       const webY = Math.max(26, bars, gear ? 2 * (gear.half + 3) - b : 0);
       const Xc = n === 1 ? 0 : a / 2 + webX / 2;
-      const Yc = n === 4 ? b / 2 + webY / 2 : 0;
-      const cav =
-        n === 1
-          ? [[0, 0, 1]]
-          : (n === 2 ? [0] : [-Yc, Yc]).flatMap((y) => [
-              [Xc, y, 1],
-              [-Xc, y, -1],
-            ]);
-      const Xi = Xc + a / 2;
+      const Yc = n >= 4 ? b / 2 + webY / 2 : 0;
+      const Xm = many ? Xc + a / 2 + 16 : 0; // from the middle of the mould to the middle of a group of four
+      const Ym = n === 16 ? 2 * Yc : 0;
+      const [sideX, sideY] = [Xm ? [-Xm, Xm] : [0], Ym ? [-Ym, Ym] : [0]];
+      const cols = n === 1 ? [0] : sideX.flatMap((x) => [x + Xc, x - Xc]);
+      const rows = sideY.flatMap((y) => (Yc ? [y - Yc, y + Yc] : [y]));
+      const cav = n === 1 ? [[0, 0, 1]] : rows.flatMap((y) => cols.map((x, i) => [x, y, i % 2 ? -1 : 1]));
+      const Xi = Xm + Xc + a / 2;
       const faces = facesOf(wins, cav, a, b);
       const coolUp = crossing.length ? channelsPast(gear, faces, { cool, d, least: side[0], last }) : cool;
       need(
@@ -601,21 +635,33 @@ export const MOULDS = {
         "Y yönündeki kızakların eğik pimleri yanında soğutma kanalına yer kalmıyor; eğik pim açısını küçültün",
       );
       const Dr = n === 1 ? 0 : Math.min(10, Math.max(3, roundUp(s + 1.5, 0.5)));
-      const Dm = n === 4 ? Math.min(12, roundUp(Dr * 2 ** (1 / 3), 0.5)) : Dr;
+      const wider = (D) => roundUp(D * 2 ** (1 / 3), 0.5); // the runner before it splits in two
+      const Dm = n >= 4 ? Math.min(12, wider(Dr)) : Dr;
+      const Dx = many ? wider(Dm) : Dm;
       const landG = 1;
       const gx = n === 1 || above || pressed ? 0 : p.gate.x * k;
       const xr = Xc + gx - landG; // xr: where the runner ends
-      const spread = n === 1 ? 0 : 2 * xr * Dr * (n / 2) + (n === 4 ? 2 * Yc * Dm : 0); // the runner in the parting plane, from above
+      // the runner in the parting plane: along which axis, where across it, from, to, diameter; the sprue stands on the first
+      const run =
+        n === 1
+          ? []
+          : [
+              ...(Ym ? [["y", 0, -Ym, Ym, wider(Dx)]] : []),
+              ...(Xm ? sideY.map((y) => ["x", y, -Xm, Xm, Dx]) : []),
+              ...(Yc ? sideX.flatMap((x) => sideY.map((y) => ["y", x, y - Yc, y + Yc, Dm])) : []),
+              ...rows.flatMap((y) => sideX.map((x) => ["x", y, x - xr, x + xr, Dr])),
+            ];
+      const spread = run.reduce((q, [, , from, to, D]) => q + (to - from) * D, 0); // seen from above
       const potD = moved ? potSize(n * proj + spread) : 0;
       const potX = potD / 2 + POT.wall + POT.play2 + HEATER / 2 + 4;
       const load = pressed
         ? chamber({ V, bulk: v.bf || q.bulk, room: 0.9 * proj * Math.max(z1, 0), w, l, plates: PLATES })
         : null;
       const form = heated ? manifoldOf(nozzle, over3, cav) : null;
-      const Yi = Yc + b / 2;
+      const Yi = Ym + Yc + b / 2;
       const hold = [-1, 1].flatMap((i) => [-1, 1].map((j) => [i * (a / 2 - 1.5 * inM), j * (b / 2 - 1.5 * inM)]));
       const reach = Math.max(Yi, ...faces.map((f) => (f.ax ? 0 : Math.abs(f.y) + gear.half)));
-      const units = UNITS.filter(([W, R, dp, M, rp]) => {
+      const units = [...UNITS, ...(many ? WIDER : [])].filter(([W, R, dp, M, rp]) => {
         const E = W - 2 * R - 4;
         return (
           E / 2 - aloof(rp) >= Xi + round(rp) + 3 &&
@@ -624,7 +670,12 @@ export const MOULDS = {
           (!moved || (W - R) / 2 - HEADS[M][0] / 2 - 2 >= potX)
         );
       });
-      need(units.length, "Lokmalar 596 mm genişliğe kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın");
+      need(
+        units.length,
+        many
+          ? "Lokmalar 796 mm genişliğe kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın"
+          : "Lokmalar 596 mm genişliğe kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın",
+      );
       // Where columns, screws and pins stand in a unit of the length L
       const frame = ([W, R, dp, M, rp], L) => {
         const E = W - 2 * R - 4;
@@ -708,7 +759,7 @@ export const MOULDS = {
       let slide = null;
       for (const u of gear || lift ? units : [unit]) {
         unit = u;
-        L = LONG.find(
+        L = [...LONG, ...(many ? LONGER : [])].find(
           (q2) =>
             fits(u, q2) &&
             (!third || frame(u, q2).edge) &&
@@ -723,7 +774,9 @@ export const MOULDS = {
           ? "Lokmalar ve eğik iticiler 596×696 mm'ye kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın"
           : gear
             ? "Lokmalar ve kızaklar 596×696 mm'ye kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın"
-            : "Lokmalar 696 mm boya kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın",
+            : many
+              ? "Lokmalar 896 mm boya kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın"
+              : "Lokmalar 696 mm boya kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın",
       );
       const [W, R, dp, M, rp, e1, e2, Tc, over, ring] = unit;
       const { E, db, posts, bolts, dowels, back, tie, T1, edge } = frame(unit, L);
@@ -806,9 +859,7 @@ export const MOULDS = {
           ? 0
           : three || hot || pressed
             ? three?.V || 0
-            : n === 2
-              ? ((PI * Dr * Dr) / 4) * 2 * xr
-              : ((PI * Dm * Dm) / 4) * 2 * Yc + ((PI * Dr * Dr) / 4) * 4 * xr;
+            : run.reduce((q, [, , from, to, D]) => q + ((PI * D * D) / 4) * (to - from), 0);
       const potted = moved
         ? pot({ D: potD, area: n * proj + spread, V: n * V + Vs + Vr, bulk: v.bf || q.bulk, plates: PLATES })
         : null;
@@ -899,6 +950,7 @@ export const MOULDS = {
           R,
           L,
           beside: Yi,
+          many,
           blocked: [
             ...cav.flatMap(([cx, cy, t]) => pins.C.map((c) => [cx + t * c[0], cy + t * c[1], pins.head / 2 + 2])),
             [0, 0, 24],
@@ -935,7 +987,7 @@ export const MOULDS = {
       const heat = (mass / 1000) * q.cp * (q.Tm - q.Te);
       const power = heat / cycle;
       const water = (power / (4.186 * v.dT)) * 60;
-      const tubes = (coolUp.length + coolLow.length) * (n === 1 ? 1 : 2);
+      const tubes = (coolUp.length + coolLow.length) * cols.length;
       const nu = 0.8;
       const need1 = ((10000 * PI * d * nu) / 4 / 1000 / 1000) * 60;
       const each = Math.max(need1, water / tubes);
@@ -961,7 +1013,7 @@ export const MOULDS = {
             d,
             db,
             tall: tall + (three ? PLATE3.T : hot ? hot.Tf : 0),
-            channels: (n === 1 ? [0] : [Xc, -Xc]).flatMap((c) => [...coolUp, ...cool, ...coolLow].map((x) => c + x)),
+            channels: cols.flatMap((c) => [...coolUp, ...cool, ...coolLow].map((x) => c + x)),
             slides: (slide?.faces || [])
               .filter((f) => !f.ax)
               .map((f) => [f.y, Math.max(slide.half, slide.hyd?.half || 0) + 2]),
@@ -1038,8 +1090,9 @@ export const MOULDS = {
                   ...three.drops.map((c) => dot(c, three.R)),
                 ]
               : [
-                  ...(n === 4 ? [bar(-Dm / 2, -Yc, Dm / 2, Yc)] : []),
-                  ...(n === 2 ? [0] : [-Yc, Yc]).map((y) => bar(-xr, y - Dr / 2, xr, y + Dr / 2)),
+                  ...run.map(([ax, c, from, to, D]) =>
+                    ax === "x" ? bar(from, c - D / 2, to, c + D / 2) : bar(c - D / 2, from, c + D / 2, to),
+                  ),
                   ...cav.map(([cx, cy, t]) => bar(cx + t * (gx - landG), cy - wg / 2, cx + t * gx, cy + wg / 2)),
                 ];
       return {
@@ -1054,9 +1107,7 @@ export const MOULDS = {
           polys: [
             [bar(-W / 2, -L / 2, W / 2, L / 2), "g"],
             ...cav.map(([cx, cy]) => [bar(cx - a / 2, cy - b / 2, cx + a / 2, cy + b / 2), "a"]),
-            ...(n === 1 ? [1] : [1, -1]).flatMap((i) =>
-              coolLow.map((x) => [bar(i * Xc + x - d / 2, -L / 2, i * Xc + x + d / 2, L / 2), "p"]),
-            ),
+            ...cols.flatMap((c) => coolLow.map((x) => [bar(c + x - d / 2, -L / 2, c + x + d / 2, L / 2), "p"])),
             ...cav.flatMap((c) => p.outline.map((P, i) => [at(P, c), i ? "g" : "s"])),
             ...runner.map((P) => [P, "w"]),
             ...(pressed
@@ -1155,6 +1206,9 @@ export const MOULDS = {
           bolts,
           dowels,
           back,
+          cols,
+          rows,
+          run,
           home,
           tie,
           inM,
@@ -1444,7 +1498,7 @@ MOULDS.thermoset = {
       ["press", "Sıkıştırma"],
       ["transfer", "Transfer (potalı)"],
     ]),
-    own("n"),
+    { ...own("n"), o: own("n").o.slice(0, 3) },
     num("sh", "Çekme payı (0: reçineye göre)", "%", 0),
     own("s"),
     num("bf", "Tozun hacim oranı (0: reçineye göre)", "", 0),

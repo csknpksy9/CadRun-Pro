@@ -552,3 +552,30 @@ test("slides along both axes stay apart, and the water passes beside their pins"
   }
   expect(() => run({ part: { ...MOULDSAMPLE, slides: [HOLE, along(1)] }, n: "1", drive: "hyd" })).toThrow(/eğik pim/);
 });
+
+test("eight and sixteen cavities are filled over ways of the same length", () => {
+  for (const n of [4, 8, 16]) {
+    const o = run({ n: String(n) }).out;
+    expect(o.cav).toHaveLength(n);
+    // walk from the sprue along the runners; every branch is left at its ends
+    const ways = [];
+    const walk = ([x, y], i, length) => {
+      const next = o.run.slice(i + 1).findIndex(([ax, c, from, to]) => {
+        const [u, v] = ax === "x" ? [x, y] : [y, x];
+        return Math.abs(v - c) < 1e-6 && Math.abs((from + to) / 2 - u) < 1e-6;
+      });
+      if (next < 0) return ways.push([x, y, length]);
+      const k = i + 1 + next;
+      const [ax, c, from, to] = o.run[k];
+      return [from, to].forEach((e) => walk(ax === "x" ? [e, c] : [c, e], k, length + (to - from) / 2));
+    };
+    walk([0, 0], -1, 0);
+    expect(ways).toHaveLength(n);
+    for (const w of ways) expect(w[2]).toBeCloseTo(ways[0][2], 6);
+    for (const [x, y] of o.cav)
+      expect(ways.filter((w) => Math.abs(w[1] - y) < 1e-6 && Math.abs(w[0] - x) < o.a / 2)).toHaveLength(1);
+    expect(o.run[0][4]).toBeGreaterThanOrEqual(o.Dr);
+  }
+  expect(() => run({ n: "8", runner: "hot" })).toThrow(/8 ve 16/);
+  expect(() => run({ n: "8", eject: "plate" })).toThrow(/8 ve 16/);
+});
