@@ -120,3 +120,65 @@ def test_thickness_of_wide_and_thick_plates(h):
     m = meshing.build(model, {"size": 4})
     t = filling.thickness(m.X, filling.outside(m.tri), model.volume(), model.area())
     assert np.percentile(t, [20, 50, 95]) == pytest.approx(h, rel=0.05)
+
+
+def test_runner_against_the_law_of_round_pipes():
+    r = filling.Runner(100, 6, 1, PLAIN, 230, 229.9)
+    assert r.flow(5000) == pytest.approx(128 * 1000 * 100 * 5000 / math.pi / 6 ** 4 / 1e6, rel=0.01)  # Hagen and Poiseuille
+    n, K = 0.4, 5000.0
+    m = {**PLAIN, "n": n, "tau": (K * 1e9 ** (n - 1)) ** (1 / n), "D1": 1e9}
+    k = 1e9 ** n * m["tau"] ** (1 - n)
+    assert filling.Runner(100, 6, 1, m, 230, 229).flow(5000) == pytest.approx(2 * k * ((3 * n + 1) / n * 5000 / math.pi / 27) ** n * 100 / 3 / 1e6, rel=0.02)
+    assert filling.Runner(100, 6, 2, PLAIN, 230, 229.9).flow(5000) == pytest.approx(r.flow(5000) / 2, rel=0.01)
+
+
+def test_melt_in_the_runner_cools_at_the_wall_only():
+    r = filling.Runner(100, 6, 1, ABS, 240, 60)
+    first = r.flow(20000)
+    for _ in range(50):
+        last = r.flow(20000)
+        r.step(0.02)
+    assert last > first and r.temp[-1, 0] >= 239 and r.temp[-1, -1] < ABS["Tn"] < r.temp[-1, 10]
+
+
+def test_cooling_time_of_a_plate():
+    """t = s² / (π² a) · ln(4/π · (Tm − Tw)/(Te − Tw)), with the heat transfer of the wall freed"""
+    f = strip(ABS, 20000, n=4)
+    f.temp[:], f.t, was, filling.WALL = 240.0, 0.0, filling.WALL, 1e6
+    f.wall = 60.0
+    try:
+        t = f.rest(90)
+    finally:
+        filling.WALL = was
+    a = 0.15 / (0.935 * 1697) * 1e3
+    assert t[0] == pytest.approx(f.h[0] ** 2 / math.pi ** 2 / a * math.log(4 / math.pi * 180 / 30), rel=0.03)
+
+
+def test_runner_takes_its_share_of_the_pressure():
+    plain, _ = fill(plate(), gate(0, 20, 1))
+    with_, _ = fill(plate(), gate(0, 20, 1), rlen=120, rdia=4)
+    a, b = plain["summary"], with_["summary"]
+    assert a["lost"] is None and 0 < b["lost"] < b["pmax"] and b["pmax"] > a["pmax"] + 0.5 * b["lost"]
+    assert b["runner"] == pytest.approx(math.pi * 4 * 120)
+    assert a["cool"] == pytest.approx(b["cool"], rel=0.1) and a["cool"] > a["time"]
+
+
+def test_parts_full_of_detail_are_solved_on_the_corners(monkeypatch):
+    fine, _ = fill(plate(), gate(0, 20, 1))
+    monkeypatch.setattr(filling, "LARGE", 10)
+    out, _ = fill(plate(), gate(0, 20, 1))
+    a, b = fine["summary"], out["summary"]
+    assert b["done"] and b["time"] == pytest.approx(a["time"], rel=0.05) and b["pmax"] == pytest.approx(a["pmax"], rel=0.15)
+    assert b["cool"] == pytest.approx(a["cool"], rel=0.1)
+    there = np.frombuffer(__import__("base64").b64decode(out["fields"]["fill"]), "f4")
+    assert len(there) == out["nodes"] and np.isfinite(there).all()  # the nodes between the corners too
+
+
+def test_small_roundings_do_not_stop_the_mesh():
+    import cadquery as cq
+    import meshing
+    brep = cad_engine._brep_text(cq.Workplane().box(20, 20, 4).edges().fillet(0.5).val())
+    model = meshing.Model(cad_engine.build_state([{"id": "b", "type": "imported", "params": {"brep": brep}}]).bodies)
+    with pytest.raises(ValueError):
+        meshing.build(model, {"size": 3})
+    assert 100 < len(meshing.build(model, {"size": 3, "ease": True}).T) < 50000

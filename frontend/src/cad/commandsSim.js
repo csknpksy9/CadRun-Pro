@@ -280,7 +280,7 @@ function tell(s, r) {
   if (q.bolts) L.push(`cıvata emniyeti ${shown("fos", Math.min(...q.bolts.map((b) => b.fos)))}`);
   if (q.fos != null) L.push(`en düşük emniyet ${shown("fos", q.fos)}`);
   if (q.life != null) L.push(`ömür ${shown("life", q.life)}${q.life < 1e12 ? " çevrim" : ""}`);
-  if (r.type === "fill") L.push(q.done ? `${show(q.time, 3)} saniyede doluyor` : `parçanın %${show(q.share * 100, 3)} kadarı doluyor`, `girişte ${show(q.pmax, 3)} MPa`);
+  if (r.type === "fill") L.push(q.done ? `${show(q.time, 3)} saniyede doluyor` : `parçanın %${show(q.share * 100, 3)} kadarı doluyor`, `gereken basınç ${show(q.pmax, 3)} MPa`);
   if (r.type === "cast") L.push(q.done ? `${show(q.time, 3)} saniyede doluyor` : `parçanın %${show(q.share * 100, 3)} kadarı doluyor`, `${show(q.last, 3)} saniyede katılaşıyor`, `girişte ${show(q.gate, 3)} m/s`);
   if (r.type === "modal") L.push(`frekanslar ${q.hz.map((v) => show(v)).join("; ")} Hz`);
   if (q.factors) L.push(`burkulma katsayısı ${show(q.factors[0])}`);
@@ -339,7 +339,7 @@ export function followCut(s = getState()) {
 export async function makeReport(id) {
   const s = doc().studies.find((q) => q.id === id), got = sim().results[id];
   if (!got) return log("Rapor için önce analizi çözün", "warn");
-  const before = sim().view, shots = [], want = { static: ["vm", "disp", "fos", "peeq", "stretch", "bn", "bm"], drop: ["vmax", "disp", "fos", "peeq"], fatigue: ["vm", "life", "fsafe"], harmonic: ["disp", "vm"], thermal: ["temp", "flux"], fill: ["fill", "pin", "front", "skin"], cast: ["fill", "front", "vtop", "hard", "feed"] }[got.r.type];
+  const before = sim().view, shots = [], want = { static: ["vm", "disp", "fos", "peeq", "stretch", "bn", "bm"], drop: ["vmax", "disp", "fos", "peeq"], fatigue: ["vm", "life", "fsafe"], harmonic: ["disp", "vm"], thermal: ["temp", "flux"], fill: ["fill", "pin", "front", "skin", "cool"], cast: ["fill", "front", "vtop", "hard", "feed"] }[got.r.type];
   const views = want ? want.filter((k) => fieldsOf(got.r).includes(k)).map((key) => ({ key, frame: firstFrame(got.r) })) : got.r.frames.slice(0, 6).map((_, frame) => ({ key: "disp", frame }));
   if (got.r.type === "fill") views.unshift(...[0.25, 0.5, 0.75].map((q) => ({ key: "fill", frame: Math.round(q * (got.r.frames.length - 1)) }))); // the way of the front
   if (got.r.type === "cast") views.unshift(...[0.25, 0.5, 0.75, 1].map((q) => ({ key: "metal", frame: Math.round(q * got.r.summary.full) })), ...[0.3, 0.7].map((q) => ({ key: "solid", frame: got.r.summary.full + Math.round(q * (got.r.frames.length - 1 - got.r.summary.full)) })));
