@@ -2,13 +2,16 @@
 # native_files.py: they show that the way through the program is right, not that every file of those programs opens.
 import os
 import sys
+import zlib
 
+import cadquery as cq
 import pytest
 import requests
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import catproduct as catproduct_reader  # noqa: E402
 import exchange  # noqa: E402
+import matdata  # noqa: E402
 import native_cad  # noqa: E402
 from native_files import IDENTITY, catproduct, catproduct_2011, nx_assembly, sldasm  # noqa: E402
 from test_exchange import API, box_of, shapes  # noqa: E402
@@ -154,3 +157,45 @@ def test_parasolid_text_flags():
     t = native_cad.flagged(head + b"T51 : x 204 2 9 SOME_DATA9 Some data7 uv_type0 0 1 u6 val\r\nues0 1 1 fT20 323 5 other0 1 1 dF6 child12 1 T7 6 wrong0 1 1 fT")
     assert t == head + b"T51 : x 204 2 9 SOME_DATA9 Some data7 uv_type0 0 1 u6 values0 1 1 f1 20 323 5 other0 1 1 d0 6 child12 1 T7 6 wrong0 1 1 fT"
     assert native_cad.flagged(b"B" + bytes(50)) == b"B" + bytes(50)
+
+
+def test_a_part_of_an_unknown_solidworks_version_comes_from_its_kernel_data(monkeypatch, tmp_path):
+    """Where cadmpeg does not know the file as a whole, the Parasolid data in it is read by itself"""
+    kernel_file = lambda n, kind=b"": b"PS\0\0\0?: TRANSMIT FILE" + kind + b" created by modeller version 1\0\0\0\x0bSCH_%d_1_13006\0" % n + b"shape" * 20
+    packed = lambda *f: bytes(28) + b"".join(zlib.compress(x) for x in f)
+    streams = [("_MO_VERSION_12000/History", b""), ("Contents/Config-0-Partition", packed(kernel_file(5, b" (partition)"), kernel_file(5, b" (deltas)"))),
+               ("Config-0-FeatureBodies/LocalBodies", packed(kernel_file(6), kernel_file(7)))]
+    monkeypatch.setattr(matdata, "streams", lambda d, wanted, *a: [(n, b) for n, b in streams if wanted(n)])
+    sets = native_cad.parasolid(b"x")
+    assert [len(s) for s in sets] == [1, 2] and all(x.startswith(b"**ABC") and b"END_OF_HEADER" in x for s in sets for x in s) and b"SCH=SCH_6_1_13006;" in sets[1][0]
+    out = tmp_path / "a.step"
+    cq.exporters.export(cq.Workplane().box(2, 3, 4), str(out))
+    step = out.read_bytes()
+
+    def reads(bodies):
+        def _step(path, name):
+            text = open(path, "rb").read()
+            if not text.startswith(b"**ABC") or not any(b"SCH=SCH_%d_" % k in text for k in bodies):
+                raise ValueError(f"{name}: içindeki geometri okunamadı")
+            return step, False, {}
+        return _step
+    monkeypatch.setattr(native_cad, "_dump", lambda path: None)
+    for bodies, n in (((5,), 1), ((6, 7), 2)):  # the part as a whole, else its bodies
+        monkeypatch.setattr(native_cad, "_step", reads(bodies))
+        r = native_cad.read([("mil.sldprt", b"x")])
+        assert [len(p["features"]) for p in r["parts"].values()] == [n] and "Parasolid verisinden" in r["notes"][0]
+    monkeypatch.setattr(native_cad, "_step", reads(()))
+    with pytest.raises(ValueError, match="SolidWorks 2019 ile kaydedilmiş"):
+        native_cad.read([("mil.sldprt", b"x")])
+
+
+def test_the_kernel_data_alone_gives_the_same_solid(monkeypatch):
+    real = native_cad._step
+
+    def _step(path, name):
+        if path.endswith(".sldprt"):
+            raise ValueError(f"{name}: içindeki geometri okunamadı")
+        return real(path, name)
+    monkeypatch.setattr(native_cad, "_step", _step)
+    r = native_cad.read([("plaka.sldprt", data("plaka.sldprt"))])
+    assert shapes(exchange.flattened(r)).Volume() == pytest.approx(PLATE, abs=0.01) and "Parasolid verisinden" in r["notes"][0]

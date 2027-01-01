@@ -387,7 +387,7 @@ export const EXTRUSIONS = {
     group: "kalip",
     title: "Ekstrüzyon Kalıpları",
     icon: "Boxes",
-    src: "Akma gerilmesi: AA6063 sıcak basma sabitleri (Appl. Sci. 10, 263); sıcaklık, hız ve en büyük oran: üretici kılavuzları; açıklıkların yeri ve en kısa yatak: US 5870922 (Laue ve Stenger); öteki alaşımların dayanım oranları, pres ve takım ölçüleri yaygın değerler",
+    // Source: Akma gerilmesi: AA6063 sıcak basma sabitleri (Appl. Sci. 10, 263); sıcaklık, hız ve en büyük oran: üretici kılavuzları; açıklıkların yeri ve en kısa yatak: US 5870922 (Laue ve Stenger); öteki alaşımların dayanım oranları, pres ve takım ölçüleri yaygın değerler
     note: "Alüminyumdan dolu ve açık profiller için düz kalıp. Isıtılan takoz kovandan kalıba itilir, metal kalıptaki açıklıktan profil olarak çıkar. Açıklığı biçimlendiren kısa yatak, metalin yavaş aktığı ince ve dış yerlerde kısa, hızlı aktığı kalın ve ortadaki yerlerde uzundur; profil böylece bükülmeden çıkar.",
     inputs: [
       { k: "part", l: "Profil", t: "part", d: BARSAMPLE },
@@ -691,7 +691,7 @@ export const EXTRUSIONS = {
           ...(st
             ? [
                 [
-                  "Dil",
+                  "Dilin dayanımı",
                   "σ = M·(h/2)/I, yük kalıp ile destek arasında paylaşılır",
                   `ağız ${f2(tongue.w)} mm, alan ${say(tongue.A)} mm² ; ${say(st.s, 3)} MPa`,
                 ],

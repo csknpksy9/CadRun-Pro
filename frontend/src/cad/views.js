@@ -2,6 +2,7 @@
 import { add, sub, mul, dist, polar, ang, segs, segInter, transform, uid, normA, span, TAU, pointInPoly, boxOf } from "./geom";
 import { SCALES, freeAreas, sheetGeom, titleBlock } from "./sheet";
 import { word } from "@/i18n";
+import { halfTurn, idsOf, keepIds, takeHold } from "./sameline";
 
 // The views seen when one side of the model is taken as the front: n looks out of the paper, x runs to the right.
 const FRONTS = { front: [[0, -1, 0], [1, 0, 0]], back: [[0, 1, 0], [-1, 0, 0]], left: [[-1, 0, 0], [0, -1, 0]], right: [[1, 0, 0], [0, 1, 0]], top: [[0, 0, 1], [1, 0, 0]], bottom: [[0, 0, -1], [1, 0, 0]] };
@@ -218,10 +219,12 @@ export function offSheet(ents, sheet) {
 }
 
 // The objects of a sheet (or of the model) with their views taken anew; `got` maps view ids to projections.
-export function renewViews(ents, got, layers, anno) {
+//   still: the part did not change, only what is cut open; turn: the view was turned by 180°, p goes to turn - p; lost: gets the ids of dimensions whose line is gone
+export function renewViews(ents, got, layers, anno, { still = false, turn = null, lost = [] } = {}) {
   const L = ents.filter((e) => e.type === "sym" && e.kind === "view" && got.has(e.view));
   if (!L.length) return ents;
-  const fresh = L.flatMap((s) => viewEntities(s.view, got.get(s.view), s.p, layers, anno, s.k || null, s.centers !== false, !!s.thin));
+  const old = new Map(L.map((s) => [s.view, []])); for (const e of ents) if (e.type !== "sym") old.get(e.view)?.push(e);
+  const fresh = L.flatMap((s) => keepIds(old.get(s.view).map((e) => (turn ? halfTurn(e, turn) : e)), viewEntities(s.view, got.get(s.view), s.p, layers, anno, s.k || null, s.centers !== false, !!s.thin), still));
   let out = [...ents.filter((e) => !(got.has(e.view) && e.type !== "sym")), ...fresh];
   // enlarged details are cut out of the new views
   for (const d of out.filter((e) => e.type === "sym" && e.kind === "view" && e.times)) {
@@ -230,5 +233,7 @@ export function renewViews(ents, got, layers, anno) {
     const src = out.filter((e) => e.group !== d.group && e.view);
     out = [...out.filter((e) => e.group !== d.group || e.type === "sym" || e.edge), ...detailEntities(src, ring.p, ring.r, d.times, d.p, d.group)];
   }
-  return out;
+  if (turn) { const mine = new Set(ents.filter((e) => got.has(e.view)).map((e) => e.id)); out = out.map((e) => (e.type === "dim" && e.ref && idsOf(e.ref).length && idsOf(e.ref).every((id) => mine.has(id)) ? { ...transform(e, [-1, 0, 0, -1, ...turn]), ref: e.ref } : e)); }
+  const here = new Set(out.map((e) => e.id));
+  return takeHold(out, new Set(ents.filter((e) => !here.has(e.id)).map((e) => e.id)), lost);
 }

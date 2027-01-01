@@ -221,7 +221,7 @@ export const DIES = {
     label: "Kesme ve Delme Kalıbı",
     group: "kalip",
     icon: "Stamp",
-    src: "S. Ataşimşek, Sac Kalıpları (1977), 1. ve 7. bölüm; Sac Metal Kalıpları 10 (MEB, 2025) ve Sac Metal Kalıp ve Mekanizmalar Resmi (MEB, 2011): pres emniyet katsayısı, kenar uzaklıkları; zımba başı basıncı ve arama pimi payı için açık kaynaklar",
+    // Source: S. Ataşimşek, Sac Kalıpları (1977), 1. ve 7. bölüm; Sac Metal Kalıpları 10 (MEB, 2025) ve Sac Metal Kalıp ve Mekanizmalar Resmi (MEB, 2011): pres emniyet katsayısı, kenar uzaklıkları; zımba başı basıncı ve arama pimi payı için açık kaynaklar
     note: "Parça modelden okunur, banda en az fireyle yerleştirilir. Delikler önceki istasyonlarda delinir, çevre son istasyonda kesilir. Kalıp kapalı konumda kurulur.",
     inputs: [
       { k: "part", l: "Kesilecek parça", t: "part", d: SAMPLE },
