@@ -3,6 +3,7 @@ import axios from "axios";
 import { makePlan, setCam } from "./commandsCam";
 import { newSetup, newTilt, plan, newCam } from "./cam";
 import { getState, newTab, setState } from "./store";
+import { run } from "./engine";
 
 const ref = (f) => ({ f, i: 0, n: 1, p: [0, 0, 0] }), FRONT = { ref: ref("e/end"), n: [0, 0, 1], holes: 1 }, FLAT = { ref: ref("c/end"), n: [1, 0, 0], holes: 1 }, frame = { o: [0, 0, 0], n: [0, 0, 1], x: [1, 0, 0] };
 const hole = (id, o) => ({ k: "hole", d: 9, depth: 14, through: true, x: 19, y: 0, refs: [ref(`${id}/s/0`)], sink: null, bore: null, off: true, ...o });
@@ -96,4 +97,19 @@ test("an opening through a wall is cleared and finished from its own side, once"
 test("without a Y axis an opening is named instead", () => {
   const c = newCam("Çelik"), r = plan([win("w")], newSetup(c, "mill"), c, { noY: true });
   expect(r.ops).toEqual([]); expect(r.notes[0]).toMatch(/Y ekseni ister/);
+});
+
+test("a simulation asked for while the plan grows opens when it is done", async () => {
+  const s = start("mt"), inner = server(asked);
+  setState({ ribbon: "cam", mode: "3d", camSim: null, camRes: {}, camSel: { setup: s.id } });
+  post.mockImplementation(async (url, body) => {
+    await new Promise((ok) => setTimeout(ok, 15));
+    if (url.endsWith("/cam/paths")) return { data: { ops: Object.fromEntries(body.ops.map((o) => [o.id, { moves: [[0, 0, 0, 0]], notes: [] }])) } };
+    if (url.endsWith("/cam/remain")) return { data: { left: [], ways: [] } };
+    return inner(url, body);
+  });
+  run("CAMPLAN"); run("CAMSIM");
+  expect(getState().camSim).toBeNull();
+  await vi.waitFor(() => expect(getState().camSim?.setup).toBe(s.id), { timeout: 5000 });
+  expect(L().length).toBeGreaterThan(1); expect(L()[0].ops.length).toBeGreaterThan(0);
 });
