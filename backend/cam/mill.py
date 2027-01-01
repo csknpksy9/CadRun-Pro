@@ -408,13 +408,16 @@ class Mill:
         Z = self.levels(top, bot + self.allowz)
         F = sorted({round(z + self.allowz, 4) for _, z in self.mesh.flats() if bot < z + self.allowz < top - 1e-3}, reverse=True)
         Z = sorted({*(round(z, 4) for z in Z), *F}, reverse=True)
-        window = self.mesh.region(self.faces()) if self.op.get("refs") else None
+        window = grow(self.mesh.region(self.faces()), self.r) if self.op.get("refs") else None
+        near = window is not None and self.tool.get("ln")
+        if near:  # its neck is made for the places above the floor: not beside them higher up
+            window = grow(union(self.regions(bot + self.allowz, window)), 5e-3)
         zprev = top
         for z in Z:
             done = []
-            for comp in self.regions(z, grow(window, self.r) if window is not None else None):
+            for comp in self.regions(z, window):
                 b = comp.bounds
-                if max(b[2] - b[0], b[3] - b[1]) < self.r and not comp.intersects(self.S.boundary):
+                if not near and max(b[2] - b[0], b[3] - b[1]) < self.r and not comp.intersects(self.S.boundary):
                     continue  # hardly wider than the tool: a hole for the drill
                 self.clear(comp, z, zprev, top)
                 done.append(comp)
@@ -465,7 +468,7 @@ class Mill:
         F, flat = self.faces(), dict(self.mesh.flats())
         floors, sides = [k for k in F if k in flat], [k for k in F if k not in flat]
         jobs = []
-        reach = self.r + self.allow
+        reach, missed = self.r + self.allow, 0
         for k in floors:
             jobs.append((flat[k], grow(self.mesh.region([k]), 1e-2)))
         if sides:
@@ -487,12 +490,19 @@ class Mill:
                 hull = union([shapely.Polygon(q.exterior) for q in polys(sheet)])
                 window = self.S.difference(grow(hull, (reach if not self.shape else self.discs(0.0)[0][2] + self.allow) - 0.05))
             at_bottom = self.walls(zb, window)
+            if not at_bottom and floors:  # a ledge narrower than the tool: its middle runs beside it
+                at_bottom = self.walls(zb, grow(window, reach + 0.01))
             if not at_bottom:
-                raise ValueError("Bu takım seçilen duvara ulaşamıyor; daha küçük çaplı bir takım seçin")
+                missed += 1
+                continue
             for q, comp in at_bottom:
                 h = self.top(grow(q, 3 * self.r + 1).intersection(grow(comp, self.r + 0.1)))
                 h = top if h <= zb or h >= top - 1e-6 else h
                 self.wall(q, comp, Z if h == top else self.levels(h, zb), h)
+        if missed == len(jobs):
+            raise ValueError("Bu takım seçilen duvara ulaşamıyor; daha küçük çaplı bir takım seçin")
+        if missed:
+            self.path.note(f"{missed} tabanın duvarına bu takımla ulaşılamadı; daha küçük çaplı bir takım seçin")
 
     def wall(self, q, comp, Z, top):
         p, side = self.path, 1
@@ -814,7 +824,7 @@ class Mill:
                 z = h["bot"] - (min(tip, h.get("tip", 0.0)) if h["faces"] else 0) + (0 if k != "tap" else num(self.op, "leave", 0))
             if z >= top:
                 raise ValueError("Delik derinliği sıfırdan büyük olmalı")
-            if k in ("drill", "chip", "peck") and h["faces"] and 2 * self.r > h["d"] + 1e-3 and h["d"] > 0:
+            if k in ("drill", "chip", "peck") and h["faces"] and 2 * self.r > h["d"] + 1e-2 and h["d"] > 0:
                 p.note(f"Takım Ø{2 * self.r:g}, delik Ø{h['d']:g}: takım delikten büyük")
             pts.append([round(h["x"], 4), round(h["y"], 4), round(top, 4), round(z, 4)])
         q = num(self.op, "q", max(1.0, self.r))

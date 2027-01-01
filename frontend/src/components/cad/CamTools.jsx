@@ -6,6 +6,7 @@ import { OPS, autoValues, camOf, fitsOp } from "@/cad/cam";
 import { GROUPS, INSERTS, LIBRARY, MAKES, NEW_FORM, TOOL_FIELDS, TOOL_KINDS, cutting, faulty, freshTool, holdFields, holding, kindOf, mm, newTool, nextNo, toolName, widest } from "@/cad/camtools";
 import { turnTool } from "@/cad/turntool";
 import { keepTools, ownTools, setCam } from "@/cad/commandsCam";
+import { caution } from "@/cad/toolfit";
 import { DLG, Head, MAIN, inputCls } from "./DraftDialogs";
 import { Icon } from "./Icon";
 
@@ -170,6 +171,7 @@ export const Tools = () => {
         </div>
         {t ? <Editor t={t} cam={cam} onChange={put} extra={tab === "doc" ? <Field l="Takım numarası (T)"><Num id="camtool-n" value={t.n} onChange={(n) => n !== undefined && no(n)} /></Field> : <Field l="Alacağı numara"><b className="font-mono text-[11px] text-[#C9D1D9]">T{nextNo(cam.tools)}</b></Field>} /> : <p className="flex flex-1 items-center justify-center text-[12px] text-[#8C97A7]">Soldan bir takım seçin; ölçüleri ve çizimi burada açılır.</p>}
       </div>
+      {t && caution(t) && <p className="rounded bg-[#33290F] px-2 py-1 text-[11px] text-[#FFD27A]" data-testid="camtools-caution">{caution(t)}.</p>}
       {msg && <p className="rounded bg-[#3A1518] px-2 py-1 text-[11px] text-[#FFB4B4]" data-testid="camtools-msg">{msg}</p>}
       <div className="flex gap-2">
         {tab === "lib" && t && <button data-testid="camtools-add" className={MAIN} disabled={!!faulty(t)} onClick={() => { const { from, ...q } = t; add(q); }}>Bu dosyaya ekle</button>}
