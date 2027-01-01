@@ -11818,5 +11818,7 @@
   "Vida ile kol göbeği çepeçevre köşe kaynak a{0}": "Screw and crank hub: all-round fillet weld a{0}",
   "Kol ile göbek çepeçevre köşe kaynak a{0}": "Crank and hub: all-round fillet weld a{0}",
   "Tezgâha 4 × M16 T kanal cıvatasıyla bağlanır": "Fastened to the machine table with 4 × M16 T-slot bolts",
-  "Kolun dönebilmesi için göbek tezgâh tablasının dışında kalmalı": "The hub must stay beyond the machine table so that the crank can turn"
+  "Kolun dönebilmesi için göbek tezgâh tablasının dışında kalmalı": "The hub must stay beyond the machine table so that the crank can turn",
+  "Kaburgalar 14 kalın, dışta {0}, gövdede {1} yüksek": "Ribs 14 thick, {0} high at the outside, {1} high at the body",
+  "Flanş köşeleri R15": "Flange corners R15"
 }
