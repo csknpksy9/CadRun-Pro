@@ -12132,6 +12132,8 @@
   "Parçanın {0} cm² yan yüzünde eğim yok; kalıptan çıkarken çizilir. Derinliğine göre 1/8° ile 4° arası, çoğunlukla 1° eğim verin": "{0} cm² der Seitenflächen des Teils haben keine Entformungsschräge und werden beim Entformen zerkratzt. Je nach Tiefe 1/8° bis 4° geben, meist 1°",
   "Makine memesinin deliği yolluğun ağzından (Ø{0}) küçük, ucunun küre yarıçapı burcunkinden küçük olacak; yoksa yolluk burçta kalır": "Die Bohrung der Maschinendüse muss kleiner sein als die Angussöffnung (Ø{0}) und ihr Kugelradius kleiner als der der Buchse; sonst bleibt der Anguss in der Buchse",
   "Pim delikleri plakalar bir arada bağlıyken delinip raybalanacak": "Stiftbohrungen bei zusammengespannten Platten bohren und reiben",
+  "İşlem planı hâlâ hesaplanıyor; bu komut plan bitince kendiliğinden sürecek": "Der Arbeitsplan wird noch berechnet; dieser Befehl läuft von selbst weiter, sobald er fertig ist",
+  "Takım yolları hesaplanıyor; simülasyon bitince açılacak": "Die Werkzeugwege werden berechnet; die Simulation öffnet sich, sobald sie fertig sind",
   "Kalıbın kütlesi": "Masse der Form",
   "kg, yaklaşık (plakalar dolu sayıldı)": "kg, ungefähr (Platten voll gerechnet)",
   "Taşıma dişi": "Transportgewinde",

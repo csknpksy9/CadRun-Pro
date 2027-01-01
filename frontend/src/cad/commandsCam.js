@@ -187,6 +187,17 @@ export async function makePlan(sid, tbm) {
   planning++; planFor = here();
   try { await tidy(sid); return await planned(sid, tbm); } finally { planning--; setState({}); }
 }
+// A command that needs the plan waits for the one that is being made, with its further clampings. → whether to go on: not when it was
+// given again meanwhile, or in another drawing
+let growing = 0, asked = 0;
+const whole = async (f) => { growing++; try { return await f(); } finally { growing--; } };
+async function planReady() {
+  const my = ++asked, at = here();
+  if (!planning && !growing) return true;
+  log("İşlem planı hâlâ hesaplanıyor; bu komut plan bitince kendiliğinden sürecek", "warn");
+  while (planning || growing) await new Promise((ok) => setTimeout(ok, 150));
+  return my === asked && at === here();
+}
 // A plan belongs to the drawing it was started in: in another tab its answers would go into the wrong document
 let planFor = null;
 export const here = () => { const s = getState(); return `${s.activeTab}|${s.opened || ""}`; };
@@ -321,9 +332,10 @@ async function planSides(sid, far, given) {
 register("CAMPLAN", async () => {
   const s = setupHere();
   if (!s) return;
-  try { await makePlan(s.id); await further(s.id); } catch (e) { log(`İşlem planı oluşturulamadı: ${why(e)}`, "err"); }
+  try { await whole(async () => { await makePlan(s.id); await further(s.id); }); } catch (e) { log(`İşlem planı oluşturulamadı: ${why(e)}`, "err"); }
 }, { alias: ["ISLEMPLANI", "GOP"] });
 register("CAMPATHS", async () => {
+  if (!(await planReady())) return;
   last = []; await paths(); await settled();
   const c = cam(), R = getState().camRes; let n = 0, bad = 0;
   for (const s of c.setups) { if (R[s.id]?.error) log(`${s.name}: ${R[s.id].error}`, "err"); for (const o of s.ops) { const r = R[s.id]?.ops[o.id]; if (r?.error) { bad++; log(`${s.name}, ${opName(o)}: ${r.error}`, "err"); } else if (r) { n++; if (r.clash) log(`${s.name}, ${opName(o)}: ${clashText(r.clash)}`, "err"); r.notes.forEach((t) => log(`${opName(o)}: ${t}`, "warn")); } } }
@@ -400,10 +412,11 @@ register("CAMREPICK", function* () {
 
 // ---------- simulation ----------
 const simulate = (playing) => async () => {
-  const s = needSetup();
+  if (!needSetup() || !(await planReady())) return;
+  const s = setupNow();
   if (!s) return;
-  if (!getState().camRes[s.id]) await paths();
-  await settled();
+  if (getState().camBusy) log("Takım yolları hesaplanıyor; simülasyon bitince açılacak", "info");
+  await current();
   const R = getState().camRes, L = machining(cam(), s.id), open = (q) => q.ops.filter(([o]) => !o.off), lost = L.flatMap((q) => (R[q.s.id]?.error ? [`${q.s.name}: ${R[q.s.id].error}`] : open(q).filter(([o]) => !R[q.s.id]?.ops?.[o.id]?.moves).map(([o]) => `${q.s.name}, ${opName(o)}: ${R[q.s.id]?.ops?.[o.id]?.error || "takım yolu yok"}`)));
   [...new Set(lost)].forEach((t) => log(`Simülasyona alınmadı: ${t}`, "warn"));
   if (!L.some((q) => open(q).some(([o]) => R[q.s.id]?.ops?.[o.id]?.moves))) return log(`${s.name}: hesaplanmış takım yolu yok`, "err");
@@ -416,6 +429,7 @@ register("CAMSTEP", simulate(false), { alias: ["ADIMADIM", "STEPTP"] });
 
 // ---------- programs and lists ----------
 register("CAMPOST", async () => {
+  if (!(await planReady())) return;
   const c = cam();
   if (!c.setups.some((s) => s.ops.some((o) => !o.off))) return log("Program için en az bir işlem gerekli", "err");
   setState({ dialog: "camcode", camCode: { busy: true } });
@@ -463,7 +477,7 @@ register("CAMTBM", async () => {
   const s = setupHere();
   if (!s) return;
   if (!(doc().pmi || []).some(asks)) return log("Modelde tolerans yok. Önce modele toleranslı ölçü verin", "err");
-  try { if (await makePlan(s.id, true)) { await further(s.id); setState({ dialog: "camtbm" }); } } catch (e) { log(`Plan oluşturulamadı: ${why(e)}`, "err"); }
+  try { await whole(async () => { if (await makePlan(s.id, true)) { await further(s.id); setState({ dialog: "camtbm" }); } }); } catch (e) { log(`Plan oluşturulamadı: ${why(e)}`, "err"); }
 }, { alias: ["TOLERANSLIPLAN", "TBM"] });
 
 export { autoValues, postName, run };

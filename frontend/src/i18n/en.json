@@ -12132,6 +12132,8 @@
   "Parçanın {0} cm² yan yüzünde eğim yok; kalıptan çıkarken çizilir. Derinliğine göre 1/8° ile 4° arası, çoğunlukla 1° eğim verin": "{0} cm² of the side faces of the part have no draft and will be scratched on leaving the mould. Give 1/8° to 4° depending on depth, mostly 1°",
   "Makine memesinin deliği yolluğun ağzından (Ø{0}) küçük, ucunun küre yarıçapı burcunkinden küçük olacak; yoksa yolluk burçta kalır": "The hole of the machine nozzle must be smaller than the mouth of the sprue (Ø{0}) and its tip radius smaller than that of the bush; otherwise the sprue stays in the bush",
   "Pim delikleri plakalar bir arada bağlıyken delinip raybalanacak": "Drill and ream the dowel holes with the plates clamped together",
+  "İşlem planı hâlâ hesaplanıyor; bu komut plan bitince kendiliğinden sürecek": "The operation plan is still being calculated; this command goes on by itself when it is done",
+  "Takım yolları hesaplanıyor; simülasyon bitince açılacak": "The tool paths are being calculated; the simulation opens when they are done",
   "Kalıbın kütlesi": "Mass of the mould",
   "kg, yaklaşık (plakalar dolu sayıldı)": "kg, roughly (plates taken as solid)",
   "Taşıma dişi": "Lifting thread",
