@@ -55,7 +55,7 @@ jobs:
           printf '#!/bin/sh\nexec python "%s" "$0"\n' "$RUNNER_TEMP/mini.py" > "$RUNNER_TEMP/cadrun-mini"; chmod +x "$RUNNER_TEMP/cadrun-mini"
       - name: Who wakes the Safe Browsing service
         run: |
-          export DESKTOP="$PWD/desktop"
+          set +e; export DESKTOP="$PWD/desktop"
           sudo tcpdump -i pktap,all -k NP -n -l > "$RUNNER_TEMP/packets" 2>/dev/null &
           try() { # the service is ended, then it is seen whether it comes back
             sudo pkill -9 -f SafeBrowsing.Service; sleep 2; from=$(date +%H:%M:%S); : > "$RUNNER_TEMP/seen"
