@@ -11,6 +11,7 @@ import numpy as np
 import evaluate
 import kernel
 import molds
+import stepped
 from kernel import Body
 from molds import box_of
 
@@ -325,6 +326,23 @@ def read(st, p):
         shape = shape.moved(cq.Location(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), 90 if far[:2].min() <= far[2:].min() + 1e-3 else -90))
         part, b = Body(shape.wrapped, fid="p"), box_of(shape)
         up, core, side = cut()
+    offs = []
+    if not side and p.get("cross"):  # an injection mould follows a rim that is not level
+        for _ in range(2):
+            xs, ys, zl, _, fl, *_ = looks(part)
+            offs = stepped.steps(part, xs, ys, zl, fl, lambda z: wires(shape, z, 25))
+            rims = wires(shape, offs[0]["h"] + 1e-2, 25) if offs else []
+            down = stepped.better(offs, max(rims, key=lambda P: np.ptp(np.array(P), axis=0).sum())) if rims else 0
+            if not down:
+                break
+            moved = shape.moved(cq.Location(cq.Vector(0, 0, -down)))
+            before = (shape, part, b, up, core)
+            shape, part = moved, Body(moved.wrapped, fid="p")
+            b = box_of(shape)
+            up, core, side = cut()
+            if side:  # there the halves would hold the part
+                (shape, part, b, up, core), side = before, []
+                break
     slides, stuck_left = slides_of(part, up, core, side, b, p.get("cross")) if side else ([], 0)
     lifts = lifts_of(part, core, side, b) if side and not slides else []  # `side` still counts these places: only an injection mould has lifters
     slab = cq.Solid.makeBox(b.xlen + 4 * m, b.ylen + 4 * m, b.zlen + 2 * m, cq.Vector(b.xmin - 2 * m, b.ymin - 2 * m, 1e-3))
@@ -360,5 +378,5 @@ def read(st, p):
     return {
         "box": [round(v, 4) for v in (b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax)], "V": round(vol, 3), "A": round(area, 3), "proj": round(float(seen.sum()) * cell, 2),
         "s": round(wall(part) or 2 * vol / area, 3), "sm": round(2 * vol / area, 3), "side": stuck_left, "slides": slides, "lifts": lifts, "cores": heights, "rim": rim(part, core, b), "steep": round(steep(part), 1), "gate": gate, "across": across, "top": tops[0] if tops else None,
-        "pins": pins[:: max(1, len(pins) // 400)], "outline": outline, "way": ("-" if str(p.get("dir") or "").startswith("-") else "") + way,
+        "pins": pins[:: max(1, len(pins) // 400)], "outline": outline, "steps": offs, "way": ("-" if str(p.get("dir") or "").startswith("-") else "") + way,
     }, shape

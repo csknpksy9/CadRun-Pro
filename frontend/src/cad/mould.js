@@ -397,6 +397,24 @@ export function stiffen({ T0, F, W, R, L, beside, blocked, many }) {
   return { T, T0, sag: bend(T, free), sup, dsup, bend, free };
 }
 
+// One insert for all cavities: what stands in the cell of each becomes one list about the middle of the mould, and `cell` keeps the cells
+function joined({ a, b, shift, cav, cols, Xi, Yi, cool, hold, pins }) {
+  const spread = (P) =>
+    cav.flatMap(([cx, cy, t]) => P.map(([x, y, ...c]) => [cx + t * x, cy + t * y, ...c].map((v) => +v.toFixed(4))));
+  return {
+    cell: { a, b, shift, cav },
+    a: 2 * Xi,
+    b: 2 * Yi,
+    shift: [0, 0],
+    cav: [[0, 0, 1]],
+    cols: [0],
+    rows: [0],
+    cool: cols.flatMap((c) => cool.map((x) => +(c + x).toFixed(2))).sort((g, h) => g - h),
+    hold: spread(hold),
+    pins: spread(pins),
+  };
+}
+
 export const MOULDS = {
   mould: {
     label: "Plastik Enjeksiyon Kalıbı",
@@ -444,6 +462,16 @@ export const MOULDS = {
           ["hot", "Sıcak yolluk"],
         ],
         { when: (v) => v.n !== "1" },
+      ),
+      sel(
+        "insert",
+        "Lokmalar",
+        "own",
+        [
+          ["own", "Her göze ayrı"],
+          ["one", "Bütün gözlere tek"],
+        ],
+        { when: (v) => v.n !== "1" && v.runner === "side" && v.eject !== "plate" },
       ),
       num("sh", "Çekme payı (0: plastiğe göre)", "%", 0),
       num("s", "Et kalınlığı (0: modelden)", "mm", 0),
@@ -615,13 +643,35 @@ export const MOULDS = {
         "Eğik iticilerin arasında erkek lokmayı soğutacak kanala yer kalmıyor; parçayı büyütün ya da tırnakları daraltın",
       );
       // ---------- places in the mould ----------
-      const webX = 34;
+      const one = n > 1 && v.insert === "one" && !set; // all cavities in one insert: their cells touch, and the runner lies between the parts
+      need(
+        !one || !(above || plated || wins.length || hooks),
+        "Tek lokma yalnız yandan yolluklu, itici pimli, yan maçasız ve eğik iticisiz kalıpta kurulur",
+      );
+      // where the rim lies higher or lower than the rest, the halves meet on pads that step up or down with it
+      const pads = set
+        ? []
+        : (p.steps || []).map((c) => ({
+            h: +(c.h * k).toFixed(4),
+            P: c.P.map((e) => e.map((x) => +(x * k).toFixed(4))),
+          }));
+      need(!pads.length || !plated, "Kenarı basamaklı parçada sıyırıcı plaka kurulmaz; itici pim seçin");
+      need(
+        n === 1 ||
+          above ||
+          !pads.some((c) => {
+            const Y0 = c.P.filter((e) => e[0] < x0 + 1).map((e) => e[1]);
+            return Y0.length && Math.min(...Y0) < 8 && Math.max(...Y0) > -8;
+          }),
+        "Yandan yolluğun gireceği kenar basamakta kalıyor; üstten ya da sıcak yolluk seçin ya da parçayı çevirin",
+      );
+      const webX = one ? 0 : 34;
       const over3 = above ? p.top.slice(0, 3).map((c) => c * k) : null; // where the runner enters the part from above
       const bars = heated ? 2 * (manifoldOf(nozzle, over3, [[0, 0, 1]]).h + HOT.side + 6) - b : 0; // rows of a manifold stand apart
-      const webY = Math.max(26, bars, gear ? 2 * (gear.half + 3) - b : 0);
+      const webY = one ? 0 : Math.max(26, bars, gear ? 2 * (gear.half + 3) - b : 0);
       const Xc = n === 1 ? 0 : a / 2 + webX / 2;
       const Yc = n >= 4 ? b / 2 + webY / 2 : 0;
-      const Xm = many ? Xc + a / 2 + 16 : 0; // from the middle of the mould to the middle of a group of four
+      const Xm = many ? Xc + a / 2 + (one ? 0 : 16) : 0; // from the middle of the mould to the middle of a group of four
       const Ym = n === 16 ? 2 * Yc : 0;
       const [sideX, sideY] = [Xm ? [-Xm, Xm] : [0], Ym ? [-Ym, Ym] : [0]];
       const cols = n === 1 ? [0] : sideX.flatMap((x) => [x + Xc, x - Xc]);
@@ -1106,7 +1156,10 @@ export const MOULDS = {
           label: "Kalıp yerleşimi",
           polys: [
             [bar(-W / 2, -L / 2, W / 2, L / 2), "g"],
-            ...cav.map(([cx, cy]) => [bar(cx - a / 2, cy - b / 2, cx + a / 2, cy + b / 2), "a"]),
+            ...(one ? [[0, 0]] : cav).map(([cx, cy]) => {
+              const [u, w1] = one ? [Xi, Yi] : [a / 2, b / 2];
+              return [bar(cx - u, cy - w1, cx + u, cy + w1), "a"];
+            }),
             ...cols.flatMap((c) => coolLow.map((x) => [bar(c + x - d / 2, -L / 2, c + x + d / 2, L / 2), "p"])),
             ...cav.flatMap((c) => p.outline.map((P, i) => [at(P, c), i ? "g" : "s"])),
             ...runner.map((P) => [P, "w"]),
@@ -1245,11 +1298,16 @@ export const MOULDS = {
           Ts,
           kit,
           slide: slide && { ...slide, slot, wins },
+          pads,
+          ...(one ? joined({ a, b, shift, cav, cols, Xi, Yi, cool, hold, pins: pins.C }) : {}),
         },
         rows: [
           ["Kalıp seti", `${W}×${L}`, "mm"],
           ["Göz sayısı", n, ""],
-          ["Lokma", `${f2(a)}×${f2(b)}`, `mm, yükseklik ${f2(hu)} ve ${f2(hl)}`],
+          ["Lokma", one ? `${f2(2 * Xi)}×${f2(2 * Yi)}` : `${f2(a)}×${f2(b)}`, `mm, yükseklik ${f2(hu)} ve ${f2(hl)}`],
+          ...(pads.length
+            ? [["Ayırma yüzeyinde basamak", pads.map((c) => f2(c.h)).join(" ; "), "mm, yanları 7° eğimli kapanır"]]
+            : []),
           ["Et kalınlığı", s, "mm"],
           ["Çekme payı", sh, "%"],
           ["Bir gözün hacmi", V / 1000, "cm³"],

@@ -295,8 +295,9 @@ export function mould(o) {
       .join(" ; ")} mm, ayırma yüzeyinden ${f3(Math.abs(zc))} mm`,
     ...(o.set ? [] : [`Kanal ağızlarında ${pipe}, derinlik ${dn}`]),
   ];
-  const runner = (m, body, z0) => {
-    if (side) {
+  // inside: cut into one insert for all cavities, which then holds the whole runner
+  const runner = (m, body, z0, inside) => {
+    if (side && (!o.cell || inside)) {
       // those of the same length are cut together, the thinnest first
       const alike = new Map();
       for (const c of [...o.run].reverse())
@@ -346,9 +347,18 @@ export function mould(o) {
       -Y + dn,
     );
   };
+  const slug = side && !pot ? { d: [5, 6, 8, 10, 12].find((x) => x >= o.dE) || 12, h: Math.ceil(1.2 * o.dE) } : null;
   // ---------- inserts, drawn where the part stands at the origin ----------
   const [sx, sy] = shift;
   const size = [sx - a / 2, sx + a / 2, sy - b / 2, sy + b / 2, -hl, hu].map(neat);
+  const { cell } = o; // of each cavity in one insert for all
+  const near = cell
+    ? [-1, 1]
+        .flatMap((i) => [cell.shift[0] + (i * cell.a) / 2])
+        .concat([-1, 1].map((i) => cell.shift[1] + (i * cell.b) / 2))
+    : null;
+  const own = cell ? [...near, -hl, hu].map(neat) : size; // the block round one part
+  const home = ([cx, cy, t], [u, w] = (cell || o).shift) => [neat(cx - t * u), neat(cy - t * w), t];
   const rim = [size[0], size[2], size[1], size[3]];
   const local = (P) => P.map(([x, y]) => ({ x: neat(x + sx), y: neat(y + sy) }));
   const hold = local(o.hold);
@@ -377,9 +387,11 @@ export function mould(o) {
         const body = m.add("body", "mold", up ? "Dişi biçim" : "Erkek biçim", {
           target: src,
           shrink: o.sh,
-          size,
+          size: own,
           level: 0,
           keep: up ? "up" : "low",
+          ...(o.pads?.length ? { pads: o.pads } : {}),
+          ...(cell ? { cells: cell.cav.map((c) => home(c)) } : {}),
           ...(strip && !up ? { strip: Ts } : {}),
           ...(cast?.feature || {}),
           ...(!up && lifts ? { lifts: lifts.cuts } : {}),
@@ -428,7 +440,19 @@ export function mould(o) {
         if (load && !up) load.force(m, body, rim);
         if (up) (three || hot || cast)?.cavity(m, body, shift);
         else cast?.core?.(m, body, shift);
-        if (side && (up || !Ts)) {
+        if (cell) {
+          runner(m, body, 0, true);
+          if (o.gateSide > 0 === up) {
+            const doors = cell.cav.map((c) => {
+              const [u, w, t] = home(c);
+              const X2 = [u + t * gate[0], u + t * gate[2]].sort((g, h) => g - h);
+              return [X2[0], w - o.wg / 2, X2[1], w + o.wg / 2].map(neat);
+            });
+            pocket(m, body, "gate", "Yolluk ağzı", doors, up ? 0 : -o.hg, o.hg);
+          }
+          if (up) sinkRound(m, body, "bush", "Yolluk burcu yuvası", [{ x: 0, y: 0, d: o.shankD }], 0, hu);
+          else if (slug) sinkRound(m, body, "slug", "Yolluk çekici pim deliği", [{ x: 0, y: 0, d: slug.d }], -hl, hl);
+        } else if (side && (up || !Ts)) {
           across(m, body, "runner", "Dağıtıcı kanal", [{ y: 0, z: 0, d: Dr }], size[0], o.gx - o.landG);
           if (o.gateSide > 0 === up) pocket(m, body, "gate", "Yolluk ağzı", [gate], up ? 0 : -o.hg, o.hg);
         }
@@ -499,6 +523,11 @@ export function mould(o) {
             ? cast.notesIn(up)
             : [`Ayırma yüzeyinde hava kanalları: derinlik ${f3(o.vent)} mm, boy 1,5 mm, sonra 0,3 mm`]),
           `${wet} Ø${d}: ortadan x = ${wetAt.map(f3).join(" ; ")} mm, ayırma yüzeyinden ${f3(Math.abs(zc))} mm${o.set ? "" : `; ağızlarda O-ring yuvası Ø${f3(od)}, derinlik ${f3(SQUEEZE)}`}`,
+          ...(o.pads?.length
+            ? [
+                `Ayırma yüzeyi ${o.pads.map((c) => f3(c.h)).join(" ; ")} mm basamaklı; basamağın yanları 7° eğimli, iki lokma birbirine alıştırılacak`,
+              ]
+            : []),
           ...(!up && lifts ? lifts.notesIn : []),
           ...(up ? [] : [`Arkada ${hold.length}×M${inM}, derinlik ${f3(inDeep - 2)}, köşelerden ${f3(1.5 * inM)} mm`]),
           ...(load && !up
@@ -518,7 +547,11 @@ export function mould(o) {
       },
     };
   };
-  const spots = cav.map(([cx, cy, t]) => place([neat(cx - t * sx), neat(cy - t * sy), z.zp], [t, 0, 0], [0, t, 0]));
+  const posed = (c) => {
+    const [x, y, t] = home(c);
+    return place([x, y, z.zp], [t, 0, 0], [0, t, 0]);
+  };
+  const spots = cav.map((c) => (cell ? place([0, 0, z.zp]) : posed(c)));
   q.add(insert(false), ...spots);
   q.add(insert(true), ...spots);
   q.add(
@@ -533,7 +566,7 @@ export function mould(o) {
         m.add("body", "mold", "Parça, sıcak ölçüde", {
           target: src,
           shrink: o.sh,
-          size,
+          size: own,
           level: 0,
           keep: "part",
           ...(cast?.feature || {}),
@@ -541,7 +574,7 @@ export function mould(o) {
         });
       },
     },
-    ...spots,
+    ...(cell ? cell.cav.map(posed) : spots),
   );
 
   // ---------- plates ----------
@@ -620,7 +653,6 @@ export function mould(o) {
     place([0, 0, z.zp]),
   );
   const Lb = Math.min(T2, 5 * Math.floor((2.2 * dp) / 5));
-  const slug = side && !pot ? { d: [5, 6, 8, 10, 12].find((x) => x >= o.dE) || 12, h: Math.ceil(1.2 * o.dE) } : null;
   q.add(
     platePart({
       key: "bplate",

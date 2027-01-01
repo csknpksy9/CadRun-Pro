@@ -12267,5 +12267,15 @@
   "Hortum ekseninin kayması": "Versatz der Schlauchachse",
   "mm, ağzın ekseninden kulpa doğru": "mm, von der Achse der Mündung zum Griff hin",
   "Kafanın ekseni ağzın ekseninden {0} mm kulpa doğru kaydırılır": "Die Achse des Kopfes wird um {0} mm von der Achse der Mündung zum Griff hin versetzt",
-  "Şişe ve bidon gibi içi boş parçalar için ekstrüzyon şişirme kalıbı. İki yarım kalıp sıcak hortumun üstüne kapanır, dipte hortumu sıkıp kaynatır, hava hortumu kalıba yaslar. Kalıp; dip, gövde ve boyun bloklarından, çakı plakalarından, üfleme piminden ve arka plakalardan kurulur. Kulplu bidonda hortum kulpu da örtecek genişlikte seçilir, kulpun içinde kesme kenarı ve çapak yuvası açılır": "Extrusionsblasform für Hohlkörper wie Flaschen und Kanister. Zwei Formhälften schließen um den heißen Schlauch, quetschen und verschweißen ihn am Boden, Luft drückt ihn an die Form. Aufgebaut aus Boden-, Körper- und Halsblock, Schneidplatten, Blasdorn und Rückplatten. Bei einem Behälter mit Griff wird der Schlauch so breit gewählt, dass er ihn abdeckt; im Griff werden Quetschkante und Butzenkammer eingearbeitet"
+  "Şişe ve bidon gibi içi boş parçalar için ekstrüzyon şişirme kalıbı. İki yarım kalıp sıcak hortumun üstüne kapanır, dipte hortumu sıkıp kaynatır, hava hortumu kalıba yaslar. Kalıp; dip, gövde ve boyun bloklarından, çakı plakalarından, üfleme piminden ve arka plakalardan kurulur. Kulplu bidonda hortum kulpu da örtecek genişlikte seçilir, kulpun içinde kesme kenarı ve çapak yuvası açılır": "Extrusionsblasform für Hohlkörper wie Flaschen und Kanister. Zwei Formhälften schließen um den heißen Schlauch, quetschen und verschweißen ihn am Boden, Luft drückt ihn an die Form. Aufgebaut aus Boden-, Körper- und Halsblock, Schneidplatten, Blasdorn und Rückplatten. Bei einem Behälter mit Griff wird der Schlauch so breit gewählt, dass er ihn abdeckt; im Griff werden Quetschkante und Butzenkammer eingearbeitet",
+  "Lokmalar": "Einsätze",
+  "Her göze ayrı": "Je Kavität einer",
+  "Bütün gözlere tek": "Einer für alle Kavitäten",
+  "Tek lokma yalnız yandan yolluklu, itici pimli, yan maçasız ve eğik iticisiz kalıpta kurulur": "Ein gemeinsamer Einsatz nur mit seitlichem Verteiler, Auswerferstiften, ohne Seitenschieber und ohne Schrägauswerfer",
+  "Yolluk çekici pim deliği": "Bohrung für den Angussauszieher",
+  "Kenarı basamaklı parçada sıyırıcı plaka kurulmaz; itici pim seçin": "Keine Abstreifplatte bei einem Teil mit gestuftem Rand; Auswerferstifte wählen",
+  "Yandan yolluğun gireceği kenar basamakta kalıyor; üstten ya da sıcak yolluk seçin ya da parçayı çevirin": "Die Kante für den seitlichen Anschnitt liegt auf einer Stufe; Anguss von oben oder Heißkanal wählen oder das Teil drehen",
+  "Ayırma yüzeyinde basamak": "Stufe in der Trennfläche",
+  "mm, yanları 7° eğimli kapanır": "mm, Seiten schließen unter 7°",
+  "Ayırma yüzeyi {0} mm basamaklı; basamağın yanları 7° eğimli, iki lokma birbirine alıştırılacak": "Trennfläche um {0} mm gestuft; Seiten der Stufe 7° geneigt, beide Einsätze aufeinander einpassen"
 }

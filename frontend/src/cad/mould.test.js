@@ -579,3 +579,58 @@ test("eight and sixteen cavities are filled over ways of the same length", () =>
   expect(() => run({ n: "8", runner: "hot" })).toThrow(/8 ve 16/);
   expect(() => run({ n: "8", eject: "plate" })).toThrow(/8 ve 16/);
 });
+
+test("one insert holds all cavities and the whole runner", () => {
+  for (const n of ["2", "4", "8"]) {
+    const [own, r] = [run({ n }), run({ n, insert: "one" })];
+    const [a, o] = [own.out, r.out];
+    expect(o.cell.cav).toHaveLength(+n);
+    expect(o.cav).toEqual([[0, 0, 1]]);
+    expect(o.W * o.L).toBeLessThanOrEqual(a.W * a.L);
+    expect(o.pins).toHaveLength(+n * a.pins.length);
+    for (const [ax, c, from, to, D] of o.run) {
+      const [u, w] = ax === "x" ? [o.a, o.b] : [o.b, o.a];
+      expect(Math.max(-from, to)).toBeLessThan(u / 2);
+      expect(Math.abs(c) + D / 2).toBeLessThan(w / 2);
+      // no channel of the water meets the sprue
+      for (const x of o.cool) expect(Math.abs(x)).toBeGreaterThan(o.shankD / 2 + o.d / 2 + 2);
+    }
+    // the blocks round the parts touch and fill the insert
+    expect(+n * o.cell.a * o.cell.b).toBeCloseTo(o.a * o.b, 3);
+  }
+  expect(() => run({ n: "2", insert: "one", eject: "plate" })).toThrow(/Tek lokma/);
+  expect(run({ n: "1", insert: "one" }).out.cell).toBeUndefined();
+});
+
+test("a step in the rim moves the parting surface with it", () => {
+  const P = [
+    [20, 42],
+    [-20, 42],
+    [-20, 28],
+    [20, 28],
+  ];
+  const part = { ...MOULDSAMPLE, steps: [{ h: 5, P }] };
+  const r = run({ part, n: "2" });
+  expect(r.out.pads).toHaveLength(1);
+  expect(r.out.pads[0].h).toBeCloseTo(5 * r.out.k, 3);
+  expect(r.rows.find((c) => c[0] === "Ayırma yüzeyinde basamak")).toBeTruthy();
+  expect(run({ n: "2" }).out.pads).toEqual([]);
+  expect(() => run({ part, n: "2", eject: "plate" })).toThrow(/basamaklı|kenarı/i);
+  const x = MOULDSAMPLE.box[0];
+  const near = {
+    ...MOULDSAMPLE,
+    steps: [
+      {
+        h: 5,
+        P: [
+          [x - 12, -20],
+          [x + 1, -20],
+          [x + 1, 20],
+          [x - 12, 20],
+        ],
+      },
+    ],
+  };
+  expect(() => run({ part: near, n: "2" })).toThrow(/basamakta/);
+  expect(run({ part: near, n: "1" }).out.pads).toHaveLength(1);
+});

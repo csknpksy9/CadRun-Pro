@@ -12267,5 +12267,15 @@
   "Hortum ekseninin kayması": "Offset of the parison axis",
   "mm, ağzın ekseninden kulpa doğru": "mm, from the axis of the mouth towards the handle",
   "Kafanın ekseni ağzın ekseninden {0} mm kulpa doğru kaydırılır": "The axis of the head is moved {0} mm from the axis of the mouth towards the handle",
-  "Şişe ve bidon gibi içi boş parçalar için ekstrüzyon şişirme kalıbı. İki yarım kalıp sıcak hortumun üstüne kapanır, dipte hortumu sıkıp kaynatır, hava hortumu kalıba yaslar. Kalıp; dip, gövde ve boyun bloklarından, çakı plakalarından, üfleme piminden ve arka plakalardan kurulur. Kulplu bidonda hortum kulpu da örtecek genişlikte seçilir, kulpun içinde kesme kenarı ve çapak yuvası açılır": "Extrusion blow mould for hollow parts such as bottles and canisters. Two mould halves close on the hot parison, pinch and weld it at the bottom, and air presses it against the mould. The mould is built from base, body and neck blocks, cutting plates, blow pin and back plates. For a container with a handle the parison is chosen wide enough to cover it, and a pinching edge and a flash pocket are cut inside the handle"
+  "Şişe ve bidon gibi içi boş parçalar için ekstrüzyon şişirme kalıbı. İki yarım kalıp sıcak hortumun üstüne kapanır, dipte hortumu sıkıp kaynatır, hava hortumu kalıba yaslar. Kalıp; dip, gövde ve boyun bloklarından, çakı plakalarından, üfleme piminden ve arka plakalardan kurulur. Kulplu bidonda hortum kulpu da örtecek genişlikte seçilir, kulpun içinde kesme kenarı ve çapak yuvası açılır": "Extrusion blow mould for hollow parts such as bottles and canisters. Two mould halves close on the hot parison, pinch and weld it at the bottom, and air presses it against the mould. The mould is built from base, body and neck blocks, cutting plates, blow pin and back plates. For a container with a handle the parison is chosen wide enough to cover it, and a pinching edge and a flash pocket are cut inside the handle",
+  "Lokmalar": "Inserts",
+  "Her göze ayrı": "One for each cavity",
+  "Bütün gözlere tek": "One for all cavities",
+  "Tek lokma yalnız yandan yolluklu, itici pimli, yan maçasız ve eğik iticisiz kalıpta kurulur": "One insert for all cavities is built only with a side runner, ejector pins, no side cores and no lifters",
+  "Yolluk çekici pim deliği": "Hole for the sprue puller pin",
+  "Kenarı basamaklı parçada sıyırıcı plaka kurulmaz; itici pim seçin": "No stripper plate for a part whose rim has steps; choose ejector pins",
+  "Yandan yolluğun gireceği kenar basamakta kalıyor; üstten ya da sıcak yolluk seçin ya da parçayı çevirin": "The edge where the side gate would enter lies on a step; choose a runner from above or a hot runner, or turn the part",
+  "Ayırma yüzeyinde basamak": "Step in the parting surface",
+  "mm, yanları 7° eğimli kapanır": "mm, its sides close at 7°",
+  "Ayırma yüzeyi {0} mm basamaklı; basamağın yanları 7° eğimli, iki lokma birbirine alıştırılacak": "Parting surface stepped by {0} mm; the sides of the step slope by 7°, both inserts are to be fitted to each other"
 }

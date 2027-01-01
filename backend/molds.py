@@ -21,6 +21,7 @@ import evaluate
 import features
 import gating
 import preforms
+import stepped
 from kernel import Body, Frame, boolean, carry, face_center, listed, solid
 from shapes import divided
 from surfaces import wide_plane
@@ -426,12 +427,21 @@ def with_stripper(low, deep, size, fid):
     return one
 
 
+def beside(body, cells, fid):
+    """The body in several places, joined"""
+    at = [cq.Location(cq.Vector(float(x), float(y), 0), cq.Vector(0, 0, 1), 180 if t < 0 else 0) for x, y, t in cells]
+    made = [Body(body.cq().moved(q).wrapped, fid=f"{fid}/n{i}" if i else fid) for i, q in enumerate(at)]
+    return join(made, fid)
+
+
 def make_mold(st, fid, p):
     """Parameters of the insert of an injection mould: size [u0, u1, v0, v1, lo, hi], level: where the halves meet, keep: "up", "low",
     "part", "strip" or "slide0", "slide1", "lift0"...; strip: thickness of a stripper plate below z = 0; slides: what is drawn out sideways, see with_slides; lifts: see with_lifters.
     pose: {flip, turn, z}: the part is turned over, turned round by degrees and moved first.
     cast: {n, pitch, metal, end} for a pressure die casting die: n parts side by side along Y in one insert, metal: see gating.piece;
     end: by how much the lower insert is longer at both ends.
+    cells: [[x, y, t], ...] one insert for several cavities: the blocks round one part stand side by side in those places, t = -1: turned by 180°.
+    pads: where the rim of the part lies off the plane z = 0, see stepped.py.
     early: for a blow before the finishing one of a forging, see preforms.Early."""
     bid = st.real(p.get("target"))
     if bid not in st.bodies or not st.bodies[bid].cq().Solids():
@@ -466,6 +476,10 @@ def make_mold(st, fid, p):
         up, low, side = halves(part, d, fid, lambda _: early.size(block(_)), level)
     else:
         up, low, side = halves(part, d, fid, block, level)
+    if p.get("pads"):
+        up, low = stepped.pads(up, low, part, p["pads"], fid)
+    if p.get("cells") and size:
+        up, low = (beside(b, p["cells"], fid) for b in (up, low))
     noses = []
     if p.get("cast") and size:
         c = p["cast"]
