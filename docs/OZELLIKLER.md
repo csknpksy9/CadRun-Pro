@@ -88,6 +88,10 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 - Ara ölçüler zincir olarak yazılınca toplam boy en dışta, yardımcı ölçü olarak parantez içindedir: (140). İzometrik gibi eğik görünüşler ölçülendirilmez.
 - Pahlar yatay ya da dikey bir kenarla ona dik bir kenar arasındaysa tanınır; eğik duran pahlar için **Pah Ölçüsü** (`DIMCHAMFER`) kullanılır.
 
+### Eğik kenarı ölçme
+
+**Akıllı Ölçü** (`DIM`) eğik bir çizgiyi imlecin yerine göre ölçer: çizginin üstünde ya da altında yatay, sağında ya da solunda dikey, çizginin yanında paralel boy gelir. Yönü sabitlemek için komut satırından Yatay (H), Dikey (V) ya da Paralel (A) seçilir. 2B çizimde ve taslakta değer değişince uç yalnız ölçülen yönde gider.
+
 ### Ölçüleri ve çerçeveleri taşıma
 
 - Ölçü, geometrik tolerans çerçevesi, referans, kılavuz çizgili not ve yazı, fareyle basılı tutup sürüklenerek taşınır (tablette parmağı kısa süre basılı tutarak). Gösterdiği yer değişmez, kılavuz çizgisi deliğe bağlı kalır. Birkaçı seçiliyse birlikte gider, Esc vazgeçer.
