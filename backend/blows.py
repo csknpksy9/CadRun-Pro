@@ -126,7 +126,7 @@ def read(st, p):
     if inside is None:
         raise ValueError("Parçanın içi boş değil")
     if stuck > 0.15 or hard >= 0.01:
-        raise ValueError("Parçanın yanlarında iki yarım kalıbın da bırakmadığı girinti ya da kulp var; iki parçalı şişirme kalıbı kurulamaz")
+        raise ValueError("Parçanın yanlarında iki yarım kalıbın da bırakmadığı girinti var; iki parçalı şişirme kalıbı kurulamaz")
     b = box_of(s)
     top = section(s, b.ymax - max(0.05, 2e-3 * b.ylen))[0]
     x = (top[1].xmin + top[1].xmax) / 2
@@ -151,7 +151,7 @@ def read(st, p):
         "box": [round(v, 4) for v in (b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax)], "V": round(s.Volume(), 3), "A": round(out.Area(), 3), "hold": round(hollow, 3),
         "s": round(s.Volume() / out.Area(), 3),
         "proj": round(float(np.isfinite(zh).sum()) * float((xs[1] - xs[0]) * (ys[1] - ys[0])), 1), "bore": round(min(top[1].xlen, top[1].zlen), 3), "neck": round(min(top[0].xlen, top[0].zlen), 3),
-        "rows": rows, "stuck": round(stuck, 3), "way": way,
+        "rows": rows, "holes": handles(out), "stuck": round(stuck, 3), "way": way,
     }, s
 
 
@@ -175,7 +175,42 @@ def _pocket(face, q, land, deep, fid):
                 s = cq.Solid.extrudeLinear(up, cq.Vector(0, 0, deep + 1))
             low = cq.Solid.extrudeLinear(up, cq.Vector(0, 0, -1))
             keep += [Body(c.wrapped, fid=f"{fid}/k{len(keep) + i}") for i, c in enumerate((s, low))]
-    return boolean("cut", slab, keep, fid)
+    room, more = boolean("cut", slab, keep, fid), []
+    for f in face.Faces():  # the flash inside a handle has room of its own
+        for w in f.innerWires():
+            b = w.BoundingBox()
+            if not (x0 <= b.xmin and b.xmax <= x1 and y0 <= b.ymin and b.ymax <= y1):
+                continue
+            for k in _within(w, land):
+                up = cq.Face.makeFromWires(k)
+                t = min(45, 0.8 * math.degrees(math.atan(min(box_of(k).xlen, box_of(k).ylen) / 2 / deep)))
+                try:
+                    s = cq.Solid.extrudeLinear(up, cq.Vector(0, 0, deep), t)
+                    if not s.isValid() or not 0 < s.Volume() < up.Area() * deep:
+                        raise ValueError
+                except Exception:
+                    s = cq.Solid.extrudeLinear(up, cq.Vector(0, 0, deep))
+                more.append(Body(s.moved(cq.Location(cq.Vector(0, 0, -1e-3))).wrapped, fid=f"{fid}/h{len(more)}"))
+    return (boolean("add", room, more, fid) if room else molds.join(more, fid)) if more else room
+
+
+def _within(wire, d):
+    """The outline of a hole drawn in by d; nothing when no room is left"""
+    try:
+        return [w for w in wire.offset2D(-d, "arc") if cq.Face.makeFromWires(w).Area() < cq.Face.makeFromWires(wire).Area()]
+    except Exception:  # every error of the kernel is a class of its own
+        return []
+
+
+def handles(shape):
+    """The openings of handles in the parting plane z = 0: [[x0, y0, x1, y1, length of the rim]]"""
+    face = shape.intersect(cq.Face.makePlane(1e5, 1e5, (0, 0, 0), (0, 0, 1)))
+    out = []
+    for f in face.Faces():
+        for w in f.innerWires():
+            b = box_of(w)
+            out.append([round(v, 3) for v in (b.xmin, b.ymin, b.xmax, b.ymax, w.Length())])
+    return out
 
 
 def make_blow(st, fid, p):

@@ -20,6 +20,8 @@ from OCP.TopoDS import TopoDS_Solid
 import evaluate
 import features
 import gating
+import preforms
+import stepped
 from kernel import Body, Frame, boolean, carry, face_center, listed, solid
 from shapes import divided
 from surfaces import wide_plane
@@ -347,13 +349,16 @@ def leaves(piece, others, move, far):
 def with_slides(part, up, side, slides, fid):
     """The upper half without what moves sideways, and the noses of the slides.
 
-    slides: [way, v0, v1, top] each; way 1 or -1: it is drawn out along +X or -X. The nose is what the upper half has beside the part
+    slides: [way, v0, v1, top] each; way 1 or -1: it is drawn out along +X or -X, or along +Y or -Y with a fifth value 1. The nose is what the upper half has beside the part
     from the parting plane z = 0 up to `top` and between v0 and v1, together with the pieces that the part holds there."""
     a, noses, left = bounds(up), [], list(side)
-    for i, (way, v0, v1, top) in enumerate(slides):
+    for i, (way, v0, v1, top, *along) in enumerate(slides):
         fr, name = Frame((0, 0, 0), (0, 0, 1), (1, 0, 0)), f"{fid}/s{i}"
-        window = box(fr, *((0, a[3] + 1) if way > 0 else (a[0] - 1, 0)), v0, v1, 0, top, name)
-        own = [q for q in left if (lambda b: b[1] > v0 - 1e-3 and b[4] < v1 + 1e-3 and b[5] < top + 1e-3 and (b[0] + b[3]) * way > 0)(bounds(q))]
+        u = 1 if along and along[0] else 0  # the axis it moves along, and the other one
+        v = 1 - u
+        out = (0, a[u + 3] + 1) if way > 0 else (a[u] - 1, 0)
+        window = box(fr, *((v0, v1, *out) if u else (*out, v0, v1)), 0, top, name)
+        own = [q for q in left if (lambda b: b[v] > v0 - 1e-3 and b[v + 3] < v1 + 1e-3 and b[5] < top + 1e-3 and (b[u] + b[u + 3]) * way > 0)(bounds(q))]
         body = boolean("common", up, [window], name)
         if body is None or not own:
             raise ValueError("Yan maçanın yeri parçada bulunamadı; parçayı modelden yeniden okuyun")
@@ -422,12 +427,22 @@ def with_stripper(low, deep, size, fid):
     return one
 
 
+def beside(body, cells, fid):
+    """The body in several places, joined"""
+    at = [cq.Location(cq.Vector(float(x), float(y), 0), cq.Vector(0, 0, 1), 180 if t < 0 else 0) for x, y, t in cells]
+    made = [Body(body.cq().moved(q).wrapped, fid=f"{fid}/n{i}" if i else fid) for i, q in enumerate(at)]
+    return join(made, fid)
+
+
 def make_mold(st, fid, p):
     """Parameters of the insert of an injection mould: size [u0, u1, v0, v1, lo, hi], level: where the halves meet, keep: "up", "low",
     "part", "strip" or "slide0", "slide1", "lift0"...; strip: thickness of a stripper plate below z = 0; slides: what is drawn out sideways, see with_slides; lifts: see with_lifters.
     pose: {flip, turn, z}: the part is turned over, turned round by degrees and moved first.
     cast: {n, pitch, metal, end} for a pressure die casting die: n parts side by side along Y in one insert, metal: see gating.piece;
-    end: by how much the lower insert is longer at both ends."""
+    end: by how much the lower insert is longer at both ends.
+    cells: [[x, y, t], ...] one insert for several cavities: the blocks round one part stand side by side in those places, t = -1: turned by 180°.
+    pads: where the rim of the part lies off the plane z = 0, see stepped.py.
+    early: for a blow before the finishing one of a forging, see preforms.Early."""
     bid = st.real(p.get("target"))
     if bid not in st.bodies or not st.bodies[bid].cq().Solids():
         raise ValueError("Kalıbı yapılacak katı parça seçilmemiş")
@@ -435,6 +450,9 @@ def make_mold(st, fid, p):
     part, shrink, size = st.bodies[bid], features.num(p, "shrink"), p.get("size")
     if p.get("pose"):
         part = Body(gating.posed(part.cq(), p["pose"].get("flip"), float(p["pose"].get("z") or 0), float(p["pose"].get("turn") or 0)).wrapped, fid=fid)
+    early = preforms.Early(p["early"], shrink) if p.get("early") and size else None
+    if early:
+        part = early.ready(part, fid)
     if shrink:
         part = shrunk(part, shrink, cq.Vector(0, 0, 0) if size else part.cq().Center(), fid)
     level = float(p["level"]) if p.get("level") is not None else None
@@ -454,11 +472,18 @@ def make_mold(st, fid, p):
 
         def block(b):
             return b[0] - m, b[3] + m, b[1] - m, b[4] + m, b[2] - under, b[5] + over
-    up, low, side = halves(part, d, fid, block, level)
+    if early:
+        up, low, side = halves(part, d, fid, lambda _: early.size(block(_)), level)
+    else:
+        up, low, side = halves(part, d, fid, block, level)
+    if p.get("pads"):
+        up, low = stepped.pads(up, low, part, p["pads"], fid)
+    if p.get("cells") and size:
+        up, low = (beside(b, p["cells"], fid) for b in (up, low))
     noses = []
     if p.get("cast") and size:
         c = p["cast"]
-        metal = gating.system(c["metal"], f"{fid}/m") if c.get("metal") else None
+        metal = gating.system(early.metal(c["metal"]) if early else c["metal"], f"{fid}/m") if c.get("metal") else None
         up, low, part = (gating.beside(q, int(c["n"]), float(c.get("pitch") or 0), fid) for q in (up, low, part))
         if metal:
             up, low = (max(solids(boolean("cut", q, [metal], fid), fid, t), key=lambda s: s.volume()) for q, t in ((up, "u"), (low, "l")))
@@ -467,6 +492,8 @@ def make_mold(st, fid, p):
             q = [float(v) for v in size]
             back = q[2] + int(c["n"]) * float(c["pitch"]) if int(c["n"]) > 1 else q[3]
             low = boolean("add", low, [box(Frame((0, 0, 0), (0, 0, 1), (1, 0, 0)), q[0], q[1], y, y + float(c["end"]), q[4], level or 0, f"{fid}/e{i}") for i, y in enumerate((q[2] - float(c["end"]), back))], fid)
+    if early:
+        up, low, part = early.done([up, low, part], fid)
     if p.get("slides"):
         up, noses, side = with_slides(part, up, side, p["slides"], fid)
     bars = []
@@ -480,6 +507,8 @@ def make_mold(st, fid, p):
     if keep.startswith("lift") and int(keep[4:]) >= len(bars):
         raise ValueError("Eğik itici bulunamadı")
     made = [bars[int(keep[4:])]] if keep.startswith("lift") else [noses[int(keep[5:])]] if keep.startswith("slide") else [part] if keep == "part" else [ring] if keep == "strip" and ring else [up] if p.get("keep") == "up" else [low] if p.get("keep") == "low" else [up, low, *noses, *bars, *side]
+    if keep.startswith("slide") and len(p["slides"][int(keep[5:])]) > 4 and p["slides"][int(keep[5:])][4]:  # alone it is given as if it moved along X
+        made = [Body(q.cq().moved(cq.Location(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), -90)).wrapped, fid=fid) for q in made]
     for i, b in enumerate(made):
         st.bodies[fid if i == 0 else f"{fid}.{i}"] = b
     st.tools[fid] = (made, "new", None)

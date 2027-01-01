@@ -2,12 +2,12 @@
 // strips, stops and catches, and what they need cut out of the two plates. Every slide has its own axes, see mouldslide.js.
 import { place } from "./machasm";
 import { axis, circle, corners, line, outline } from "./machmodel";
-import { FRONT, GENERAL, LEFT, TOP, box4 } from "./machparts";
+import { FRONT, GENERAL, LEFT, TOP, box4, under } from "./machparts";
 import { blockPart } from "./diebendmodel";
 import { capScrew, headed, pin, sinkRound, turned, upwards } from "./diemodel";
 import { across } from "./dieframe";
 import { BOLTS, CAPS } from "./diecalc";
-import { ARM, GIB, HEEL, STOP } from "./mouldslide";
+import { ARM, GIB, HEEL, STOP, on } from "./mouldslide";
 
 const STEEL = "Çelik";
 const row = (c, v, ...d) => ({ c, v, d });
@@ -20,13 +20,13 @@ const CATCH = { d: 8, l: 13, ball: 3.6, out: 0.9, back: 8 }; // spring catch: bo
 const HEAD = 8; // height of the head of an angle pin
 const TAP6 = 14;
 
-// A round hole along a slanting line in an upright plane along X: from the point P in the direction [dx, dz]
-const slant = (m, body, key, name, [x, y, z], [dx, dz], len, dia) => {
-  const at = (l, r) => [x + dx * l - dz * r, z + dz * l + dx * r];
+// A round hole along a slanting line in an upright plane along X, or along Y: from the point P in the direction [dx, dz]
+const slant = (m, body, key, name, [x, y, z], [dx, dz], len, dia, byY = 0) => {
+  const at = (l, r) => [(byY ? y : x) + dx * l - dz * r, z + dz * l + dx * r];
   const c = [at(0, 0), at(len, 0), at(len, dia / 2), at(0, dia / 2)];
   const ax = { ...axis(0, 0, 1), p1: at(-5, 0), p2: at(len + 5, 0) };
   return m.add(key, "revolve", name, {
-    sketch: m.sketch(`${key}sk`, `${name} taslağı`, { std: "XZ", d: neat(-y) }, [
+    sketch: m.sketch(`${key}sk`, `${name} taslağı`, byY ? { std: "YZ", d: neat(x) } : { std: "XZ", d: neat(-y) }, [
       ...c.map((p, i) => line(`l${i}`, p, c[(i + 1) % 4])),
       ax,
     ]),
@@ -52,7 +52,6 @@ export function slideModel(o, z, drawn) {
   const caught = width - 8;
   const gibY = [9, g.gl - 9];
   if (g.gl > 110) gibY.splice(1, 0, g.gl / 2);
-  const on = (f, xi, eta) => ({ x: f.x + f.u * xi, y: f.y + f.u * eta });
   const all = (L) => g.faces.flatMap((f) => L.map(([xi, eta]) => on(f, xi, eta)));
   const rect = (f, x0, x1, y0, y1, R) => {
     const [p, q] = [on(f, x0, y0), on(f, x1, y1)];
@@ -60,7 +59,7 @@ export function slideModel(o, z, drawn) {
   };
   const spot = (f, xi, eta, h) => {
     const c = on(f, xi, eta);
-    return place([c.x, c.y, neat(z.zp + h)], [f.u, 0, 0], [0, f.u, 0]);
+    return place([c.x, c.y, neat(z.zp + h)], [...f.e, 0], [-f.e[1] + 0, f.e[0], 0]);
   };
   const bolted = h ? [-1, 1].flatMap((i) => ARM.rows.map((q) => [i * h.wide, -q])) : []; // screws of the bracket: across, height
   const gibs = [-1, 1].flatMap((i) => gibY.map((y) => [y + 0.5, i * (width + GIB.screw)]));
@@ -107,16 +106,27 @@ export function slideModel(o, z, drawn) {
       g.eta.forEach((e, i) => {
         const c = on(f, xAt(roof - 3), e);
         const h = on(f, xAt(zh - 0.02), e);
-        slant(m, body, `angle${j}${i}`, "Eğik pim deliği", [c.x, c.y, roof - 3], [-f.u * sa, ca], o.T1 / ca, g.d);
+        slant(
+          m,
+          body,
+          `angle${j}${i}`,
+          "Eğik pim deliği",
+          [c.x, c.y, roof - 3],
+          [-(f.e[0] + f.e[1]) * sa, ca],
+          o.T1 / ca,
+          g.d,
+          f.ax,
+        );
         slant(
           m,
           body,
           `anglehead${j}${i}`,
           "Eğik pim başı yuvası",
           [h.x, h.y, zh - 0.02],
-          [-f.u * sa, ca],
+          [-(f.e[0] + f.e[1]) * sa, ca],
           3 * HEAD,
           g.d + 6,
+          f.ax,
         );
       }),
     );
@@ -157,9 +167,10 @@ export function slideModel(o, z, drawn) {
     if (h) {
       g.faces.forEach((f, j) => {
         const deep = 2 * h.bolt + 4;
-        const X = f.x + f.u * g.wall;
-        const C = bolted.map(([y, z1]) => ({ y: neat(f.y + f.u * y), z: neat(T + z1), d: neat(0.85 * h.bolt) }));
-        across(m, body, `arm${j}`, "Silindir taşıyıcısı dişleri", f.u > 0 ? X - deep : X, C, deep);
+        const [u] = f.e; // cylinders stand only along X
+        const X = f.x + u * g.wall;
+        const C = bolted.map(([y, z1]) => ({ y: neat(f.y + u * y), z: neat(T + z1), d: neat(0.85 * h.bolt) }));
+        across(m, body, `arm${j}`, "Silindir taşıyıcısı dişleri", u > 0 ? X - deep : X, C, deep);
       });
     } else {
       at("catches", "Bilyalı pim yuvaları", all([-1, 1].map((i) => [catches[0], i * caught])), CATCH.d, CATCH.l);
@@ -202,7 +213,7 @@ export function slideModel(o, z, drawn) {
     const [capB, capC] = [CAPS[h.bolt], CAPS[h.m]];
     const side = (f, xi, eta, up, way = 1) => {
       const c = on(f, xi, eta);
-      return place([neat(c.x), neat(c.y), neat(z.zp + up)], [way * f.u, 0, 0], [0, way * f.u, 0]);
+      return place([neat(c.x), neat(c.y), neat(z.zp + up)], [way * f.e[0], 0, 0], [0, way * f.e[0], 0]);
     };
     const turnedRod = turned({
       key: "rod",
@@ -313,9 +324,10 @@ export function slideModel(o, z, drawn) {
   const add = (q, { size, spots, screw, cast }) => {
     const [sx, sy] = o.shift;
     g.wins.forEach((w, i) => {
-      const F = sx + (w.way * o.a) / 2;
+      // one that moves along Y is made as if it moved along X, and turned when it is put in its place
+      const F = w.ax ? sy + (w.way * o.b) / 2 : sx + (w.way * o.a) / 2;
       const X = (xi) => F + w.way * xi;
-      const yc = w.y + sy;
+      const yc = w.ax ? w.y - sx : w.y + sy;
       const Y = [neat(yc - width), neat(yc + width)];
       const wide = [neat(Y[0] - GIB.lip), neat(Y[1] + GIB.lip)];
       const back = g.xb - (g.hb - HEEL.z) * lean;
@@ -429,7 +441,7 @@ export function slideModel(o, z, drawn) {
             ],
           },
         },
-        ...spots,
+        ...(w.ax ? spots.map((c) => under(c, place([0, 0, 0], [0, 1, 0], [-1, 0, 0]))) : spots),
       );
     });
     q.add(
@@ -464,7 +476,7 @@ export function slideModel(o, z, drawn) {
       ...g.faces.flatMap((f) =>
         [-1, 1].map((i) => {
           const c = on(f, g.gl / 2 + 0.25, i * width);
-          return place([c.x, c.y, z.zp], [0, i * f.u, 0], [-i * f.u, 0, 0]);
+          return place([c.x, c.y, z.zp], [-i * f.e[1] + 0, i * f.e[0], 0], [-i * f.e[0] + 0, -i * f.e[1] + 0, 0]);
         }),
       ),
     );
@@ -527,7 +539,8 @@ export function slideModel(o, z, drawn) {
         ...g.faces.flatMap((f) =>
           g.eta.map((e) => {
             const c = on(f, xAt(zh), e);
-            return place([c.x, c.y, z.zp + zh], [f.u * sa, 0, -ca], [0, 1, 0], [ca, 0, f.u * sa]);
+            const [p, t] = f.e;
+            return place([c.x, c.y, z.zp + zh], [p * sa, t * sa, -ca], [-t + 0, p, 0], [p * ca, t * ca, sa]);
           }),
         ),
       );
