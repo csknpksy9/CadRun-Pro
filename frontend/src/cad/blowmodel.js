@@ -367,6 +367,7 @@ export function blow(o) {
     notes: [
       "Kalıp kapalı, üfleme pimi içeride gösterildi",
       `Plastik ${o.plastic}, çekme payı % ${f3(o.sh)}; hortum Ø${f3(o.dp)}, et ${f3(o.tp)} mm`,
+      ...(o.off ? [`Kafanın ekseni ağzın ekseninden ${f3(Math.abs(o.off))} mm kulpa doğru kaydırılır`] : []),
       "Hortumlar her blokta zikzak bağlanır; dip ve boyun kendi devresinde soğutulur",
       ...GENERAL.slice(0, 1),
     ],

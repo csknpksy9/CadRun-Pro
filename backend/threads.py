@@ -8,7 +8,7 @@ import re
 import cadquery as cq
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 from OCP.BRepClass3d import BRepClass3d_SolidClassifier
-from OCP.GeomAbs import GeomAbs_Cylinder
+from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Cylinder
 from OCP.gp import gp_Lin
 from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
 from OCP.TopAbs import TopAbs_IN
@@ -42,10 +42,15 @@ def said(p):
     return metric(float(m[1])) if m else None
 
 
-def note(st, fid, th, r, inner, at, length=0.0, step=None, face=None, left=False):
+def crest(th, inner):
+    """The radius of the crests where a thread starts; a tapered outer one has its nominal size at the gauge plane"""
+    return th["d"] / 2 - (th["hi"] if inner else th["t"] / 2 * (th.get("g") or 0.0))
+
+
+def note(st, fid, th, r, inner, at, length=0.0, step=None, face=None, left=False, cone=None):
     """Remembers a thread. at: [(start, direction along the thread)]; step: the side of the turned section that has it (else all of them); face: the name of the one face it was put on."""
-    find = re.compile(rf"(^|/){re.escape(face)}$" if face else rf"(^|/){re.escape(fid)}/" if step is None else rf"(^|/){re.escape(fid)}/.*\.{re.escape(step)}$")
-    st.threads[fid if fid not in st.threads else f"{fid}+{len(st.threads)}"] = {"id": fid, "th": th, "r": r, "inner": inner, "at": list(at), "len": length, "find": find, "left": left}
+    find = re.compile(rf"(^|/){re.escape(fid)}/k\d+$" if cone else rf"(^|/){re.escape(face)}$" if face else rf"(^|/){re.escape(fid)}/" if step is None else rf"(^|/){re.escape(fid)}/.*\.{re.escape(step)}$")
+    st.threads[fid if fid not in st.threads else f"{fid}+{len(st.threads)}"] = {"id": fid, "th": th, "r": r, "inner": inner, "at": list(at), "len": length, "find": find, "left": left, "cone": cone}
 
 
 def repeated(st, x, moves):
@@ -56,13 +61,16 @@ def repeated(st, x, moves):
             st.threads[k] = {**e, "at": e["at"] + at}
 
 
-def plain(feats):
-    """The same model with its threads as plain cylinders, as drawings (ISO 6410) and machining want them."""
+def plain(feats, cones=None):
+    """The same model with its threads as plain cylinders, as drawings (ISO 6410) and machining want them.
+    cones: a tapered thread leaves its cone behind: "all" or "outer", for machining, where a hole is drilled straight."""
     out = []
     for f in feats:
         p = f.get("params") or {}
         if f.get("type") == "part" and p.get("features"):
-            f = {**f, "params": {**p, "features": plain(p["features"])}}
+            f = {**f, "params": {**p, "features": plain(p["features"], cones)}}
+        elif f.get("type") == "thread" and cones and (said(p) or {}).get("t"):
+            f = {**f, "params": {**p, "real": "cone", "bored": cones == "outer"}}
         elif (f.get("type") == "thread" and not p.get("prof") and p.get("real", 1)) or (f.get("type") == "stud" and p.get("real")):
             f = {**f, "params": {**p, "real": 0}}
         out.append(f)
@@ -84,15 +92,27 @@ def _open(solid, p):
     return c.State() != TopAbs_IN
 
 
+def _row(e, face, o, way, whole, blind):
+    th, size = e["th"], min(e["len"], whole) if e["len"] > 0 else whole
+    small = th["d"] - (2 * th["hi"] if e["inner"] else 2 * th["ho"] + th["t"] * (th.get("g") or 0.0))  # where it starts
+    return {"id": e["id"], "face": face, "n": th["n"], "inner": e["inner"], "o": o, "dir": way, "len": size, "deep": whole, "blind": blind, "r": e["r"], "major": th["d"], "minor": small, "P": th["P"], "a": th["a"], "t": th["t"], "g": th.get("g") or 0.0, "h": th["hi"] if e["inner"] else th["ho"], "left": e["left"]}
+
+
 def _scan(body, known):
     """Threads on the cylinders of one body."""
-    runs = {}
+    runs, coned = {}, []
     for f, names in body.faces():
         hit = [e for e in known if any(e["find"].search(n) for n in names)]
         if not hit:
             continue
         s = BRepAdaptor_Surface(f)
-        if s.GetType() != GeomAbs_Cylinder:
+        if s.GetType() == GeomAbs_Cone:
+            hit = [e for e in hit if e["cone"]]
+            if hit and not any(cq.Vector(s.Cone().Apex()).sub(cq.Vector(q[1].Cone().Apex())).Length < 1e-3 and s.Cone().Axis().Direction().IsParallel(q[1].Cone().Axis().Direction(), 1e-6) for q in coned):
+                coned.append((hit[-1], s, [n for n in names if hit[-1]["find"].search(n)][0]))
+            continue
+        hit = [e for e in hit if not e["cone"]]
+        if s.GetType() != GeomAbs_Cylinder or not hit:
             continue
         c = s.Cylinder()
         hit = [e for e in hit if abs(c.Radius() - e["r"]) < 0.02]
@@ -106,6 +126,15 @@ def _scan(body, known):
         key = tuple(round(x, 3) + 0.0 for x in (*o.toTuple(), *d.toTuple(), c.Radius()))
         runs.setdefault(key, []).append((v[0], v[1], e, o, d, [n for n in names if e["find"].search(n)][0]))
     out, mid = [], None
+    for e, s, name in coned:
+        c = s.Cone()
+        d, o, ends = cq.Vector(c.Axis().Direction()), cq.Vector(c.Axis().Location()), []
+        for v in (s.FirstVParameter(), s.LastVParameter()):
+            p = cq.Vector(s.Value(s.FirstUParameter(), v)) - o
+            ends.append(((p - d * p.dot(d)).Length, p.dot(d)))
+        ends.sort(reverse=e["inner"])  # it starts at the thin end of a shaft, at the wide end of a hole
+        way, (whole, shut) = d if ends[1][1] > ends[0][1] else d * -1, e["cone"]
+        out.append(_row(e, name, o + d * ends[0][1], way, whole, shut))
     for L in runs.values():
         o, d, r = L[0][3], L[0][4], L[0][2]["r"]
         groups = {}
@@ -140,9 +169,7 @@ def _scan(body, known):
                 back = (mid - o).dot(d) < (lo + hi) / 2
             a, b = (hi, lo) if back else (lo, hi)
             whole, way = abs(b - a), d * -1 if back else d
-            size = min(e["len"], whole) if e["len"] > 0 else whole
-            th = e["th"]
-            out.append({"id": e["id"], "face": g[0][5], "n": th["n"], "inner": e["inner"], "o": o + d * a, "dir": way, "len": size, "deep": whole, "blind": bool(shut[0] if back else shut[1]), "r": r, "major": th["d"], "minor": th["d"] - 2 * (th["hi"] if e["inner"] else th["ho"]), "P": th["P"], "a": th["a"], "t": th["t"], "g": th.get("g") or 0.0, "left": e["left"]})
+            out.append(_row(e, g[0][5], o + d * a, way, whole, bool(shut[0] if back else shut[1])))
     return out
 
 
@@ -202,6 +229,7 @@ def drawn(rows, shapes, n, x, y, cut=None, hidden=True, whole=()):
     for i, q in enumerate(rows):
         o, d, R, r = cq.Vector(*q["o"]), cq.Vector(*q["dir"]), (q["major"] if q["inner"] else q["minor"]) / 2, q["r"]
         L, big, along = q["len"], q["major"] / 2, d.dot(n)
+        sl = q["t"] / 2 * (-L if q["inner"] else L)  # how much the radius of a tapered thread changes over its length
         part = plane is not None and q["body"].split("/")[0] not in whole  # cut open
         curves = []
 
@@ -222,19 +250,20 @@ def drawn(rows, shapes, n, x, y, cut=None, hidden=True, whole=()):
             u, off, k = d.cross(n), plane - o.dot(n) if part else None, "side"
             if part and off < -R + 1e-6:
                 continue  # in front of the cut: gone
-            w = math.sqrt(R * R - off * off) if part and off < R - 1e-6 else R
+            wide = lambda t: math.sqrt(max((R + sl * t) ** 2 - off * off, 0.0)) if part and off < R - 1e-6 else R + sl * t  # noqa: E731, B023
+            w = wide(0)
             up = 0.0 if q["inner"] else math.sqrt(max(r * r - w * w, 0.0))
             if part and off < up:
                 up = off
             vis = False
             for s in (1, -1):
-                at = lambda t, s=s: o + d * (L * t) + u * (s * w * (0.99 if q["inner"] else 1)) + n * up  # noqa: E731
+                at = lambda t, s=s: o + d * (L * t) + u * (s * wide(t) * (0.99 if q["inner"] else 1)) + n * up  # noqa: E731
                 for a, b, v in runs(at, at, 6):
                     if (b - a) * L > 1e-3:
                         vis = vis or v
-                        add({"t": "line", "p1": flat(o + d * (L * a) + u * (s * w)), "p2": flat(o + d * (L * b) + u * (s * w))}, v)
+                        add({"t": "line", "p1": flat(o + d * (L * a) + u * (s * wide(a))), "p2": flat(o + d * (L * b) + u * (s * wide(b)))}, v)
             if L < q["deep"] - 1e-3 or q["inner"] and q["blind"]:  # where the thread ends
-                e, half = o + d * L, w if q["inner"] else big
+                e, half = o + d * L, wide(1) if q["inner"] else big
                 add({"t": "line", "p1": flat(e - u * half), "p2": flat(e + u * half)}, free(e - d * min(0.02, L / 4) + u * (0.99 * half) + n * up), True)
         else:
             k, v = "skew", d.cross(x if abs(d.dot(x)) < 0.9 else y).normalized()
