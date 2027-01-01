@@ -15,7 +15,7 @@
 
 </div>
 
-CADRUN ile parçayı çizer, üç boyutlu tasarlar, dayanımını hesaplar, teknik resmini alır ve CNC programını yazarsınız. Hepsi aynı pencerede ve aynı dosya üzerinde olur. Ücretsizdir, internetsiz çalışır, hesap açmanızı istemez ve çizimlerinizi bilgisayarınızdan dışarı göndermez. Arayüzü Türkçe, İngilizce ve Almancadır.
+CADRUN ile parçayı çizer, üç boyutlu tasarlar, dayanımını hesaplar, teknik resmini alır, kalıbını kurar ve CNC programını yazarsınız. Hepsi aynı pencerede ve aynı dosya üzerinde olur. Ücretsizdir, internetsiz çalışır, hesap açmanızı istemez ve çizimlerinizi bilgisayarınızdan dışarı göndermez. Arayüzü Türkçe, İngilizce ve Almancadır.
 
 ## Neler yapar?
 
@@ -29,48 +29,72 @@ AutoCAD ve ZWCAD kullananların tanıyacağı komutlar, katmanlar, bloklar ve ko
 <td width="50%" valign="top">
 <img src="docs/resimler/3b-parca.png" alt="Flanşın 3B modeli ve model ağacı">
 <h3>3B tasarım ve montaj</h3>
-Taslaktan katıya, geçmişi düzenlenebilen parçalar. Yüzey, sac levha, profil ve kalıp araçları; ilişkili montajlar ve çakışma denetimi.
+Taslaktan katıya, geçmişi düzenlenebilen parçalar. Yüzey, sac levha ve profil araçları; ilişkili montajlar ve çakışma denetimi. Metrik, G, NPT, UNC/UNF, trapez ve daha birçok diş standart ölçüleriyle hazırdır.
 </td>
 </tr>
 <tr>
-<td valign="top">
+<td width="50%" valign="top">
 <img src="docs/resimler/teknik-resim.png" alt="Mengenenin antetli ve parça listeli montaj resmi">
 <h3>Teknik resim</h3>
-Modelden görünüş ve kesitler, ISO toleransları, yüzey işaretleri, firma logolu antet ve parça listesi. PDF, DWG ve DXF çıktısı.
+Modelden görünüşler ve her türlü kesit: tam, yarım, kademeli, döndürülmüş, kısmi. ISO toleransları, yüzey işaretleri, firma logolu antet ve parça listesi. Modele yazılan toleranslar paftaya gelir. PDF, DWG ve DXF çıktısı.
 </td>
-<td valign="top">
-<img src="docs/resimler/analiz.png" alt="Bir braketin gerilme dağılımı">
-<h3>Analiz (CAE)</h3>
-Sonlu elemanlarla dayanım, doğal frekans, burkulma, yorulma, ısı, düşürme ve çarpma; plastik enjeksiyonda kalıp dolumu; metal dökümde dolum ve katılaşma. Temas, sürtünme, ön yüklü cıvata, kiriş, kauçuk ve kalıcı şekil değiştirme hesaba girer.
+<td width="50%" valign="top">
+<img src="docs/resimler/torna.png" alt="Kademeli bir milin torna simülasyonu">
+<h3>Üretim (CAM)</h3>
+Freze, torna ve çok görevli tezgahlar için kendiliğinden işlem planı, simülasyon ve G-kodu: Fanuc, Siemens, Heidenhain, Mazak EIA/ISO, LinuxCNC, GRBL. Parçanın çevrilip yeniden bağlanmasını da planlar, kesme kuvvetinde ne kadar esnediğini hesaplar. Mazatrol dosyası (.PBQ) okur ve yazar.
 </td>
 </tr>
 <tr>
-<td valign="top">
-<img src="docs/resimler/torna.png" alt="Kademeli bir milin torna simülasyonu">
-<h3>Üretim (CAM)</h3>
-Freze, torna ve çok görevli tezgahlar için kendiliğinden işlem planı, simülasyon ve G-kodu: Fanuc, Siemens, Heidenhain, Mazak EIA/ISO, LinuxCNC, GRBL. Mazatrol dosyası (.PBQ) da okur ve yazar.
+<td width="50%" valign="top">
+<img src="docs/resimler/analiz.png" alt="Bir braketin gerilme dağılımı">
+<h3>Dayanım analizi (CAE)</h3>
+Sonlu elemanlarla dayanım, doğal frekans, titreşim, burkulma, yorulma, ısı, düşürme ve çarpma. Temas, sürtünme, ön yüklü cıvata, kiriş, kauçuk ve kalıcı şekil değiştirme hesaba girer.
 </td>
-<td valign="top">
+<td width="50%" valign="top">
+<img src="docs/resimler/akis.png" alt="Bir su bloğunun kanallarında akış çizgileri ve hız">
+<h3>Parça içinden akış</h3>
+Bir bloğun, vananın ya da soğutma kanalının içinden geçen su, yağ veya hava: basınç kaybı, her ağzın debisi ve akış çizgileri. Program içerideki boşluğu kendisi bulur.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/resimler/kalip-dolumu.gif" alt="Plastik bir kutu kapağının kalıpta dolması">
+<h3>Plastik kalıp dolumu</h3>
+Eriyiğin kalıbı nasıl doldurduğunu, gereken basıncı, birleşme izlerini ve hava kalan yerleri gösterir; soğuma süresini, çekmeyi ve çarpılmayı hesaplar.
+</td>
+<td width="50%" valign="top">
+<img src="docs/resimler/dokum.png" alt="Döküm bir kapağın katılaşma süreleri ve sıcak noktası">
+<h3>Metal döküm</h3>
+Kum, kokil ve basınçlı dökümde metalin kalıbı doldurması ve katılaşması: soğuk kalan yerler, sıcak noktalar, çekinti boşluğu beklenen bölgeler.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/resimler/sac-metal-kalip.png" alt="Hesaptan kurulmuş bükmeli adımlı kalıp">
+<h3>Sac metal kalıpları</h3>
+Sac parçayı modelden okur, hesabını yapar ve kalıbı bütün elemanlarıyla kurar: kesme, hassas kesme, kombine, bükme, kenar kıvırma, yuvarlama, çekme ve adımlı kalıp.
+</td>
+<td width="50%" valign="top">
+<img src="docs/resimler/enjeksiyon-kalibi.png" alt="İki gözlü enjeksiyon kalıbının patlatılmış görünüşü">
+<h3>Plastik, döküm ve dövme kalıpları</h3>
+Aynı yolla enjeksiyon kalıbı (yan maçalı, üç plakalı, sıcak yolluklu, 16 göze kadar), presleme, şişirme ve vakum; basınçlı, alçak basınçlı, kokil ve devirmeli döküm; dövme, ekstrüzyon ve toz metal kalıpları.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/resimler/makine-projeleri.png" alt="Hazır makine projeleri: mengene, vinçler, tahrikler">
+<h3>Makine elemanları</h3>
+Mil, rulman, dişli, cıvata, yay, kayış ve daha fazlası için 66 hesap; mengeneden köprülü vince 19 hazır proje. Hesap tek düğmeyle 3B modele ve teknik resme dönüşür.
+</td>
+<td width="50%" valign="top">
 <img src="docs/resimler/maliyet.png" alt="Parça başına maliyet ve karbon hesabı">
 <h3>Maliyet</h3>
 İşlem planındaki sürelerden ve malzemeden parça başına maliyeti ve karbon ayak izini hesaplar, adet arttıkça nasıl düştüğünü gösterir.
 </td>
 </tr>
-<tr>
-<td valign="top">
-<img src="docs/resimler/makine-projeleri.png" alt="Hazır makine projeleri: mengene, vinçler, tahrikler">
-<h3>Makine elemanları</h3>
-Mil, rulman, dişli, cıvata, yay, kayış ve daha fazlası için 66 hesap; mengeneden köprülü vince 19 hazır proje. Hesap tek düğmeyle 3B modele ve teknik resme dönüşür.
-</td>
-<td valign="top">
-<img src="docs/resimler/sac-metal-kalip.png" alt="Hesaptan kurulmuş bükmeli adımlı kalıp">
-<h3>Kalıp tasarımı</h3>
-Sac parçayı modelden okur, hesabını yapar ve kalıbı bütün elemanlarıyla kurar: kesme, kombine, bükme, kenar kıvırma, yuvarlama, çekme ve adımlı kalıp. Plastik parçalar için iki plakalı enjeksiyon kalıbı da aynı yolla kurulur.
-</td>
-</tr>
 </table>
 
-<img src="docs/resimler/arayuz.png" alt="CADRUN penceresi: üstte çalışma alanları, ortada bir braketin gerilme dağılımı, sağda analiz sonuçları">
+<img src="docs/resimler/arayuz.png" alt="CADRUN penceresi: üstte çalışma alanları, ortada bir flanşın freze takım yolları, sağda işlem planı">
 
 ## İndirme ve kurulum
 
@@ -111,14 +135,14 @@ chmod +x CADRUN-Kurulum-*-Linux.AppImage
 
 ### Android
 
-1. Telefon ya da tabletinizde [son sürüm](https://github.com/csknpksy9/CadRun-Pro/releases/latest) sayfasından `CADRUN-…-Android.apk` dosyasını indirip açın. Dosya sayfada yoksa ilk imzalı paket henüz hazırlanıyor demektir.
+1. Telefon ya da tabletinizde [son sürüm](https://github.com/csknpksy9/CadRun-Pro/releases/latest) sayfasından `CADRUN-…-Android.apk` dosyasını indirip açın.
 2. Android, mağaza dışından gelen dosya için bir kez izin ister: "Ayarlar" düğmesiyle tarayıcınıza izin verip geri dönün, "Yükle"ye basın.
 
-Android 8 ve sonrası, güncel "Android System WebView" ve en az 4 GB bellek gerekir. 3B motoru cihazın içinde çalışır; programın internete çıkma izni yoktur. SolidWorks, CATIA ve NX dosyaları telefonda henüz açılmaz. Ayrıntılar: [telefon ve tablet](docs/OZELLIKLER.md#telefon-ve-tablet).
+Android 8 ve sonrası, güncel "Android System WebView" ve en az 4 GB bellek gerekir. 3B motoru cihazın içinde çalışır; programın internete çıkma izni yoktur. Başka CAD programlarının dosyaları telefonda henüz açılmaz; STEP ile aktarın. Ayrıntılar: [telefon ve tablet](docs/OZELLIKLER.md#telefon-ve-tablet).
 
 iPhone ve iPad sürümü aynı koddan derlenir, hazır paketi henüz yoktur: Apple, dağıtım için ücretli geliştirici üyeliği ister. Mac'i olanlar [kendisi derleyebilir](mobile/README.md).
 
-Arayüz Türkçe, İngilizce ve Almancadır. Bütün modülleri anlatan resimli ve videolu [eğitim kitabı](frontend/public/manual/cadrun-tr.pdf) Türkçedir ([videolar](https://github.com/csknpksy9/CadRun-Pro/tree/videolar)). Kısa kılavuz öteki dillerdedir: [English](frontend/public/manual/cadrun-en.pdf), [Deutsch](frontend/public/manual/cadrun-de.pdf), [Español](frontend/public/manual/cadrun-es.pdf).
+Arayüz Türkçe, İngilizce ve Almancadır. Bütün modülleri anlatan resimli [eğitim kitabı](frontend/public/manual/cadrun-tr.pdf) ve [44 kısa videosu](https://github.com/csknpksy9/CadRun-Pro/tree/videolar) Türkçedir. Kısa kılavuz öteki dillerdedir: [English](frontend/public/manual/cadrun-en.pdf), [Deutsch](frontend/public/manual/cadrun-de.pdf), [Español](frontend/public/manual/cadrun-es.pdf).
 
 ## Dosya türleri
 
@@ -126,10 +150,11 @@ Arayüz Türkçe, İngilizce ve Almancadır. Bütün modülleri anlatan resimli 
 | --- | --- | --- |
 | **2B** | DWG, DXF, PDF, SVG, PLT ve resimler | DWG, DXF, PDF, SVG, PLT, PNG |
 | **3B** | STEP, IGES, BREP, FreeCAD | STEP, IGES, BREP |
-| **Diğer CAD programları** | SolidWorks, CATIA V5, NX, Parasolid (Inventor, Solid Edge, Rhino ve ACIS denenmedi) | |
+| **Diğer CAD programları** | SolidWorks (parça, montaj, teknik resim), CATIA V5, NX, PTC Creo, Parasolid (X_T, X_B) | |
+| **Elde örneği olmayanlar** | Inventor, Solid Edge, Rhino, ACIS, SketchUp ve birkaçı daha: okuyucusu var, henüz denenmedi | |
 | **Üçgen ağ** | STL, 3MF, OBJ, PLY, GLB ve diğerleri | STL, 3MF, OBJ, PLY, GLB, USD |
 
-SolidWorks, CATIA ve NX dosyaları ölçülü katı olarak gelir, komut geçmişi gelmez; her dosya açılmayabilir. Hangi dosyalarla denendiği [özellikler sayfasında](docs/OZELLIKLER.md#dosya-türleri) yazılıdır.
+Başka programların parçaları ölçülü katı olarak gelir, komut geçmişi gelmez; her dosya açılmayabilir. SolidWorks teknik resmi son kaydedilen görüntüsüyle açılır. Hangi dosyalarla denendiği [özellikler sayfasında](docs/OZELLIKLER.md#dosya-türleri) yazılıdır.
 
 ## Bilmeniz gerekenler
 
@@ -137,6 +162,7 @@ CADRUN genç ve hızla gelişen bir programdır; sürüm numarası bu yüzden 0 
 
 - G-kodu çıktıları henüz gerçek bir tezgahta denenmedi. İlk çalıştırmayı parçasız ve boşta yapın.
 - Analiz sonuçları, elle hesaplanabilen örneklerle otomatik olarak denetlenir; yayımlanmış üç NAFEMS örneğinde fark %1,5'in altındadır. Ticari bir programla yan yana karşılaştırma henüz yapılmadı.
+- Akış, kalıp dolumu, çarpılma ve metal döküm hesapları bilinen formüllerle ve yayımlanmış örneklerle denetlenir, gerçek bir kalıptaki ölçümle henüz karşılaştırılmadı. Tasarımları birbiriyle karşılaştırmak için kullanın, kararı deneme basımıyla doğrulayın.
 - Makine elemanı ve kalıp hesapları ön tasarımdır. İmalattan önce yetkili bir mühendis denetlemelidir.
 
 Her bölümün kapsamı: [docs/OZELLIKLER.md](docs/OZELLIKLER.md).
