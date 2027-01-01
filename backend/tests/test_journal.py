@@ -34,14 +34,14 @@ def test_an_error_keeps_its_kind_and_place_not_the_names(journal):
     log = logging.getLogger("trial-journal")
     log.addHandler(journal)
     try:
-        for i, e in enumerate((ValueError("Kanca 47,25 okunamadı"), KeyError("Kanca"), AttributeError("'NoneType' object has no attribute 'shape'"),
+        for i, e in enumerate((ValueError("Kanca 9147,25 okunamadı"), KeyError("Kanca"), AttributeError("'NoneType' object has no attribute 'shape'"),
                                ImportError("no x in (C:\\Users\\Ahmet Usta\\CADRUN\\x.dll)"), FileNotFoundError(2, "No such file or directory", "/home/ahmet/Kanca.step"))):
             e = caught(lambda e=e: raising(e))
             log.error("could not read %s", "Kanca.step", exc_info=e, extra={"what": "step" if i else "Kanca gövdesi"})
     finally:
         log.removeHandler(journal)
     text = journal.text()
-    assert "Kanca" not in text and "hmet" not in text and "47" not in text
+    assert "Kanca" not in text and "hmet" not in text and "9147" not in text  # longer than any part of the time in front of the line
     assert "trial-journal: ERROR (step)" in text and "'NoneType' object has no attribute 'shape'" in text and "FileNotFoundError: No such file" in text
     assert text.count("test_journal.py:") >= 5 and " raising" in text
 
