@@ -8,13 +8,14 @@ import math
 
 import cadquery as cq
 from OCP.Bnd import Bnd_Box
-from OCP.BRep import BRep_Tool
+from OCP.BRep import BRep_Builder, BRep_Tool
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Defeaturing
 from OCP.BRepBndLib import BRepBndLib
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism
 from OCP.GeomAbs import GeomAbs_Cylinder, GeomAbs_Plane, GeomAbs_Sphere, GeomAbs_Torus
 from OCP.gp import gp_Vec
+from OCP.TopoDS import TopoDS_Solid
 
 import evaluate
 import features
@@ -24,6 +25,7 @@ from shapes import divided
 from surfaces import wide_plane
 
 FLAT = 1e-3  # sine of the angle below which a face counts as standing along the pull
+WALL = 0.35  # and as a wall, whose openings are side holes: up to 20 degrees of draft
 
 
 def leaning(face, d):
@@ -182,7 +184,7 @@ def openings(body, d):
     for i, f in enumerate(faces):
         for e in f.Edges():
             edges.setdefault(e.hashCode(), set()).add(i)
-    upright = {i for i, f in enumerate(faces) if max(abs(c) for c in leaning(f.wrapped, d)) < 0.1}
+    upright = {i for i, f in enumerate(faces) if max(abs(c) for c in leaning(f.wrapped, d)) < WALL}
     for i in upright:
         wires += [(i, w) for w in rims(faces[i], d)]
     out, seen = [], set()
@@ -206,28 +208,71 @@ def openings(body, d):
     return out
 
 
-def plugged(part, d, fid):
-    """The part with the openings in its walls closed, and the plugs that close them."""
-    plugs, plain = [], part
-    for group in openings(part, d):
+def bared(part, gone):
+    """The part without some faces, where the openings they leave are inner outlines of other faces and only these outlines have to go;
+    None where it is not so simple."""
+    edge = {e.hashCode() for f in gone for e in cq.Face(f).Edges()}
+    b, S = BRep_Builder(), cq.Shape.cast(part.shape).Solids()
+    if len(S) != 1 or len(S[0].Shells()) != 1:
+        return None
+    shell = S[0].Shells()[0].wrapped
+    new = shell.EmptyCopied()
+    for f in cq.Shape.cast(shell).Faces():
+        if any(f.wrapped.IsSame(g) for g in gone):
+            continue
+        keep = [w for w in f.innerWires() if not all(e.hashCode() in edge for e in w.Edges())]
+        if any(e.hashCode() in edge for w in [f.outerWire(), *keep] for e in w.Edges()):
+            return None
+        if len(keep) < len(f.innerWires()):
+            plain = f.wrapped.EmptyCopied()
+            for w in [f.outerWire(), *keep]:
+                b.Add(plain, w.wrapped)
+            b.Add(new, plain)
+        else:
+            b.Add(new, f.wrapped)
+    new.Closed(True)
+    whole = TopoDS_Solid()
+    b.MakeSolid(whole)
+    b.Add(whole, new)
+    return cq.Shape.cast(whole)
+
+
+def healed(part, faces, fid):
+    """The part without the given faces, closed over them, and what fills the place; None if that cannot be done."""
+    whole = bared(part, faces)
+    if whole is None or not whole.isValid() or whole.Volume() <= part.volume() + 1e-3:
         tool = BRepAlgoAPI_Defeaturing()
         tool.SetShape(part.shape)
-        for f in group:
+        for f in faces:
             tool.AddFaceToRemove(f)
         tool.Build()
-        if not tool.IsDone():
-            continue
-        whole = cq.Shape.cast(tool.Shape()).Solids()
-        if len(whole) != 1 or not whole[0].isValid() or whole[0].Volume() <= part.volume() + 1e-3:
-            continue
-        whole = Body(whole[0].wrapped, fid=fid)
-        plug = boolean("cut", whole, [part], fid)
-        lost = boolean("cut", part, [whole], fid)
-        if plug is None or (lost and lost.volume() > 1e-3) or abs(whole.volume() - part.volume() - plug.volume()) > 1e-3:
-            continue
-        new = solids(plug, fid, f"g{len(plugs)}")
-        plugs += new
-        plain = boolean("add", plain, new, fid)
+        S = cq.Shape.cast(tool.Shape()).Solids() if tool.IsDone() else []
+        whole = S[0] if len(S) == 1 else None
+    if whole is None or not whole.isValid() or whole.Volume() <= part.volume() + 1e-3:
+        return None
+    whole = Body(whole.wrapped, fid=fid)
+    plug = boolean("cut", whole, [part], fid)
+    lost = boolean("cut", part, [whole], fid)
+    if plug is None or (lost and lost.volume() > 1e-3) or abs(whole.volume() - part.volume() - plug.volume()) > 1e-3:
+        return None
+    return whole, plug
+
+
+def plugged(part, d, fid):
+    """The part with the openings in its walls closed, and the plugs that close them."""
+    groups = openings(part, d)
+    if len(groups) > 1:  # a wall full of holes: all of them at once, where every one of them closes
+        done = healed(part, [f for g in groups for f in g], fid)
+        new = solids(done[1], fid, "g0") if done else []
+        if len(new) == len(groups):
+            return done[0], new
+    plugs, plain = [], part
+    for group in groups:
+        done = healed(part, group, fid)
+        if done:
+            new = solids(done[1], fid, f"g{len(plugs)}")
+            plugs += new
+            plain = boolean("add", plain, new, fid)
     return plain, plugs
 
 
