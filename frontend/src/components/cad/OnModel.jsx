@@ -8,6 +8,7 @@ import { openSketch } from "@/cad/commandsSketch";
 import { isComponent } from "@/cad/parts";
 import { entsOf, readShaft, shaftOf, shaftProblems } from "@/cad/shaftedit";
 import { setLen } from "@/cad/commandsMach";
+import { TOUCH } from "@/cad/touch";
 import { Icon } from "./Icon";
 
 // Calls f before every picture, with the way from a point of the model to pixels from above left
@@ -71,7 +72,7 @@ const Edit3D = ({ id, light }) => {
   useEachFrame((at) => {
     const d = (L) => L.map((l) => l.map((p, i) => `${i ? "L" : "M"}${at(p).map((v) => v.toFixed(1)).join(" ")}`).join("")).join("");
     if (svg.current) { svg.current.children[0].setAttribute("d", d(lines)); svg.current.children[1].setAttribute("d", d(items.flatMap((q) => q.lines))); }
-    for (const q of items) { const el = boxes.current.get(q.key); if (!el) continue; const [x, y] = at(q.at); el.style.transform = `translate(${x.toFixed(1)}px, ${(y + q.row * 24).toFixed(1)}px)`; el.style.visibility = "visible"; }
+    for (const q of items) { const el = boxes.current.get(q.key); if (!el) continue; const [x, y] = at(q.at); el.style.transform = `translate(${x.toFixed(1)}px, ${(y + q.row * (TOUCH ? 38 : 24)).toFixed(1)}px)`; el.style.visibility = "visible"; }
   });
   if (!f) return null;
   const sk = sketchesOf(f, doc.features)[0], mill = shaftOf(doc, f.id);
@@ -130,7 +131,7 @@ const Instant = ({ q, f }) => {
 
 const FaceBar = ({ q }) => {
   const box = useRef(null), feats = useStore((s) => s.doc.features), f = feats.find((x) => x.id === (q.ref.plane || q.ref.f?.split("/")[0]));
-  useEachFrame((at) => { const [x, y] = at(q.p), w = box.current?.offsetWidth || 0, [W] = runtime.view3d.overlay.size(); if (box.current) box.current.style.transform = `translate(${Math.max(4, Math.min(x + 16, W - w - 4)).toFixed(0)}px, ${Math.max(4, y - 54).toFixed(0)}px)`; });
+  useEachFrame((at) => { const [x, y] = at(q.p), w = box.current?.offsetWidth || 0, [W] = runtime.view3d.overlay.size(); if (box.current) box.current.style.transform = `translate(${Math.max(4, Math.min(x + 16, W - w - 4)).toFixed(0)}px, ${Math.max(4, y - (TOUCH ? 74 : 54)).toFixed(0)}px)`; });
   const B = ({ id, icon, children, ...o }) => <button data-testid={`face-${id}`} className="flex items-center gap-1 rounded px-1.5 py-1 hover:bg-[#2B3240] hover:text-white" {...o}><Icon name={icon} size={13} />{children}</button>;
   return (
     <div ref={box} className="absolute left-0 top-0 z-10 flex items-center rounded border border-[#2F3746] bg-[#1B1F28]/95 p-0.5 text-[11.5px] text-[#C9D1D9] shadow-lg" data-testid="face-bar">

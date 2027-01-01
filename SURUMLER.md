@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.85 | 2 Ocak 2027 | Telefon ve tablet: parmağa uygun yeni yerleşim; SolidWorks, CATIA, NX, Parasolid ve benzeri dosyalar cihazda da açılır; dosya yöneticisinden "CADRUN ile aç"; açılamayan dosyanın nedeni ekranda yazar |
 | 0.84 | 2 Ocak 2027 | Akıllı Ölçü eğik çizgide imlecin yerine göre yatay, dikey ya da paralel ölçü verir; değeri değişince uç yalnız o yönde gider |
 | 0.83 | 1 Ocak 2027 | İç akış analizi: parçanın içinden geçen su, yağ veya havanın basınç kaybı, hızı, izlediği yol ve çıkışlara dağılımı. Kalıp dolumunda ütüleme, girişin donma anı, soğuma çekmesi ve çarpılma; PC, POM, HDPE ve cam elyaflı PA6 hazır değerleri. Aynı çapta iki delik içeride kesişince gövdenin bozuk sayılması düzeltildi |
 | 0.82 | 1 Ocak 2027 | Konik boru dişleri (Rc, R, NPT) modelde gerçek konik diş olarak açılır, paftada eğik çizgiyle çizilir, tornada konisiyle birlikte işlenir ve Mazatrol listesine yazılır. Kılavuza sığmayan büyük konik ve trapez iç dişler diş frezesiyle planlanır |

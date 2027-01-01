@@ -123,3 +123,10 @@ code {
 [data-touch] [data-testid="right-panel"] [data-testid="layers-quick"] { font-size: 14px; }
 [data-touch] [data-testid="right-panel"] [data-testid="layers-quick"] > div { font-size: 14px; padding-block: 2px; }
 [data-touch] [data-testid="right-panel"] :is([class*="text-[10"], [class*="text-[11"], [class*="text-[12"]) { font-size: 13px; }
+[data-touch] [data-testid="face-bar"] button { min-height: 44px; padding: 0 10px; font-size: 13.5px; gap: 6px; }
+[data-touch] [data-testid="face-bar"] svg { width: 19px; height: 19px; }
+[data-touch] [data-testid="edit3d"] button { min-height: 36px; font-size: 14px; padding-inline: 10px; }
+[data-touch] [data-testid="edit3d-done"] { min-width: 64px; }
+[data-touch] [data-testid="right-panel"] :is([data-testid^="tree-plane-"], [data-testid^="tree-item-"]) { min-height: 42px; align-items: center; }
+@media (max-width: 599px) { [data-touch] [data-testid="engine-note"] { left: 8px; transform: none; max-width: calc(100% - 124px); } [data-touch] [data-testid="edit3d"] > .top-3 { left: 8px; transform: none; max-width: calc(100% - 124px); } }
+@media (max-height: 519px) { [data-touch] [data-testid="space-tabs"] { height: 30px; } [data-touch] [data-testid="space-tabs"] button { min-height: 28px; } }

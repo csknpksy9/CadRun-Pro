@@ -138,7 +138,7 @@ chmod +x CADRUN-Kurulum-*-Linux.AppImage
 1. Telefon ya da tabletinizde [son sürüm](https://github.com/csknpksy9/CadRun-Pro/releases/latest) sayfasından `CADRUN-…-Android.apk` dosyasını indirip açın.
 2. Android, mağaza dışından gelen dosya için bir kez izin ister: "Ayarlar" düğmesiyle tarayıcınıza izin verip geri dönün, "Yükle"ye basın.
 
-Android 8 ve sonrası, güncel "Android System WebView" ve en az 4 GB bellek gerekir. 3B motoru cihazın içinde çalışır; programın internete çıkma izni yoktur. Başka CAD programlarının dosyaları telefonda henüz açılmaz; STEP ile aktarın. Ayrıntılar: [telefon ve tablet](docs/OZELLIKLER.md#telefon-ve-tablet).
+Android 8 ve sonrası, güncel "Android System WebView" ve en az 4 GB bellek gerekir. 3B motoru cihazın içinde çalışır; programın internete çıkma izni yoktur. Ayrıntılar: [telefon ve tablet](docs/OZELLIKLER.md#telefon-ve-tablet).
 
 iPhone ve iPad sürümü aynı koddan derlenir, hazır paketi henüz yoktur: Apple, dağıtım için ücretli geliştirici üyeliği ister. Mac'i olanlar [kendisi derleyebilir](mobile/README.md).
 

@@ -140,7 +140,7 @@ chmod +x CADRUN-Kurulum-*-Linux.AppImage
 1. On your phone or tablet, get `CADRUN-…-Android.apk` from the [newest release](https://github.com/csknpksy9/CadRun-Pro/releases/latest) and open it.
 2. Android asks once for a file from outside its store: allow your browser through "Settings", go back and tap "Install".
 
-It needs Android 8 or later, an up to date "Android System WebView" and at least 4 GB of memory. The 3D engine runs inside the device; the program has no permission to reach the internet. Files of other CAD programs do not open on a phone yet; bring them over as STEP. Details (in Turkish): [phones and tablets](docs/OZELLIKLER.md#telefon-ve-tablet).
+It needs Android 8 or later, an up to date "Android System WebView" and at least 4 GB of memory. The 3D engine runs inside the device; the program has no permission to reach the internet. Details (in Turkish): [phones and tablets](docs/OZELLIKLER.md#telefon-ve-tablet).
 
 The iPhone and iPad version is built from the same code but has no ready package yet: Apple asks for a paid developer membership to give one out. With a Mac you can [build it yourself](mobile/README.md).
 
