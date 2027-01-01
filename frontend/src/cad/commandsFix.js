@@ -4,9 +4,11 @@ import { register as add, run } from "./engine";
 import { getState, log, setState } from "./store";
 import { API } from "./io";
 import { word } from "@/i18n";
-import { camOf, dropSetup, fitsMachine, mapSetup, newSetup, OPS, otherMaterial } from "./cam";
-import { here, makePlan, selCam, sent, setCam, setupHere, setupNow, settled, shapes, why } from "./commandsCam";
-import { chain, followers, groupsOf, turnText } from "./camleft";
+import { camOf, dropSetup, fitsMachine, mapOp, mapSetup, newSetup, opName, OPS, otherMaterial } from "./cam";
+import { sentTool } from "./camtools";
+import { here, makePlan, planAgain, selCam, sent, setCam, setupHere, setupNow, settled, shapes, why } from "./commandsCam";
+import { asked, kN, lighter, limitOf, MAY, mm } from "./flex";
+import { chain, followers, groupsOf, nearChuck, turnText } from "./camleft";
 import { GRIPS, f2, hardest, holdName, holding, isJaw, pickOf } from "./fixture";
 import { listOf, openCalc } from "./commandsMach";
 import { partName } from "./partname";
@@ -48,6 +50,9 @@ const MOST = 4; // clampings of a part that a plan makes by itself
 export async function further(sid) {
   const s = cam().setups.find((q) => q.id === sid), at = here(), same = () => { if (at !== here()) throw new Error("Plan hesaplanırken başka bir sekmeye geçildi, bu yüzden durdu. O sekmeye dönüp İşlem Planı'nı yeniden çalıştırın; kaldığı yerden sürer"); };
   if (!s || s.on || s.sub || cam().single || !s.ops.length) return;
+  const gone = await leaveNear(sid, same) ? followers(cam(), sid) : []; // clampings of an older plan would not know of it
+  same();
+  if (gone.length) { setCam((c) => gone.reduce((x, q) => dropSetup(x, q.id), c)); log(`${gone.map((q) => q.name).join(", ")} bu işlemlerle yeniden oluşturuluyor; Ctrl+Z eskisini geri getirir`, "warn"); }
   for (const q of followers(cam(), sid)) { await makePlan(q.id); same(); }
   const faces = (q) => `${JSON.stringify(q.dir?.f ? [q.dir.f, q.dir.i || 0] : q.dir || { std: "XY" })}|${q.flip ? 1 : 0}`; // which side of the part looks up
   let left = Infinity, added = null;
@@ -71,6 +76,116 @@ export async function further(sid) {
   }
   selCam(sid);
 }
+const key = (q) => `${q.f}|${q.i || 0}`, MILLED = ["pocket", "step", "top", "window", "surface"];
+// A plan that starts over: what was left to a clamping that is gone comes back
+export function anew(sid) {
+  const c = cam(), s = mainOf(sid);
+  if (s?.later && (c.single || !followers(c, s.id).length)) setCam((x) => ({ ...x, setups: x.setups.filter((q) => !(q.on === s.id && q.auto)).map((q) => (q.id === s.id ? { ...q, later: undefined, ops: [] } : q)) }));
+}
+// On a lathe the milling near the chuck waits for the second clamping, where it looks away from the jaws: no tool comes near them, and
+// the end that carries the part stays solid while the rest is cut. Only what the next clamping does reach is left to it.
+async function leaveNear(sid, same) {
+  const s = cam().setups.find((q) => q.id === sid);
+  if (s.kind !== "turn" || s.from || s.later) return;
+  const T = cam().setups.filter((q) => q.on === sid && q.auto && q.ops.length), Z = getState().camFound[sid]?.frame?.n, along = (t) => { const n = getState().camFound[t.id]?.frame?.n; return n && Z ? Math.abs(n[0] * Z[0] + n[1] * Z[1] + n[2] * Z[2]) : 1; };
+  const rows = T.filter((t) => along(t) < 0.9).flatMap((t) => (getState().camFound[t.id] || []).filter((r) => (r.k === "hole" || MILLED.includes(r.k)) && r.refs?.length && r.refs.every((q) => q.f)).map((r) => ({ r, t })));
+  if (!rows.length) return;
+  const { ops, ...setup } = sent(s, cam()), { at, length } = await post("spans", { setup, sets: rows.map((q) => q.r.refs) });
+  same();
+  const near = nearChuck(rows, at, length), c = cam(), groups = (later) => groupsOf({ ...c, setups: c.setups.map((q) => (q.id === sid ? { ...q, later } : q)) }, [{ ...s, later }], sent);
+  if (!near.length) return;
+  const today = await post("remain", { groups: groups(undefined), steel: steel(c) });
+  same();
+  let why_ = today.ways.some((w) => w.need > 0 && pickOf(w.holds, 1) >= 0) || new Set(near.filter((q) => MILLED.includes(q.r.k)).flatMap((q) => q.r.refs.map(key))).size >= 3;
+  if (!why_) { await settled(); same(); why_ = near.some(({ t }) => Object.values(getState().camRes[t.id]?.ops || {}).some((o) => o.clash)); } // one slot alone is worth no clamping unless a tool hits the jaws
+  if (!why_) return;
+  const all = near.flatMap((q) => q.r.refs).filter((q, i, L) => L.findIndex((w) => key(w) === key(q)) === i), r = await post("remain", { groups: groups(all), steel: steel(c) }), w = r.ways.find((q) => q.need > 0 && pickOf(q.holds, 1) >= 0);
+  same();
+  if (!w) return;
+  const h = w.holds[pickOf(w.holds, forceOf(sid).F)], free = new Set(w.faces.filter((_, i) => !(h.cover || []).includes(i)).map((q) => key(q.ref))), go = near.filter((q) => q.r.refs.every((f) => free.has(key(f)))), on = new Set(go.flatMap((q) => q.r.refs.map(key))), later = all.filter((q) => on.has(key(q)));
+  if (!later.length) return;
+  setCam((x) => mapSetup(x, sid, (q) => ({ ...q, later })));
+  log(`Aynaya yakın ${later.length} yüzeyin frezelenmesi ikinci bağlamaya bırakıldı: takım ayaklara yaklaşmaz, parça da burada dolu kalıp esnemez`, "result");
+  await planAgain(sid, [...new Set(go.map((q) => q.t.id))]);
+  return true;
+}
+
+// ---------- how far the part gives way ----------
+async function bend(s) {
+  const c = cam(), q = asked(doc(), c, s, sent, getState().camRes[s.id]), { data } = await axios.post(`${API}/cam/flex`, { features: shapes(), ...q, tools: c.tools.map(sentTool), mach: c.mach });
+  return data?.ops ? { ...data, N: q.N } : null;
+}
+// After a plan: operations that push the part too far away get lighter cuts, and what stays too much is said
+export async function relieve(sid) {
+  const s = mainOf(sid), at = here();
+  if (!s || cam().stiff) return;
+  const L = [s, ...followers(cam(), s.id)].filter((q) => !q.sub && legsOf(q.id).some((t) => t.ops.length)), found = {};
+  await settled();
+  for (const q of L) {
+    if (at !== here()) return;
+    try {
+      log(`${q.name}: kesme ve sıkma kuvvetinde parçanın ne kadar esnediği hesaplanıyor...`);
+      const r = await bend(q);
+      if (!r) return;
+      if (at !== here()) return;
+      const ops = {};
+      let less = 0;
+      for (const t of legsOf(q.id)) for (const o of t.ops) {
+        const u = r.ops[o.id]?.u;
+        if (!(u >= 0)) continue;
+        const w = lighter(o, cam().tools.find((x) => x.id === o.tool), cam(), u);
+        if (w) { less++; setCam((c) => mapOp(c, t.id, o.id, (x) => ({ ...x, ...w.p }))); log(`${t.name}, ${opName(o)}: parça ${mm(u)} esniyordu; ${"ap" in w.p ? "paso derinliği" : "ilerleme"} azaltıldı, ${mm(w.u)} kaldı`, "warn"); }
+        ops[o.id] = { ...r.ops[o.id], u: w ? w.u : u };
+      }
+      const N = r.N && less ? asked(doc(), cam(), q, sent, getState().camRes[q.id]).N : r.N; // lighter cuts need less of the jaws
+      found[q.id] = { ...r, ops, N, ...(r.squeeze > 0 ? { squeeze: (r.squeeze * N) / r.N } : {}) };
+      if (found[q.id].squeeze > MAY.fine && q.hold.k === "chuck") found[q.id] = (await wider(q, found[q.id])) || found[q.id];
+      if (at !== here()) return;
+      tellBend(q, found[q.id], less);
+    } catch (e) { log(`${q.name}: esneme hesaplanamadı: ${why(e)}`, "warn"); }
+  }
+  await settled();
+  if (at === here()) setState({ camFlex: found });
+}
+// Three narrow jaws press a thin part out of round: wide ones in the shape of the part, where they fit and do press it less
+async function wider(s, r) {
+  const c = cam(), { ops, hold, ...setup } = sent(s, c), before = chain(c, s.id, true), at = here(), put = (h) => setCam((x) => mapSetup(x, s.id, (q) => ({ ...q, hold: h })));
+  const faces = before.length ? (await post("remain", { groups: groupsOf(c, before, sent), options: false })).left.map((q) => q.ref) : undefined;
+  const h = (await post("holds", { setup, faces, steel: steel(c) })).holds.find((q) => q.k === "pie" && q.ok);
+  if (!h || at !== here()) return null;
+  await settled();
+  const was = clashes(s.id);
+  put(kept(h));
+  await settled();
+  if (at !== here()) return null;
+  const w = clashes(s.id) > was ? null : await bend(cam().setups.find((q) => q.id === s.id));
+  if (at !== here()) return null;
+  if (!w || !(w.squeeze < 0.8 * r.squeeze)) { put(s.hold); return null; }
+  log(`${s.name}: dar ayaklar parçanın biçimini ${mm(r.squeeze)} bozuyordu; ${holdName(h)} seçildi, ${mm(w.squeeze)} kaldı`, "warn");
+  return w;
+}
+function tellBend(s, r, less) {
+  const L = legsOf(s.id).flatMap((t) => t.ops.map((o) => ({ t, o, u: r.ops[o.id]?.u }))).filter((q) => q.u >= 0), over = L.filter((q) => q.u > limitOf(q.o.k) * 1.001), top = L.reduce((a, q) => (q.u / limitOf(q.o.k) > (a ? a.u / limitOf(a.o.k) : -1) ? q : a), null);
+  if (!top) return;
+  if (over.length) log(`${s.name}: ${over.length} işlemde parça hâlâ fazla esniyor, en çok ${mm(Math.max(...over.map((q) => q.u)))} (${opName(top.o)}). Parçayı punta ya da sabit yatakla destekleyin, daha uzun tutun veya bu yeri başka bağlamada işleyin`, "err");
+  else log(`${s.name}: esneme sınırların içinde${less ? ` (${less} işlemde kesme hafifletildi)` : ""}. En çok zorlanan: ${opName(top.o)}, ${mm(top.u)}`, "result");
+  if (r.squeeze > MAY.fine) log(`${s.name}: gereken sıkma kuvveti (${kN(r.N)}) parçanın biçimini ${mm(r.squeeze)} bozuyor. Biçimli geniş ayak kullanın ya da paso derinliğini azaltıp daha az sıkın`, "err");
+  if (r.full === false) log(`${s.name}: ikinci bağlamaya bırakılan yerler doldurulamadı; esneme parçanın bitmiş biçimiyle hesaplandı, gerçekte daha azdır`, "warn");
+}
+register("CAMFLEX", async () => {
+  const s = setupHere(), m = s && mainOf(s.id);
+  if (!m) return;
+  try {
+    if (!legsOf(m.id).some((q) => q.ops.length)) return log("Önce İşlem Planı'nı oluşturun", "warn");
+    await settled();
+    log(`${m.name}: kesme ve sıkma kuvvetinde parçanın ne kadar esnediği hesaplanıyor...`);
+    const at = here(), r = await bend(m);
+    if (!r || at !== here()) return;
+    setState((q) => ({ camFlex: { ...q.camFlex, [m.id]: r } }));
+    tellBend(m, r, 0);
+  } catch (e) { log(`Esneme hesaplanamadı: ${why(e)}`, "err"); }
+}, { alias: ["ESNEME", "ESNEMEHESABI"], mode: "3d" });
+
 async function clampOn(way, h, from) {
   const { kind, stock, ...rest } = way.setup, rot = turnedBy(h), s = { ...newSetup(cam(), kind), ...rest, stock, ...(rot ? { rot } : {}), ...(way.walls ? { walls: 1 } : {}), from, hold: kept(h) };
   setCam((c) => ({ ...c, setups: [...c.setups, s] }));

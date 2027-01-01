@@ -19,6 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.cors import CORSMiddleware
 
 import cad_engine
+import cam.flex as flex
 import cam.job as cam
 import cam.pbq as pbq
 import cam.remain as remain
@@ -253,6 +254,7 @@ class ClampIn(FeaturesIn):
     groups: List[dict] = []
     setup: Optional[dict] = None
     faces: Optional[List[dict]] = None
+    sets: List[List[dict]] = []
     mach: Optional[dict] = None
     steel: bool = True
     options: bool = True
@@ -264,6 +266,12 @@ async def cam_remain(body: ClampIn):
     return await cam_answer(remain.remaining, body.features, body.groups, body.mach, body.options, body.steel, body.setup)
 
 
+@api_router.post("/cam/spans")
+async def cam_spans(body: ClampIn):
+    """How near to the chuck features lie"""
+    return await cam_answer(remain.spans, body.features, body.setup, body.sets)
+
+
 @api_router.post("/cam/holds")
 async def cam_holds(body: ClampIn):
     return {"holds": await cam_answer(remain.holding, body.features, body.setup or {}, body.faces, body.steel, body.mach)}
@@ -272,6 +280,21 @@ async def cam_holds(body: ClampIn):
 @api_router.post("/cam/fixture")
 async def cam_fixture(body: ClampIn):
     return await cam_answer(remain.fixture, body.features, body.setup or {})
+
+
+class FlexIn(FeaturesIn):
+    legs: List[dict]
+    tools: List[dict] = []
+    mach: Optional[dict] = None
+    E: float
+    nu: float = 0.3
+    N: float = 0
+
+
+@api_router.post("/cam/flex")
+async def cam_flex(body: FlexIn):
+    """How far the part gives way under the cutting and the holding force"""
+    return await cam_answer(flex.bending, body.features, body.legs, body.tools, body.mach, body.E, body.nu, body.N)
 
 
 @api_router.post("/cam/program")

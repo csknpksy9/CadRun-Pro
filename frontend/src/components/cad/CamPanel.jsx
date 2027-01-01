@@ -9,6 +9,7 @@ import { isSolid } from "@/cad/featuredefs";
 import { CUT, MACHINES, OPS, POSTS, autoValues, camOf, dropSetup, fitsOp, leftOut, machining, mapOp, otherMaterial, holders, mapSetup, minutes, opName, toolName } from "@/cad/cam";
 import { leftText, matText, selCam, setCam, setupNow } from "@/cad/commandsCam";
 import { holdName, clashText, f2 } from "@/cad/fixture";
+import { limitOf, mm } from "@/cad/flex";
 import { checkOf, forceOf } from "@/cad/commandsFix";
 import { uid } from "@/cad/geom";
 import { OP_COLORS } from "./camScene";
@@ -42,6 +43,7 @@ const Refs = ({ def, value = [] }) => {
 };
 
 const OpProps = ({ cam, setup, op, res }) => {
+  const bent = useStore((s) => s.camFlex[setup.on || setup.id]?.ops[op.id]?.u);
   const D = OPS[op.k], tool = cam.tools.find((t) => t.id === op.tool), auto = autoValues(op, tool, cam), set = (p) => setCam((c) => mapOp(c, setup.id, op.id, (o) => { const q = { ...o, ...p }; Object.keys(p).forEach((k) => p[k] === undefined && delete q[k]); return q; }));
   const depth = res?.moves && !D.turn ? setupTop(setup) - Math.min(...res.moves.filter((m) => m[0] !== "comp").map((m) => m[3])) : 0;
   return (
@@ -73,6 +75,7 @@ const OpProps = ({ cam, setup, op, res }) => {
       {res?.clash && <p className="mx-3 my-1 rounded bg-[#3A1518] px-2 py-1 text-[11px] text-[#FFB4B4]" data-testid="cam-op-clash">{clashText(res.clash)}</p>}
       {res?.notes?.map((n) => <p key={n} className="mx-3 my-1 rounded bg-[#33290F] px-2 py-1 text-[11px] text-[#FFD27A]">{n}</p>)}
       {tool?.l > 0 && depth > tool.l + 0.01 && <p className="mx-3 my-1 rounded bg-[#33290F] px-2 py-1 text-[11px] text-[#FFD27A]" data-testid="cam-op-short">Takımın kesme boyu {tool.l} mm, inilen derinlik {depth.toFixed(1).replace(".", ",")} mm. Takım boyunu denetleyin; tutucu parçaya değebilir.</p>}
+      {bent >= 0 && <Row k="Esneme"><span className={`text-[11px] ${bent > limitOf(op.k) * 1.001 ? "text-[#FFB4B4]" : ""}`} data-testid="cam-op-flex">{`${mm(bent)}, sınır ${mm(limitOf(op.k))}`}</span></Row>}
       {res?.time > 0 && <Row k="Süre">{minutes(res.time)}, kesme yolu {(res.cut / 1000).toFixed(2).replace(".", ",")} m</Row>}
     </div>
   );
@@ -138,6 +141,7 @@ export const LeftOut = ({ cam, onPick }) => (leftOut(cam).length ? (
 const Halt = ({ cam, s }) => <div className="mx-3 my-1 rounded border border-[#FF6B6B]/60 bg-[#3A1518] px-2 py-1 text-[11px] text-[#FFB4B4]" data-testid="cam-halt"><b className="block">{`DURAK: ${s.name} için parçayı çevirin`}</b>{turnText(cam, s)}.</div>;
 // list: the operations of this part of the clamping with their places in the setup; last: cutting off, after what is milled
 const SetupTree = ({ cam, s, res, sel, list, last }) => {
+  const bent = useStore((q) => q.camFlex[s.on || s.id]?.ops), far = (o) => bent?.[o.id]?.u > limitOf(o.k) * 1.001;
   const ops = (f) => setCam((c) => mapSetup(c, s.id, (x) => ({ ...x, ops: f(x.ops) }))), swap = (i, j) => ops((L) => { if (j < 0 || j >= L.length) return L; const N = [...L]; [N[i], N[j]] = [N[j], N[i]]; return N; });
   const on = sel?.setup === s.id && !sel.op, time = list.reduce((t, [o]) => t + ((!o.off && res?.ops?.[o.id]?.time) || 0), 0);
   return (
@@ -155,7 +159,7 @@ const SetupTree = ({ cam, s, res, sel, list, last }) => {
             <input type="checkbox" title="İşlem açık" checked={!o.off} onClick={(e) => e.stopPropagation()} onChange={(e) => ops((L) => L.map((x) => (x.id === o.id ? { ...x, off: e.target.checked ? undefined : 1 } : x)))} className="h-3 w-3" />
             <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: OP_COLORS[i % OP_COLORS.length] }} /><Icon name={OPS[o.k].icon} size={12} className="shrink-0" />
             <span className="flex-1 truncate" title={`${opName(o)}, ${toolName(t)}`}>{opName(o)}</span>
-            {r?.error || r?.clash ? <span title={r.error || clashText(r.clash)} className="text-[#FF6B6B]"><Icon name="TriangleAlert" size={12} /></span> : r?.notes?.length ? <span title={r.notes.join("\n")} className="text-[#FFD27A]"><Icon name="CircleAlert" size={12} /></span> : null}
+            {r?.error || r?.clash ? <span title={r.error || clashText(r.clash)} className="text-[#FF6B6B]"><Icon name="TriangleAlert" size={12} /></span> : far(o) ? <span title={`Parça bu işlemde ${mm(bent[o.id].u)} esniyor`} data-testid="cam-op-bends" className="text-[#FFD27A]"><Icon name="TriangleAlert" size={12} /></span> : r?.notes?.length ? <span title={r.notes.join("\n")} className="text-[#FFD27A]"><Icon name="CircleAlert" size={12} /></span> : null}
             <span className="font-mono text-[10px] text-[#6B7585] group-hover:hidden">{t ? `T${t.n}` : "?"}</span>
             <span className="hidden gap-1 group-hover:flex"><Mini id={`cam-op-up-${i}`} icon="ArrowUp" title="Yukarı" onClick={() => swap(i, list[n - 1]?.[1] ?? -1)} /><Mini id={`cam-op-down-${i}`} icon="ArrowDown" title="Aşağı" onClick={() => swap(i, list[n + 1]?.[1] ?? -1)} /><Mini id={`cam-op-copy-${i}`} icon="Copy" title="Kopyala" onClick={() => ops((L) => [...L.slice(0, i + 1), { ...o, id: uid("op") }, ...L.slice(i + 1)])} /><Mini id={`cam-op-drop-${i}`} icon="Trash2" title="Sil" onClick={() => { ops((L) => L.filter((x) => x.id !== o.id)); if (here) selCam(s.id); }} /></span>
           </div>
@@ -183,6 +187,7 @@ export const CamPanel = () => {
       {!cam.setups.length && <p className="px-3 py-3 text-[11px] text-[#8C97A7]" data-testid="cam-empty">{model ? "Freze veya torna bağlaması ekleyin. Ardından “İşlem Planı” işlemleri kendiliğinden oluşturur." : "Önce bir katı model çizin veya açın."}{model && <span className="mt-2 flex gap-2"><button data-testid="cam-add-mill" onClick={() => run("CAMSETUP")} className="rounded border border-[#5AB0FF]/50 px-2 py-0.5 text-[#5AB0FF] hover:bg-[#5AB0FF]/15">Freze bağlaması</button><button data-testid="cam-add-turn" onClick={() => run("CAMTURN")} className="rounded border border-[#5AB0FF]/50 px-2 py-0.5 text-[#5AB0FF] hover:bg-[#5AB0FF]/15">Torna bağlaması</button></span>}</p>}
       {cam.setups.filter((q) => !q.on).map((m) => <Fragment key={m.id}>{m.from && <Halt cam={cam} s={m} />}{machining(cam, m.id).map((q) => <SetupTree key={q.s.id + (q.last ? "/last" : "")} cam={cam} s={q.s} list={q.ops} last={q.last} res={RES[q.s.id]} sel={{ setup: s?.id, op: op?.id }} />)}</Fragment>)}
       {cam.setups.length > 0 && <label className="flex items-center gap-1.5 px-3 py-1 text-[10.5px] text-[#8C97A7]"><input type="checkbox" data-testid="cam-auto-second" checked={!cam.single} onChange={(e) => setCam((c) => ({ ...c, single: e.target.checked ? undefined : 1 }))} className="h-3 w-3" />Parça tek bağlamada bitmezse ikincisini plana ekle</label>}
+      {cam.setups.length > 0 && <label className="flex items-center gap-1.5 px-3 py-1 text-[10.5px] text-[#8C97A7]"><input type="checkbox" data-testid="cam-auto-flex" checked={!cam.stiff} onChange={(e) => setCam((c) => ({ ...c, stiff: e.target.checked ? undefined : 1 }))} className="h-3 w-3" />Planda parçanın esnemesini hesapla, fazlaysa pasoyu azalt</label>}
       {cam.setups.length > 0 && <div className="flex gap-3 px-3 py-1 text-[10.5px] text-[#8C97A7]">{[["paths", "Yollar"], ["rapid", "Hızlılar"], ["stock", "Ham parça"], ["hold", "Bağlama"]].map(([k, l]) => <label key={k} className="flex items-center gap-1"><input type="checkbox" data-testid={`cam-show-${k}`} checked={show[k] ?? true} onChange={(e) => setState({ camShow: { ...show, [k]: e.target.checked } })} className="h-3 w-3" />{l}</label>)}</div>}
       {op ? <><Head>{OPS[op.k].l}</Head><OpProps key={op.id} cam={cam} setup={s} op={op} res={RES[s.id]?.ops?.[op.id]} /></> : s ? <><Head>{s.name}</Head><SetupProps key={s.id} cam={cam} s={s} res={RES[s.id]} /></> : null}
     </div>

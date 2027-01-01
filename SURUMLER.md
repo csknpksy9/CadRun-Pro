@@ -10,6 +10,8 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.81 | 1 Ocak 2027 | Plastik enjeksiyon kalıbında geri itme yayı, iki eksende yan maça, 8 ve 16 göz, bütün gözlere tek lokma, basamaklı ayırma yüzeyi. Dövmede bitirme kalıbından önceki ön şekil ve ön dövme kalıpları. Basınçlı dökümde 4 ve 6 göz. Kulplu bidon için şişirme kalıbı |
+| 0.80 | 1 Ocak 2027 | İşlem Planı, iki bağlama isteyen parçada aynaya yakın frezelemeleri ikinci bağlamaya bırakır: takım ayaklara yaklaşmaz, parça ilk bağlamada aynanın önünde dolu kalır. Plan, parçanın kesme ve sıkma kuvvetinde ne kadar esnediğini hesaplar; fazla esneyen işlemde pasoyu azaltır |
 | 0.79 | 1 Ocak 2027 | Paftada ölçüler, geometrik tolerans çerçeveleri, referanslar ve notlar sürüklenerek taşınır, gösterdikleri yere bağlı kalır. Küçük dairelere sığmayan ölçü okları dıştan gösterilir |
 | 0.78 | 1 Ocak 2027 | PTC Creo parçaları ve montajları açılır (.prt.1, .asm.3 gibi adlarla da). Eski sürümlerin Parasolid (X_T) kalıpları, bozuk bir yüzey grubu yüzünden hiç açılmayan STEP dosyaları, SketchUp, Shapr3D, Alibre, IronCAD ve Creo View dosyaları eklendi; SolidWorks, CATIA ve NX okuyucusu yenilendi |
 | 0.77 | 1 Ocak 2027 | Kalıp dolumu analizinde parçanın çıkarılabilecek kadar soğuduğu an ve yollukta kaybolan basınç; küçük kavisleri çok olan parçalarda analizin "ağ çok büyük" deyip durması düzeltildi; metal dökümde girişin çevresi donunca hesabın kopması giderildi |
