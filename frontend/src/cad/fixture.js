@@ -36,8 +36,8 @@ export const hardest = (setups, cam) => setups.flatMap((s) => s.ops).reduce((m, 
 
 // What vises, chucks, tables and studs commonly give, N; studs of class 8.8 at a third of their yield strength
 export const STUDS = [[8, 36.6], [10, 58], [12, 84.3], [16, 157], [20, 245]].map(([d, A]) => [d, Math.round((A * 640) / 3)]);
-export const GRIPS = { vise: 30000, soft: 30000, chuck: 40000, pie: 40000, arbor: 15000 }, HEEL = 17;
-export const isJaw = (k) => ["vise", "soft"].includes(k), isRound = (k) => ["chuck", "pie", "arbor"].includes(k), isStrap = (k) => ["clamp", "nest", "vblock"].includes(k);
+export const GRIPS = { vise: 30000, soft: 30000, chuck: 40000, pie: 40000, arbor: 15000, collet: 25000 }, HEEL = 17;
+export const isJaw = (k) => ["vise", "soft"].includes(k), isRound = (k) => ["chuck", "pie", "arbor", "collet"].includes(k), isStrap = (k) => ["clamp", "nest", "vblock"].includes(k);
 // A clamp presses with this share of the pull of its stud: r is how far it reaches beyond the edge
 export const lever = (r = 8) => HEEL / (r + 14 + HEEL);
 // q: { k, h, w, H, area, n, C }, F: push, → { N: needed, have, p: pressure, tip }
@@ -118,7 +118,8 @@ export const FIXTURES = {
         polys = [[box(-X, -Y, X, Y), "a"]]; key = [...key, ["e", "Pabuç"]];
         rows.push(["Plaka", `${f2(2 * X)}×${f2(2 * Y)}×${f2(high)}`, "mm"], ["Pabuç", p.C.length, `adet, M${q.stud} saplama`], ["Bir saplamadaki kuvvet", q.pull / 1000, `kN (en çok ${say(STUDS.find(([d]) => d === q.stud)[1] / 1000)})`, q.pull <= STUDS.find(([d]) => d === q.stud)[1]]);
       } else {
-        const R1 = +(p.r + p.t).toFixed(3), wide = p.k === "pie" ? 0 : Math.max(20, Math.min(50, 1.1 * p.r)), r0 = p.k === "pie" ? 0.8 : Math.max(p.r - 6, 0.3 * p.r), fan = [-59, -30, 0, 30, 59].map((a) => [R1 * Math.cos((a * PI) / 180), R1 * Math.sin((a * PI) / 180)]), P = (wide ? box(r0, -wide / 2, R1, wide / 2) : [[r0, 0], ...fan]).map((c) => c.map((x) => +x.toFixed(3)));
+        const R1 = +(p.r + p.t).toFixed(3), wide = p.k === "pie" ? 0 : Math.max(20, Math.min(50, 1.1 * p.r)), r0 = p.k === "pie" ? 0.8 : Math.max(p.r - 6, 0.3 * p.r), fan = [-59, -30, 0, 30, 59].map((a) => [R1 * Math.cos((a * PI) / 180), R1 * Math.sin((a * PI) / 180)]), tip = (wide / 2) * Math.tan(PI / 6.2), P = (wide ? (tip <= r0 ? box(r0, -wide / 2, R1, wide / 2) : [[r0, -r0 / Math.tan(PI / 6.2)], [tip, -wide / 2], [R1, -wide / 2], [R1, wide / 2], [tip, wide / 2], [r0, r0 / Math.tan(PI / 6.2)]]) : // pointed on thin parts: three jaws share the middle
+          [[r0, 0], ...fan]).map((c) => c.map((x) => +x.toFixed(3)));
         Object.assign(out, { P, R1, wide, ds: 12, screws: [+(p.r + 14).toFixed(2), +(p.r + 39).toFixed(2)] });
         const spin = (a) => P.map(([x, y]) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]);
         polys = [0, 1, 2].map((i) => [spin(((120 * i + 90) * PI) / 180), "a"]);
@@ -146,4 +147,5 @@ export const FIXTURES = {
 };
 export const holdText = (o) => (o.op ? `${opName(o.op)}, ${say(o.F, 3)} N` : "");
 export const clashText = (c) => `takım bağlamaya çarpıyor (${c.name}, ${f2(c.deep)} mm). Bağlama yüksekliğini azaltın veya başka bağlama şekli seçin`;
-export const HOLD_NAMES = { vise: "Mengene", soft: "Biçimli yumuşak çene", nest: "Yuvalı bağlama plakası", clamp: "Tabla ve pabuç", vblock: "V yatağı ve pabuç", vac: "Vakum tablası", mag: "Mıknatıslı tabla", chuck: "Ayna, yumuşak ayak", pie: "Ayna, biçimli geniş ayak", arbor: "Genişleyen malafa" };
+export const HOLD_NAMES = { vise: "Mengene", soft: "Biçimli yumuşak çene", nest: "Yuvalı bağlama plakası", clamp: "Tabla ve pabuç", vblock: "V yatağı ve pabuç", vac: "Vakum tablası", mag: "Mıknatıslı tabla", chuck: "Ayna, yumuşak ayak", pie: "Ayna, biçimli geniş ayak", arbor: "Genişleyen malafa", collet: "Pens" };
+export const holdName = (h) => (h.raw && h.k === "chuck" ? "Ayna" : HOLD_NAMES[h.k]);

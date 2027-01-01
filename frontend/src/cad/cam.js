@@ -1,5 +1,6 @@
 // CAM: tools, cutting values and the operations made from what was recognised on a part. Pure functions; the commands are in
 // commandsCam.js, the paths come from the server (backend/cam). doc.cam = { mat, post, prog, mach, tools, setups: [{ …, ops }], tbm }.
+import { NOBODY } from "./featuredefs";
 import { threadOf as namedThread } from "./threads";
 import { uid } from "./geom";
 import { COARSE, LIBRARY, TOOL_FIELDS, TOOL_KINDS, kindOf, mm, newTool, toolName, widest } from "./camtools";
@@ -31,9 +32,22 @@ export const cutName = (mat) => (CUT[mat] ? mat : (mat && FAMILY.find(([re]) => 
 // Materials with the same cutting values count as one
 export const cutClass = (mat) => { const k = cutName(mat) || "Çelik"; return { "Ti-6Al-4V": "Titanyum", "Alüminyum 7075-T6": "Alüminyum" }[k] || k; };
 export const cutOf = (mat) => CUT[cutName(mat) || "Çelik"];
+// The features of a fixture in this drawing (doc.mech) that are no workpiece. In the drawing of the fixture itself the part lying in
+// it is the workpiece, never its jaws; beside another part all of it is left out. Nothing is, once a body of it was chosen to be machined
+export function holders(doc, setups = doc.cam?.setups || []) {
+  const M = (doc.mech || []).filter((e) => e.kind === "fixture" && e.comps), all = new Set(M.flatMap((e) => Object.values(e.comps).flat())), own = (id) => String(id).split(/[./]/)[0];
+  if (!all.size) return all;
+  if (!doc.features.some((f) => !all.has(f.id) && !f.suppressed && !NOBODY.has(f.type))) M.forEach((e) => (e.comps.part || []).forEach((id) => all.delete(id)));
+  return setups.some((s) => (s.bodies || []).some((b) => all.has(own(b)))) ? new Set() : all;
+}
+// The bodies that are machined
+export function workpieces(doc, bodies = [], setup) {
+  const no = holders(doc), want = setup?.bodies;
+  return bodies.filter((b) => b.solid !== false && (want?.length ? want.includes(b.id) : !no.has(String(b.id).split(/[./]/)[0])));
+}
 // The material of the part where it asks for other cutting values than the chosen one: { name, use }; use is null when nothing is known of it
 export function otherMaterial(doc, bodies = [], setup) {
-  const cam = doc.cam, want = setup?.bodies, L = bodies.filter((b) => b.solid !== false && (!want?.length || want.includes(b.id))).map((b) => doc.mats?.[b.src || b.id]).filter(Boolean);
+  const cam = doc.cam, L = workpieces(doc, bodies, setup).map((b) => doc.mats?.[b.src || b.id]).filter(Boolean);
   if (!cam) return null;
   for (const name of new Set(L)) { const use = cutName(name); if (use ? cutClass(use) !== cutClass(cam.mat) : cam.mat === "Çelik") return { name, use }; }
   return null;

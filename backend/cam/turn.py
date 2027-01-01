@@ -721,8 +721,11 @@ class Turn:
         z0, z1 = fnum(self.op, "z0"), fnum(self.op, "z1")
         if z1 - z0 < w - 1e-4:
             raise ValueError(f"Kanal {z1 - z0:g} mm, takım {w:g} mm: takım kanala sığmıyor")
+        tight = z1 - z0 < w + 0.01
+        if tight:  # as wide as the groove: a hair of play, else there is no place left for it between the walls
+            shape[:, 0] = np.clip(shape[:, 0], 0.005, w - 0.005)
         bad = self.grown(shape, 0)
-        rough = self.grown(shape, self.allow) if self.allow else bad
+        rough = self.grown(shape, self.allow) if self.allow and z1 - z0 > w + 2 * self.allow else bad
         g, s = self.part, self.s
         if s < 0 and self.pilot <= 0:
             raise ValueError("İç kanal için ön delik çapını girin")
@@ -730,13 +733,14 @@ class Turn:
         top = min(self.reach(g, z0 - 0.3), self.reach(g, z1 + 0.3))
         if top < -FAR + 1:
             raise ValueError("Kanalın iki yanında duvar yok; sınırlarını denetleyin")
-        if self.reach(bad, (z0 + z1 - w) / 2) > top - 1e-3:
+        mid = (z0 + z1 - w) / 2 + (0.0025 if tight else 0)
+        if self.reach(bad, mid) > top - 1e-3:
             raise ValueError(f"Z {z0:g} ile {z1:g} arasında, iki yanından derin bir kanal yok; sınırlarını denetleyin")
         # the groove with its walls and their roundings
-        lo, hi = z0, z1 - w
-        while lo > min(L) and self.reach(bad, lo - 0.02) < top - 1e-3 and z0 - lo < 20:
+        lo, hi = (mid, mid) if tight else (z0, z1 - w)
+        while not tight and lo > min(L) and self.reach(bad, lo - 0.02) < top - 1e-3 and z0 - lo < 20:
             lo -= 0.02
-        while hi < max(L) - w and self.reach(bad, hi + 0.02) < top - 1e-3 and hi - z1 + w < 20:
+        while not tight and hi < max(L) - w and self.reach(bad, hi + 0.02) < top - 1e-3 and hi - z1 + w < 20:
             hi += 0.02
         n = max(1, math.ceil((hi - lo) / (0.8 * w)))
         Z = [lo + (hi - lo) * (i + 0.5) / n for i in range(n)] if n > 1 else [(lo + hi) / 2]
@@ -755,7 +759,7 @@ class Turn:
                 self.rapid(r=h + 0.3)
             self.feed(z, r)
             self.rapid(r=over)
-        if self.op.get("fin", 1):
+        if self.op.get("fin", 1) and not tight:  # a tight one is finished by going straight in
             e = max(lines(shapely.boundary(bad)), key=lambda q: q.length)
             mid = Z[len(Z) // 2]
             for a, b in ((lo, mid), (hi, mid)):
