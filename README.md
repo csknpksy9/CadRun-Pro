@@ -44,7 +44,7 @@ Bu dal yalnız kitabın videolarını ve resimlerini tutar; program [ana daldad�
 ## Üretim (CAM)
 
 <table>
-<tr><td width="33%"><a href="v24.mp4"><img src="kucuk/v24.jpg" alt=""><br><b>CAM: frezeleme</b></a><br>2:05</td><td width="33%"><a href="v25.mp4"><img src="kucuk/v25.jpg" alt=""><br><b>CAM: tornalama</b></a><br>2:34</td><td width="33%"><a href="v26.mp4"><img src="kucuk/v26.jpg" alt=""><br><b>CAM: çok görevli tezgah</b></a><br>1:19</td></tr>
+<tr><td width="33%"><a href="v24.mp4"><img src="kucuk/v24.jpg" alt=""><br><b>CAM: frezeleme</b></a><br>2:16</td><td width="33%"><a href="v25.mp4"><img src="kucuk/v25.jpg" alt=""><br><b>CAM: tornalama</b></a><br>2:34</td><td width="33%"><a href="v26.mp4"><img src="kucuk/v26.jpg" alt=""><br><b>CAM: çok görevli tezgah</b></a><br>1:19</td></tr>
 <tr><td width="33%"><a href="v34.mp4"><img src="kucuk/v34.jpg" alt=""><br><b>CAM: ikinci bağlama</b></a><br>3:01</td><td width="33%"><a href="v42.mp4"><img src="kucuk/v42.jpg" alt=""><br><b>Kendiliğinden ikinci bağlama ve esneme hesabı</b></a><br>2:03</td></tr>
 </table>
 
