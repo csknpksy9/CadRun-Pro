@@ -27,6 +27,9 @@ test("a size that fits several threads offers them all, a whole one is marked as
 test("threads outside are found by the outer diameter", () => {
   const [q] = threadFinder(body([["b/1", 16.662 / 2, [0, 0], false]]), doc, []); expect(q).toMatchObject({ inner: false, sure: true }); expect(q.choices.map((c) => c.label).slice(0, 2)).toEqual(["G 3/8", "R 3/8"]);
 });
+test("a shaft of a plain size is offered but not ticked", () => {
+  for (const r of [12.7, 10.2]) expect(threadFinder(body([["b/1", r, [0, 0], false]]), doc, [])[0]).toMatchObject({ sure: false, maybe: true });
+});
 test("every standard thread is among the proposals for its own drill and its own outer diameter", async () => {
   const { THREADS, sizesOf, matching } = await import("./threads"); const inner = new Set(THREADS.filter((t) => sizesOf(t.f, true).includes(t))), miss = [];
   for (const t of THREADS) { if (inner.has(t) && !matching(t.drill, true).includes(t)) miss.push(`${t.n} in`); if (sizesOf(t.f, false).includes(t) && !matching(t.d, false).includes(t)) miss.push(`${t.n} out`); }

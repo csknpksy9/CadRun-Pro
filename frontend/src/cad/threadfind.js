@@ -14,7 +14,7 @@ export function withThreads(doc, faces, name) {
   return { ...doc, features: [...doc.features, ...made] };
 }
 // [{ id, what, faces, choices: [{ label, why, apply }], inner, d, sure }], equal holes of a body together; the likeliest thread first.
-// sure: the size is seldom used for anything but a thread. rows: the threads that the model has already.
+// sure: the size is seldom used for anything but a thread; a shaft of 25.4 or 20.4 may well be a plain one and is only a maybe. rows: the threads that the model has already.
 export function threadFinder(b, doc, rows = getState().threads3d || []) {
   if (!b?.faces || !b.indices || doc.features.some((f) => f.type === "component" && f.id === b.id.split("/")[0])) return [];
   const fitted = new Set((doc.pmi || []).filter((e) => e.k === "dia" && e.tol?.t === "fit").flatMap((e) => (e.refs || []).map((r) => r.f)));
@@ -28,7 +28,7 @@ export function threadFinder(b, doc, rows = getState().threads3d || []) {
   return [...G].flatMap(([k, { inner, d, L }]) => {
     const T = matching(d, inner).slice(0, 6); if (!T.length) return [];
     const faces = L.map(refOf), said = (t) => (!inner ? `dış çap ${fmt(t.d, 2)}` : Math.abs(d - t.drill) <= Math.abs(d - coreOf(t)) + 0.02 ? `matkap çapı ${fmt(t.drill, 2)}` : `diş dibi çapı ${fmt(coreOf(t), 2)}`);
-    return [{ id: `thread:${b.id}:${k}`, what: "Diş", inner, d: +d.toFixed(3), sure: !whole(d), faces, choices: T.map((t) => ({ label: t.n, why: said(t), apply: (q) => withThreads(q, faces, t.n) })) }];
+    return [{ id: `thread:${b.id}:${k}`, what: "Diş", inner, d: +d.toFixed(3), sure: !whole(d) && (inner || !whole(10 * d)), maybe: !whole(d), faces, choices: T.map((t) => ({ label: t.n, why: said(t), apply: (q) => withThreads(q, faces, t.n) })) }];
   });
 }
 // Halves of one round wall lie at the same height; other sections of the same size are walls of their own
