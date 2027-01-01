@@ -33,7 +33,7 @@ async function start(base) {
   for (const l of list.libraries) await library(py, base, l);
   say(4);
   device = await py.runPythonAsync(list.start);
-  device.run_reader = (module, args, folder, name, data) => { const r = runReader(module, args.toJs(), folder, { [name]: data.toJs() }); return [r.code, r.said, Object.entries(r.files)]; };
+  device.run_reader = (module, args, folder, name, data) => { const r = runReader(module, args, folder, { [name]: data }); return [r.code, r.said, Object.entries(r.files)]; };
   device.tell_page = (part, text) => postMessage({ part, text });
   postMessage({ ready: true });
 }
@@ -42,7 +42,9 @@ let queue = Promise.resolve(); // one after the other: the engine keeps one mode
 async function answer({ id, method, url, kind, body }) {
   try {
     if (mayRead(url)) device.reader = await loadReader();
-    const got = await device.answer(method, url, kind || "", body ? new Uint8Array(body) : undefined), [status, headers, bytes] = got;
+    const got = await device.answer(method, url, kind || "", body ? new Uint8Array(body) : undefined);
+    if (reader) { device.reader = null; reader = null; } // a hundred megabytes: loaded again in a second
+    const [status, headers, bytes] = got;
     const h = headers.toJs({ dict_converter: Object.fromEntries }), view = bytes.getBuffer ? bytes.getBuffer() : null, out = view ? view.data.slice() : bytes.toJs();
     view?.release();
     [headers, bytes, got].forEach((x) => x?.destroy?.());
