@@ -209,7 +209,7 @@ function jib(v, o) {
     q.add(through("mbolt", o.bolt, tb + td), ...dn(spots, tb)); if (hb.length) q.add(through("dbolt", Mb, tq + td), ...dn(hb, tq));
     const g = slewingGear(q, slew, { zt: -td, beam: pf, yb, x0, bolt: o.anchor }); floor = g.floor; stay(o.anchor, floor + 40, [-1, 1].flatMap((i) => [-1, 1].map((j) => [i * (g.e - 60), j * (g.e - 60)])));
   }
-  q.asm = asmSpec(q, { views: OPEN, dims: [{ v: "front", k: "h", a: [-dx, hd], b: [0, floor], side: -1 }, { v: "front", k: "h", a: [0, floor], b: [tip[0], tip[1]], side: -1 }, { v: "front", k: "v", a: [-dx, floor], b: [0, zp], side: -1 }, ...(slew ? [{ v: "front", k: "v", a: [-dx, floor], b: [-dx, hd], side: -1 }] : [])], table: [["Kaldırma yükü", `${o.m} kg`], ["Kol boyu / açısı", `${Lb} mm / ${al}°`], ...(slew ? [["Döndürme", `${num(slew.n)} dev/dk, ${num(slew.gm.P)} kW`]] : [])], notes: slew ? ["Halatlar ve kablolar dönmeyi sınırlar; dönüş açısı durdurucularla sınırlandırılır"] : ["Direk dönmez; döndürme hesapta kapatıldı"] });
+  q.asm = asmSpec(q, { views: OPEN, dims: [{ v: "front", k: "h", a: [-dx, hd], b: [0, floor], side: -1 }, { v: "front", k: "h", a: [0, floor], b: [tip[0], tip[1]], side: -1 }, { v: "front", k: "v", a: [-dx, floor], b: [0, zp], side: -1 }, ...(slew ? [{ v: "front", k: "v", a: [-dx, floor], b: [-dx, hd], side: -1 }] : [])], table: [["Kaldırma yükü", `${o.m} kg`], ["Kol boyu / açısı", `${Lb} mm / ${al}°`], ...(slew ? [["Kol döndürme", `${num(slew.n)} dev/dk, ${num(slew.gm.P)} kW`]] : [])], notes: slew ? ["Halatlar ve kablolar dönmeyi sınırlar; dönüş açısı durdurucularla sınırlandırılır"] : ["Direk dönmez; döndürme hesapta kapatıldı"] });
   return q;
 }
 

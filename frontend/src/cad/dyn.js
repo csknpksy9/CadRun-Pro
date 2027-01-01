@@ -6,7 +6,7 @@
 //   { k: "vis", name, p, states: [{ n, hide }] }  named states, each hiding some of the parts
 import { add, sub, mul, dot, dist, norm, polar, ang, rad, deg, transform, mTranslate, mRotate, mMirror, boxOf, gctx } from "./geom";
 
-export const DYN = { stretch: "Uzat", array: "Dizi", rotate: "Döndür", flip: "Aynala", vis: "Görünürlük" };
+export const DYN = { stretch: "Boyunu Uzat", array: "Dizi", rotate: "Döndür", flip: "Aynala", vis: "Görünürlük" };
 export const startValue = (q) => (q.k === "stretch" ? dist(q.p1, q.p2) : q.k === "array" ? 1 : q.k === "rotate" ? 0 : q.k === "flip" ? false : q.states[0]?.n);
 export const valueOf = (e, q) => e.dyn?.[q.name] ?? startValue(q);
 

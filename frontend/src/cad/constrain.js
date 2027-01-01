@@ -507,7 +507,7 @@ export function makeCon(k, a, ents, o = {}) {
       return at ? { ...con, at } : A.t === "arc" && B.t === "arc" ? { ...con, in: dist(A.c, B.c) < Math.max(A.r, B.r) } : con;
     }
     case "smooth": {
-      if (A.t !== "spline") return "Önce bir spline seçin";
+      if (A.t !== "spline") return "Önce bir serbest eğri seçin";
       const at = nearestEnds(E, a);
       return at ? { ...con, at } : "Yumuşak geçiş için ucu açık eğriler seçin";
     }

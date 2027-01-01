@@ -19,6 +19,9 @@ const DASH = { Continuous: [], Dashed: [10, 6], Hidden: [5, 4], Center: [18, 4, 
 // ISO 128-2 line types as multiples of the line width: dash 12d, long dash 24d, dot 0.5d, gap 3d
 const ISO_DASH = { Dashed: [12, 3], Hidden: [12, 3], Center: [24, 3, 0.5, 3], Phantom: [24, 3, 0.5, 3, 0.5, 3], Dot: [0.5, 3], DashedSpaced: [12, 18], LongShort: [24, 3, 6, 3], DashDot: [12, 3, 0.5, 3], DashDotDot: [12, 3, 0.5, 3, 0.5, 3], DashDashDot: [12, 3, 12, 3, 0.5, 3] };
 export const LTYPES = Object.keys(DASH);
+// The names a drawing file holds stay English; these are only shown
+const LTYPE_NAMES = { Continuous: "Düz Çizgi", Dashed: "Kesikli", Hidden: "Gizli", Center: "Eksen Çizgisi", Phantom: "İki Noktalı Uzun Kesik", Dot: "Noktalı", DashedSpaced: "Seyrek Kesikli", LongShort: "Uzun Kısa Kesik", DashDot: "Kesik Nokta", DashDotDot: "Kesik İki Nokta", DashDashDot: "İki Kesik Nokta" };
+export const ltypeLabel = (n) => (n === "BYLAYER" ? "KatmanaGöre" : LTYPE_NAMES[n] || n);
 export const ltypesOf = (doc) => [...LTYPES, ...Object.keys(doc.ltypes || {}).filter((n) => !DASH[n])];
 // Dashes in context units. Line types loaded from a file are lengths in mm (times LTSCALE), the built-in ones follow the line width.
 function dashOf(doc, name, lw, v, k) {

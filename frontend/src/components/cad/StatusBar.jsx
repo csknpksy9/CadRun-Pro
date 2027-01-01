@@ -16,7 +16,7 @@ const Toggle = ({ k, label, fkey, flip }) => {
     <button data-testid={`status-${k}-toggle`} onContextMenu={(e) => { e.preventDefault(); run("DSETTINGS"); }} data-active={on} title={`${label} (${fkey})`}
       onClick={flip || (() => { setState({ [k]: !on }); log(`<${label} ${!on ? "açık" : "kapalı"}>`); })}
       className="cursor-pointer rounded border border-transparent px-2 py-0.5 font-mono text-[11px] transition-colors hover:bg-[#2A313E] data-[active=true]:border-[#00E5FF]/40 data-[active=true]:bg-[#00E5FF]/20 data-[active=true]:font-bold data-[active=true]:text-[#00E5FF]">
-      {TOUCH ? <><span>{MEANS[k]}</span><span translate="no" className="font-mono text-[10px] opacity-70">{label}</span></> : label}
+      {TOUCH ? <><span>{label}</span>{MEANS[k] !== label && <span className="text-[10.5px] opacity-70">{MEANS[k]}</span>}</> : label}
     </button>
   );
 };
@@ -50,14 +50,14 @@ export const StatusBar = () => {
         </div>}
       </div>
       <div className="flex items-center gap-0.5">
-        <Toggle k="grid" label="GRID" fkey="F7" flip={flipGrid} />
-        <Toggle k="snap" label="SNAP" fkey="F9" />
-        <Toggle k="ortho" label="ORTHO" fkey="F8" />
-        <Toggle k="polar" label="POLAR" fkey="F10" />
-        <Toggle k="osnap" label="OSNAP" fkey="F3" />
-        <Toggle k="otrack" label="OTRACK" fkey="F11" />
-        <Toggle k="dyn" label="DYN" fkey="F12" />
-        <Toggle k="lwDisplay" label="LWT" fkey="LWDISPLAY" />
+        <Toggle k="grid" label="Izgara" fkey="F7" flip={flipGrid} />
+        <Toggle k="snap" label="Adımla" fkey="F9" />
+        <Toggle k="ortho" label="Orto" fkey="F8" />
+        <Toggle k="polar" label="Polar" fkey="F10" />
+        <Toggle k="osnap" label="Kenet" fkey="F3" />
+        <Toggle k="otrack" label="İzleme" fkey="F11" />
+        <Toggle k="dyn" label="Dinamik" fkey="F12" />
+        <Toggle k="lwDisplay" label="Kalın Çizgi" fkey="LWDISPLAY" />
       </div>
       <div className="flex items-center gap-3 font-mono">
         {building && <span className="animate-pulse text-[#FFB300]" data-testid="status-building">OCC modeli oluşturuyor…</span>}

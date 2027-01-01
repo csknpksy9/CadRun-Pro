@@ -97,7 +97,7 @@ register("GRID", flipGrid, { transparent: true, alias: ["IZGARA"] });
 register("AXESSHOW", flipArrows, { transparent: true, alias: ["KOORDINATOKLARI"] });
 register("LANGUAGE", () => setState({ dialog: "lang" }), { alias: ["DIL", "SPRACHE"], transparent: true });
 register("SCREENLOOK", () => setState({ dialog: "look" }), { alias: ["EKRANRENKLERI", "ARKAPLAN", "BACKGROUND"], transparent: true });
-register("SNAP", toggle("snap", "Kenetleme"), { transparent: true, alias: ["SN"] });
+register("SNAP", toggle("snap", "Adımla kenetleme"), { transparent: true, alias: ["SN"] });
 register("POLAR", toggle("polar", "Polar izleme"), { transparent: true });
 register("OTRACK", toggle("otrack", "Nesne izleme"), { transparent: true });
 register("DYN", toggle("dyn", "Dinamik giriş"), { transparent: true });
