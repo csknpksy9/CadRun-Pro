@@ -9899,7 +9899,6 @@
   "{0}: takım merkezinin yolu yazıldı, kumandada yarıçap telafisi (G41/G42) kullanılmadı": "{0}: the path of the tool centre was written, radius compensation on the control (G41/G42) was not used",
   "{0}: takım yolları bağlamaya değmiyor": "{0}: the tool paths do not touch the work holding",
   "{0}: takım yolu hesaplanamadı, süresi maliyete girmedi": "{0}: the tool path could not be calculated, its time is not in the cost",
-  "{0}: takım yolu yok": "{0}: no tool path",
   "{0}: tek 90° büküm ya da karşılıklı iki 90° büküm bulunamadı. {1} komutunu kullanın": "{0}: no single 90° bend or two opposite 90° bends were found. Use {1}",
   "{0}: tekerlek tutunması": "{0}: wheel grip",
   "{0}: tekerlek çapı": "{0}: wheel diameter",
@@ -11464,5 +11463,6 @@
   "Parçayı başka yönden bağlayın, erozyonla işleyin veya tasarımda burayı açın": "Clamp the part another way, use EDM or open this place in the design",
   "Ø{0} delik: karşı duvardaki devamına bu yönden uzanılamıyor. İkinci bağlamada karşı yönden delin": "Ø{0} hole: its other half in the opposite wall is out of reach from this side. Drill it from the opposite side in a second clamping",
   "Takımın ulaşamadığı yer: {0}": "Out of reach for tools: {0}",
-  "{0} tabanın duvarına bu takımla ulaşılamadı; daha küçük çaplı bir takım seçin": "This tool did not get to the wall of {0} floor(s); choose a tool of smaller diameter"
+  "{0} tabanın duvarına bu takımla ulaşılamadı; daha küçük çaplı bir takım seçin": "This tool did not get to the wall of {0} floor(s); choose a tool of smaller diameter",
+  "takım yolu yok": "no tool path"
 }
