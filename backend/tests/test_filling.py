@@ -189,3 +189,58 @@ def test_round_channel_drawn_in_the_part():
     c = out["curve"]
     law = filling.Runner(72, 5, 1, ABS, 240, 60).flow(50000)
     assert np.interp(0.9 * c["x"][-1], c["x"], c["y"]) == pytest.approx(law, rel=0.2)
+
+
+# Source: Jansen, Van Dijk, Husselman, Polym. Eng. Sci. 38 (1998) 838: solid below Ts (°C), al 1e-5/K, be 1e-5/MPa
+SHRINKS = {**ABS, "Ts": 102, "al": 8.4, "be": 9}
+
+
+def block(**o):
+    import meshing
+    m = meshing.build(meshing.Model(cad_engine.build_state(plate()).bodies), {"size": 6})
+    return m.X, m.T, m.body
+
+
+def test_even_shrinkage_bends_nothing():
+    X, T, body = block()
+    u, k = filling.warped(X, T, body, np.full(len(X), -0.005), 0.38)
+    assert k == pytest.approx(-0.005, rel=1e-6)
+    assert np.abs(u).max() < 1e-5
+
+
+def test_plate_that_shrinks_more_on_one_side_bends_to_a_cap():
+    X, T, body = block()
+    bend = 1e-3  # 1/mm: a strain of bend * z makes a plate a cap of that curvature, whatever its stiffness
+    u, _ = filling.warped(X, T, body, bend * (X[:, 2] - 1), 0.38)
+    c = X - X.mean(0)
+    sag = -bend / 2 * (c[:, 0] ** 2 + c[:, 1] ** 2)
+    mid = np.abs(c[:, 2]) < 0.1
+    M = np.column_stack([np.ones(mid.sum()), c[mid, 0], c[mid, 1]])
+    w = u[mid, 2] - M @ np.linalg.lstsq(M, u[mid, 2], rcond=None)[0]
+    s = sag[mid] - M @ np.linalg.lstsq(M, sag[mid], rcond=None)[0]
+    assert np.ptp(w) == pytest.approx(np.ptp(s), rel=0.03)
+    assert np.dot(w, s) > 0
+
+
+def test_more_holding_pressure_makes_the_part_shrink_less():
+    low, high, short = (fill(plate(), gate(0, 20, 1), mat=SHRINKS, **o)[0] for o in ({"hold": 10}, {"hold": 60}, {"hold": 60, "htime": 0.5}))
+    a, b, c = (q["summary"] for q in (low, high, short))
+    free = 8.4e-3 * (102 - 23)  # %: nothing left of the pressure
+    assert free > a["smaller"] > b["smaller"] + 0.1 and free > c["smaller"] > b["smaller"] + 0.1
+    assert 0.3 < b["smaller"] and a["smaller"] < 0.9  # amorphous plastics in the measurements: 0.4 to 0.9
+    assert b["added"] > a["added"] > 0
+    assert b["warp"] > a["warp"]
+    assert any("donmadan bitiyor" in q for q in short["notes"]) and not any("donmadan bitiyor" in q for q in high["notes"])
+
+
+def test_shrinkage_grows_away_from_the_gate():
+    out, _ = fill(plate(), gate(0, 20, 1), mat=SHRINKS, hold=60)
+    f = {k: np.frombuffer(__import__("base64").b64decode(v), np.float32) for k, v in {"pos": out["pos"], "s": out["fields"]["shrink"]}.items()}
+    x = f["pos"].reshape(-1, 3)[:, 0]
+    assert f["s"][x < 15].mean() < f["s"][x > 65].mean() - 0.02
+
+
+def test_no_shrinkage_without_proven_values():
+    out, _ = fill(plate(), gate(0, 20, 1))
+    assert "shrink" not in out["summary"] and out["summary"]["kept"][1] > 0
+    assert any("denenmiş çekme değerleri yok" in q for q in out["notes"])

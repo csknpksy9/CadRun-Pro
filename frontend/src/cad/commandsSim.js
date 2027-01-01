@@ -339,7 +339,7 @@ export function followCut(s = getState()) {
 export async function makeReport(id) {
   const s = doc().studies.find((q) => q.id === id), got = sim().results[id];
   if (!got) return log("Rapor için önce analizi çözün", "warn");
-  const before = sim().view, shots = [], want = { static: ["vm", "disp", "fos", "peeq", "stretch", "bn", "bm"], drop: ["vmax", "disp", "fos", "peeq"], fatigue: ["vm", "life", "fsafe"], harmonic: ["disp", "vm"], thermal: ["temp", "flux"], fill: ["fill", "pin", "front", "skin", "cool"], cast: ["fill", "front", "vtop", "hard", "feed"] }[got.r.type];
+  const before = sim().view, shots = [], want = { static: ["vm", "disp", "fos", "peeq", "stretch", "bn", "bm"], drop: ["vmax", "disp", "fos", "peeq"], fatigue: ["vm", "life", "fsafe"], harmonic: ["disp", "vm"], thermal: ["temp", "flux"], fill: ["fill", "pin", "front", "skin", "cool", "kept", "shrink", "warp"], cast: ["fill", "front", "vtop", "hard", "feed"] }[got.r.type];
   const views = want ? want.filter((k) => fieldsOf(got.r).includes(k)).map((key) => ({ key, frame: firstFrame(got.r) })) : got.r.frames.slice(0, 6).map((_, frame) => ({ key: "disp", frame }));
   if (got.r.type === "fill") views.unshift(...[0.25, 0.5, 0.75].map((q) => ({ key: "fill", frame: Math.round(q * (got.r.frames.length - 1)) }))); // the way of the front
   if (got.r.type === "cast") views.unshift(...[0.25, 0.5, 0.75, 1].map((q) => ({ key: "metal", frame: Math.round(q * got.r.summary.full) })), ...[0.3, 0.7].map((q) => ({ key: "solid", frame: got.r.summary.full + Math.round(q * (got.r.frames.length - 1 - got.r.summary.full)) })));

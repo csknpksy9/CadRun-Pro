@@ -65,7 +65,7 @@ export const ResultBar = () => {
   const v = useStore((s) => s.sim.view), got = useStore((s) => s.ribbon !== "cam" && s.sim.view && s.sim.results[s.sim.view.id]), doc = useStore((s) => s.doc), probes = useStore((s) => s.sim.probes.length), study = doc.studies?.find((q) => q.id === v?.study);
   const old = useStore((s) => { const w = s.sim.view, q = w && s.doc.studies?.find((x) => x.id === w.study); return !!q && isStale(s, q, w.id); });
   if (!v || !got) return null;
-  const { r } = got, keys = fieldsOf(r), u = dispOf(r, v.frame), auto = u ? autoScale(r, v.frame) : 0;
+  const { r } = got, keys = fieldsOf(r), u = dispOf(r, v.frame), auto = u ? autoScale(r, v.frame, v.key) : 0;
   return (
     <>
       <div className="absolute left-3 top-2 flex max-w-[calc(100%-130px)] flex-wrap items-center gap-1.5 rounded border border-[#2B3240] bg-[#171B23]/95 px-2 py-1 text-[11px] text-[#C9D1D9]" data-testid="result-bar">

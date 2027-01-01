@@ -67,7 +67,7 @@ export function resultLayer() {
     drop();
     const v = sim.view, got = v && sim.results[v.id];
     if (!got) return;
-    const { r } = got, n = r.nodes, u = dispOf(r, v.frame), values = v.key ? valuesOfField(r, v.key, v.frame) : null, sc = v.key ? scaleOf(r, v.key, v.frame, v) : { lo: 0, hi: 1 }, scale = v.scale ?? autoScale(r, v.frame);
+    const { r } = got, n = r.nodes, u = dispOf(r, v.frame), values = v.key ? valuesOfField(r, v.key, v.frame) : null, sc = v.key ? scaleOf(r, v.key, v.frame, v) : { lo: 0, hi: 1 }, scale = v.scale ?? autoScale(r, v.frame, v.key);
     const pos = new THREE.BufferAttribute(new Float32Array(r.pos), 3), base = new THREE.BufferAttribute(r.pos, 3), uv = new THREE.BufferAttribute(new Float32Array(2 * n), 2), map = colours(v.ramp, v.bands || 256, LOW_IS_BAD.has(v.key));
     paintUv(uv.array, values, sc, n);
     const geometry = (index) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", pos); g.setAttribute("base", base); g.setIndex(new THREE.BufferAttribute(index, 1)); return g; };
