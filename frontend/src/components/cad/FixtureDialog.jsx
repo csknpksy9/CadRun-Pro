@@ -19,6 +19,7 @@ const PICS = {
   mag: <><path d="M10 38h80v14H10z" fill={S} /><path d="M24 40v10M36 40v10M48 40v10M60 40v10M72 40v10" stroke="#FF6B6B" strokeWidth="3" /><path d="M20 22h60v16H20z" fill={B} /></>,
   chuck: <><circle cx="50" cy="30" r="25" fill={D} /><circle cx="50" cy="30" r="11" fill={B} /><path d="M45 5h10v14H45zM26 33l13 -5 3 7 -14 7zM74 33l-13 -5 -3 7 14 7z" fill={S} /></>,
   pie: <><path d="M51 29L51 4A26 26 0 0 1 73 43zM49 29L49 4A26 26 0 0 0 27 43zM50 31L72 45A26 26 0 0 1 28 45z" fill={S} /><circle cx="50" cy="30" r="12" fill={B} /></>,
+  collet: <><path d="M6 10h34v40H6z" fill={D} /><path d="M40 16h16l6 7v14l-6 7H40z" fill={S} /><path d="M6 24h88v12H6z" fill={B} /></>,
   arbor: <><path d="M12 8h10v44H12z" fill={D} /><path d="M22 24h50v12H22z" fill={S} /><path d="M34 10h32v14H34zM34 36h32v14H34z" fill={B} /></>,
 };
 const kN = (v) => f2(v / 1000);
@@ -68,8 +69,8 @@ const Second = () => {
   );
 };
 const Hold = () => {
-  const q = useStore((s) => s.camHold), s = camOf(useStore((x) => x.doc)).setups.find((x) => x.id === q.id), F = forceOf(q.id), best = pickOf(q.holds, F.F), [k, setK] = useState(s?.hold ? Math.max(0, q.holds.findIndex((h) => h.k === s.hold.k)) : best), h = q.holds[k], [high, setHigh] = useState("");
-  const most = h?.h, own = +String(high).replace(",", "."), wrong = high !== "" && !(own >= 3 && own <= most);
+  const q = useStore((s) => s.camHold), s = camOf(useStore((x) => x.doc)).setups.find((x) => x.id === q.id), F = forceOf(q.id), best = pickOf(q.holds, F.F), [k, setK] = useState(s?.hold ? Math.max(0, q.holds.findIndex((h) => h.k === s.hold.k)) : best), h = q.holds[k], [high, setHigh] = useState(""), [wide, setWide] = useState(s?.hold?.dc ? String(s.hold.dc) : "");
+  const most = h?.h, own = +String(high).replace(",", "."), dc = +String(wide).replace(",", "."), jaws = ["chuck", "pie"].includes(h?.k), wrong = (jaws && wide !== "" && !(dc >= 50 && dc <= 2000)) || (high !== "" && !(own >= 3 && own <= most));
   if (!s) return null;
   return (
     <DialogContent className={`${DLG} max-w-[520px]`} data-testid="camhold-modal">
@@ -77,8 +78,10 @@ const Hold = () => {
       <div className="flex max-h-[380px] flex-col gap-1.5 overflow-y-auto pr-1">{q.holds.map((x, n) => <Way key={x.k} h={x} best={n === best} F={F.F} on={n === k} onPick={() => { setK(n); setHigh(""); }} />)}</div>
       {!q.holds.length && <div className="rounded bg-[#33290F] p-2 text-[12px] text-[#FFD27A]" data-testid="camhold-none">{q.first && s.stock?.k !== "body" ? <>Hamın altında tutulacak pay yok; çene bitecek yan yüzeyleri örter.<button data-testid="camhold-low" className="mt-1.5 block rounded border border-[#FFD27A]/60 px-2 py-0.5 hover:bg-[#FFD27A]/15" onClick={() => leaveBelow(s.id)}>Altta 8 mm pay bırak</button></> : "Bu duruşta tutulacak yüzey kalmıyor. Parçada bir tutma payı bırakın ya da başka duruş seçin."}</div>}
       {h && !["clamp", "vac", "mag", "vblock"].includes(h.k) && <label className="flex items-center gap-2 text-[11.5px]">Tutulan yükseklik<input data-testid="camhold-h" value={high} placeholder={f2(most)} onChange={(e) => setHigh(e.target.value)} className={`h-6 w-20 rounded border bg-[#0F1217] px-1 font-mono text-[11px] text-[#E6EDF3] outline-none ${wrong ? "border-[#FF6B6B]" : "border-[#2F3746]"}`} />{`mm (3 ile ${f2(most)} arası)`}</label>}
+      {jaws && <label className="flex items-center gap-2 text-[11.5px]">Ayna çapı<input data-testid="camhold-dc" value={wide} placeholder="200" onChange={(e) => setWide(e.target.value)} className="h-6 w-20 rounded border border-[#2F3746] bg-[#0F1217] px-1 font-mono text-[11px] text-[#E6EDF3] outline-none" />mm</label>}
+      {h?.low > 0 && <p className="text-[11px] text-[#8C97A7]" data-testid="camhold-bar">{`Parçanın arkasında ${f2(h.low)} mm çubuk kalır; bağlama yalnız bu payı tutar.`}</p>}
       <Force q={F} />
-      <div className="flex gap-2"><button data-testid="camhold-ok" className={`${MAIN} disabled:opacity-40`} disabled={!h?.ok || wrong} onClick={() => setHold(s.id, high ? { ...h, h: own, grip: Math.min(h.grip ?? own, own) } : h)}>Bu bağlamayı kullan</button>{s.hold && <button data-testid="camhold-off" className={PLAIN} onClick={() => setHold(s.id, null)}>Bağlamayı kaldır</button>}</div>
+      <div className="flex gap-2"><button data-testid="camhold-ok" className={`${MAIN} disabled:opacity-40`} disabled={!h?.ok || wrong} onClick={() => setHold(s.id, { ...h, ...(high ? { h: own, grip: Math.min(h.grip ?? own, own) } : {}), ...(jaws && wide ? { dc } : {}) })}>Bu bağlamayı kullan</button>{s.hold && <button data-testid="camhold-off" className={PLAIN} onClick={() => setHold(s.id, null)}>Bağlamayı kaldır</button>}</div>
     </DialogContent>
   );
 };

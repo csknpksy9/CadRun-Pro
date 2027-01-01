@@ -1,5 +1,6 @@
 // CAM: tools, cutting values and the operations made from what was recognised on a part. Pure functions; the commands are in
 // commandsCam.js, the paths come from the server (backend/cam). doc.cam = { mat, post, prog, mach, tools, setups: [{ …, ops }], tbm }.
+import { NOBODY } from "./featuredefs";
 import { threadOf as namedThread } from "./threads";
 import { uid } from "./geom";
 import { COARSE, LIBRARY, TOOL_FIELDS, TOOL_KINDS, kindOf, mm, newTool, toolName, widest } from "./camtools";
@@ -32,9 +33,22 @@ export const cutName = (mat) => (CUT[mat] ? mat : (mat && FAMILY.find(([re]) => 
 // Materials with the same cutting values count as one
 export const cutClass = (mat) => { const k = cutName(mat) || "Çelik"; return { "Ti-6Al-4V": "Titanyum", "Alüminyum 7075-T6": "Alüminyum" }[k] || k; };
 export const cutOf = (mat) => CUT[cutName(mat) || "Çelik"];
+// The features of a fixture in this drawing (doc.mech) that are no workpiece. In the drawing of the fixture itself the part lying in
+// it is the workpiece, never its jaws; beside another part all of it is left out. Nothing is, once a body of it was chosen to be machined
+export function holders(doc, setups = doc.cam?.setups || []) {
+  const M = (doc.mech || []).filter((e) => e.kind === "fixture" && e.comps), all = new Set(M.flatMap((e) => Object.values(e.comps).flat())), own = (id) => String(id).split(/[./]/)[0];
+  if (!all.size) return all;
+  if (!doc.features.some((f) => !all.has(f.id) && !f.suppressed && !NOBODY.has(f.type))) M.forEach((e) => (e.comps.part || []).forEach((id) => all.delete(id)));
+  return setups.some((s) => (s.bodies || []).some((b) => all.has(own(b)))) ? new Set() : all;
+}
+// The bodies that are machined
+export function workpieces(doc, bodies = [], setup) {
+  const no = holders(doc), want = setup?.bodies;
+  return bodies.filter((b) => b.solid !== false && (want?.length ? want.includes(b.id) : !no.has(String(b.id).split(/[./]/)[0])));
+}
 // The material of the part where it asks for other cutting values than the chosen one: { name, use }; use is null when nothing is known of it
 export function otherMaterial(doc, bodies = [], setup) {
-  const cam = doc.cam, want = setup?.bodies, L = bodies.filter((b) => b.solid !== false && (!want?.length || want.includes(b.id))).map((b) => doc.mats?.[b.src || b.id]).filter(Boolean);
+  const cam = doc.cam, L = workpieces(doc, bodies, setup).map((b) => doc.mats?.[b.src || b.id]).filter(Boolean);
   if (!cam) return null;
   for (const name of new Set(L)) { const use = cutName(name); if (use ? cutClass(use) !== cutClass(cam.mat) : cam.mat === "Çelik") return { name, use }; }
   return null;
@@ -398,7 +412,8 @@ function turning(rows, crib, add, notes, o, setup) {
       add("tdrill", crib.drill(d), { bot: z, ...(hole.through ? { through: 1 } : {}), name: `Delme Ø${mm(d)}` });
       const bar = !whole && (crib.most("tid", (t) => t.ang < 60 && bore(t) <= d) || crib.most("tid", (t) => bore(t) <= d) || (d >= 5 ? crib.put({ k: "tid", ins: "D", ang: 55, lead: 3, rc: 0.2, d: Math.floor((d - 0.6) / 1.2), out: 4 * Math.floor((d - 0.6) / 1.2), mat: "carb" }) : null));
       if (!whole && !bar) notes.push(`İç kater Ø${mm(d)} ön deliğe girmiyor; daha ince bir bara tanımlayın`);
-      if (bar) { add("bore", bar, { pilot: d, bot: z, allow: 0.3 }); add("borefin", bar, { pilot: d, bot: z, ...(o.bore || {}) }); }
+      const end = hole.tip ? R2(z + (hole.tip * d) / hole.d, 3) : z; // down the cone to where the drill was
+      if (bar) { add("bore", bar, { pilot: d, bot: end, allow: 0.3 }); add("borefin", bar, { pilot: d, bot: end, ...(o.bore || {}) }); }
     }
   }
   // shoulders that look towards the chuck: the turning inserts lean over them and would leave a cone
@@ -411,7 +426,7 @@ function turning(rows, crib, add, notes, o, setup) {
   if (of("outside")[0]) add("tfinish", fine, { ...(o.turned || {}) });
   for (const g of of("groove")) {
     const t = crib.all.filter((q) => q.k === "groove" && q.w <= g.w + 1e-6).sort((a, b) => b.w - a.w)[0];
-    add("groove", crib.put(t || { k: "groove", w: Math.max(0.5, Math.floor(g.w * 2) / 2), rc: 0, mat: "carb" }), { z0: shifted(g.z0, g.z0), z1: shifted(g.z1, g.z1), name: `Kanal ${mm(g.w)} mm`, ...lensOn(o.lens || {}, sizesOn((o.grooves || []).filter((s) => Math.abs(s.d - g.d) < 1e-3))) });
+    add("groove", crib.put(t || { k: "groove", w: g.w >= 0.5 ? Math.floor(g.w * 2) / 2 : Math.max(0.2, Math.floor(g.w * 20 + 1e-6) / 20), rc: 0, mat: "carb" }), { z0: shifted(g.z0, g.z0), z1: shifted(g.z1, g.z1), name: `Kanal ${mm(g.w)} mm`, ...lensOn(o.lens || {}, sizesOn((o.grooves || []).filter((s) => Math.abs(s.d - g.d) < 1e-3))) });
   }
   // threads on the axis, each with an insert of its own angle
   for (const q of of("thread")) {
