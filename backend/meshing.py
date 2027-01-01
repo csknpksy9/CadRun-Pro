@@ -273,6 +273,13 @@ def build(model, mesh, tell=lambda m: None, sizes=None):
             opt("Mesh.HighOrderOptimize", 0)
             fields = []
             for r in mesh.get("refine") or []:
+                if r.get("at"):  # a place in space
+                    f = gmsh.model.mesh.field.add("ball".title())
+                    for k, v in {"VIn": r["size"], "VOut": h, "Radius": r["reach"], "Thickness": 4 * max(h - r["size"], 0), "XCenter": r["at"][0], "YCenter": r["at"][1], "ZCenter": r["at"][2]}.items():
+                        gmsh.model.mesh.field.setNumber(f, k, v)
+                    fields.append(f)
+                    least.append(r["size"])
+                    continue
                 size, faces = float(r.get("size") or 0), r.get("faces") or sorted({q for ref in r.get("refs") or [] for q in model.faces_for(ref)})
                 if not (size > 0 and faces):
                     continue
