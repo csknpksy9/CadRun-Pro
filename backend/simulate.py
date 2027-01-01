@@ -128,7 +128,7 @@ class Case:
             h = meshing.pick_size(self.model, want)
             finer = [{"size": max(b.d / 5, min(b.d / 3, (b.wide - b.wall) / 2)), "faces": b.faces} for b in self.bolts]
             want["refine"] = [*(want.get("refine") or []), *[q for q in finer if q["size"] < h]]
-        elif self.type == "fill":
+        elif self.type in ("fill", "cast"):
             import filling
             want = filling.sizes(self, want)
         elif self.study.get("bolts"):
@@ -800,7 +800,7 @@ class Case:
             self.contacts(True)
             q = self.picture(np.unique(self.mesh.body[:, None].astype(np.int64) * len(self.mesh.X) + self.mesh.T), None, {})
             return {**q, "type": "mesh", "summary": self.facts()}
-        return {"static": self.run_static, "modal": self.run_modal, "buckling": self.run_buckling, "thermal": self.run_thermal, "fatigue": self.run_fatigue, "harmonic": self.run_harmonic, "drop": self.run_drop, "fill": self.run_fill}[self.type]()
+        return {"static": self.run_static, "modal": self.run_modal, "buckling": self.run_buckling, "thermal": self.run_thermal, "fatigue": self.run_fatigue, "harmonic": self.run_harmonic, "drop": self.run_drop, "fill": self.run_fill, "cast": self.run_cast}[self.type]()
 
     def warm(self):
         """Temperatures from a heat study on the same mesh."""
@@ -998,6 +998,10 @@ class Case:
     def run_fill(self):
         import filling
         return filling.run(self)
+
+    def run_cast(self):
+        import casting
+        return casting.run(self)
 
     # ---------- heat ----------
 

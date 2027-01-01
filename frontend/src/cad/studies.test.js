@@ -161,3 +161,12 @@ test("filling of a mould: gates only, the plastic in one piece, no material of t
   expect(missing(d, BODIES, { ...d.studies[0], loads: [] })).toEqual(["Yolluk girişi ekleyin"]);
   expect(loadFits("static", "gate") || loadFits("fill", "force") || loadFits("thermal", "gate")).toBe(false);
 });
+test("casting of metal: the alloy in one piece, the usual values of the way of casting unless the user gives others", () => {
+  const gate = { id: "g", name: "Yolluk girişi 1", kind: "gate", x: 1, y: 0, z: 2, d: 12 }, d = { ...start("cast", { loads: [gate] }), mats: {} }, opts = (o) => send({ ...d, studies: [{ ...d.studies[0], opts: o }] }).study.opts;
+  expect(opts({})).toMatchObject({ process: "sand", pour: 710, wall: 25, h: 1000, flow: "auto", down: "-z", mat: { Tl: 614, beta: 5 }, rule: { root: 2 } });
+  expect(opts({ process: "die", alloy: "alsi9cu3" })).toMatchObject({ pour: 660, wall: 200, rule: { K: 0.0346 } });
+  expect(opts({ process: "die", alloy: "az91", wall: 230 })).toMatchObject({ pour: 640, wall: 230, rule: { K: 0.0252 } });
+  expect(opts({ alloy: "own", L: 400, flow: "sprue", head: 200, base: 18 })).toMatchObject({ mat: { L: 400, Tl: 614 }, head: 200, base: 18 });
+  expect(opts({}).Tl).toBeUndefined();
+  expect(missing(d, BODIES, { ...d.studies[0], loads: [] })).toEqual(["Yolluk girişi ekleyin"]);
+});
