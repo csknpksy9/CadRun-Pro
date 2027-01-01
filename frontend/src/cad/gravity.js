@@ -102,6 +102,72 @@ export function castPins({ p, k, to, s, lines, rim, span }) {
   return { pins, height, Fe, press };
 }
 
+// What was asked, checked, and the part as it stands in the die: its box x0 to y1, z0, z1, height h, outlines, and its upper edge from e0 to e1
+export function standing(v, q, warn) {
+  const p = v.part;
+  need(p?.box && p.outline?.length, "Önce parçayı modelden okuyun");
+  need(
+    !p.side && !p.lifts?.length && (!p.slides?.length || oneSide(p)),
+    "Bu kalıpta yan delikler yalnız bir yanda, tek maçayla çıkarılır; öteki delikleri ve girintileri modelden kaldırın ya da açılma yönünü değiştirin",
+  );
+  need(v.sh >= 0 && v.sh <= 3, "Çekme payı % 0 ile 3 arasında olmalı");
+  need(v.Td >= 150 && v.Td <= 450, "Kalıp sıcaklığı 150 ile 450 °C arasında olmalı");
+  need(v.w >= 0 && v.w <= 1, "Kaplama kalınlığı 0 ile 1 mm arasında olmalı");
+  need(v.t >= 0 && v.idle >= 0, "Süreler sıfırdan küçük olamaz");
+  need(v.wall === 0 || (v.wall >= 18 && v.wall <= 80), "Kalıp duvarı 18 ile 80 mm arasında olmalı");
+  const sh = v.sh || q.sh;
+  const k = 1 + sh / 100;
+  const s = v.s || p.s;
+  need(s >= 2 && s <= 60, `Et kalınlığı ${f2(s)} mm; bu hesap 2 ile 60 mm arası içindir`);
+  if (s < 3) warn.push(`Et ${f2(s)} mm; kokil dökümde en az 3 mm olmalı, ince duvar dolmadan donar`);
+  // ---------- how the part stands ----------
+  const wide = p.box[3] - p.box[0];
+  const tall = p.box[4] - p.box[1];
+  const aside = p.slides?.[0]; // its core leaves to the right, away from the sprue
+  need(
+    !aside || v.up === "auto" || v.up === (aside.way > 0 ? "y" : "-y"),
+    `Yan delikli parça bu kalıpta yalnız ${aside?.way > 0 ? "+Y" : "−Y"} yukarı bakacak biçimde durur; Kendiliğinden seçin`,
+  );
+  const turn = aside ? (aside.way > 0 ? 0 : 180) : TURNS[v.up === "auto" ? (tall <= wide ? "y" : "x") : v.up];
+  const to = turned(turn);
+  const B = p.box.map((c) => c * k);
+  const [c0, c1] = [to([B[0], B[1]]), to([B[3], B[4]])];
+  const [x0, x1] = [Math.min(c0[0], c1[0]), Math.max(c0[0], c1[0])];
+  const [y0, y1] = [Math.min(c0[1], c1[1]), Math.max(c0[1], c1[1])];
+  const [z0, z1] = [B[2], B[5]];
+  const h = y1 - y0;
+  need(x1 - x0 >= 20 && h >= 15, "Parça bu kalıp için çok küçük");
+  const V = p.V * k ** 3;
+  const lines = p.outline.map((P) => P.map((c) => to(c.map((x) => x * k))));
+  const rim = lines.reduce((g, P) => (Math.abs(areaOf(P)) > Math.abs(areaOf(g)) ? P : g));
+  const face = p.gate?.s ?? (z1 > -z0 ? 1 : -1); // on which side of the parting plane the wall at the rim lies
+  // the upper edge, where risers can stand
+  const over = flip(rim);
+  const topAt = (x) => edgeAt(over, x)?.[1];
+  const X = Array.from({ length: 81 }, (_, i) => x0 + ((i + 0.5) * (x1 - x0)) / 81).filter(
+    (x) => topAt(x) > y1 - 0.06 * h - 1,
+  );
+  const [e0, e1] = [X[0], X.at(-1)];
+  return { k, sh, s, turn, to, aside, x0, x1, y0, y1, z0, z1, h, V, lines, rim, face, topAt, e0, e1 };
+}
+
+// The core of a side hole beside the die. x: how far the casting reaches, dies: pressure of the metal as sidecore.js takes it
+export function coreBeside(aside, v, { k, s, x, dies }) {
+  const [y0, y1] = [aside.y0, aside.y1].map((y) => y * k * aside.way).sort((c, g) => c - g);
+  const win = { y0, y1, top: aside.top * k, in: aside.in * k, out: aside.out * k };
+  const core = sideCore(win, {
+    grip: Math.min(GRIP, (2 * 40 * s) / Math.min(y1 - y0, win.top)),
+    mu: 0.45 * Math.cos(rad(2)) - Math.sin(rad(2)),
+    ph: v.ph,
+    x: neat(x + 8),
+    dies,
+  });
+  core.tip = neat(win.in);
+  core.cut = [1, neat(y0), neat(y1), neat(win.top)];
+  core.clear = Math.max(core.half + GRAVITY.guide + 17, core.off + 10); // to the pillars
+  return core;
+}
+
 export const GRAVITIES = {
   gravity: {
     label: "Kokil Döküm Kalıbı",
@@ -143,49 +209,12 @@ export const GRAVITIES = {
       const p = v.part;
       const q = GRAVITYMETALS[v.metal];
       const warn = [];
-      need(p?.box && p.outline?.length, "Önce parçayı modelden okuyun");
-      need(
-        !p.side && !p.lifts?.length && (!p.slides?.length || oneSide(p)),
-        "Bu kalıpta yan delikler yalnız bir yanda, tek maçayla çıkarılır; öteki delikleri ve girintileri modelden kaldırın ya da açılma yönünü değiştirin",
+      const { k, sh, s, turn, to, aside, x0, x1, y0, y1, z0, z1, h, V, lines, rim, face, topAt, e0, e1 } = standing(
+        v,
+        q,
+        warn,
       );
-      need(v.sh >= 0 && v.sh <= 3, "Çekme payı % 0 ile 3 arasında olmalı");
-      need(v.Td >= 150 && v.Td <= 450, "Kalıp sıcaklığı 150 ile 450 °C arasında olmalı");
-      need(v.w >= 0 && v.w <= 1, "Kaplama kalınlığı 0 ile 1 mm arasında olmalı");
-      need(v.t >= 0 && v.idle >= 0, "Süreler sıfırdan küçük olamaz");
-      need(v.wall === 0 || (v.wall >= 18 && v.wall <= 80), "Kalıp duvarı 18 ile 80 mm arasında olmalı");
-      const sh = v.sh || q.sh;
-      const k = 1 + sh / 100;
-      const s = v.s || p.s;
-      need(s >= 2 && s <= 60, `Et kalınlığı ${f2(s)} mm; bu hesap 2 ile 60 mm arası içindir`);
-      if (s < 3) warn.push(`Et ${f2(s)} mm; kokil dökümde en az 3 mm olmalı, ince duvar dolmadan donar`);
-      // ---------- how the part stands ----------
-      const wide = p.box[3] - p.box[0];
-      const tall = p.box[4] - p.box[1];
-      const aside = p.slides?.[0]; // its core leaves to the right, away from the sprue
-      need(
-        !aside || v.up === "auto" || v.up === (aside.way > 0 ? "y" : "-y"),
-        `Yan delikli parça bu kalıpta yalnız ${aside?.way > 0 ? "+Y" : "−Y"} yukarı bakacak biçimde durur; Kendiliğinden seçin`,
-      );
-      const turn = aside ? (aside.way > 0 ? 0 : 180) : TURNS[v.up === "auto" ? (tall <= wide ? "y" : "x") : v.up];
-      const to = turned(turn);
-      const B = p.box.map((c) => c * k);
-      const [c0, c1] = [to([B[0], B[1]]), to([B[3], B[4]])];
-      const [x0, x1] = [Math.min(c0[0], c1[0]), Math.max(c0[0], c1[0])];
-      const [y0, y1] = [Math.min(c0[1], c1[1]), Math.max(c0[1], c1[1])];
-      const [z0, z1] = [B[2], B[5]];
-      const h = y1 - y0;
-      need(x1 - x0 >= 20 && h >= 15, "Parça bu kalıp için çok küçük");
-      const V = p.V * k ** 3;
-      const lines = p.outline.map((P) => P.map((c) => to(c.map((x) => x * k))));
-      const rim = lines.reduce((g, P) => (Math.abs(areaOf(P)) > Math.abs(areaOf(g)) ? P : g));
-      const face = p.gate?.s ?? (z1 > -z0 ? 1 : -1); // on which side of the parting plane the wall at the rim lies
       // ---------- risers on the upper edge ----------
-      const over = flip(rim);
-      const topAt = (x) => edgeAt(over, x)?.[1];
-      const X = Array.from({ length: 81 }, (_, i) => x0 + ((i + 0.5) * (x1 - x0)) / 81).filter(
-        (x) => topAt(x) > y1 - 0.06 * h - 1,
-      );
-      const [e0, e1] = [X[0], X.at(-1)];
       const Mc = s / 2;
       const want = (q.beta * V) / (EFF - q.beta); // a riser gives EFF of its metal and shrinks itself
       let R = null;
@@ -207,22 +236,15 @@ export const GRAVITIES = {
       );
       const seat = Math.max(...spots.map(topAt)) + GRAVITY.neck; // the risers stand on one height
       // ---------- side core ----------
-      const mu = 0.45 * Math.cos(rad(2)) - Math.sin(rad(2));
       let core = null;
       if (aside) {
-        const Y2 = [aside.y0, aside.y1].map((y) => y * k * aside.way).sort((c, g) => c - g);
-        const win = { y0: Y2[0], y1: Y2[1], top: aside.top * k, in: aside.in * k, out: aside.out * k };
-        core = sideCore(win, {
-          grip: Math.min(GRIP, (2 * 40 * s) / Math.min(win.y1 - win.y0, win.top)),
-          mu,
-          ph: v.ph,
-          x: neat(Math.max(x1, spots.at(-1) + R.D / 2) + 8),
+        core = coreBeside(aside, v, {
+          k,
+          s,
+          x: Math.max(x1, spots.at(-1) + R.D / 2),
           dies: q.rho * 9.81 * (y1 - y0 + 1.5 * R.D),
         });
-        core.tip = neat(win.in);
-        core.cut = [1, neat(win.y0), neat(win.y1), neat(win.top)];
         // the pillars stand above and below it, so that small parts get higher risers
-        core.clear = Math.max(core.half + GRAVITY.guide + 17, core.off + 10);
         const H = Math.max(R.H, roundUp(core.y + core.clear - seat, 1));
         R = { ...R, H, V: (R.n * PI * R.D * R.D * H) / 4 };
       }
