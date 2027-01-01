@@ -74,9 +74,9 @@ function* pickProfiles() {
 export function* extrudeDrawing() {
   const pr = yield* pickProfiles();
   if (!pr) return;
-  const r = yield { kind: "dist", msg: "Extrude yüksekliği <20>", options: [{ key: "T", label: "Eğim" }] };
+  const r = yield { kind: "dist", msg: "Ekstrüzyon yüksekliği <20>", options: [{ key: "T", label: "Eğim" }] };
   let taper = 0, h = 20;
-  if (r.type === "keyword") { taper = (yield* num("Eğim açısı°", 5)) ?? 0; h = (yield* num("Extrude yüksekliği", 20)) ?? 20; }
+  if (r.type === "keyword") { taper = (yield* num("Eğim açısı°", 5)) ?? 0; h = (yield* num("Ekstrüzyon yüksekliği", 20)) ?? 20; }
   else if (r.type === "number") h = r.v;
   else if (r.type !== "enter") return;
   addFeature("extrude", { h, z: 0, taper, symmetric: 0, op: "add", profiles: pr.profiles, src: pr.src, link: 1 });

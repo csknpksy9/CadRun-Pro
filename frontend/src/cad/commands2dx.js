@@ -230,7 +230,7 @@ register("LENGTHEN", function* () {
       replace({ [e.id]: setPathLength(e, dist(r.p, e.pts[e.pts.length - 1]) < dist(r.p, e.pts[0]), newL) });
     } else if (["ellipse", "spline"].includes(e.type) && !isClosed(e)) {
       const C = curveOf(e), n = setCurveLength(e, dist(r.p, C.at(C.b)) < dist(r.p, C.at(C.a)), newL);
-      n ? replace({ [e.id]: n }) : log("Spline yalnızca kısaltılabilir", "err");
+      n ? replace({ [e.id]: n }) : log("Serbest eğri yalnızca kısaltılabilir", "err");
     } else log("Çizgi, yay veya açık bir eğri seçin", "err");
   }
 }, { alias: ["LEN", "UZUNLUK"] });
@@ -281,7 +281,7 @@ register("PEDIT", function* () {
   if (e.type !== "polyline" && e.type !== "spline") return log("Çoklu çizgi seçin", "err");
   for (;;) {
     const cur0 = byId(e.id);
-    const o = yield { kind: "point", msg: "Seçenek", options: opts(`${e.closed ? "O:Aç" : "C:Kapat"} J:Birleştir S:Spline D:Düzleştir R:TersÇevir W:Genişlik${cur0.pts.length > 2 ? " A:Köşe_ekle X:Köşe_sil" : ""}`) };
+    const o = yield { kind: "point", msg: "Seçenek", options: opts(`${e.closed ? "O:Aç" : "C:Kapat"} J:Birleştir S:Serbest_eğri D:Düzleştir R:TersÇevir W:Genişlik${cur0.pts.length > 2 ? " A:Köşe_ekle X:Köşe_sil" : ""}`) };
     if (o.type !== "keyword") return;
     const cur = byId(e.id);
     if (o.key === "C" || o.key === "O") e = { ...cur, closed: o.key === "C" };
@@ -439,7 +439,7 @@ register("GROUP", function* () {
   setEntities((l) => l.map((e) => (idSet(ids).has(e.id) ? { ...e, group: g } : e)));
   setState({ selection: [] });
   log(`${ids.length} nesne gruplandı`, "result");
-}, { alias: ["G", "GRUP"] });
+}, { alias: ["GRUPLA", "G", "GRUP"] });
 register("UNGROUP", function* () {
   const ids = yield* sel("Grubu seçin");
   if (!ids) return;
