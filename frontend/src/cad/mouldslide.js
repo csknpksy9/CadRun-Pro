@@ -28,21 +28,44 @@ const BENDING = 300; // MPa an angle pin of hardened steel may bear
 // The least diameter of an angle pin: bent by the force Q that draws the slide, at the lever h, with a round section W = 0.1·d³
 export const angleD = (Q, h, al, most = BENDING) => Math.cbrt((Q * h) / (0.1 * most * Math.cos(rad(al)) ** 2));
 
-// Windows of the slides in the axes of the insert; k: shrinkage, shift: where the part is moved to
+// Windows of the slides in the axes of the insert; k: shrinkage, shift: where the part is moved to. One that moves along Y (ax) is described
+// as if the insert were turned until it moves along X
 export function windows(slides, k, shift) {
   return slides.map((s) => ({
     way: s.way,
-    y: +(((s.y0 + s.y1) / 2) * k - shift[1]).toFixed(4),
+    ax: s.ax || 0,
+    y: +(((s.y0 + s.y1) / 2) * k - shift[s.ax ? 0 : 1]).toFixed(4) * (s.ax ? -1 : 1),
     win: (s.y1 - s.y0) * k,
     top: s.top * k,
     in: s.in * k,
     out: s.out * k,
-    cut: [s.way, +(s.y0 * k).toFixed(4), +(s.y1 * k).toFixed(4), +(s.top * k).toFixed(4)],
+    cut: [s.way, +(s.y0 * k).toFixed(4), +(s.y1 * k).toFixed(4), +(s.top * k).toFixed(4), ...(s.ax ? [1] : [])],
   }));
 }
+// The faces of the inserts that slides leave through: the middle of the slide there, e: its way out, at and way: the same seen from the insert
+export const facesOf = (wins, cav, a, b) =>
+  cav.flatMap(([cx, cy, t]) =>
+    wins.map((c) => {
+      const at = c.ax ? [-c.y, (c.way * b) / 2] : [(c.way * a) / 2, c.y];
+      const e = c.ax ? [0, c.way] : [c.way, 0];
+      return { x: cx + t * at[0], y: cy + t * at[1], u: t * c.way, e: e.map((q) => t * q + 0), ax: c.ax, at, way: e };
+    }),
+  );
+// A place of a slide in the axes of the mould: xi outwards from its face, eta across
+export const on = (f, xi, eta) => ({ x: f.x + f.e[0] * xi - f.e[1] * eta, y: f.y + f.e[1] * xi + f.e[0] * eta });
+// What stands in the insert, seen from the slide
+export const seen = (f, [x, y]) => {
+  const d = [x - f.at[0], y - f.at[1]];
+  return [d[0] * f.way[0] + d[1] * f.way[1], d[1] * f.way[0] - d[0] * f.way[1]];
+};
 
 // Sizes of the slides that do not depend on the mould unit. pull(depth): the force with which the plastic holds a nose; Pc: pressure in MPa
 export function slideSizes(list, { al, pull, Pc, drive = "pin", ph = 100 }) {
+  const both = list.some((s) => s.ax); // along X and Y
+  need(
+    !both || drive !== "hyd",
+    "İki eksende yan maçada kızakları yalnız eğik pim çeker; Yan maçayı çeken seçeneğini değiştirin",
+  );
   if (drive !== "hyd") need(al >= 10 && al <= 25, "Eğik pim açısı 10° ile 25° arasında olmalı");
   const depth = Math.max(...list.map((s) => s.out - s.in));
   const top = Math.max(...list.map((s) => s.top));
@@ -57,7 +80,7 @@ export function slideSizes(list, { al, pull, Pc, drive = "pin", ph = 100 }) {
   const shared = !PINS.some((x) => x >= one) && fits(PINS.find((x) => x >= pair));
   const least = shared ? pair : one;
   const d = PINS.find((x) => x >= least);
-  if (drive === "hyd" || (drive === "auto" && !d)) return cylinders({ S, hb, win, Q, ph, Pc, list });
+  if (drive === "hyd" || (drive === "auto" && !d && !both)) return cylinders({ S, hb, win, Q, ph, Pc, list });
   need(
     d,
     "Yan maçayı çekecek eğik pim Ø30'dan kalın çıkıyor; bu parça hidrolik silindirli yan maça ister, Yan maçayı çeken seçeneğini değiştirin",
@@ -72,6 +95,7 @@ export function slideSizes(list, { al, pull, Pc, drive = "pin", ph = 100 }) {
   const push = Math.max(...list.map((s) => s.win * s.top)) * Pc;
   const lean = Math.tan(rad(be));
   return {
+    both,
     al,
     be,
     S,
@@ -159,17 +183,27 @@ function cylinders({ S, hb: least, win, Q, ph, Pc, list }) {
 const apart = (r, [x, y]) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - y, 0, y - r[3]));
 
 // The places of the slides in a mould unit, or null when they do not fit.
-// faces: [{ x: the face of the insert, y, u: 1 or -1 outwards }]; own: screws of the insert seen from its slide [xi, eta];
+// faces: see facesOf; own: screws of the insert seen from its slide [xi, eta];
 // high: [x, y, r] at the top of the A plate, through: what runs through the plates or stands on the parting plane
 export function placeSlides(g, faces, { W, L, T1, hu, high, through, own }) {
-  const abs = (f, xi, eta) => [f.x + f.u * xi, f.y + f.u * eta];
+  const abs = (f, xi, eta) => {
+    const c = on(f, xi, eta);
+    return [c.x, c.y];
+  };
   const r = (g.d + 6) / 2 / Math.cos(rad(g.al)) + 1;
-  const rect = (f, a, b, h) => [
-    Math.min(f.x + f.u * a, f.x + f.u * b),
-    f.y - h,
-    Math.max(f.x + f.u * a, f.x + f.u * b),
-    f.y + h,
-  ];
+  const rect = (f, a, b, h) => {
+    const [p, q] = [on(f, a, -h), on(f, b, h)];
+    return [Math.min(p.x, q.x), Math.min(p.y, q.y), Math.max(p.x, q.x), Math.max(p.y, q.y)];
+  };
+  const room = (f) => (f.ax ? L / 2 - Math.abs(f.y) : W / 2 - Math.abs(f.x)); // from the face to the side of the plates
+  const aside = (f) => (f.ax ? W / 2 - Math.abs(f.x) : L / 2 - Math.abs(f.y));
+  // slides of both axes must not meet at the corner of the insert
+  const meet = (end) => {
+    const R = faces.map((f) => rect(f, 0, end, g.half + 1.5));
+    return R.some((p, i) =>
+      R.slice(0, i).some((q) => p[0] < q[2] + 4 && q[0] < p[2] + 4 && p[1] < q[3] + 4 && q[1] < p[3] + 4),
+    );
+  };
   if (g.hyd) {
     const { xb, S, hyd } = g;
     const gl = roundUp(Math.max(xb, 0.75 * xb + S), 1);
@@ -189,7 +223,7 @@ export function placeSlides(g, faces, { W, L, T1, hu, high, through, own }) {
             apart(rect(f, end, wall, hyd.R / 2 + 2), c) >= c[2] + 3,
         ),
     );
-    const sides = new Set(faces.map((f) => f.u)).size;
+    const sides = new Set(faces.map((f) => f.e[0])).size;
     return free ? { ...g, x: xb / 2, gl, wall, faces, wide: W + sides * (hyd.t + hyd.len) } : null;
   }
   for (let x = roundUp(g.least0(hu), 0.5); x < 160; x += 2) {
@@ -197,7 +231,8 @@ export function placeSlides(g, faces, { W, L, T1, hu, high, through, own }) {
     const gl = roundUp(Math.max(xb, 0.75 * xb + g.S), 1);
     const stop = xb + g.S + STOP / 2;
     const end = Math.max(gl + 1.5, xb + HEEL.t, stop + STOP / 2 + 0.5);
-    if (faces.some((f) => Math.abs(f.x) + end > W / 2 - 6 || Math.abs(f.y) + g.half + 2 > L / 2 - 8)) return null;
+    if (faces.some((f) => end > room(f) - 6 || g.half + 2 > aside(f) - 8)) return null;
+    if (g.both && meet(end)) return null;
     const head = g.headAt(x, T1);
     const ups = [...g.eta.map((e) => [head, e, r]), ...[-1, 1].map((i) => [xb + HEEL.t - 8, i * (g.sw / 2 - 10), 8])];
     const free = faces.every(
@@ -214,6 +249,33 @@ export function placeSlides(g, faces, { W, L, T1, hu, high, through, own }) {
   }
   return null;
 }
+
+// Slides that move along Y cross the water, which runs along Y too: where its channels lie in the upper half so that they pass beside the angle
+// pins and the screws of the heel blocks. least: how near to the middle, last: how far from it
+export function channelsPast(g, faces, { cool, d, least, last }) {
+  const S = faces
+    .filter((f) => f.ax)
+    .flatMap((f) => [
+      ...g.eta.map((e) => [on(f, 0, e).x, g.d / 2 + 1]),
+      ...[-1, 1].map((i) => [on(f, 0, i * (g.sw / 2 - 10)).x, 5]),
+    ]);
+  const ok = (x, L) =>
+    Math.abs(x) >= least - 1e-6 &&
+    Math.abs(x) <= last + 1e-6 &&
+    S.every(([c, r]) => Math.abs(x - c) >= r + d / 2 + 2) &&
+    L.every((c) => Math.abs(x - c) >= 2.2 * d);
+  const out = [];
+  for (const x of [...cool].sort((p, q) => Math.abs(p) - Math.abs(q)))
+    for (let i = 0; i <= 3 * d; i++) {
+      const q = [x + i, x - i].find((c) => ok(c, out));
+      if (q == null) continue;
+      out.push(+q.toFixed(2));
+      break;
+    }
+  return out.sort((p, q) => p - q);
+}
+// How far below the parting plane the water must stay there: screws of the strips, catches and the room of the angle pins
+export const lowest = (g, d) => Math.max(14, g.tip < 0 ? 4 - g.tip : 0) + d / 2 + 3;
 
 // What the calculations of the moulds say about their slides. kilo: forces in kN
 const sided = (v) => !!v.part?.slides?.length;

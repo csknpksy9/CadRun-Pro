@@ -4,7 +4,7 @@ import { LOAD, RESINS, chamber, deepPressure, heaters, pot, potSize } from "./mo
 import { PLATE3, pointGate } from "./mould3";
 import { fresh, passes, solve } from "./machcalc";
 import { MOULDSAMPLE, PLASTICS, coolingTime, farthest, pushOff } from "./mould";
-import { angleD } from "./mouldslide";
+import { angleD, on } from "./mouldslide";
 import { faces, plan } from "./mouldlift";
 import { projectFor, withProject } from "./machproj";
 import { material } from "./materials";
@@ -508,4 +508,129 @@ test("the mould set has its locks, guides, lifting threads and bars, clear of ev
     expect(far(k.guide.at, k.guide.D / 2, o.sup, o.dsup / 2)).toBe(true);
     expect(far(k.guide.at, k.guide.D / 2, o.back, o.rp / 2)).toBe(true);
   }
+});
+
+test("return springs push the plates home, are not overpressed and fit round the pins", () => {
+  for (const v of [{}, { n: "1" }, { runner: "top" }]) {
+    const o = solve("mould", { ...fresh("mould"), home: "spring", ...v }).out;
+    const q = o.home;
+    const kg = o.E * o.L * (o.e1 + o.e2) * 7.85e-6;
+    expect(4 * q.R * q.pre).toBeGreaterThanOrEqual(1.5 * kg * 9.81 - 1e-6);
+    expect(q.pre + o.travel).toBeLessThanOrEqual(0.35 * q.L0);
+    expect(q.rod).toBeGreaterThanOrEqual(o.rp);
+    // from the plate to the bottom of the pocket there is just the room it takes
+    expect(o.H - o.e1 - o.e2 - o.rest + q.sink).toBeCloseTo(q.L0 - q.pre, 6);
+    expect(o.T2 - q.sink).toBeGreaterThanOrEqual(1.5 * o.rp);
+    for (const [x] of o.back) expect(Math.abs(x) + q.D / 2).toBeLessThanOrEqual(o.E / 2);
+  }
+  expect(() => solve("mould", { ...fresh("mould"), eject: "plate", home: "spring" })).not.toThrow();
+});
+
+test("slides along both axes stay apart, and the water passes beside their pins", () => {
+  const y1 = MOULDSAMPLE.box[4];
+  const along = (way) => ({ ...HOLE, way, ax: 1, in: y1 - 2, out: y1 });
+  for (const slides of [
+    [HOLE, along(1)],
+    [HOLE, { ...HOLE, way: -1 }, along(1), along(-1)],
+  ]) {
+    const o = run({ part: { ...MOULDSAMPLE, slides }, n: "1" }).out;
+    const g = o.slide;
+    const R = g.faces.map((f) => {
+      const c = [on(f, 0, -g.half), on(f, g.gl, g.half)];
+      return [0, 1].map((i) => c.map((q) => Object.values(q)[i]).sort((p, q) => p - q));
+    });
+    R.forEach(([X, Y], i) => {
+      expect(X[0] > -o.W / 2 && X[1] < o.W / 2 && Y[0] > -o.L / 2 && Y[1] < o.L / 2).toBe(true);
+      for (const [P, Q] of R.slice(0, i)) expect(X[0] > P[1] || X[1] < P[0] || Y[0] > Q[1] || Y[1] < Q[0]).toBe(true);
+      for (const [x, y] of o.posts)
+        expect(Math.hypot(Math.max(X[0] - x, x - X[1], 0), Math.max(Y[0] - y, y - Y[1], 0))).toBeGreaterThan(o.db / 2);
+    });
+    expect(o.zu - o.d / 2).toBeGreaterThan(g.hb + 2);
+    for (const f of g.faces.filter((c) => c.ax))
+      for (const x of o.coolUp)
+        for (const e of g.eta) expect(Math.abs(x - on(f, 0, e).x)).toBeGreaterThan((g.d + o.d) / 2 + 1);
+  }
+  expect(() => run({ part: { ...MOULDSAMPLE, slides: [HOLE, along(1)] }, n: "1", drive: "hyd" })).toThrow(/eğik pim/);
+});
+
+test("eight and sixteen cavities are filled over ways of the same length", () => {
+  for (const n of [4, 8, 16]) {
+    const o = run({ n: String(n) }).out;
+    expect(o.cav).toHaveLength(n);
+    // walk from the sprue along the runners; every branch is left at its ends
+    const ways = [];
+    const walk = ([x, y], i, length) => {
+      const next = o.run.slice(i + 1).findIndex(([ax, c, from, to]) => {
+        const [u, v] = ax === "x" ? [x, y] : [y, x];
+        return Math.abs(v - c) < 1e-6 && Math.abs((from + to) / 2 - u) < 1e-6;
+      });
+      if (next < 0) return ways.push([x, y, length]);
+      const k = i + 1 + next;
+      const [ax, c, from, to] = o.run[k];
+      return [from, to].forEach((e) => walk(ax === "x" ? [e, c] : [c, e], k, length + (to - from) / 2));
+    };
+    walk([0, 0], -1, 0);
+    expect(ways).toHaveLength(n);
+    for (const w of ways) expect(w[2]).toBeCloseTo(ways[0][2], 6);
+    for (const [x, y] of o.cav)
+      expect(ways.filter((w) => Math.abs(w[1] - y) < 1e-6 && Math.abs(w[0] - x) < o.a / 2)).toHaveLength(1);
+    expect(o.run[0][4]).toBeGreaterThanOrEqual(o.Dr);
+  }
+  expect(() => run({ n: "8", runner: "hot" })).toThrow(/8 ve 16/);
+  expect(() => run({ n: "8", eject: "plate" })).toThrow(/8 ve 16/);
+});
+
+test("one insert holds all cavities and the whole runner", () => {
+  for (const n of ["2", "4", "8"]) {
+    const [own, r] = [run({ n }), run({ n, insert: "one" })];
+    const [a, o] = [own.out, r.out];
+    expect(o.cell.cav).toHaveLength(+n);
+    expect(o.cav).toEqual([[0, 0, 1]]);
+    expect(o.W * o.L).toBeLessThanOrEqual(a.W * a.L);
+    expect(o.pins).toHaveLength(+n * a.pins.length);
+    for (const [ax, c, from, to, D] of o.run) {
+      const [u, w] = ax === "x" ? [o.a, o.b] : [o.b, o.a];
+      expect(Math.max(-from, to)).toBeLessThan(u / 2);
+      expect(Math.abs(c) + D / 2).toBeLessThan(w / 2);
+      // no channel of the water meets the sprue
+      for (const x of o.cool) expect(Math.abs(x)).toBeGreaterThan(o.shankD / 2 + o.d / 2 + 2);
+    }
+    // the blocks round the parts touch and fill the insert
+    expect(+n * o.cell.a * o.cell.b).toBeCloseTo(o.a * o.b, 3);
+  }
+  expect(() => run({ n: "2", insert: "one", eject: "plate" })).toThrow(/Tek lokma/);
+  expect(run({ n: "1", insert: "one" }).out.cell).toBeUndefined();
+});
+
+test("a step in the rim moves the parting surface with it", () => {
+  const P = [
+    [20, 42],
+    [-20, 42],
+    [-20, 28],
+    [20, 28],
+  ];
+  const part = { ...MOULDSAMPLE, steps: [{ h: 5, P }] };
+  const r = run({ part, n: "2" });
+  expect(r.out.pads).toHaveLength(1);
+  expect(r.out.pads[0].h).toBeCloseTo(5 * r.out.k, 3);
+  expect(r.rows.find((c) => c[0] === "Ayırma yüzeyinde basamak")).toBeTruthy();
+  expect(run({ n: "2" }).out.pads).toEqual([]);
+  expect(() => run({ part, n: "2", eject: "plate" })).toThrow(/basamaklı|kenarı/i);
+  const x = MOULDSAMPLE.box[0];
+  const near = {
+    ...MOULDSAMPLE,
+    steps: [
+      {
+        h: 5,
+        P: [
+          [x - 12, -20],
+          [x + 1, -20],
+          [x + 1, 20],
+          [x - 12, 20],
+        ],
+      },
+    ],
+  };
+  expect(() => run({ part: near, n: "2" })).toThrow(/basamakta/);
+  expect(run({ part: near, n: "1" }).out.pads).toHaveLength(1);
 });
