@@ -264,7 +264,8 @@ def groove(o, d, x, r, pitch, turns, left, prof, slope=0.0):
         k = slope * pitch / (2 * math.pi)
         P = [o + x * ((R + k * t) * math.cos(t)) + y * ((R + k * t) * math.sin(t)) + d * (h + pitch * t / (2 * math.pi)) for t in T]
         tan = [x * (k * math.cos(t) - (R + k * t) * math.sin(t)) + y * (k * math.sin(t) + (R + k * t) * math.cos(t)) + d * (pitch / (2 * math.pi)) for t in (T[0], T[-1])]
-        return cq.Edge.makeSpline(P, tangents=tan)
+        # the same knots for every corner: the face between two lines of a tapered thread bulges where their knots nearly meet
+        return cq.Edge.makeSpline(P, tangents=tan, parameters=[float(t) for t in T], scale=False)
 
     lines = [[line(k, i) for i in range(n)] for k in range(len(prof))]
     for k in range(len(prof)):
