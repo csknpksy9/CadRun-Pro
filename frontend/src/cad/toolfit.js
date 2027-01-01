@@ -24,7 +24,7 @@ export function caution(t) {
 export const softer = (t) => { const q = t?.made ? slender(t) : 0, L = t?.k === "drill" ? 2 * LONG : LONG; return q > L ? { ap: Math.max(0.15, (L / q) ** 1.5), f: Math.max(0.4, (L / q) ** 0.5) } : null; };
 // Why nothing gets to a place
 export function unreached(r) {
-  const f = r.fit, what = r.k === "hole" ? `Ø${mm(r.d)} delik` : `Z ${mm(r.z)} tabanlı ${r.k === "pocket" ? "cep" : "basamak"}`;
+  const f = r.fit, what = r.k === "hole" ? `Ø${mm(r.d)} delik` : r.k === "window" ? `${mm(r.room)} mm genişlikte boydan boya açıklık` : `Z ${mm(r.z)} tabanlı ${r.k === "pocket" ? "cep" : "basamak"}`;
   if (f.why === "dar") return r.k === "hole" ? `${what}: üstünde yer yok, bu yönden matkap girmiyor. Karşı yönden delin ya da deliğin yerini değiştirin` : `${what}: boşluk yalnızca ${mm(f.room)} mm, buraya freze girmiyor. Dalma erozyonla işleyin veya tasarımda boşluğu genişletin`;
   return `${what}: ${mm(f.h)} mm derinlikte takım Ø${mm(f.d)} olabiliyor ve boyu çapının ${mm(f.ld)} katı çıkıyor; böyle bir takım yapılamaz. ${r.k === "hole" ? "Karşı yönden delin, ikinci bağlama yapın veya erozyonla delin" : "Parçayı başka yönden bağlayın, erozyonla işleyin veya tasarımda burayı açın"}`;
 }
