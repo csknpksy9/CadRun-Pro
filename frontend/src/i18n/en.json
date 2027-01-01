@@ -11946,5 +11946,10 @@
   "Bir işlem planı zaten hesaplanıyor; bitmesini bekleyin": "An operation plan is already being calculated; wait until it is done",
   "Plan hesaplanırken başka bir sekmeye geçildi, bu yüzden durdu. O sekmeye dönüp İşlem Planı'nı yeniden çalıştırın; kaldığı yerden sürer": "The plan stopped because another tab was opened while it was being calculated. Go back to that tab and plan again; it goes on from there",
   "{0}: yönünü veren yüz artık modelde yok. Sağdaki panelden yönünü yeniden seçin ya da silin": "{0}: the face that gives its direction is no longer in the model. Choose the direction again in the panel on the right, or delete it",
-  "{0} yönün yüzü artık modelde yok; yönler yeniden aranıyor": "The faces of {0} directions are no longer in the model; looking for the directions anew"
+  "{0} yönün yüzü artık modelde yok; yönler yeniden aranıyor": "The faces of {0} directions are no longer in the model; looking for the directions anew",
+  "Boydan boya açıklık": "Opening right through",
+  "{0} mm genişlikte boydan boya açıklık": "Opening right through, {0} mm wide",
+  "Açıklık boşaltma": "Opening, clearing",
+  "Açıklık finişi": "Opening, finishing",
+  "Bazı açıklıkların köşeleri keskin; freze köşede takım yarıçapı kadar malzeme bırakır": "Some openings have sharp corners; the end mill leaves material as large as its radius there"
 }

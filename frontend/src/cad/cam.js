@@ -313,7 +313,7 @@ export function plan(rows, setup, cam, o = {}) {
   const curved = of("surface")[0], rest = curved?.refs.filter((r) => !(o.square || []).some((q) => (q.f === r.f && (q.i ?? 0) === (r.i ?? 0)) || (q.all && r.f.split("/")[0] === q.all))), free = rest?.length ? { ...curved, refs: rest } : undefined;
   // without a Y axis only what lies along the axis can be milled from the side: keyways, with a cutter of their own width
   for (const [w, L] of groupBy(slots, (r) => R2(r.room, 2))) add("slot", crib.all.find((t) => t.k === "flat" && Math.abs(t.d - w) < 5e-3 && (!t.l || L.every((r) => t.l >= r.h))) ? crib.most("flat", (t) => Math.abs(t.d - w) < 5e-3 && (!t.l || L.every((r) => t.l >= r.h))) : crib.put({ k: "flat", d: w, z: 2, l: Math.ceil(Math.max(2 * w, ...L.map((r) => r.h + 2))), mat: "carb" }), { refs: refsOf(L), name: `Kama kanalı ${mm(w)} mm` });
-  if (o.noY && (of("pocket").length > slots.length || of("step").length || rows.some((r) => r.k === "top" && r.refs?.length))) notes.push("Bu yöndeki bazı yüzler Y ekseni ister; seçili tezgahta Y olmadığı için plana eklenmedi");
+  if (o.noY && (of("window").length || of("pocket").length > slots.length || of("step").length || rows.some((r) => r.k === "top" && r.refs?.length))) notes.push("Bu yöndeki bazı yüzler Y ekseni ister; seçili tezgahta Y olmadığı için plana eklenmedi");
   const top = of("top")[0], level = (r) => o.floor?.(r) || {}, fine = [...pockets, ...steps].some((r) => level(r).shift || level(r).fine), LEFT = 0.2; // left on the floors, for a cut of their own
   if (top) add("face", crib.most("face") || crib.most("flat"), { ...(o.top?.shift ? { allowz: o.top.shift } : {}), ...(o.top?.fine ? { last: 0.2 } : {}), ...(o.top?.note ? { note: o.top.note } : {}) });
   // roughing from the main side leaves steps on a slope, no higher than one of its layers
@@ -338,6 +338,12 @@ export function plan(rows, setup, cam, o = {}) {
     const f = L[0].fit?.clear, d = f ? f.d : crib.all.filter((t) => t.k === "flat" && t.d <= L[0].room * 0.7 && t.d <= 16).reduce((m, t) => Math.max(m, t.d), 0), q = level(L[0]);
     if (!d) { notes.push("En dar cebe uygun takım kitaplıkta yok"); continue; }
     add("pocket", f ? crib.fit("flat", L.map((r) => r.fit.clear)) : crib.most("flat", (t) => t.d <= d + 1e-9), { refs: refsOf(L), allow: f?.left ?? 0.3, last: 0.2, ...(q.shift ? { allowz: q.shift } : {}), ...(q.note ? { note: q.note } : {}) });
+  }
+  // openings that go right through: cleared and finished along their walls, a little deeper than the wall is thick
+  const open = o.noY ? [] : of("window"), least = (r) => (r.corner ? Math.min(r.corner * 2, 12) : 12);
+  for (const [, L] of groupBy(open, (r) => [r.fit?.clear ? `f${r.fit.clear.d}|${r.fit.clear.left ?? ""}|${plain("flat", r.fit.clear)}` : Math.min(16, r.room * 0.7), r.thru].join())) {
+    const f = L[0].fit?.clear, t = f ? crib.fit("flat", L.map((r) => r.fit.clear)) : crib.most("flat", (q) => q.d <= Math.min(16, L[0].room * 0.7) + 1e-9);
+    if (t) add("pocket", t, { refs: refsOf(L), allow: f?.left ?? 0.3, thru: L[0].thru, name: "Açıklık boşaltma" }); else notes.push("En dar cebe uygun takım kitaplıkta yok");
   }
   // holes: spotted, drilled in the order of their diameters, then finished as their tolerance or thread wants
   const jobs = holes.map((h) => ({ h, m: threadOf(h, feats), ...(ways.get(h) || {}) })), drilled = jobs.filter((j) => j.h.d <= 20);
@@ -380,6 +386,11 @@ export function plan(rows, setup, cam, o = {}) {
     const d = widest(L[0]), t = L[0].fit?.wall ? crib.fit("flat", L.map((r) => r.fit.wall)) : d && crib.most("flat", (q) => q.d <= d + 1e-9);
     if (t) add("contour", t, { refs: refsOf(L), name: "Duvar finişi", ...(level(L[0]).shift ? { allowz: level(L[0]).shift } : {}), ...held(allow([L[0]]), t) }); else notes.push("Köşe yarıçapına uygun takım kitaplıkta yok");
     if (L.some((r) => r.corner === 0)) notes.push("Bazı ceplerin köşeleri keskin; freze köşede takım yarıçapı kadar malzeme bırakır");
+  }
+  for (const [, L] of groupBy(open, (r) => [r.fit?.wall ? `f${r.fit.wall.d}|${plain("flat", r.fit.wall)}` : Math.min(least(r), r.room * 0.5), r.thru, JSON.stringify(allow([r]))].join())) {
+    const t = L[0].fit?.wall ? crib.fit("flat", L.map((r) => r.fit.wall)) : crib.most("flat", (q) => q.d <= Math.min(least(L[0]), L[0].room * 0.5) + 1e-9);
+    if (t) add("contour", t, { refs: refsOf(L), thru: L[0].thru, name: "Açıklık finişi", ...held(allow([L[0]]), t) }); else notes.push("Köşe yarıçapına uygun takım kitaplıkta yok");
+    if (L.some((r) => !r.corner)) notes.push("Bazı açıklıkların köşeleri keskin; freze köşede takım yarıçapı kadar malzeme bırakır");
   }
   if (free) {
     const t = crib.most("ball", (q) => q.d <= Math.min(10, free.small ? free.small * 2 : 10) + 1e-6) || crib.most("ball", (q) => q.d <= 2), s = o.surface?.(free, t) || {};
@@ -458,12 +469,12 @@ function turning(rows, crib, add, notes, o, setup) {
   }
 }
 // ---------- what is said about it ----------
-export const FEATURE_NAMES = { top: "Üst yüz", hole: "Delik", pocket: "Cep", step: "Kademe", outline: "Dış kontur", surface: "Eğri yüzey", front: "Alın", outside: "Dış çap", groove: "Kanal", behind: "Aynaya bakan omuz", inside: "Delik (eksende)", thread: "Diş" };
+export const FEATURE_NAMES = { top: "Üst yüz", hole: "Delik", pocket: "Cep", step: "Kademe", window: "Boydan boya açıklık", outline: "Dış kontur", surface: "Eğri yüzey", front: "Alın", outside: "Dış çap", groove: "Kanal", behind: "Aynaya bakan omuz", inside: "Delik (eksende)", thread: "Diş" };
 export function featureText(r) {
   const n = FEATURE_NAMES[r.k] || r.k;
   if (r.k === "thread") return `${r.inner ? "İç" : "Dış"} diş ${r.n}, boy ${mm(R2(r.z1 - r.z0, 2))}`;
   if (r.k === "hole") return `${n} Ø${mm(r.d)}${r.th ? ` (${r.th.n})` : ""}, ${r.through ? "boydan boya" : `derinlik ${mm(r.depth)}`}${r.bore ? `, havşa Ø${mm(r.bore.d)}` : r.sink ? `, konik havşa Ø${mm(r.sink.d)}` : ""}`;
-  if (r.k === "pocket" || r.k === "step") return `${n}, derinlik ${mm(r.h)}${r.corner ? `, köşe R${mm(r.corner)}` : ""}`;
+  if (["pocket", "step", "window"].includes(r.k)) return `${n}, derinlik ${mm(r.h)}${r.corner ? `, köşe R${mm(r.corner)}` : ""}`;
   if (r.k === "behind") return `${n} Z${mm(r.z)}, yükseklik ${mm(r.h)}`;
   if (r.k === "groove") return `${n} Ø${mm(r.d)}, genişlik ${mm(r.w)}`;
   if (r.k === "outside") return `${n} Ø${mm(r.d)}, boy ${mm(r.l)}`;
