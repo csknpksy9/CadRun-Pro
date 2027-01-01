@@ -26,7 +26,33 @@ const CUP = {
 const HOLE = { way: 1, y0: -8, y1: 8, top: 18, in: 28, out: 30 };
 const SIDED = { ...MOULDSAMPLE, slides: [HOLE], across: { y: MOULDSAMPLE.box[1], s: 1 } };
 const PAIR = { ...SIDED, slides: [HOLE, { ...HOLE, way: -1, y0: -3, y1: 13 }] };
+const PLATE = {
+  ...MOULDSAMPLE,
+  box: [-20, -15, 0, 20, 15, 12],
+  outline: [
+    [
+      [-20, -15],
+      [20, -15],
+      [20, 15],
+      [-20, 15],
+    ],
+  ],
+  gate: { x: -20, s: 1 },
+  proj: 1200,
+  V: 4000,
+  pins: [
+    [-10, -6, 0, 6],
+    [10, 6, 0, 6],
+    [-10, 6, 0, 6],
+    [10, -6, 0, 6],
+    [0, 0, 0, 6],
+    [0, -8, 0, 5],
+    [0, 8, 0, 5],
+  ],
+};
 const CASES = {
+  four: { n: "4" },
+  zinc6: { part: PLATE, n: "6", metal: "ZP5" },
   slide: { part: SIDED },
   slides: { part: PAIR },
   hydslide: { part: PAIR, drive: "hyd" },
@@ -190,4 +216,29 @@ test("zinc is cast from a hot chamber: no plunger, thin gates, short cycle", () 
     o.pins.forEach(([x], i) => expect(Math.abs(x - o.cast.x) > o.pinD[i] / 2 + o.d / 2).toBe(true));
     o.back.forEach(([x]) => expect(Math.abs(x - o.cast.x) > o.rp / 2 + o.d / 2).toBe(true));
   }
+});
+test("four and six castings in a row share a runner that narrows behind each of them", () => {
+  for (const [n, v] of [
+    [4, { part: PLATE }],
+    [6, {}],
+    [6, { part: PLATE }],
+    [6, { part: PLATE, metal: "ZP5" }],
+  ]) {
+    const r = run({ ...v, n: String(n) });
+    const { out: o } = r;
+    const bars = o.cast.metal.filter(
+      (c) => c.t === "prism" && c.P.length === 4 && Math.abs(c.P[0][1] - c.P[2][1]) > o.cast.pitch,
+    );
+    const steps = bars.map((c) => ({ h: -c.h, to: Math.max(...c.P.map((q) => q[1])) }));
+    steps.sort((a, b) => a.to - b.to);
+    expect(steps).toHaveLength(n / 2);
+    for (let i = 1; i < steps.length; i++) expect(steps[i].h).toBeLessThanOrEqual(steps[i - 1].h);
+    if (!v.part) expect(steps.at(-1).h).toBeLessThan(steps[0].h);
+    expect(steps.at(-1).to).toBeGreaterThan((n - 1) * o.cast.pitch);
+    expect(o.b).toBeCloseTo(n * o.cast.pitch, 6);
+    expect(o.L).toBeGreaterThan(o.b + 40);
+    expect(row(r, "Bir baskının metali")[1]).toBeGreaterThan(n * row(r, "Bir parça")[1]);
+    expect(row(r, "Saatte")[1]).toBe(Math.floor((3600 / o.cycle) * n));
+  }
+  expect(() => run({ n: "6", part: { ...MOULDSAMPLE, box: [-60, -90, 0, 60, 90, 30] } })).toThrow(/796×896/);
 });

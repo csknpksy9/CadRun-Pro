@@ -81,7 +81,13 @@ test("what cannot be forged is said", () => {
   expect(FORGES.forge.group).toBe("kalip");
 });
 test("the die is complete, the blocks do not touch and nothing in it is a broken number", () => {
-  for (const [k, v] of Object.entries({ hub: {}, bar: { part: BAR, metal: "6082" }, plain: { eject: "no" } })) {
+  for (const [k, v] of Object.entries({
+    hub: {},
+    bar: { part: BAR, metal: "6082" },
+    plain: { eject: "no" },
+    block: { stage: "block" },
+    rolled: { part: BAR, stage: "bar" },
+  })) {
     let n = 0;
     const e = { id: "h1", kind: "forge", name: "K", v: { ...fresh("forge"), ...v }, at: [0, 0, 0] };
     const d = { ...newDoc(), mech: [e] };
@@ -91,9 +97,10 @@ test("the die is complete, the blocks do not touch and nothing in it is a broken
     expect([k, /NaN|undefined|:null/.test(JSON.stringify(w.doc.features))]).toEqual([k, false]);
     for (const p of spec.parts)
       if (p.spec) expect([k, p.key, /null|NaN/.test(JSON.stringify(p.spec))]).toEqual([k, p.key, false]);
-    for (const what of ["Üst kalıp lokması", "Alt kalıp lokması", "Alt pabuç", "Kılavuz sütun", "çapağıyla"])
+    for (const what of ["Üst kalıp lokması", "Alt kalıp lokması", "Alt pabuç", "Kılavuz sütun"])
       expect([k, what, names.includes(what)]).toEqual([k, what, true]);
-    expect(names.includes("İtici Ø")).toBe(k !== "plain");
+    expect(/çapağıyla|ön dövülmüş|ön şekil/.test(names)).toBe(true);
+    expect(names.includes("İtici Ø")).toBe(!["plain", "rolled"].includes(k));
     const { out: o } = run(v);
     expect(o.slab.h).toBe(o.tf);
     expect(o.a / 2).toBeGreaterThan((o.part.box[3] - o.part.box[0]) / 2 + o.wf + o.wg);
@@ -103,4 +110,47 @@ test("the die is complete, the blocks do not touch and nothing in it is a broken
     }
     for (const [x] of o.posts) expect(Math.abs(x) - o.db / 2).toBeGreaterThan(o.a / 2);
   }
+});
+test("the blocker is narrower and higher, and its die keeps the stock of the finisher", () => {
+  const [last, r] = [run(), run({ stage: "block" })];
+  const { early, part, stock, tf } = r.out;
+  expect(stock).toEqual(last.out.stock);
+  expect(tf).toBeCloseTo(1.5 * last.out.tf, 0);
+  const [a, b] = [HUBSAMPLE.box, part.box];
+  for (const i of [0, 1]) {
+    expect((a[i + 3] - a[i] - b[i + 3] + b[i]) / 2).toBeGreaterThanOrEqual(0.5);
+    expect((a[i + 3] - a[i] - b[i + 3] + b[i]) / 2).toBeLessThanOrEqual(1);
+  }
+  expect(early.k[2]).toBeGreaterThan(1);
+  expect(early.k[2]).toBeLessThanOrEqual(1.15);
+  expect(part.V).toBeGreaterThan(HUBSAMPLE.V);
+  expect(part.V).toBeLessThan(HUBSAMPLE.V + last.out.Vf); // what is left becomes flash
+  expect(r.rows.some((c) => c[0] === "Çapak")).toBe(false);
+});
+test("the rolled bar has the metal where the forging needs it, along X and along Y", () => {
+  const uneven = {
+    ...BAR,
+    V: 110080,
+    spread: { ...BAR.spread, A: [1000, 1000, 1000, 500, 500, 500, 500, 500, 500, 880] },
+  };
+  const swap = (P) => P.map(([x, y]) => [y, x]).reverse();
+  const turned = {
+    ...uneven,
+    box: [-18, -80, -10, 18, 80, 10],
+    outline: uneven.outline.map(swap),
+    spread: { ...uneven.spread, way: "y" },
+  };
+  const last = run({ part: uneven }).out;
+  for (const part of [uneven, turned]) {
+    const o = run({ part, stage: "bar" }).out;
+    const { prof, along } = o.part.bar;
+    expect(along).toBe(part === uneven ? 0 : 1);
+    const at = (x) => Math.max(...prof.filter((q) => Math.abs(q[0] - x) < 30).map((q) => q[1]));
+    expect(at(-50)).toBeGreaterThan(at(20));
+    expect(Math.max(...prof.map((q) => q[1]))).toBeLessThanOrEqual(o.stock.d / 2 + 0.01);
+    expect(Math.abs(o.part.V / (uneven.V + last.Vf) - 1)).toBeLessThan(0.12);
+    expect(o.eject).toBeNull();
+    for (let i = 1; i < prof.length; i++) expect(prof[i][0]).toBeGreaterThan(prof[i - 1][0]);
+  }
+  expect(() => run({ stage: "bar" })).toThrow(/2,2 katını/);
 });

@@ -98,3 +98,22 @@ test("the mould is complete and has no broken number", () => {
   expect(q.parts.find((p) => p.key === "blowpin")).toBeTruthy();
   expect(BLOWS.blow.group).toBe("kalip");
 });
+test("a parison for a handle is wide enough to cover it and moves towards it", () => {
+  const rows = BOTTLE.rows.map((r) => (r[0] > 40 && r[0] < 100 ? [r[0], -55, ...r.slice(2)] : r));
+  const jug = { ...BOTTLE, box: [-55, 0, -30, 30, 150, 30], rows, holes: [[-46, 50, -31, 90, 100]] };
+  const [plain, r] = [run(), run({ part: jug })];
+  const o = r.out;
+  expect(o.dp).toBeGreaterThan(plain.out.dp);
+  expect(o.off).toBeLessThan(0);
+  const half = ((Math.PI * o.dp) / 2 + o.tp) / 2;
+  expect(o.off - half).toBeLessThan(-55 * o.k);
+  expect(o.off + half).toBeGreaterThan(o.neck / 2);
+  for (const c of o.pockets) expect((c[0] + c[2]) / 2).toBeCloseTo(o.off, 6);
+  expect(o.press).toBeGreaterThan(plain.out.press);
+  const other = run({
+    part: { ...jug, rows: rows.map((q) => [q[0], -q[2], -q[1], ...q.slice(3)]), holes: [[31, 50, 46, 90, 100]] },
+  });
+  expect(other.out.off).toBeCloseTo(-o.off, 6);
+  expect(() => run({ part: jug, dp: 30 })).toThrow(/örtmüyor/);
+  expect(run({ part: { ...jug, holes: [[-46, 50, -44, 90, 84]] } }).warn.join()).toMatch(/çok dar/);
+});

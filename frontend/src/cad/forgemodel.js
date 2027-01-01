@@ -11,12 +11,26 @@ const STEEL = "Çelik";
 const HEADS = { ...SMALL, 20: [30, 20] };
 const TABLE = 22; // holes for the M20 screws to the table and the ram
 const RELIEF = 12; // round corners of the pockets
+const NAMES = { block: "Ön dövme kalıbı", bar: "Ön şekil kalıbı" };
 const f3 = (v) => String(+v.toFixed(3)).replace(".", ",");
 const neat = (v) => +v.toFixed(4);
 
 // The part as it was read, or the sample hub turned from its profile
 export function drawn(m, p) {
   if (p.brep) return m.add("src", "imported", "Parça", { brep: p.brep, format: "BREP" });
+  if (p.bar) {
+    const { along, mid, prof } = p.bar;
+    const at = (x, r) => (along ? [mid - r, x] : [x, mid + r]);
+    const P = [at(prof[0][0], 0), ...prof.map((c) => at(...c)), at(prof.at(-1)[0], 0)];
+    return m.add("src", "revolve", "Ön şekil", {
+      sketch: m.sketch("srcsk", "Ön şeklin kesiti", { std: "XY", d: 0 }, [
+        ...outline(P.map((c, i) => ({ id: i, p: c }))),
+        { ...line("ax", at(prof[0][0] - 20, 0), at(prof.at(-1)[0] + 20, 0)), layer: "Konstrüksiyon" },
+      ]),
+      angle: 360,
+      op: "new",
+    });
+  }
   return m.add("src", "revolve", "Parça", {
     sketch: m.sketch("srcsk", "Parça kesiti", { std: "XZ", d: 0 }, [
       ...outline(p.prof.map((c, i) => ({ id: i, p: c }))),
@@ -28,7 +42,8 @@ export function drawn(m, p) {
 }
 
 export function forge(o) {
-  const q = set("Dövme kalıbı");
+  const q = set(NAMES[o.stage] || "Dövme kalıbı");
+  const early = o.early ? { early: o.early } : {};
   const { part: p, a, b, hu, hl, seat, T, M, deep, W, L, dp, db, tf, zf, mid, eject: e, posts, bolts } = o;
   const [mx, my] = mid;
   const [capD, capH] = HEADS[M];
@@ -58,6 +73,7 @@ export function forge(o) {
         const src = drawn(m, p);
         const body = m.add("body", "mold", up ? "Üst boşluk" : "Alt boşluk", {
           target: src,
+          ...early,
           shrink: o.sh,
           size,
           level: 0,
@@ -107,7 +123,9 @@ export function forge(o) {
           ...GENERAL.slice(0, 2),
           `Biçim 3B modelden işlenir; ölçülere % ${f3(o.sh)} çekme payı eklidir`,
           `Çapak köprüsü ${f3(o.wf)} mm geniş, ${f3(tf)} mm kalın; dışında ${o.wg} mm geniş, toplam ${f3(o.tg)} mm yüksek çapak odası`,
-          "Boşluğun köşeleri en az R2, 50 mm'den derinse R5; metalin aktığı yönde parlatılacak, Ra 0,4",
+          o.stage === "block"
+            ? `Boşluğun köşeleri en az R${f3(o.early.r)}; bitirme kalıbının yuvarlatılmış köşeleri burada 1,2·R + 3,2 mm olacak`
+            : "Boşluğun köşeleri en az R2, 50 mm'den derinse R5; metalin aktığı yönde parlatılacak, Ra 0,4",
           `Arkada ${hold.length}×M${M}, derinlik ${f3(deep - 2)}, köşelerden ${f3(neat(a / 2 - Math.abs(o.hold[0][0])))} mm`,
           ...(e && !up
             ? [
@@ -125,7 +143,12 @@ export function forge(o) {
   q.add(
     {
       key: "part",
-      name: `${p.name || "Dövme parça"}, çapağıyla`,
+      name:
+        o.stage === "block"
+          ? `${o.name || "Dövme parça"}, ön dövülmüş`
+          : o.stage === "bar"
+            ? `${o.name || "Dövme parça"}, ön şekil`
+            : `${p.name || "Dövme parça"}, çapağıyla`,
       mat: o.metal,
       text: o.alloy,
       std: "Ürün",
@@ -133,6 +156,7 @@ export function forge(o) {
         const src = drawn(m, p);
         m.add("body", "mold", "Parça, sıcak ölçüde", {
           target: src,
+          ...early,
           shrink: o.sh,
           size,
           level: 0,
@@ -248,7 +272,11 @@ export function forge(o) {
       `Malzeme ${o.alloy}, dövme sıcaklığı ${o.T0[0]}-${o.T0[1]} °C, çekme payı % ${f3(o.sh)}`,
       `Takoz Ø${o.stock.d}×${f3(Math.ceil(o.stock.L * 10) / 10)} mm`,
       "Bir sütun 4 mm kaçıktır; yarımlar ters takılamaz",
-      "Çapak ayrı bir kesme kalıbında alınır",
+      o.stage === "bar"
+        ? "Çubuk birkaç vuruşta, her vuruştan sonra 90° çevrilerek biçimlenir; sonra ön dövme ya da bitirme kalıbına yatık konur"
+        : o.stage === "block"
+          ? "Ön dövülen parça çapağıyla birlikte, soğumadan bitirme kalıbına konur"
+          : "Çapak ayrı bir kesme kalıbında alınır",
       ...GENERAL.slice(0, 1),
     ],
     table: [
