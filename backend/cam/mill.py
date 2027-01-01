@@ -12,6 +12,7 @@ from . import probe
 from .drop import Dropper, along
 from .geom import EMPTY, EPS, LineString, Point, edge_points, grow, lines, longest_mid, merged, polys, ring_left, started, turned, union
 from .path import Path, arc_points, cut
+from .windows import seen
 
 AIR = 1.0  # beside the raw stock the tool goes down this far away from it, mm
 
@@ -346,12 +347,16 @@ class Mill:
             raise ValueError("Cebin tabanı olan düz yüzü seçin")
         flat = dict(self.mesh.flats())
         by = {}
+        for w in seen(self.job):  # an opening without a floor is picked by its walls
+            if set(w["ks"]) & set(F):
+                F = [k for k in F if k not in w["ks"]]
+                by.setdefault(round(w["z0"] - min(num(self.op, "thru"), w["gap"] / 2), 3), []).append(w["g"])
         for k in F:
             if k not in flat:
                 raise ValueError("Cep tabanı düz ve takıma dik olmalı")
             by.setdefault(round(flat[k], 3), []).append(k)
         for zf, ks in sorted(by.items(), reverse=True):
-            floor = self.mesh.region(ks)
+            floor = union([self.mesh.region([k for k in ks if isinstance(k, int)]), *[g for g in ks if not isinstance(g, int)]])
             # one pocket after the other, each from top to bottom
             for part in polys(union(self.regions(zf + self.allowz, grow(floor, self.r * 1.02)))):
                 top = zprev = self.top(grow(part, self.r + 0.1))
@@ -472,7 +477,7 @@ class Mill:
         for k in floors:
             jobs.append((flat[k], grow(self.mesh.region([k]), 1e-2)))
         if sides:
-            z = min(self.mesh.span(k)[0][2] for k in sides)
+            z = min(self.mesh.span(k)[0][2] for k in sides) - num(self.op, "thru")
             W = [LineString(t[[0, 1, 2, 0], :2]) for k in sides for t in self.mesh.tris[self.mesh.own == k]]
             jobs.append((z, grow(union(W), reach + 0.02)))
         if not F:

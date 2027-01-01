@@ -11946,5 +11946,10 @@
   "Bir işlem planı zaten hesaplanıyor; bitmesini bekleyin": "Ein Arbeitsplan wird bereits berechnet; warten Sie, bis er fertig ist",
   "Plan hesaplanırken başka bir sekmeye geçildi, bu yüzden durdu. O sekmeye dönüp İşlem Planı'nı yeniden çalıştırın; kaldığı yerden sürer": "Der Plan wurde angehalten, weil während der Berechnung ein anderer Reiter geöffnet wurde. Kehren Sie zu diesem Reiter zurück und planen Sie neu; es geht dort weiter",
   "{0}: yönünü veren yüz artık modelde yok. Sağdaki panelden yönünü yeniden seçin ya da silin": "{0}: Die Fläche, die die Richtung vorgibt, ist nicht mehr im Modell. Wählen Sie die Richtung rechts im Bedienfeld neu oder löschen Sie sie",
-  "{0} yönün yüzü artık modelde yok; yönler yeniden aranıyor": "Die Flächen von {0} Richtungen sind nicht mehr im Modell; die Richtungen werden neu gesucht"
+  "{0} yönün yüzü artık modelde yok; yönler yeniden aranıyor": "Die Flächen von {0} Richtungen sind nicht mehr im Modell; die Richtungen werden neu gesucht",
+  "Boydan boya açıklık": "Durchgehende Öffnung",
+  "{0} mm genişlikte boydan boya açıklık": "Durchgehende Öffnung, {0} mm breit",
+  "Açıklık boşaltma": "Öffnung ausräumen",
+  "Açıklık finişi": "Öffnung schlichten",
+  "Bazı açıklıkların köşeleri keskin; freze köşede takım yarıçapı kadar malzeme bırakır": "Einige Öffnungen haben scharfe Ecken; der Fräser lässt dort Material in Größe seines Radius stehen"
 }

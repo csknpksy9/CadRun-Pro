@@ -1083,3 +1083,45 @@ def test_the_cone_of_a_drilled_hole_is_no_narrower_hole():
     part = [sketch("s1", {"std": "XZ"}, [{"id": f"q{i}", "t": "line", "p1": P[i], "p2": P[(i + 1) % len(P)]} for i in range(len(P))]), F("r", "revolve", sketch="s1", axis={"axis": "Z"}, op="new")]
     hole = next(r for r in J.recognise(part, LATHE)["features"] if r["k"] == "inside")
     assert (hole["d"], hole["big"]) == (8.0, 8.0) and hole["l"] == pytest.approx(12, abs=1e-3) and hole["z"] == pytest.approx(-14.4, abs=0.02)
+
+
+def rounded(x0, y0, x1, y1, r):
+    def arc(i, x, y, a):
+        return {"id": i, "t": "arc", "c": [x, y], "r": r, "a0": a, "a1": a + math.pi / 2}
+
+    def line(i, a, b):
+        return {"id": i, "t": "line", "p1": a, "p2": b}
+    return [line("a", [x0 + r, y0], [x1 - r, y0]), line("b", [x1, y0 + r], [x1, y1 - r]), line("c", [x1 - r, y1], [x0 + r, y1]), line("d", [x0, y1 - r], [x0, y0 + r]),
+            arc("e", x1 - r, y0 + r, -math.pi / 2), arc("f", x1 - r, y1 - r, 0), arc("g", x0 + r, y1 - r, math.pi / 2), arc("h", x0 + r, y0 + r, math.pi)]
+
+
+def sleeve(*cuts):
+    P = [sketch("s1", {"std": "XY"}, circle(0, 0, 31, "a"), circle(0, 0, 24, "b")), F("t", "extrude", sketch="s1", h=90, op="new")]
+    for i, (c, flip) in enumerate(cuts):
+        P += [sketch(f"w{i}", {"std": "XZ"}, c), F(f"c{i}", "extrude", sketch=f"w{i}", op="cut", h=50, flip=flip)]
+    return P
+
+
+@pytest.mark.parametrize("shape, corner", [(rounded(-9, 30, 9, 62, 4), 4), (rect(-9, 30, 9, 62), None)])
+def test_openings_through_the_wall_of_a_tube(shape, corner):
+    part, mach = sleeve((shape, 0), (shape, 1)), {"kind": "mt"}
+    base = {"id": "t", "kind": "turn", "dir": {"std": "XY"}, "stock": {"k": "cyl", "side": 1, "top": 1}}
+    sides = J.recognise(part, base, mach)["sides"]
+    assert sorted(q["n"][1] for q in sides if q["holes"]) == [-1, 1]
+    for q in sides:
+        tilt = {"id": "m", "kind": "mill", "dir": q["ref"], "flip": q["flip"], "base": {**base, "turned": True}, "clear": 10}
+        rows = [r for r in J.recognise(part, {**tilt, "reach": 1}, mach)["features"] if r["k"] == "window"]
+        near = [r for r in rows if not r.get("far")]
+        assert len(near) == 1 and near[0]["corner"] == corner and near[0]["room"] == pytest.approx(18, abs=0.02) and len(rows) == 2
+        r = near[0]
+        assert r["fit"]["clear"] and r["fit"]["wall"]["d"] <= 2 * (corner or 6)
+        b, got = cut(part, [op("p", "pocket", "e6", refs=r["refs"], thru=0.5, allow=0.3), op("c", "contour", "e6", refs=r["refs"], thru=0.5)], tilt)
+        assert min(m[3] for m in got["ops"]["c"]["moves"]) == pytest.approx(r["z"] - 0.5, abs=1e-3)
+
+
+def test_a_plate_with_an_opening_has_one_and_a_blind_pocket_none():
+    plate = [sketch("s1", {"std": "XY"}, rect(0, 0, 90, 60)), F("t", "extrude", sketch="s1", h=14, op="new"), sketch("w", {"std": "XY"}, rounded(20, 15, 50, 40, 5)), F("c", "extrude", sketch="w", op="cut", h=30, flip=1)]
+    assert [r["k"] for r in J.recognise(plate, MILL)["features"]].count("window") == 1
+    blind = [*plate[:2], sketch("w", {"f": "t/end"}, rounded(20, 15, 50, 40, 5)), F("c", "extrude", sketch="w", op="cut", h=6)]
+    kinds = [r["k"] for r in J.recognise(blind, MILL)["features"]]
+    assert "window" not in kinds and "pocket" in kinds

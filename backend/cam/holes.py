@@ -8,6 +8,7 @@ from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Cylinder, GeomAbs_Plane
 import threads
 from kernel import mesh as picture
 
+from . import windows
 from .geom import Point, grow, polys, union
 
 INLINE = 10  # longer than this many diameters, holes in line are drilled each from its own side
@@ -159,6 +160,9 @@ def features(job):
             place = next((q for q in polys(free) if q.intersects(g.representative_point())), None)
             opened = place is None or place.touches(stock.boundary) or place.boundary.intersection(stock.boundary.buffer(1e-3)).length > 0.01
             out.append({"k": "step" if opened else "pocket", "z": z, "h": zt - z, "room": width(room), "corner": corner(job, z, g), **({"bare": True} if above.is_empty or above.distance(g) > 0.02 else {}), "refs": [R[k] for k in own if R[k]]})  # bare: no wall stands on it
+    for w in windows.seen(job):
+        g = w["g"]
+        out.append({"k": "window", "z": w["z0"], "h": w["z1"] - w["z0"], "room": width(g), "corner": corner(job, w["z0"] - 1e-2, g), "thru": round(min(0.5, w["gap"] / 2), 3), **({"far": True} if w["far"] else {}), "refs": [R[k] for k in w["ks"] if R[k]]})
     if not stock.is_empty and grow(stock, -1e-2).difference(M.shadow(M.lo[2] - 1)).area > 1e-2:
         out.append({"k": "outline", "z": float(M.lo[2]), "h": zt - float(M.lo[2])})
     free = freeform(job)
@@ -172,11 +176,11 @@ def sides(job):
     [{ref, n: direction, area, holes, flats}], the largest first. For machines that can turn the part or the tool."""
     M, R, out = job.mesh, refs(job), []
     round_ = job.kind == "turn"
-    spans = drilled(job)
+    spans = job.hollow()
 
-    def put(n, k, area, what):
-        n = np.array(n, float) + 0.0
-        if n[2] > 1 - 1e-6 and not round_ or n[2] < -1 + 1e-6 or not R[k]:
+    def put(n, k, area, what, ref=None):
+        n, ref = np.array(n, float) + 0.0, ref or R[k]
+        if n[2] > 1 - 1e-6 and not round_ or n[2] < -1 + 1e-6 or not ref:
             return
         for q in out:
             if np.dot(q["n"], n) > 1 - 1e-6:
@@ -187,7 +191,7 @@ def sides(job):
         q["area"] += area
         q[what] += 1
         if what == "flats" and area > q["best"] or q["ref"] is None:
-            q["ref"], q["best"] = R[k], area
+            q["ref"], q["best"] = ref, area
     for k in np.unique(M.own):
         m, s = M.own == k, BRepAdaptor_Surface(M.faces[int(k)][1])
         V = M.tris[m]
@@ -215,10 +219,14 @@ def sides(job):
                 if not struck(tris, mid + d * ((P.max() + P.min()) / 2), d * q):
                     put(d * q, k, 0.0, "holes")
                     break
+    W = windows.ways(job)
+    for d, k, mid, L in W:  # each from the side on which it is nearer, where the tool gets there
+        if any(not w["far"] or d[2] > 1 - 1e-6 for w in L):
+            put(d, k, 0.0, "holes", None if k is not None else windows.edge_ref(job, mid))
     out = [{q: ([round(float(v), 9) for v in x] if q == "n" else x) for q, x in e.items() if q != "best"} for e in out if e["flats"] or e["holes"]]
     for e in out:  # whether the direction that the face itself gives has to be turned round
         try:
-            n = job.st.frame(e["ref"]).n
+            n = job.st.frame(e["ref"]).n if "f" in e["ref"] else job.st.axis(e["ref"])[1]
         except ValueError:
             n = job.st.axis(e["ref"])[1]
         e["flip"] = int(np.dot(M.T[:, :3] @ np.array(n.toTuple()), e["n"]) < 0)
