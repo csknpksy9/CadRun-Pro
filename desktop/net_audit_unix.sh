@@ -13,8 +13,8 @@ as() { if [ $mac ]; then "$@"; else sudo -u auditor -H env PATH="$PATH" "$@"; fi
 
 if [ $mac ]; then
   sudo tcpdump -i pktap,all -k INP -n -l > "$out/packets" 2> "$out/tcpdump" &
-  # tcpdump cuts long names, so the services of Safari are written down with the time they started
-  (while sleep 3; do ps axo pid,lstart,command | grep 'com\.apple\.Safar[i]'; done > "$out/safari") & watcher=$!
+  (while sleep 1; do ps axo pid,comm; done | awk '!s[$0]++ { print; fflush() }' > "$out/all") & watcher=$!
+  began=$(date '+%Y-%m-%d %H:%M:%S')
 else
   id auditor >/dev/null 2>&1 || sudo useradd -m auditor
   sudo sed -i 's/^hosts:.*/hosts: files dns/' /etc/nsswitch.conf # names are asked for by packets, not through a service
@@ -52,14 +52,18 @@ sudo pkill tcpdump; sudo pkill dmesg; sleep 2
 
 if [ $mac ]; then
   kill $watcher; tail -2 "$out/tcpdump"
-  echo "services of Safari:"; sort -u "$out/safari" | cut -c1-250; echo "their packets:"; grep -v '(lo0' "$out/packets" | grep -E 'proc com.apple.Safar' | sed -E 's/^([0-9:]+)\.[0-9]+ .*proc ([^,)]*).*/\1 \2/' | awk '{print substr($1,1,5), $2, $3}' | sort | uniq -c
   echo "===== packets out of this computer, by program ($mode) ====="
   grep -v '(lo0' "$out/packets" | grep -oE 'proc [^,)]*.*' | sed -E 's/:[0-9]+//; s/(eproc [^:]*):[0-9]+/\1/' | awk '{
     who = $0; sub(/\).*/, "", who); to = "?"; if (match($0, /> [0-9a-fA-F.:]+/)) to = substr($0, RSTART + 2, RLENGTH - 2)
     name = ""; if (match($0, /(A|AAAA|HTTPS|PTR|SVCB|Type65)\?? [A-Za-z0-9_.-]+\./)) name = substr($0, RSTART, RLENGTH)
     print who " | " to " | " name }' | sort | uniq -c | sort -k2 | head -500
   grep -q curl "$out/proof" || { echo "FAILED: the control connection was not seen"; bad=1; }
-  if grep -v '(lo0' "$out/packets" | grep -qiE 'proc[^)]*(cadrun|webkit|com\.apple\.safar|python)'; then echo "FAILED: CADRUN, its window or the Safe Browsing service that the window wakes reached outside"; bad=1; fi
+  if grep -v '(lo0' "$out/packets" | grep -qiE 'proc[^)]*(cadrun|webkit)'; then echo "FAILED: CADRUN or its window reached outside"; bad=1; fi
+  # macOS fetches its lists of dangerous web sites on its own time too. What counts is whether the program asks that service, see mac.py
+  for p in $(log show --start "$began" --style compact --predicate 'process CONTAINS "SafeBrowsing"' | grep -oE 'SafeBrowsing.Service.peer\[[0-9]+' | grep -oE '[0-9]+$' | sort -u); do
+    who=$(grep -E "^ *$p " "$out/all" | head -1); echo "asked the Safe Browsing service: $p $who"
+    case $who in *CADRUN*) echo "FAILED: the program wakes the Safe Browsing service"; bad=1 ;; esac
+  done
 else
   echo "===== packets of the program out of this computer, and names it asked for ($mode) ====="
   sum() { grep CADRUN-NET "$1" | grep -oE 'OUT=\S*|DST=\S+|PROTO=\S+|DPT=\S+' | paste -sd' ' | sed 's/OUT=/\nOUT=/g' | sort | uniq -c; }

@@ -141,7 +141,7 @@ CADRUN is young and moving fast, which is why its version starts with 0.
 
 ## Privacy
 
-There is no measuring, advertising or tracking code in the program; your drawings stay on your computer. On Windows the window is drawn by Microsoft's WebView2. By itself that component asks Microsoft for settings and updates and sends a dump if it crashes; CADRUN turns this off ([`desktop/quiet.py`](desktop/quiet.py)), and every installer is tried to make sure the component sends no request out. The component that draws the window on Linux (Qt WebEngine) is tried the same way. The updater of WebView2 and the diagnostic data of Windows belong to Windows; CADRUN does not change them.
+There is no measuring, advertising or tracking code in the program; your drawings stay on your computer. On Windows the window is drawn by Microsoft's WebView2. By itself that component asks Microsoft for settings and updates and sends a dump if it crashes; CADRUN turns this off ([`desktop/quiet.py`](desktop/quiet.py)), and every installer is tried to make sure the component sends no request out. The component that draws the window on Linux (Qt WebEngine) is tried the same way. The updater of WebView2 and the diagnostic data of Windows belong to Windows; CADRUN does not change them. The Linux and Mac packages were measured at system level too: on Linux the program reaches nothing outside; on a Mac its window does not call the macOS service with the lists of dangerous web sites (Safe Browsing), which macOS may still download by itself.
 
 ## Run from source
 

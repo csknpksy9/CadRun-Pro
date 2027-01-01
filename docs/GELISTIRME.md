@@ -29,7 +29,7 @@ Linux paketlerini (`.deb` ve AppImage) `linux` işi Ubuntu 22.04 üzerinde üret
 
 Telefon ve tablet paketini `mobile` işi üretir: motor WebAssembly'ye derlenir, Android paketi sanal telefonda, iOS projesi sanal iPhone'da denenir. Kendiniz derlemek için: [mobile/README.md](../mobile/README.md). `backend` içine yazılan kod orada da çalışmalıdır: iş parçacığı, alt süreç ve `mobile/engine/engine.lock.json` dışında paket kullanılamaz.
 
-Programın ve WebView2'nin hangi adreslere bağlandığını `ag-denetimi` işi (elle başlatılır) son yayımlanan kurulumla ölçer: `desktop/net_audit.py`.
+Programın ve WebView2'nin hangi adreslere bağlandığını `ag-denetimi` işi (elle başlatılır) son yayımlanan paketlerle ölçer: Windows'ta `desktop/net_audit.py`, Linux ve Mac'te `desktop/net_audit_unix.sh`.
 
 Sürüm numaralarının anlamı ve her sürümün getirdikleri: [SURUMLER.md](../SURUMLER.md).
 
