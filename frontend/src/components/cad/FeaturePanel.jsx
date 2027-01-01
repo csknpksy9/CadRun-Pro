@@ -1,6 +1,7 @@
 // Property panel of a feature and the model tree.
 import { useCallback, useState } from "react";
 import { useStore, getState, setState, setFeatures, commit, log, tab3d } from "@/cad/store";
+import { named } from "@/cad/madeby";
 import { respond, fits, run } from "@/cad/engine";
 import { FEATURES, labelOf, paramsOf } from "@/cad/commands3d";
 import { NOBODY, REFGEO, SOLID, isSolid, screwed, treeRef } from "@/cad/featuredefs";
@@ -91,7 +92,7 @@ export const FeatureProps = ({ f }) => {
         {f.params.target && <Row k="Hedef">{features.find((x) => x.id === f.params.target)?.name}</Row>}
         {f.params.tools && <Row k="Araçlar">{f.params.tools.map((t) => features.find((x) => x.id === t)?.name).join(", ")}</Row>}
         {f.params.profiles && <Row k="Profil">{f.params.link ? "2B çizimdeki şekiller (çizimle birlikte değişir)" : `${f.params.profiles.length} kapalı profil`}</Row>}
-        {f.params.format && <Row k="Biçim">{f.params.format}{f.params.triangles ? ` · ${f.params.triangles} üçgen` : ""}</Row>}
+        {f.params.format && <Row k="Dosya biçimi">{f.params.format}{f.params.triangles ? ` · ${f.params.triangles} üçgen` : ""}</Row>}
         {paramsOf(f.type).map(([k, label, def]) => <Row key={k} k={label}><NumIn testid={`feature-param-${k}`} value={f.params[k] ?? def} onChange={(v) => upd(k, v)} /></Row>)}
       </>}
       {REFGEO.has(f.type) && <RefInfo f={f} />}
@@ -151,7 +152,7 @@ export const PartList = () => {
         return (
           <div key={id} data-testid={`part-${p.name}`} onDoubleClick={() => enterPart(id)} className={`group flex items-center gap-2 px-3 py-[3px] text-[11.5px] ${doc.part === id ? "text-[#00E5FF]" : "text-[#C9D1D9] hover:bg-[#232936]"}`}>
             <span className="h-3 w-3 rounded-sm border border-[#3E485C]" style={{ background: partColor(doc, id) }} />
-            <span className="flex-1 truncate">{p.name}</span>
+            <span translate={named(doc, id)} className="flex-1 truncate">{p.name}</span>
             <span className="font-mono text-[10px] text-[#5E6877]">{n}×</span>
             <button title="Montaja bir tane ekle" data-testid={`part-add-${p.name}`} onClick={() => insertPart(id)} className="text-[#8C97A7] hover:text-[#00E5FF]"><Icon name="Plus" size={13} /></button>
             <button title="Parçayı aç" onClick={() => enterPart(id)} className="text-[#8C97A7] hover:text-[#00E5FF]"><Icon name="PencilLine" size={13} /></button>
@@ -173,7 +174,7 @@ export function dropFeature(id) {
 
 const ICON = { mesh: "Triangle", imported: "PackageOpen", boolean: "SquaresUnite", cylinder: "Cylinder", sphere: "Globe", cone: "Cone", torus: "Donut" };
 export const ModelTree = () => {
-  const features = useStore((s) => s.doc.features), rollback = useStore((s) => s.doc.rollback), sel = useStore((s) => s.selectedFeature), errors = useStore((s) => s.buildErrors), prompt = useStore((s) => s.prompt), picks = useStore((s) => s.pick3d), free = useStore((s) => s.freedom), part = useStore((s) => s.doc.part && s.doc.parts[s.doc.part].name);
+  const mech = useStore((s) => s.doc.mech), partId = useStore((s) => s.doc.part), features = useStore((s) => s.doc.features), rollback = useStore((s) => s.doc.rollback), sel = useStore((s) => s.selectedFeature), errors = useStore((s) => s.buildErrors), prompt = useStore((s) => s.prompt), picks = useStore((s) => s.pick3d), free = useStore((s) => s.freedom), part = useStore((s) => s.doc.part && s.doc.parts[s.doc.part].name);
   const show = useCallback((el) => { el?.scrollIntoView?.({ block: "nearest" }); }, []);
   const [drag, setDrag] = useState(null), end = rollback ? features.findIndex((f) => f.id === rollback) : -1;
   const answer = (q) => {
@@ -197,7 +198,7 @@ export const ModelTree = () => {
   const small = "opacity-0 transition-opacity group-hover:opacity-100";
   return (
     <div className="py-1" data-testid="model-tree">
-      {part && <div className="mx-3 mb-1 flex items-center justify-between gap-2 rounded border border-[#30D158]/40 bg-[#30D158]/10 px-2 py-1 text-[11px] text-[#30D158]" data-testid="open-part"><span className="truncate">Parça: {part}</span><button data-testid="part-close" onClick={leavePart} className="shrink-0 rounded border border-[#30D158]/60 px-2 hover:bg-[#30D158]/20">Montaja dön</button></div>}
+      {part && <div className="mx-3 mb-1 flex items-center justify-between gap-2 rounded border border-[#30D158]/40 bg-[#30D158]/10 px-2 py-1 text-[11px] text-[#30D158]" data-testid="open-part"><span className="truncate">Parça: <b translate={named({ mech }, partId)} className="font-normal">{part}</b></span><button data-testid="part-close" onClick={leavePart} className="shrink-0 rounded border border-[#30D158]/60 px-2 hover:bg-[#30D158]/20">Montaja dön</button></div>}
       {Object.entries(PLANES).map(([k, n]) => (
         <div key={k} data-testid={`tree-plane-${k}`} onClick={() => (prompt?.kind === "pick" ? answer({ ref: { std: k }, flat: true }) : setState({ pick3d: [{ ref: { std: k }, flat: true }], selectedFeature: null, selectedBody: null, mode: "3d", ribbon: tab3d() }))}
           className={`flex cursor-pointer items-center gap-2 px-3 py-[2px] text-[11px] ${chosen({ std: k }) ? "bg-[#00E5FF]/15 text-white" : "text-[#8C97A7] hover:bg-[#232936]"}`}>
@@ -212,7 +213,7 @@ export const ModelTree = () => {
             className={`group flex cursor-pointer items-center gap-2 px-3 py-[3px] text-[11.5px] transition-colors ${sel === f.id || picks.some((q) => q.ref.feature === f.id || q.ref.sketch === f.id || q.ref.plane === f.id || q.ref.ax === f.id || q.ref.pt === f.id) ? "bg-[#00E5FF]/15 text-white" : "text-[#C9D1D9] hover:bg-[#232936]"} ${f.suppressed || after ? "opacity-45" : ""}`}>
             <span className="w-4 font-mono text-[10px] text-[#5E6877]">{i + 1}</span>
             <Icon name={(isSolid(f) && SOLID[f.type].icon) || ICON[f.type] || (FEATURES[f.type]?.modifier ? "Wrench" : "Box")} size={13} className={err ? (err.warn ? "text-[#FFB300]" : "text-[#FF6B6B]") : used ? "text-[#5E6877]" : "text-[#64D2FF]"} />
-            <span className="flex-1 truncate">{f.name}{isComponent(f) && <span className="pl-1 text-[10px] text-[#8C97A7]" data-testid={`tree-free-${i}`} title={f.params.fixed ? "Yerinde sabit" : free?.get(f.id) ? "Hâlâ oynayabilir" : "Tam yerleşmiş"}>{f.params.fixed ? "(s)" : free?.get(f.id) ? "(−)" : ""}</span>}</span>
+            <span className="flex-1 truncate"><span translate={named({ mech }, f.id)}>{f.name}</span>{isComponent(f) && <span className="pl-1 text-[10px] text-[#8C97A7]" data-testid={`tree-free-${i}`} title={f.params.fixed ? "Yerinde sabit" : free?.get(f.id) ? "Hâlâ oynayabilir" : "Tam yerleşmiş"}>{f.params.fixed ? "(s)" : free?.get(f.id) ? "(−)" : ""}</span>}</span>
             <button title={rollback === f.id ? "Listenin sonuna dön" : "Modeli buraya kadar geri sar"} data-testid={`tree-roll-${i}`} onClick={(e) => { e.stopPropagation(); roll(rollback === f.id ? null : f.id); }} className={`${rollback === f.id ? "text-[#FFB300]" : `${small} hover:text-[#FFB300]`}`}><Icon name="ListEnd" size={13} /></button>
             <button title="Bastır / etkinleştir" data-testid={`tree-suppress-${i}`} onClick={(e) => { e.stopPropagation(); setFeatures((l) => l.map((x) => (x.id === f.id ? { ...x, suppressed: !x.suppressed } : x))); }} className={`${small} hover:text-[#FFB300]`}><Icon name={f.suppressed ? "EyeOff" : "Eye"} size={13} /></button>
             <button title="Sil" data-testid={`tree-delete-${i}`} onClick={(e) => { e.stopPropagation(); dropFeature(f.id); }} className={`${small} hover:text-[#FF6B6B]`}><Icon name="Trash2" size={13} /></button>

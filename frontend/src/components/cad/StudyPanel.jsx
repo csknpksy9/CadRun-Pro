@@ -1,6 +1,7 @@
 // The analyses of the model: materials, supports, loads, contact, mesh and options of the open one, how far it is, and what came out.
 import { useState } from "react";
 import { commit, getState, log, setState, useStore } from "@/cad/store";
+import { named, namedItem } from "@/cad/madeby";
 import { run } from "@/cad/engine";
 import { evalFormula, isFormula, namesOf, readValue, refName } from "@/cad/solid";
 import { BOLT, FIXES, LEVELS, LOADS, OPTS, PAIR, TYPES, bodiesIn, boltsFit, canEnter, defOf, heldBy, loadFits, missing, patchStudy, studiesOf } from "@/cad/studies";
@@ -70,7 +71,7 @@ const Items = ({ s, list }) => {
       <div key={it.id} data-testid={`sim-item-${it.name}`} className={on ? "my-0.5 border-l-2 border-[#00E5FF] bg-[#00E5FF]/5" : ""}>
         <div onClick={() => setSim({ item: on ? null : { list, id: it.id } })} className={`group flex cursor-pointer items-center gap-2 px-3 py-[3px] text-[11.5px] ${on ? "text-white" : "text-[#C9D1D9] hover:bg-[#232936]"} ${it.skip ? "opacity-45" : ""}`}>
           <Icon name={D.icon || "Link2"} size={13} className={TINT[list]} />
-          <span className="shrink-0">{it.name}</span>{!on && <span className="flex-1 truncate text-[10.5px] text-[#5E6877]">{itemText(doc, list, it)}</span>}{on && <span className="flex-1" />}
+          <span translate={namedItem(it.name, D.label || "Temas")} className="shrink-0">{it.name}</span>{!on && <span className="flex-1 truncate text-[10.5px] text-[#5E6877]">{itemText(doc, list, it)}</span>}{on && <span className="flex-1" />}
           <button title={it.skip ? "Hesaba kat" : "Hesaba katma"} data-testid={`sim-skip-${it.name}`} onClick={(e) => { e.stopPropagation(); set({ skip: it.skip ? undefined : 1 }); }} className="opacity-0 hover:text-[#FFB300] group-hover:opacity-100"><Icon name={it.skip ? "EyeOff" : "Eye"} size={13} /></button>
           <button title="Sil" data-testid={`sim-drop-${it.name}`} onClick={(e) => { e.stopPropagation(); dropItem(s, list, it.id); }} className="opacity-0 hover:text-[#FF6B6B] group-hover:opacity-100"><Icon name="Trash2" size={13} /></button>
         </div>
@@ -149,7 +150,7 @@ export const StudyPanel = () => {
         {solids.slice(0, 60).map((b) => { const off = s.off?.includes(b.id), m = doc.mats?.[b.src || b.id] || ""; return (
           <div key={b.id} className={`grid grid-cols-[16px_84px_1fr] items-center gap-1 px-3 py-[3px] ${off ? "opacity-50" : ""}`}>
             <input type="checkbox" title="Analize girsin" data-testid={`sim-in-${b.name}`} checked={!off} onChange={() => set({ off: off ? s.off.filter((x) => x !== b.id) : [...(s.off || []), b.id] })} />
-            <span className="truncate text-[11px] text-[#8C97A7]" title={b.name}>{b.name}</span>
+            <span translate={named(doc, b.src || b.id)} className="truncate text-[11px] text-[#8C97A7]" title={b.name}>{b.name}</span>
             <select data-testid={`sim-mat-${b.name}`} value={m} onChange={(e) => give([b], e.target.value)} className={`${inCls} ${!m && !off ? "border-[#FFB300]/70 text-[#FFD27A]" : ""}`}><option value="">Seçin…</option>{names.map((n) => <option key={n}>{n}</option>)}</select>
           </div>
         ); })}

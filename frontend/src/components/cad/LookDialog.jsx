@@ -25,7 +25,7 @@ export const LookDialog = () => {
       </label>
       <Title>Menüler ve paneller</Title>
       <div className="flex gap-2">
-        {[["dark", "Koyu"], ["light", "Açık"]].map(([k, l]) => <button key={k} data-testid={`look-ui-${k}`} aria-pressed={ui === k} onClick={() => setLook({ ui: k })} className={`h-8 flex-1 rounded border text-[12px] ${frame(ui === k)}`}>{l}</button>)}
+        {[["dark", "Koyu"], ["light", "Açık renk"]].map(([k, l]) => <button key={k} data-testid={`look-ui-${k}`} aria-pressed={ui === k} onClick={() => setLook({ ui: k })} className={`h-8 flex-1 rounded border text-[12px] ${frame(ui === k)}`}>{l}</button>)}
       </div>
       <Title>Çizim alanında göster</Title>
       <div className="flex gap-6 text-[11.5px]">
