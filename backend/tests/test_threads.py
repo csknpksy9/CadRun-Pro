@@ -148,5 +148,67 @@ def test_programs_carry_the_angle_of_the_thread():
     assert "G76" not in t and "G32" in t
     row = next(q for q in program(G, "mazatrol").splitlines() if "1.337" in q or "1.3368" in q)
     assert " 55" in row
-    with pytest.raises(ValueError, match="konik diş"):
-        program(NPT, "mazatrol", t=1 / 16)
+    at = lambda s: [float(q) for q in re.findall(r"\d+\.\d*", s)]  # noqa: E731
+    row = next(at(q) for q in program(NPT, "mazatrol", t=1 / 16, g=8.128).splitlines() if "20.715" in q)  # starts small, ends large
+    assert row[row.index(20.715) + 2] == pytest.approx(21.223 + (15 - 8.128) / 16, abs=2e-3)
+
+
+RC2 = {"n": "Rc 2", "d": 59.614, "P": 2.309, "drill": 55.5, "a": 55, "t": 1 / 16, "hi": 1.479, "ho": 1.479, "g": 0}
+
+
+def tapered(th, inner, real):
+    if inner:
+        L = [F("b", "box", l=100, w=90, h=30)]
+        L.append(F("h", "hole", face={"f": face(L, "b", lambda n, c: c[2] > 29.9)}, u=50, v=45, kind="simple", d=th["drill"], depth=0))
+        wall = {"f": face(L, "b", lambda n, c: n.startswith("h/"))}
+    else:
+        L = [F("c", "cylinder", r=th["d"] / 2, h=40)]
+        wall = {"f": face(L, "c", lambda n, c: abs(c[2] - 20) < 1)}
+    return [*L, F("t", "thread", face=wall, th=th, len=0, flip=0 if inner else 1, real=real)]
+
+
+@pytest.mark.parametrize("th,inner", [(NPT, False), (NPT, True), (RC2, True)])
+def test_tapered_threads_are_cut_on_a_cone(th, inner):
+    V = []
+    for real in (0, "cone", 1):
+        st = cad_engine.build_state(tapered(th, inner, real))
+        assert not st.errors
+        V.append(next(iter(st.bodies.values())).volume())
+    assert V[0] > V[1] + 5 and V[1] > V[2] + 100
+    st = cad_engine.build_state(threads.plain(tapered(th, inner, 1), "all"))
+    (q,) = threads.listed(st)
+    assert (q["n"], q["inner"], q["o"][2]) == (th["n"], inner, pytest.approx(30 if inner else 40))
+    assert q["len"] == pytest.approx((th["g"] or 4.5 * th["P"]) + 3 * th["P"])
+    (v,) = drawing.drawing(tapered(th, inner, 1), [VIEWS[0]])["views"][0]["threads"]
+    a = v["curves"][0]["s"]
+    assert abs(a["p2"][0] - a["p1"][0]) / abs(a["p2"][1] - a["p1"][1]) == pytest.approx(1 / 32, abs=1e-4)
+
+
+def test_a_lathe_turns_the_cone_of_a_tapered_thread():
+    feats = tapered(NPT, False, 1)
+    (q,) = [r for r in J.recognise(feats, LATHE)["features"] if r["k"] == "thread"]
+    op = {"id": "a", "k": "thread", "tool": "x", "std": q["n"], "a": q["a"], "d": q["d"], "pitch": q["pitch"], "h": q["h"], "t": q["t"], "g": q["g"], "z1": q["z1"], "z0": q["z0"], "auto": 1, "s": 500}
+    assert q["h"] == NPT["ho"]
+    fin = {"id": "f", "k": "tfinish", "tool": "y", "s": 500}
+    r = J.compute(feats, LATHE, [fin, op], [{"id": "x", "n": 1, "k": "thread", "pitch": 1.8143, "ang": 60}, {"id": "y", "n": 2, "k": "turn", "ang": 35, "lead": 93, "rc": 0}])["ops"]
+    assert not r["a"].get("error") and not r["f"].get("error"), r
+    assert "önce" not in str(r["a"].get("notes"))
+    assert any(abs(m[1] - (NPT["d"] - NPT["g"] / 16) / 2) < 0.02 for m in r["f"]["moves"] if m[0] == 1)
+
+
+@pytest.mark.parametrize("left", [0, 1])
+def test_a_tapered_thread_is_milled_along_its_cone(left):
+    feats = tapered(RC2, True, 1)
+    wall = next(h for h in J.recognise(feats, MILL)["features"] if h["k"] == "hole")
+    op = {"id": "a", "k": "threadmill", "tool": "x", "refs": wall["refs"], "std": "Rc 2", "a": 55, "d": RC2["d"], "pitch": RC2["P"], "t": 1 / 16, "depth": 17, "passes": 2, "left": left, "s": 2000, "f": 300}
+    r = J.compute(feats, MILL, [op], [{"id": "x", "n": 1, "k": "tmill", "d": 16, "pitch": RC2["P"], "rows": 1, "ang": 55, "l": 40}])["ops"]["a"]
+    assert not r.get("error"), r
+    M, top = r["moves"], wall["top"]
+    A = [(a, b) for a, b in zip(M, M[1:]) if b[0] in (2, 3) and abs(b[3] - a[3]) > 1e-6]
+    half = A[len(A) // 2:]  # the last pass
+    for a, b in half:
+        R = [math.hypot(q[1] - wall["x"], q[2] - wall["y"]) for q in (a, b)]
+        for q, w in zip((a, b), R):
+            assert w == pytest.approx(RC2["d"] / 2 - max(top - q[3], 0) / 32 - 8, abs=2e-3)
+        assert math.dist(a[1:3], b[4:6]) == pytest.approx(math.dist(b[1:3], b[4:6]), abs=1e-3)  # a true arc for the control
+        assert (b[3] < a[3]) == bool(left)

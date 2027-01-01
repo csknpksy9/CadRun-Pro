@@ -857,7 +857,8 @@ class Turn:
         if fnum(self.op, "a") and abs(fnum(self.op, "a") - ang) > 1:
             self.path.note(f"{self.op.get('std') or 'Bu diş'} {fnum(self.op, 'a'):g}° uç ister, seçili uç {ang:g}°")
         if t:
-            self.path.note("Konik diş: yüzey önce 1:16 konik işlenmeli; ölçüyü diş mastarıyla denetleyin")
+            a, b = (upper(self.g, z0 - f * (z0 - z1)) for f in (0.05, 0.3)) if self.s > 0 else (0, 1)  # the cone is turned with the outline when the part has it
+            self.path.note("Konik dişin ölçüsünü diş mastarıyla denetleyin" if b - a > 0.15 * t * (z0 - z1) else "Konik diş: yüzey önce 1:16 konik işlenmeli; ölçüyü diş mastarıyla denetleyin")
         if starts == 1 and not t and abs(near - ang) < 1:
             self.path.cycle = {"k": "g76", "h": h, "first": min(first, h), "last": last, "spring": int(fnum(self.op, "spring")), "ang": near, "pitch": P, "x": 2 * abs(r0 - h), "z": z1, "start": [abs(r0 + 2 if self.s > 0 else r0 + min(2.0, max(0.3, -r0 - 1))), z0 + run]}
         safe = r0 + 2 if self.s > 0 else r0 + min(2.0, max(0.3, -r0 - 1))
