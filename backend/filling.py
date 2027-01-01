@@ -83,10 +83,18 @@ def thickness(X, tri, V, A, most=300000, shape=False):
             own[at] = np.repeat(kind[a:a + 4000], k)
     bare = np.flatnonzero(out == 0)  # sharp corners lie outside every ball
     if len(bare):
-        d, q = cKDTree(c).query(X[bare], k=min(12, len(c)))
+        d, q = cKDTree(c).query(X[bare], k=min(60, len(c)))
         d, q = d.reshape(len(bare), -1), q.reshape(len(bare), -1)
-        q = q[np.arange(len(bare)), np.argmin(d - r[q], 1)]
+        q = q[np.arange(len(bare)), np.where((d < 1.8 * r[q]).any(1), np.argmax(np.where(d < 1.8 * r[q], r[q], 0), 1), np.argmin(d - r[q], 1))]  # the widest whose box reaches there
         out[bare], own[bare] = r[q], kind[q]
+    if shape:  # the rim of a wall belongs to the wall: the flattest of the equally wide balls a little further in
+        for a in range(0, len(c), 4000):
+            L = nodes.query_ball_point(c[a:a + 4000], 2.5 * r[a:a + 4000])
+            k = np.array([len(q) for q in L])
+            if k.sum():
+                at, q = np.concatenate([np.asarray(q, int) for q in L if q]), np.repeat(np.arange(a, a + len(k)), k)
+                same = np.abs(r[q] / out[at] - 1) < 0.1
+                np.minimum.at(own, at[same], kind[q[same]])
     return (2 * out, own) if shape else 2 * out
 
 
@@ -178,6 +186,8 @@ class Flow:
         self.held = False  # whether the highest pressure has been reached
         self.log = []
         self.ml = None
+        self.Ts = float(mat.get("Ts") or mat["Tn"])  # solid below
+        self.hard = np.full((n, LAYERS), np.nan)  # the pressure at which each layer became solid
         self.runner, self.lost = runner, runner.flow(self.Q) if runner else 0.0
 
     def conduct(self):
@@ -383,6 +393,7 @@ class Flow:
                     break
             self.temp[self.dof == self.gate] = self.melt
             self.cool(np.flatnonzero(self.full & (self.dof != self.gate)), dt, stress)
+            self.seal()
         rate = np.where(self.eta < STIFF, rate, 0)
         self.rate[self.full & some] = np.maximum(rate[self.full & some], 1e-3)
         self.shear[self.full] = np.maximum(self.shear, rate.max(1))[self.full]
@@ -429,6 +440,69 @@ class Flow:
         """The share of the gap that no longer flows."""
         return ((self.temp < self.mat["Tn"]) * self.w).sum(1)
 
+    def seal(self):
+        at = (self.temp < self.Ts) & np.isnan(self.hard) & self.full[:, None]
+        self.hard[at] = np.broadcast_to(self.p[:, None], at.shape)[at]
+
+    def pack(self, hold, long, shut, tell=lambda f: None, tol=1e-5):
+        """After the filling: the pressure hold (MPa) at the gates for long seconds or until they freeze (shut, s after the filling) feeds what
+        the cooling melt gives up; then each place lives on what it has. → [(s, pressure in the middle of the part, mm³ added)]
+        Melt: compressibility km (1/MPa) and expansion am (1/K), both of the volume; solid: three times its expansion along a line."""
+        m, V, n, log = self.mat, self.V, len(self.X), []
+        km, am, solid = m.get("km", 8e-4), m.get("am", 6e-4), 3 * (m.get("al") or 7.5) * 1e-5
+        start, still, old, shear = self.t, self.temp.copy(), self.p.copy(), self.rate.copy()
+        a = m["k"] / (m["rho"] * m["cp"]) * 1e3
+        dt, t, added = 1e-3 * float(np.percentile(2 * self.b[self.used], 5)) ** 2 / a, 0.0, 0.0
+        ids = np.flatnonzero(self.used & (self.dof == np.arange(n)))
+        at = np.full(n, -1)
+        at[ids] = np.arange(len(ids))
+        at = at[self.dof]
+        weight, self.loose = V * km, np.zeros(n, bool)  # loose: no pressure left before the middle is solid
+        quiet = np.zeros_like(self.temp)
+        for _ in range(400):
+            if (self.temp[self.used, 0] < self.Ts).all():
+                break
+            end = min(long, shut)
+            if t < end < t + dt:
+                dt = end - t
+            fed = t + dt <= end * (1 + 1e-9)
+            was = self.temp.copy()
+            self.cool(np.flatnonzero(self.used), dt, quiet)
+            fall = ((was - self.temp) * np.where(self.temp > self.Ts, am, solid) * self.w).sum(1)
+            # how easily what is left of the melt moves
+            self.conduct()
+            self.S = (np.where(self.temp > self.Ts, 1 / self.eta, 0) * self.z ** 2 * self.w).sum(1) * 1e6
+            K = self.matrix().tocoo()
+            i, j = at[K.row], at[K.col]
+            ok = (i >= 0) & (j >= 0)
+            A = csr_matrix((K.data[ok], (i[ok], j[ok])), (len(ids), len(ids))) + diags(np.bincount(at[self.used], weight[self.used], len(ids)) / dt)
+            f = np.bincount(at[self.used], ((weight * old - fall * V) / dt)[self.used], len(ids))
+            g, stiff = at[self.gate], 1e6 * float(A.diagonal().max())
+            press = hold if fed else 0.0 if t < shut else None  # held, let go while still open, frozen
+            if press is not None:
+                A = A + csr_matrix(([stiff], ([g], [g])), A.shape)
+                f[g] += stiff * press
+            s = 1 / np.sqrt(A.diagonal())
+            B = (diags(s) @ A @ diags(s)).tocsr()
+            ml = pyamg.smoothed_aggregation_solver(B, max_coarse=200, symmetry="symmetric", smooth=("jacobi", {"degree": 1}),
+                                                    presmoother=("gauss_seidel", {"sweep": "forward"}), postsmoother=("gauss_seidel", {"sweep": "backward"}))
+            x, _ = cg(B, s * f, x0=old[ids] / s, rtol=tol, maxiter=300, M=ml.aspreconditioner())
+            x = (x * s)[at]
+            x[~self.used] = 0
+            added += float((((x - old) * km + fall) * V).sum())
+            new = np.maximum(x, 0)  # below nothing the plastic leaves the wall
+            self.loose |= (x < 0) & (self.temp[:, 0] >= self.Ts)
+            self.p = old = new
+            G, some = self.slope()
+            self.rate = np.maximum(np.linalg.norm(G, axis=1)[:, None] * self.z * self.b[:, None] * 1e6 / self.eta, 1e-3)
+            self.seal()
+            t += dt
+            log.append((start + t, float((new * V).sum() / V.sum()), added, press))
+            tell(float((self.temp[self.used, 0] < self.Ts).mean()))
+            dt *= 1.06
+        self.hard = np.where(np.isnan(self.hard), 0, self.hard)
+        self.kept, self.temp, self.rate = self.hard @ self.w, still, shear
+        return log
 
     def rest(self, eject, tell=lambda f: None):
         """The melt stands still and cools on. → s from the start until the middle of the wall is as cool as the part must be to come out"""
@@ -453,6 +527,50 @@ class Flow:
             tell(1 - len(at) / whole)
         self.temp, self.b = still, own
         return out
+
+
+def warped(X, T, body, free, nu, tell=lambda i: None):
+    """What a free strain at the nodes does to a part that nothing holds. X, T: the mesh of ten-node elements → (n, 3) the way each node
+    leaves a part that would only have become smaller, and the strain of that smaller part"""
+    import fem
+    n = len(X)
+    lam, mu = fem.lame(np.ones(len(T)), np.full(len(T), float(nu)))  # the stiffness itself does not matter: nothing pushes from outside
+    Q, held = np.broadcast_to(np.eye(3), (n, 3, 3)).copy(), np.zeros((n, 3), bool)
+    out = np.zeros((n, 3))
+    i, j = np.r_[T[:, 0], T[:, 0]], np.r_[T[:, 1], T[:, 2]]
+    _, group = connected_components(coo_matrix((np.ones(len(i) + len(T)), (np.r_[i, T[:, 0]], np.r_[j, T[:, 3]])), (n, n)), directed=False)
+    corner = np.unique(T[:, :4])
+    parts = [corner[group[corner] == g] for g in np.unique(group[corner])]
+    for at in parts:  # three nodes far from each other hold each body just enough
+        a = at[np.argmin(((X[at] - X[at].mean(0)) ** 2).sum(1))]
+        b = at[np.argmax(((X[at] - X[a]) ** 2).sum(1))]
+        x = (X[b] - X[a]) / np.linalg.norm(X[b] - X[a])
+        off = X[at] - X[a] - np.outer((X[at] - X[a]) @ x, x)
+        c = at[np.argmax((off ** 2).sum(1))]
+        y = X[c] - X[a] - ((X[c] - X[a]) @ x) * x
+        y /= np.linalg.norm(y)
+        A = np.stack([x, y, np.cross(x, y)], 1)
+        for node, which in ((a, (0, 1, 2)), (b, (1, 2)), (c, (2,))):
+            Q[node], held[node, list(which)] = A, True
+    pat = fem.Pattern(T, n, [])
+    data = fem.stiffness(X, T, lam, mu, pat)
+    f = fem.heat_force(X, T, np.einsum("ea,qa->eq", free[T], fem.AT_GAUSS), lam, mu, n)
+    system = fem.System(pat, data, T, X, Q, held, fem.rigid(X))
+    u = system.answer(pat.matrix(data), f, np.zeros((n, 3)), tell=tell)
+    size = []
+    for at in parts:  # without moving, turning and becoming smaller all over
+        at = np.flatnonzero(group == group[at[0]]) if len(parts) > 1 else np.unique(T)
+        c = X[at] - X[at].mean(0)
+        L = max(float(np.abs(c).max()), 1e-12)
+        M = np.zeros((len(at), 3, 7))
+        M[:, range(3), range(3)] = 1
+        M[:, :, 3] = c / L
+        for k in range(3):
+            M[:, :, 4 + k] = np.cross(np.eye(3)[k], c / L)
+        fit = np.linalg.lstsq(M.reshape(-1, 7), u[at].ravel(), rcond=None)[0]
+        out[at] = u[at] - (M @ fit)
+        size.append(fit[3] / L)
+    return out, float(np.mean(size))
 
 
 # ---------- what the way of the front tells ----------
@@ -530,6 +648,7 @@ def traps(f, most=12, least=0.03):
 
 COUNT = {"coarse": 3500, "medium": 9000, "fine": 24000}  # elements aimed at; each becomes eight small ones
 LARGE = 30000  # above this many elements (parts full of detail) each stays one
+ROOM = 23.0  # °C: the part is measured at
 SHOWN = 30  # pictures of the way of the front
 MAT = {"n": "akma üssü n", "tau": "geçiş gerilmesi τ*", "D1": "D1", "D2": "D2", "A1": "A1", "A2": "A2", "k": "ısı iletkenliği", "cp": "özgül ısı", "rho": "erime yoğunluğu"}
 
@@ -639,7 +758,20 @@ def run(case):
     cool = None
     if done:
         cool = f.rest(eject, lambda q: case.tell(0.9 + 0.02 * q, "Parça soğuyor"))
-    case.tell(0.92, "Birleşme izleri ve hava sıkışan yerler aranıyor")
+    held = None
+    if done:
+        held = num(o, "hold", 0) or 0.8 * max(q[1] for q in f.log)
+        span = num(o, "htime", 0) or math.inf
+        if held < 0 or span < 0:
+            raise ValueError("Ütüleme basıncı ve süresi sıfırdan küçük olamaz")
+        if f.Ts <= wall:
+            raise ValueError("Plastiğin katılaştığı sıcaklık kalıp sıcaklığının üstünde olmalı")
+        # a gate is a short round neck: its middle sets by the law of cooling cylinders
+        a = mat["k"] / (mat["rho"] * mat["cp"]) * 1e3
+        neck = float(np.mean([min(num(g, "d", 2), 2 * float(f.b[q].max()) * (1 + float(np.max(kind[q])))) for g, q in zip(gates_of(case), gates)]))
+        shut = neck ** 2 / (4 * 5.783 * a) * math.log(1.602 * (melt - wall) / (f.Ts - wall))
+        kept = f.pack(held, span, shut, lambda q: case.tell(0.92, "Ütüleme hesaplanıyor"))
+    case.tell(0.93, "Birleşme izleri ve hava sıkışan yerler aranıyor")
     seams, stuck = welds(f), traps(f) if done else []
     # the force that drives the halves of the mould apart
     way = "xyz".index(str(o.get("way") or "z"))
@@ -653,10 +785,18 @@ def run(case):
     w = f.w / f.w.sum()
     fields = {"fill": bare(f.time), "pin": bare(last), "front": bare(f.front), "bulk": bare(f.temp @ w), "skin": bare(100 * f.frozen()), "shear": bare(f.shear), "wallh": h}
     if done:
-        fields["cool"] = cool
+        fields["cool"], fields["kept"] = cool, f.kept
+    shrinks = done and mat.get("al", 0) > 0 and mat.get("be", 0) > 0 and mat.get("Ts", 0) > 0
+    if shrinks:  # Source: Jansen, Van Dijk, Husselman, Polym. Eng. Sci. 38 (1998) 838: free shrinkage along the wall from the pressure at which it became solid
+        fields["shrink"] = 100 * (mat["al"] * 1e-5 * (mat["Ts"] - ROOM) - mat["be"] * 1e-5 * f.kept)
     if up:
         fields = {k: up(v) for k, v in fields.items()}
-    out = case.picture(table, None, {k: v[node] for k, v in fields.items()})
+    u = None
+    if shrinks:
+        case.tell(0.95, "Çarpılma hesaplanıyor")
+        u, mean = warped(m.X, m.T, m.body, -fields["shrink"] / 100, 0.38)
+        fields["warp"] = np.linalg.norm(u, axis=1)
+    out = case.picture(table, u, {k: v[node] for k, v in fields.items()})
     place = {int(v): i for i, v in enumerate(case.node.tolist())}
     tree, real = cKDTree(m.X[case.node]), lambda k: int(k if ids is None else ids[k])
     spot = lambda k: place[real(k)] if real(k) in place else int(tree.query(X[k])[1])  # noqa: E731
@@ -683,12 +823,20 @@ def run(case):
     if done and melt - cold > 20:
         case.notes.append(f"Eriyik en son dolan yerlere {melt - cold:.0f} °C soğuyarak varıyor. Daha hızlı dolum veya daha yakın bir giriş birleşme izlerini güçlendirir")
     if float(np.percentile(h[on], 95)) > 3 * float(np.percentile(h[on], 5)):
-        case.notes.append("Et kalınlığı yer yer çok farklı. Kalın yerler en son donar; çökme ve çarpılma burada hesaplanmaz")
+        case.notes.append("Et kalınlığı yer yer çok farklı. Kalın yerler en son donar; çökme ve çarpılma önce burada görülür")
     lost = None if not f.runner else f.lost
     if lost and top and lost > 0.5 * top:
         case.notes.append("Basıncın yarısından çoğu yollukta kayboluyor. Yolluğu kısaltın veya kalınlaştırın")
+    if done:
+        if span < 0.98 * shut:
+            case.notes.append(f"Ütüleme, giriş donmadan bitiyor: plastik geri akabilir. Süreyi en az {f'{shut:.1f}'.replace('.', ',')} s yapın")
+        if f.loose[on].mean() > 0.05:
+            case.notes.append("Bazı yerlerde basınç, duvarın ortası katılaşmadan bitiyor: çökme veya iç boşluk olabilir. Ütüleme basıncını artırın, girişi büyütün veya eti inceltin")
+        if not shrinks:
+            case.notes.append("Bu plastik için denenmiş çekme değerleri yok; çekme ve çarpılma hesaplanmadı")
     case.notes.append("Girişteki daralma ve memedeki kayıplar basınca eklenir. Kalıp imalatından önce deneme basımıyla doğrulayın" if f.runner else "Basınç, parçanın girişindeki basınçtır; yolluk, dağıtıcı ve memedeki kayıplar buna eklenir. Kalıp imalatından önce deneme basımıyla doğrulayın")
     out["summary"] = {**m.info, "volume": V, "mass": V * mat["rho"] / 1e6, "time": end, "want": want, "share": share, "done": bool(done), "pmax": top, "most": most, "clamp": force, "rate": V / want / 1000,
-                      "cold": cold, "melt": melt, "eject": eject, "cool": float(np.nanmax(cool[on])) if done else None, "lost": lost, "runner": len(gates) * math.pi * wide ** 2 / 4 * long if f.runner else None, "walls": [float(np.percentile(h[on], q)) for q in (5, 50, 95)], "welds": [{"length": q["length"], "angle": 180 - q["turn"], "temp": q["temp"]} for q in seams[:20]],
+                      "cold": cold, "melt": melt, "eject": eject, "cool": float(np.nanmax(cool[on])) if done else None, "lost": lost, **({"hold": held, "held": min(span, shut), "shut": shut, "added": kept[-1][2] * mat["rho"] / 1e3 if kept else 0.0, "kept": [float(np.percentile(f.kept[on], q)) for q in (5, 50, 95)]} if done else {}),
+                      **({"shrink": [float(np.percentile(fields["shrink"], q)) for q in (5, 50, 95)], "smaller": -100 * mean, "warp": float(fields["warp"].max())} if shrinks else {}), "runner": len(gates) * math.pi * wide ** 2 / 4 * long if f.runner else None, "walls": [float(np.percentile(h[on], q)) for q in (5, 50, 95)], "welds": [{"length": q["length"], "angle": 180 - q["turn"], "temp": q["temp"]} for q in seams[:20]],
                       "traps": [{"at": X[k].round(2).tolist(), "time": float(f.time[k])} for k in stuck]}
     return out

@@ -6,7 +6,7 @@ export const u32 = (s) => new Uint32Array(bytes(s));
 export const FIELDS = {
   vm: ["Gerilme (von Mises)", "MPa"], fos: ["Emniyet katsayısı", ""], disp: ["Yer değiştirme", "mm"], ux: ["Yer değiştirme X", "mm"], uy: ["Yer değiştirme Y", "mm"], uz: ["Yer değiştirme Z", "mm"],
   s1: ["1. asal gerilme", "MPa"], s2: ["2. asal gerilme", "MPa"], s3: ["3. asal gerilme", "MPa"], sx: ["Normal gerilme X", "MPa"], sy: ["Normal gerilme Y", "MPa"], sz: ["Normal gerilme Z", "MPa"], sxy: ["Kayma gerilmesi XY", "MPa"], syz: ["Kayma gerilmesi YZ", "MPa"], sxz: ["Kayma gerilmesi XZ", "MPa"],
-  strain: ["Eşdeğer uzama", ""], peeq: ["Kalıcı uzama", "mm/mm"], stretch: ["Kauçuğun uzaması", "%"], bn: ["Eksenel kuvvet", "N"], bv: ["Kesme kuvveti", "N"], bm: ["Eğilme momenti", "N·m"], bt: ["Burulma momenti", "N·m"], vmax: ["Süre boyunca en yüksek gerilme", "MPa"], press: ["Temas basıncı", "MPa"], rub: ["Sürtünme gerilmesi", "MPa"], fill: ["Dolma anı", "s"], pin: ["Eriyik basıncı", "MPa"], front: ["Akış cephesinin sıcaklığı", "°C"], bulk: ["Dolum sonunda ortalama sıcaklık", "°C"], skin: ["Donmuş kalınlık payı", "%"], shear: ["En yüksek kayma hızı", "1/s"], wallh: ["Et kalınlığı", "mm"], cool: ["Çıkarılabilir olduğu an", "s"], metal: ["Metalin sıcaklığı", "°C"], solid: ["Katılaşan pay", "%"], speed: ["Metalin hızı", "m/s"], vtop: ["Dolumdaki en yüksek hız", "m/s"], hard: ["Katılaşma anı", "s"], feed: ["Beslenme ölçütü G/√R", "√(K·s)/mm"], temp: ["Sıcaklık", "°C"], flux: ["Isı akısı", "W/m²"], life: ["Ömür", "çevrim"], damage: ["Hasar oranı", ""], fsafe: ["Yorulma emniyeti", ""],
+  strain: ["Eşdeğer uzama", ""], peeq: ["Kalıcı uzama", "mm/mm"], stretch: ["Kauçuğun uzaması", "%"], bn: ["Eksenel kuvvet", "N"], bv: ["Kesme kuvveti", "N"], bm: ["Eğilme momenti", "N·m"], bt: ["Burulma momenti", "N·m"], vmax: ["Süre boyunca en yüksek gerilme", "MPa"], press: ["Temas basıncı", "MPa"], rub: ["Sürtünme gerilmesi", "MPa"], fill: ["Dolma anı", "s"], pin: ["Eriyik basıncı", "MPa"], front: ["Akış cephesinin sıcaklığı", "°C"], bulk: ["Dolum sonunda ortalama sıcaklık", "°C"], skin: ["Donmuş kalınlık payı", "%"], shear: ["En yüksek kayma hızı", "1/s"], wallh: ["Et kalınlığı", "mm"], cool: ["Çıkarılabilir olduğu an", "s"], kept: ["Katılaşırken kalan basınç", "MPa"], shrink: ["Soğuma çekmesi", "%"], warp: ["Çarpılma", "mm"], metal: ["Metalin sıcaklığı", "°C"], solid: ["Katılaşan pay", "%"], speed: ["Metalin hızı", "m/s"], vtop: ["Dolumdaki en yüksek hız", "m/s"], hard: ["Katılaşma anı", "s"], feed: ["Beslenme ölçütü G/√R", "√(K·s)/mm"], temp: ["Sıcaklık", "°C"], flux: ["Isı akısı", "W/m²"], life: ["Ömür", "çevrim"], damage: ["Hasar oranı", ""], fsafe: ["Yorulma emniyeti", ""],
 };
 export const LOW_IS_BAD = new Set(["fos", "fsafe", "life", "feed"]);
 const ORDER = Object.keys(FIELDS);
@@ -28,7 +28,7 @@ export const firstFrame = (r) => (["thermal", "fill"].includes(r.type) ? Math.ma
 export const dispOf = (r, frame) => r.frames[frame]?.disp || r.disp;
 export function fieldsOf(r) {
   const has = new Set([...Object.keys(r.fields), ...(r.frames[0] ? Object.keys(r.frames[0].fields) : [])]);
-  if (dispOf(r, 0)) ["disp", "ux", "uy", "uz"].forEach((k) => has.add(k));
+  if (dispOf(r, 0) && r.type !== "fill") ["disp", "ux", "uy", "uz"].forEach((k) => has.add(k));
   return ORDER.filter((k) => has.has(k));
 }
 export function valuesOfField(r, key, frame = 0) {
@@ -83,8 +83,9 @@ export function show(v, digits = 4) {
 }
 export const shown = (key, v) => (["fos", "fsafe"].includes(key) && v >= 1e5 ? "∞" : key === "life" && v >= 1e12 ? "sonsuz" : show(v));
 // How much the movement is enlarged so that it can be seen: a tenth of the model
-export function autoScale(r, frame) {
-  const all = follows(r) ? r.frames.map((f) => f.disp).filter(Boolean) : [dispOf(r, frame)].filter(Boolean);
+export function autoScale(r, frame, key) {
+  if (r.type === "fill" && key !== "warp") return 0; // the part is bent only where its warpage is looked at
+  const all = follows(r) && !r.disp ? r.frames.map((f) => f.disp).filter(Boolean) : [dispOf(r, frame)].filter(Boolean);
   if (!all.length) return 0;
   let m = 0;
   for (const u of all) for (let i = 0; i < u.length; i += 3) m = Math.max(m, Math.hypot(u[i], u[i + 1], u[i + 2]));
