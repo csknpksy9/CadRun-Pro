@@ -12136,5 +12136,7 @@
   "Pim delikleri plakalar bir arada bağlıyken delinip raybalanacak": "Drill and ream the dowel holes with the plates clamped together",
   "Cıvata M{0}×{1} ve pul": "Bolt M{0}×{1} and washer",
   "Izgara ve koordinat okları açık": "Grid and coordinate arrows on",
-  "Izgara ve koordinat okları kapalı": "Grid and coordinate arrows off"
+  "Izgara ve koordinat okları kapalı": "Grid and coordinate arrows off",
+  "İşlem planı hâlâ hesaplanıyor; bu komut plan bitince kendiliğinden sürecek": "The operation plan is still being calculated; this command goes on by itself when it is done",
+  "Takım yolları hesaplanıyor; simülasyon bitince açılacak": "The tool paths are being calculated; the simulation opens when they are done"
 }
