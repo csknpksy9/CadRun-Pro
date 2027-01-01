@@ -649,6 +649,11 @@ export function mould(o) {
         ...(lifts?.notesLow || []),
         ...((three || cast)?.notesLow || []),
         ...(kit?.notesLow || []),
+        ...(o.home
+          ? [
+              `Altta geri itme pimlerinin çevresinde 4 yay yuvası Ø${f3(o.home.D)}, derinlik ${f3(o.home.sink)}, dibi düz`,
+            ]
+          : []),
         `Altta 2 merkezleme pimi deliği Ø${dw} H7, derinlik ${DEEP}`,
       ],
       extra: (m, body) => {
@@ -699,6 +704,16 @@ export function mould(o) {
         lifts?.lower(m, body);
         cast?.lower?.(m, body, dn);
         kit?.lower(m, body);
+        if (o.home)
+          sinkRound(
+            m,
+            body,
+            "nests",
+            "Geri itme yayı yuvaları",
+            back.map((c) => ({ ...c, d: o.home.D })),
+            0,
+            o.home.sink,
+          );
       },
     }),
     place([0, 0, z.core]),
@@ -1017,6 +1032,16 @@ export function mould(o) {
         at: back.map((c) => upwards([c.x, c.y, z.keep + 5])),
       },
     );
+  if (o.home)
+    q.add(
+      cylPart("homespring", `Geri itme yayı Ø${f3(o.home.D)}×${o.home.L0}`, neat(o.home.D - 0.5), o.home.len, {
+        di: neat(Math.max(o.home.rod, rp) + 0.3),
+        mat: STEEL,
+        text: "Yay çeliği, hafif yük",
+        std: "ISO 10243",
+      }),
+      ...back.map((c) => upwards([c.x, c.y, z.up])),
+    );
   strip?.add(q, { head, spots, size, rim, slug });
   if (slug && !strip) {
     const len = neat(z.zp - slug.h - Dr / 2 - z.keep - 5);
@@ -1188,6 +1213,7 @@ export function mould(o) {
   const whole = [
     "post",
     "return",
+    "homespring",
     "puller",
     "support",
     "supbolt",

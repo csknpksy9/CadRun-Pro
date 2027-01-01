@@ -12198,5 +12198,20 @@
   "ZIP'teki {0} Creo dosyası yerine yanlarındaki STEP dosyaları açılıyor: Creo dosyaları henüz eksik okunuyor": "Opening the STEP files beside them instead of the {0} Creo files in the ZIP: Creo files are still read incompletely",
   "Dosyada bozuk bir yüzey grubu var, atlandı; geri kalanı açıldı": "The file has a faulty group of surfaces; it was left out, the rest is open",
   "Creo dosyalarının okunması henüz eksik: gelen yüzeyler ölçüsünde ve yerindedir, eksikler olabilir. Tamamı için Creo'da STEP olarak kaydedip onu açın": "Creo files are still read incompletely: the surfaces that came are true in size and place, but some may be missing. For the whole part save it as STEP in Creo and open that",
-  "NX ve Creo parça ve montajı (.prt.1, .asm.1)": "NX and Creo part and assembly (.prt.1, .asm.1)"
+  "NX ve Creo parça ve montajı (.prt.1, .asm.1)": "NX and Creo part and assembly (.prt.1, .asm.1)",
+  "İticiyi geri getiren": "Ejector returned by",
+  "Geri itme pimleri": "Return pins",
+  "Pimler ve yaylar": "Pins and springs",
+  "Geri itme yayı eğik iticiyle birlikte kurulmuyor; iticiyi geri getiren olarak pimleri seçin": "Return springs are not built together with lifters; choose the pins to return the ejector",
+  "{0} mm itme yolu için uygun geri itme yayı yok (yay boyunun en çok % {1} kadarı sıkışabilir); iticiyi geri getiren olarak pimleri seçin": "No return spring suits an ejector travel of {0} mm (a spring may be compressed by at most {1} % of its length); choose the pins to return the ejector",
+  "Altta geri itme pimlerinin çevresinde 4 yay yuvası Ø{0}, derinlik {1}, dibi düz": "Below 4 spring pockets Ø{0} round the return pins, depth {1}, flat bottom",
+  "Geri itme yayı yuvaları": "Return spring pockets",
+  "Geri itme yayı Ø{0}": "Return spring Ø{0}",
+  "Geri itme yayı": "Return spring",
+  "mm, {0} N/mm, hafif yük; pimin çevresinde": "mm, {0} N/mm, light load; round the pin",
+  "Yayın ön sıkışması": "Preload of the spring",
+  "Yayın en çok sıkışması": "Largest compression of the spring",
+  "İtme sonunda yay kuvveti": "Spring force at the end of ejection",
+  "N, makinenin iticisi bunu da yener": "N, the ejector of the machine overcomes this too",
+  "F0 = 1,5·m·g ; x0 = F0/(4·R) ; F = 4·R·(x0 + yol)": "F0 = 1.5·m·g ; x0 = F0/(4·R) ; F = 4·R·(x0 + travel)"
 }

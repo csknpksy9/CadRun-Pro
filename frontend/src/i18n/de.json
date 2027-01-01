@@ -12198,5 +12198,20 @@
   "ZIP'teki {0} Creo dosyası yerine yanlarındaki STEP dosyaları açılıyor: Creo dosyaları henüz eksik okunuyor": "Statt der {0} Creo-Dateien im ZIP werden die STEP-Dateien daneben geöffnet: Creo-Dateien werden noch unvollständig gelesen",
   "Dosyada bozuk bir yüzey grubu var, atlandı; geri kalanı açıldı": "Die Datei enthält eine fehlerhafte Flächengruppe; sie wurde ausgelassen, der Rest ist geöffnet",
   "Creo dosyalarının okunması henüz eksik: gelen yüzeyler ölçüsünde ve yerindedir, eksikler olabilir. Tamamı için Creo'da STEP olarak kaydedip onu açın": "Creo-Dateien werden noch unvollständig gelesen: die geladenen Flächen stimmen in Maß und Lage, es können aber welche fehlen. Für das ganze Teil in Creo als STEP speichern und dieses öffnen",
-  "NX ve Creo parça ve montajı (.prt.1, .asm.1)": "NX- und Creo-Teil und -Baugruppe (.prt.1, .asm.1)"
+  "NX ve Creo parça ve montajı (.prt.1, .asm.1)": "NX- und Creo-Teil und -Baugruppe (.prt.1, .asm.1)",
+  "İticiyi geri getiren": "Auswerfer zurück durch",
+  "Geri itme pimleri": "Rückstoßstifte",
+  "Pimler ve yaylar": "Stifte und Federn",
+  "Geri itme yayı eğik iticiyle birlikte kurulmuyor; iticiyi geri getiren olarak pimleri seçin": "Rückholfedern werden nicht zusammen mit Schrägauswerfern gebaut; für den Rückweg die Stifte wählen",
+  "{0} mm itme yolu için uygun geri itme yayı yok (yay boyunun en çok % {1} kadarı sıkışabilir); iticiyi geri getiren olarak pimleri seçin": "Keine Rückholfeder passt zu {0} mm Auswerferweg (höchstens {1} % der Federlänge Einfederung); für den Rückweg die Stifte wählen",
+  "Altta geri itme pimlerinin çevresinde 4 yay yuvası Ø{0}, derinlik {1}, dibi düz": "Unten 4 Federtaschen Ø{0} um die Rückstoßstifte, Tiefe {1}, Boden flach",
+  "Geri itme yayı yuvaları": "Taschen für Rückholfedern",
+  "Geri itme yayı Ø{0}": "Rückholfeder Ø{0}",
+  "Geri itme yayı": "Rückholfeder",
+  "mm, {0} N/mm, hafif yük; pimin çevresinde": "mm, {0} N/mm, leichte Last; um den Stift",
+  "Yayın ön sıkışması": "Vorspannweg der Feder",
+  "Yayın en çok sıkışması": "Größte Einfederung",
+  "İtme sonunda yay kuvveti": "Federkraft am Ende des Auswerfens",
+  "N, makinenin iticisi bunu da yener": "N, der Maschinenauswerfer überwindet auch diese",
+  "F0 = 1,5·m·g ; x0 = F0/(4·R) ; F = 4·R·(x0 + yol)": "F0 = 1,5·m·g ; x0 = F0/(4·R) ; F = 4·R·(x0 + Weg)"
 }

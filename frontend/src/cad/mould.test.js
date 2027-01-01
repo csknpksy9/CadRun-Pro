@@ -509,3 +509,19 @@ test("the mould set has its locks, guides, lifting threads and bars, clear of ev
     expect(far(k.guide.at, k.guide.D / 2, o.back, o.rp / 2)).toBe(true);
   }
 });
+
+test("return springs push the plates home, are not overpressed and fit round the pins", () => {
+  for (const v of [{}, { n: "1" }, { runner: "top" }]) {
+    const o = solve("mould", { ...fresh("mould"), home: "spring", ...v }).out;
+    const q = o.home;
+    const kg = o.E * o.L * (o.e1 + o.e2) * 7.85e-6;
+    expect(4 * q.R * q.pre).toBeGreaterThanOrEqual(1.5 * kg * 9.81 - 1e-6);
+    expect(q.pre + o.travel).toBeLessThanOrEqual(0.35 * q.L0);
+    expect(q.rod).toBeGreaterThanOrEqual(o.rp);
+    // from the plate to the bottom of the pocket there is just the room it takes
+    expect(o.H - o.e1 - o.e2 - o.rest + q.sink).toBeCloseTo(q.L0 - q.pre, 6);
+    expect(o.T2 - q.sink).toBeGreaterThanOrEqual(1.5 * o.rp);
+    for (const [x] of o.back) expect(Math.abs(x) + q.D / 2).toBeLessThanOrEqual(o.E / 2);
+  }
+  expect(() => solve("mould", { ...fresh("mould"), eject: "plate", home: "spring" })).not.toThrow();
+});

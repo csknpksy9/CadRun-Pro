@@ -7,6 +7,7 @@ import { PLATE3, edges, threePlates } from "./mould3";
 import { need, num, roundUp, say, sel, upTo } from "./machfields";
 import { points } from "./dieshape";
 import { kitOf, kitRows } from "./mouldkit";
+import { RETURN, returnSprings, springRound, springRows, springSteps } from "./mouldspring";
 import { STRIP, strips } from "./mouldstrip";
 import {
   ARM,
@@ -389,6 +390,16 @@ export const MOULDS = {
         ["plate", "Sıyırıcı plaka"],
       ]),
       sel(
+        "home",
+        "İticiyi geri getiren",
+        "pins",
+        [
+          ["pins", "Geri itme pimleri"],
+          ["spring", "Pimler ve yaylar"],
+        ],
+        { when: (v) => v.eject !== "plate" },
+      ),
+      sel(
         "runner",
         "Yolluk",
         "side",
@@ -470,6 +481,13 @@ export const MOULDS = {
       const apart = d / 2 + (nozzle ? nozzle.wide / 2 + 2 : 6); // from the axis of a drop to the axis of a channel
       const beside = above && p.top ? Math.abs(p.top[0] * k) + apart + d / 2 + 18 : 0; // a channel fits between the drop and the screws
       const shift = [spot[0], spot[1]];
+      const sprung = v.home === "spring" && v.eject !== "plate" && !set;
+      need(
+        !sprung || !hooks,
+        "Geri itme yayı eğik iticiyle birlikte kurulmuyor; iticiyi geri getiren olarak pimleri seçin",
+      );
+      const round = (rp) => (sprung ? springRound(rp)[0] / 2 : rp / 2); // what stands round the axis of a return pin
+      const aloof = (rp) => Math.max(rp / 2 + 5, 11, sprung ? round(rp) + 1 : 0); // from that axis to the edge of the ejector plates
       const way0 = roundUp(Math.max(...p.cores.map((h) => h * k), z1 > 0 ? 5 : 0, 5) + 8, 1); // of the ejector plate
       if (hooks) liftsAsked(p, { plated: v.eject === "plate", set, n, above });
       const lift = hooks ? liftSizes(p.lifts, { k, shift, travel: way0 }) : null;
@@ -577,7 +595,7 @@ export const MOULDS = {
       const units = UNITS.filter(([W, R, dp, M, rp]) => {
         const E = W - 2 * R - 4;
         return (
-          E / 2 - Math.max(rp / 2 + 5, 11) >= Xi + rp / 2 + 3 &&
+          E / 2 - aloof(rp) >= Xi + round(rp) + 3 &&
           W / 2 - (dp + 8) - 8 >= Xi + 6 &&
           (!form || (W - R) / 2 - M / 2 - 4 >= form.x + HOT.side) &&
           (!moved || (W - R) / 2 - HEADS[M][0] / 2 - 2 >= potX)
@@ -601,8 +619,9 @@ export const MOULDS = {
           [-xs, ys / 2],
           [xs, -ys / 2],
         ];
-        const rx = E / 2 - Math.max(rp / 2 + 5, 11);
-        const back = [-rx, rx].flatMap((x) => [-1, 1].map((j) => [x, j * (L / 2 - 20)]));
+        const rx = E / 2 - aloof(rp);
+        const ry = L / 2 - Math.max(20, round(rp) + 2);
+        const back = [-rx, rx].flatMap((x) => [-1, 1].map((j) => [x, j * ry]));
         const tie = [-rx, rx].flatMap((x) => [-1, 1].map((j) => [x, j * (L / 2 - 46)]));
         const over = gear ? gear.hb + HEEL.gap : 0; // above the slides: the threads of the clamping plate, the seat of the angle pin
         const T1 = upTo(
@@ -623,7 +642,7 @@ export const MOULDS = {
             ...f.posts.map((c) => [...c, dp / 2 + 3]),
             [0, 0, (n === 1 ? 12 : 16) / 2 + 2],
           ],
-          through: [...f.posts.map((c) => [...c, f.db / 2]), ...f.back.map((c) => [...c, rp / 2])],
+          through: [...f.posts.map((c) => [...c, f.db / 2]), ...f.back.map((c) => [...c, round(rp)])],
           own: (t) => hold.map((c) => [c[0] * t.way - a / 2, (c[1] - t.y0) * t.way, HEADS[inM][0] / 2 + 1]),
         });
       };
@@ -827,7 +846,22 @@ export const MOULDS = {
       // ---------- ejector travel, risers, support ----------
       const travel = lift ? lift.travel : way0;
       const rest = 3;
-      const H = upTo(e1 + e2 + travel + rest, RISERS);
+      const home = sprung
+        ? returnSprings({
+            pin: rp,
+            kg: E * L * (e1 + e2) * 7.85e-6,
+            travel,
+            stack: e1 + e2 + rest,
+            plates: PLATES.filter((T) => T >= T20).slice(0, 4),
+            left: Math.max(1.5 * rp, 15),
+            risers: RISERS,
+          })
+        : null;
+      need(
+        !sprung || home,
+        `${f2(travel)} mm itme yolu için uygun geri itme yayı yok (yay boyunun en çok % ${100 * RETURN.share} kadarı sıkışabilir); iticiyi geri getiren olarak pimleri seçin`,
+      );
+      const H = home ? home.H : upTo(e1 + e2 + travel + rest, RISERS);
       need(e1 + e2 + travel + rest <= H, "İtme yolu bu kalıp setleri için çok uzun");
       const held = (pins, T) =>
         stiffen({
@@ -840,13 +874,14 @@ export const MOULDS = {
           blocked: [
             ...cav.flatMap(([cx, cy, t]) => pins.C.map((c) => [cx + t * c[0], cy + t * c[1], pins.head / 2 + 2])),
             [0, 0, 24],
-            ...back.map((c) => [...c, rp / 2 + 5]),
+            ...back.map((c) => [...c, round(rp) + 5]),
             ...tie.map((c) => [...c, 8]),
             ...(lift ? liftDiscs(lift, { cav, T, D: depth(unit, T) }) : []),
           ],
         });
-      let pins = pinsFor(T20);
-      let stiff = held(pins, T20);
+      const T21 = home?.T || T20;
+      let pins = pinsFor(T21);
+      let stiff = held(pins, T21);
       while (lift && stiff.T > stiff.T0) {
         // a thicker plate moves the feet of the lifters farther out
         pins = pinsFor(stiff.T);
@@ -904,7 +939,7 @@ export const MOULDS = {
               ...bolts.map((c) => [...c, M / 2 + 1]),
               ...dowels.map((c) => [...c, 5]),
               ...posts.map((c) => [...c, db / 2 + 1]),
-              ...back.map((c) => [...c, rp / 2]),
+              ...back.map((c) => [...c, round(rp)]),
               ...(edge
                 ? [...edge.cols.map((c) => [...c, db / 2 + 2]), ...edge.stops.map((c) => [...c, PLATE3.head / 2 + 1])]
                 : []),
@@ -913,7 +948,7 @@ export const MOULDS = {
               ...pinned,
               ...discs,
               [0, 0, 18],
-              ...back.map((c) => [...c, rp / 2 + 3]),
+              ...back.map((c) => [...c, round(rp) + 3]),
               ...tie.map((c) => [...c, 7]),
               ...sup.map((c) => [...c, dsup / 2 + 1]),
               ...cav.flatMap(([cx, cy, t]) => hold.map((c) => [cx + t * c[0], cy + t * c[1], HEADS[inM][0] / 2 + 1])),
@@ -1089,6 +1124,7 @@ export const MOULDS = {
           bolts,
           dowels,
           back,
+          home,
           tie,
           inM,
           hold,
@@ -1225,6 +1261,7 @@ export const MOULDS = {
             pass(sigma <= limit),
           ],
           ["İtme yolu", travel, "mm"],
+          ...(home ? springRows(home) : []),
           [
             "Erkek plakada esneme",
             sag,
@@ -1335,6 +1372,7 @@ export const MOULDS = {
                     ],
                   ]
                 : [["Yolluk ağzı", "h = oran·s, w = n·√A/30", `${f2(q.g)}·${f2(s)} ; ${f2(q.w)}·√${say(A)}/30`]]),
+          ...(home ? springSteps(home) : []),
           ...(lift ? liftSteps(lift) : []),
           ...(slide?.hyd
             ? cylinderSteps(slide)
