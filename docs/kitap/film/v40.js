@@ -4,7 +4,7 @@ film('v40', async (h) => { const { t, S, say, p } = h;
   await say('Su bloğu: bir giriş, iki çıkış. Yeni Analiz: İç akış'); await t('SIMNEW'); await S(900); await h.on('[role=dialog] >> text=İç akış'); await S(900);
   await say('Akış Girişi: deliğin çevresindeki yüze tıkla, 10 L/dk'); await t('SIMINLET'); await h.pick(0, 10, 32); await S(500); console.log(await h.log(3)); await t('10'); await h.shot('40-giris');
   await say('Akış Çıkışı: suyun çıktığı iki ağız, basınç 0'); await h.iso(3); await t('SIMOUTLET'); await h.pick(30, 30, 40); await S(500); console.log(await h.log(3)); await t('0'); await t('SIMOUTLET'); await h.pick(30, 0, 20); await S(500); console.log(await h.log(3)); await t('0'); await h.iso(3); await S(500); await h.shot('40-cikis');
-  await say('Çöz: program içerideki boşluğu kendisi bulur'); await t('SIMRUN'); await h.saw(/İç akış:.*|tamamlanamadı/, 540000); console.log(await h.log(8)); await S(1400); await h.shot('40-akis');
+  await say('Çöz: program içerideki boşluğu kendisi bulur'); await t('SIMRUN'); await h.saw(/İç akış:.*|tamamlanamadı/, 1200000); console.log(await h.log(8)); await S(1400); await h.shot('40-akis');
   const keys = await p.locator('[data-testid=result-field] option').evaluateAll((L) => L.map((e) => e.value + '=' + e.text)); console.log(keys.join(' | ')); console.log((await h.text()).match(/Sonuç\n[\s\S]{0,1500}/)?.[0].replace(/\n+/g, ' / '));
   await say('Akış çizgileri: suyun geçtiği yol ve hızı'); await h.turn(140, -60); await S(1200); await h.shot('40-cizgi');
   await say('Sağdaki panel: basınç kaybı ve her çıkışın debisi'); await S(2500); await h.shot('40-panel');
