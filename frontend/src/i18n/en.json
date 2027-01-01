@@ -11130,9 +11130,6 @@
   "Diş derinliği": "Thread depth (height)",
   "Kılavuz {0}": "Tap {0}",
   "{0} konik diştir; kılavuzun ineceği derinliği diş mastarına göre ayarlayın": "{0} is a tapered thread; set how deep the tap goes by the thread gauge",
-  "{0} dişi freze planına eklenmedi; {1} ister": "The thread {0} was not added to the milling plan; it needs {1}",
-  "konik diş frezesi": "a tapered thread mill",
-  "tornada diş çekme": "threading on a lathe",
   "Diş frezeleme {0}": "Thread milling {0}",
   "{0} diş {1}": "{0} thread {1}",
   "{0}: önünde daha {1} bir çap var, bu yönden çekilemez; parçayı çevirip ikinci bağlamada çekin": "{0}: there is a {1} diameter in front of it, it can not be cut from this side; turn the part round and cut it in a second clamping",
@@ -11180,7 +11177,6 @@
   "{0} dişi bu yüze uymuyor: {1} {2} mm, olması gereken {3} mm": "The thread {0} does not fit this face: {1} {2} mm, it should be {3} mm",
   "delik çapı": "hole diameter",
   "mil çapı": "shaft diameter",
-  "{0}: konik diş Mazatrol listesine yazılamıyor; işlemi kapatın ve kumandada elle ekleyin": "{0}: a tapered thread can not be written to the Mazatrol list; switch the operation off and add it by hand at the control",
   "{0}° uç ister, seçili takım {1}°": "needs a {0}° insert, the chosen tool has {1}°",
   "{0}° uç ister, seçili uç {1}°": "needs a {0}° insert, the chosen one has {1}°",
   "Bu diş": "This thread",
@@ -12220,5 +12216,10 @@
   "ZIP'teki {0} Creo dosyası yerine yanlarındaki STEP dosyaları açılıyor: Creo dosyaları henüz eksik okunuyor": "Opening the STEP files beside them instead of the {0} Creo files in the ZIP: Creo files are still read incompletely",
   "Dosyada bozuk bir yüzey grubu var, atlandı; geri kalanı açıldı": "The file has a faulty group of surfaces; it was left out, the rest is open",
   "Creo dosyalarının okunması henüz eksik: gelen yüzeyler ölçüsünde ve yerindedir, eksikler olabilir. Tamamı için Creo'da STEP olarak kaydedip onu açın": "Creo files are still read incompletely: the surfaces that came are true in size and place, but some may be missing. For the whole part save it as STEP in Creo and open that",
-  "NX ve Creo parça ve montajı (.prt.1, .asm.1)": "NX and Creo part and assembly (.prt.1, .asm.1)"
+  "NX ve Creo parça ve montajı (.prt.1, .asm.1)": "NX and Creo part and assembly (.prt.1, .asm.1)",
+  "Trapez dişi dönen freze dipte biraz genişletir; ilk parçada diş mastarıyla veya karşı parçayla deneyin": "A circling cutter widens a trapezoidal thread a little at the root; check the first part with a thread gauge or the mating part",
+  "Konik dişin ölçüsünü diş mastarıyla denetleyin": "Check the size of the tapered thread with a thread gauge",
+  "Konik ve derin dişler tek sıra dişli diş frezesi ister": "Tapered and deep threads need a thread mill with a single row of teeth",
+  "Paso sayısı": "Number of passes",
+  "UNo. {0}: konik diş, BNT-X ve SNT-X farklıdır. Kumandada takım yolunu çizdirip eğimi doğrulayın, ölçüyü diş mastarıyla denetleyin": "UNo. {0}: tapered thread, BNT-X and SNT-X differ. Draw the tool path on the control to confirm the taper and check the size with a thread gauge"
 }
