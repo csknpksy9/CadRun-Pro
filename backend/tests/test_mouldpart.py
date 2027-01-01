@@ -163,3 +163,24 @@ def test_a_long_part_lies_along_the_mould_and_is_filled_from_its_near_side():
     bow = [sketch("s", {"std": "XY"}, *rect(-60, -10, 60, 10)), F("b", "extrude", sketch="s", op="new", h=4), sketch("t", {"std": "XY"}, *rect(-50, -11, 50, 4)), F("c", "extrude", sketch="t", op="cut", h=4, flip=1, target="b")]
     q = cad_engine.mould_part(bow, {})
     assert q["box"][:2] == pytest.approx([-10, -60], abs=1e-2) and q["gate"]["x"] == pytest.approx(-10, abs=1e-2)
+
+
+def test_holes_on_two_axes_get_slides_along_both():
+    # a bigger cover: a hole in the wall at +X and one in the wall at +Y
+    big = [sketch("s", {"std": "XY"}, *rect(-60, -50, 60, 50)), F("b", "extrude", sketch="s", op="new", h=30), sketch("t", {"std": "XY"}, *rect(-58, -48, 58, 48)), F("c", "extrude", sketch="t", op="cut", h=28, flip=1, target="b")]
+    holed = big + [sketch("w", {"std": "YZ", "d": -70}, circle(0, 15, 4)), F("g", "extrude", sketch="w", op="cut", h=20, flip=1, target="b"), sketch("v", {"std": "XZ", "d": -70}, circle(20, 15, 4)), F("h", "extrude", sketch="v", op="cut", h=40, flip=1, target="b")]
+    assert cad_engine.mould_part(holed, {})["side"] == 2  # the other kinds of dies cannot do it
+    q = cad_engine.mould_part(holed, {"cross": 1})
+    assert q["side"] == 0 and sorted(s.get("ax", 0) for s in q["slides"]) == [0, 1]
+    size, V = [-90, 90, -80, 80, -26, 57], {}
+    cuts = [[s["way"], s["y0"], s["y1"], s["top"], s.get("ax", 0)] for s in q["slides"]]
+    for keep in ("up", "low", "part", "slide0", "slide1"):
+        r = cad_engine.build([F("i", "imported", brep=q["brep"], format="BREP"), F("m", "mold", target="i", size=size, level=0, keep=keep, hide=1, slides=cuts)])
+        assert not r["errors"] and len(r["bodies"]) == 1
+        V[keep] = r["bodies"][0]["volume"]
+        if keep.startswith("slide"):  # both are given as if they moved along X
+            X = np.reshape(r["bodies"][0]["positions"], (-1, 3)) if "positions" in r["bodies"][0] else None
+            way = q["slides"][int(keep[5:])]["way"]
+            if X is not None:
+                assert (X[:, 0] * way).max() == pytest.approx((90, 80)[q["slides"][int(keep[5:])].get("ax", 0)], abs=1e-3)
+    assert sum(V.values()) == pytest.approx(180 * 160 * 83, rel=1e-6)

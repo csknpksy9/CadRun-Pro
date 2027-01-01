@@ -52,3 +52,25 @@ def test_two_halves_and_the_part_fill_the_block():
     r = cad_engine.build([part, {"id": "m", "type": "blow", "name": "m", "params": pinch}])
     # the pocket below the bottom: 50 wide, 30 less the edge and half its slope, 2 deep
     assert not r["errors"] and V[0] - r["bodies"][0]["volume"] == pytest.approx(50 * (30 - 0.3 - 1) * 2, rel=2e-2)
+
+
+def test_a_handle_is_found_and_its_opening_gets_room_for_flash():
+    def made(a, b, r, z0, z1, h0, h1, w):
+        """A bottle and a handle on its side: a square tube bent round an opening"""
+        arm = cq.Workplane("XY").box(h1 - h0, w, 60 + w, centered=(False, True, False)).translate((h0, 0, 20 - w / 2)).cut(cq.Workplane("XY").box(h1 - h0 - w, 99, 60 - w, centered=(False, True, False)).translate((h0, 0, 20 + w / 2)))
+        return cq.Workplane("XY").workplane(offset=z0).rect(a, b).extrude(100 - 2 * z0).union(cq.Workplane("XY").workplane(offset=z0).circle(r).extrude(z1)).union(arm)
+    jug = made(60, 40, 12, 0, 124, 25, 60, 12).cut(made(57, 37, 10.5, 1.5, 125, 25, 58.5, 9))
+    q = cad_engine.blow_part(feature(jug.val()), {})
+    (hole,) = q["holes"]
+    assert sorted((round(hole[2] - hole[0]), round(hole[3] - hole[1]))) == [18, 48] and hole[4] == pytest.approx(132, abs=0.1)
+    part = feature(jug.val())[0]
+    part["params"]["brep"] = q["brep"]
+    V = []
+    for pocket in ([], [[-70, 15, 70, 85]]):
+        p = {"target": "b", "shrink": 0, "size": [-90, 90, -30, 124, 60], "at": [0], "side": 1, "pockets": pocket, "land": 1, "deep": 2, "hide": 1}
+        r = cad_engine.build([part, {"id": "m", "type": "blow", "name": "m", "params": p}])
+        assert not r["errors"] and len(r["bodies"]) == 1
+        V.append(r["bodies"][0]["volume"])
+    inside = (16 * 46 + 12 * 42 + 4 * 14 * 44) * 2 / 6  # narrows by 45° from 16 × 46
+    beside = (140 * 70 - 60 * 70 - 35 * 60 - 0) * 2  # less the edges round the body and the handle
+    assert inside + 0.8 * beside < V[0] - V[1] < inside + beside

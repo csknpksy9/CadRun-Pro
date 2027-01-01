@@ -4,7 +4,7 @@ import math
 import cad_engine
 import cadquery as cq
 import pytest
-from test_parametric import F
+from test_parametric import F, circle, sketch
 
 T = 7
 
@@ -84,3 +84,27 @@ def test_the_lower_walls_of_a_hole_are_measured_for_the_piercing_die():
     cone = math.pi * 9 / 3 * (45**2 + 45 * 43.895 + 43.895**2)
     full = 140 * 140 * 50 - cone - math.pi * 45**2 * 5 - math.pi * 18**2 * 36
     assert r["bodies"][0]["volume"] == pytest.approx(full, rel=1e-3)
+
+
+def test_the_blocker_die_has_a_narrower_higher_and_rounder_impression():
+    b = cad_engine._brep_text(tapered(BAR, 8).val())
+    size, k = [-90, 90, -60, 60, -40, 40], [0.98, 0.95, 1.1]
+
+    def die(keep, early):
+        p = {"target": "i", "size": size, "level": 0, "keep": keep, "hide": 1, "shrink": 1, "cast": {"n": 1, "pitch": 0, "metal": [{"t": "cyl", "c": [70, 40], "r": 5, "z": -3, "h": 6}]}, **({"early": early} if early else {})}
+        hole = [sketch("s", {"std": "XY", "d": -40}, circle(-80, -50, 5)), F("h", "extrude", sketch="s", target="m", op="cut", h=20, flip=1)]
+        r = cad_engine.build([F("i", "imported", brep=b, format="BREP"), F("m", "mold", **p), *(hole if keep == "low" else [])])
+        assert not r["errors"] and r["bodies"][0]["solid"]
+        return r["bodies"][0]
+    plain, part = die("part", None), die("part", {"k": k, "r": 2, "c": [0, 0]})
+    pin = math.pi * 25 * 6
+    assert part["volume"] - pin == pytest.approx((plain["volume"] - pin) * 0.98 * 0.95 * 1.1, rel=0.02)
+    low = die("low", {"k": k, "r": 2, "c": [0, 0]})  # the hole behind meets the scaled block without harm
+    assert low["volume"] == pytest.approx(180 * 120 * 40 - (part["volume"] - pin) / 2 - pin / 2 - math.pi * 25 * 20, rel=0.002)
+
+
+def test_the_die_of_a_turned_bar_meets_along_its_axis():
+    bar = cq.Workplane("XY").polyline([(-40, 0), (-40, 8), (-10, 14), (10, 9), (40, 9), (40, 0)]).close().revolve(360, (0, 0, 0), (1, 0, 0))
+    p = {"target": "i", "size": [-70, 70, -40, 40, -35, 35], "level": 0, "keep": "up", "hide": 1, "early": {"split": 1}}
+    r = cad_engine.build([F("i", "imported", brep=cad_engine._brep_text(bar.val()), format="BREP"), F("m", "mold", **p)])
+    assert not r["errors"] and r["bodies"][0]["volume"] == pytest.approx(140 * 80 * 35 - bar.val().Volume() / 2, rel=1e-4)

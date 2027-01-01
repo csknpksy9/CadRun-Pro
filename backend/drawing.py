@@ -457,7 +457,7 @@ def _facts(s):
 
 
 def drawing(features, views):
-    st = cad_engine.build_state(threads.plain(features), False)
+    st = cad_engine.build_state(threads.plain(features, "all"), False)
     bodies, errors = {k: b.cq() for k, b in st.bodies.items()}, list(st.errors)
     ids = [k for k, s in bodies.items() if s.Faces()]
     shapes = [bodies[k] for k in ids]

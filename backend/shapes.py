@@ -13,7 +13,7 @@ from OCP.BRepFill import BRepFill
 from OCP.BRepCheck import BRepCheck_Analyzer
 from OCP.BRepLib import BRepLib
 from OCP.BRepOffsetAPI import BRepOffsetAPI_MakeFilling
-from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism
+from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism, BRepPrimAPI_MakeRevol
 from OCP.BRepTools import BRepTools, BRepTools_WireExplorer
 from OCP.Geom import Geom_BSplineSurface, Geom_CylindricalSurface, Geom_TrimmedCurve
 from OCP.GeomAbs import GeomAbs_C0, GeomAbs_Cylinder, GeomAbs_Plane
@@ -247,8 +247,9 @@ def face_inwards(face):
 
 # ---------- threads ----------
 
-def groove(o, d, x, r, pitch, turns, left, prof):
-    """The space that a thread cutter takes: prof = [(radius, height)] of its section, moved along a helix. One face for each side and turn."""
+def groove(o, d, x, r, pitch, turns, left, prof, slope=0.0):
+    """The space that a thread cutter takes: prof = [(radius, height)] of its section, moved along a helix. One face for each side and turn.
+    slope: how much the radius grows per length, for tapered threads."""
     y, sew = d.cross(x), BRepBuilderAPI_Sewing(1e-4)
     if left:
         y = y * -1
@@ -257,10 +258,12 @@ def groove(o, d, x, r, pitch, turns, left, prof):
 
     def line(k, i):  # the helix of one corner, as a fine spline of half a turn
         R, h = prof[k]
+        R += slope * h
         A0 = step * i
         T = np.linspace(A0, A0 + step, 13)
-        P = [o + x * (R * math.cos(t)) + y * (R * math.sin(t)) + d * (h + pitch * t / (2 * math.pi)) for t in T]
-        tan = [(x * (-R * math.sin(t)) + y * (R * math.cos(t)) + d * (pitch / (2 * math.pi))) for t in (T[0], T[-1])]
+        k = slope * pitch / (2 * math.pi)
+        P = [o + x * ((R + k * t) * math.cos(t)) + y * ((R + k * t) * math.sin(t)) + d * (h + pitch * t / (2 * math.pi)) for t in T]
+        tan = [x * (k * math.cos(t) - (R + k * t) * math.sin(t)) + y * (k * math.sin(t) + (R + k * t) * math.cos(t)) + d * (pitch / (2 * math.pi)) for t in (T[0], T[-1])]
         return cq.Edge.makeSpline(P, tangents=tan)
 
     lines = [[line(k, i) for i in range(n)] for k in range(len(prof))]
@@ -295,6 +298,20 @@ def cut_screw(st, fid, p):
     st.apply(fid, tools, "cut", p.get("target"))
 
 
+def cone(st, fid, bid, o, d, x, r, c, slope, length, shut):
+    """Turns a round wall to the crests of a tapered thread: radius c at its start o, growing by slope along d. → whether anything was there to take off"""
+    way = 1 if slope > 0 else -1  # 1: a shaft, its material is taken off outside
+    if (r - c) * way < 1e-3:
+        return False
+    end, s = min((r - c) / slope, length), 0.0 if shut else -0.05 * r
+    far = r + 0.05 * r * way
+    P = [(c + slope * s, s), (c + slope * end, end), (far, end), (far, s)]
+    w = cq.Wire.makePolygon([o + x * a + d * b for a, b in P], close=True)
+    one = solid(BRepPrimAPI_MakeRevol(cq.Face.makeFromWires(w).wrapped, gp_Ax1(o.toPnt(), d.toDir()), 2 * math.pi, True).Shape())
+    st.apply(fid, Body(one, fid=fid, tag="k"), "cut", bid, keep=False)
+    return True
+
+
 def make_thread(st, fid, p):
     if p.get("prof"):
         return cut_screw(st, fid, p)
@@ -322,7 +339,10 @@ def make_thread(st, fid, p):
     if (cq.Vector(*p["from"]) - o).dot(d) > (lo + hi) / 2 if p.get("from") else p.get("flip"):
         d, lo, hi = d * -1, -hi, -lo
     L = features.num(p, "len")
-    if not p.get("real", 1) or th["t"]:  # drawn as a plain cylinder; tapered ones always
+    if th["t"] and L <= 0:  # no longer than it can be screwed in: to the gauge plane and three turns more
+        L = min((th["g"] or 4.5 * pitch) + 3 * pitch, hi - lo)
+    slope = th["t"] / 2 * (-1 if inner else 1)  # a tapered thread grows along a shaft and shrinks into a hole
+    if not p.get("real", 1) or p.get("real") == "cone" and inner and p.get("bored"):  # drawn as a plain cylinder
         name = next((n for f, ns in st.bodies[bid].faces() if f.IsSame(face) for n in ns), None)
         threads.note(st, fid, th, r, inner, [(o + d * lo, d)], max(L, 0.0), face=name, left=bool(p.get("left")))
         return
@@ -336,20 +356,32 @@ def make_thread(st, fid, p):
         g = BRepExtrema_DistShapeShape(q.wrapped, body.shape)
         return g.IsDone() and g.InnerSolution()
 
+    if slope:
+        coned = cone(st, fid, bid, o + d * lo, d, x, r, threads.crest(th, inner), slope, hi - lo, closed(lo - 0.3 * pitch))
+        if p.get("real") == "cone":
+            name = None if coned else next((n for f, ns in st.bodies[bid].faces() if f.IsSame(face) for n in ns), None)
+            threads.note(st, fid, th, r, inner, [(o + d * lo, d)], max(L, 0.0), face=name, left=bool(p.get("left")), cone=(hi - lo, closed(hi + 0.3 * pitch)) if coned else None)
+            return
     a = lo + 0.6 * pitch if closed(lo - 0.3 * pitch) else lo - 0.9 * pitch
     b = lo + L - 0.5 * pitch if not whole else hi - 0.6 * pitch if closed(hi + 0.3 * pitch) else hi + 0.9 * pitch
+    if slope:  # further on the thread runs out of the wall
+        b = min(b, lo + ((threads.crest(th, inner) - r) / -slope if not inner else (th["d"] / 2 - r) / -slope) + (th["ho"] / slope if not inner else 0) - 0.1 * pitch)
+        r = threads.crest(th, inner) + slope * (a - lo)
+        H = th["hi"] if inner else th["ho"]
     turns = (b - a) / pitch
     if turns < 0.5:
         raise ValueError("Yüz bu hatve için çok kısa")
     if turns > 80:
         raise ValueError("Gerçek diş en çok 80 tur olabilir; hatveyi büyütün veya diş boyunu kısaltın")
     tan = math.tan(math.radians(th["a"] / 2))
-    if not th.get("bare") and not (th["a"] == 60 and not inner):
+    if not th.get("bare") and (slope or th["a"] != 60 or inner):
         # pointed no further than the standard: the flat at the root, then both flanks
         half = 0.25 * pitch + 0.25 * pitch * tan if th["a"] == 30 else pitch / 4 + (th["hi"] if inner else th["ho"]) * tan / 2
         if inner and th["a"] != 30:
             half -= max(0.0, th["hi"] - H) * tan  # a bore drilled larger than the core
         way, e = (1, 0.1 * pitch) if inner else (-1, 0.08 * pitch)
+        if slope:  # the turns must not meet outside
+            e = min(e, max(0.49 * pitch - half, 0.005 * pitch) / tan)
         root = max(half - H * tan, 0.02 * pitch)
         prof = [(r - way * e, -(half + e * tan)), (r + way * H, -root), (r + way * H, root), (r - way * e, half + e * tan)]
     elif inner:
@@ -358,7 +390,7 @@ def make_thread(st, fid, p):
     else:
         e = 0.08 * pitch
         prof = [(r + e, -(0.4375 * pitch + e * tan)), (r - H, -pitch / 8), (r - H, pitch / 8), (r + e, 0.4375 * pitch + e * tan)]
-    sew, made, faces = groove(o + d * a, d, x, r, pitch, turns, bool(p.get("left")), prof)
+    sew, made, faces = groove(o + d * a, d, x, r, pitch, turns, bool(p.get("left")), prof, slope)
     tool = carry(sew, [], made, fid, [(sew.Modified(f) if sew.IsModified(f) else f, f"{fid}/{n}") for f, n in faces])
     st.apply(fid, tool, "cut", bid)
     if not cq.Shape.cast(st.bodies[bid].shape).isValid():

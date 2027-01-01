@@ -124,7 +124,7 @@ def screwed(job):
                 continue
             o = T[:, :3] @ np.array(q["o"]) + T[:, 3]
             z = sorted((float(o[2]), float(o[2] + d[2] * q["len"])))
-            out.append({"n": q["n"], "d": q["major"], "pitch": q["P"], "a": q["a"], "t": q["t"], "g": q["g"], "h": round((q["major"] - q["minor"]) / 2, 4), "left": q["left"], "inner": q["inner"], "r": q["r"], "x": float(o[0]), "y": float(o[1]), "z1": round(z[1], 4), "z0": round(z[0], 4), "part": q["len"] < q["deep"] - 1e-3, "blind": q["blind"]})
+            out.append({"n": q["n"], "d": q["major"], "pitch": q["P"], "a": q["a"], "t": q["t"], "g": q["g"], "h": round(q["h"], 4), "left": q["left"], "inner": q["inner"], "r": q["r"], "x": float(o[0]), "y": float(o[1]), "z1": round(z[1], 4), "z0": round(z[0], 4), "part": q["len"] < q["deep"] - 1e-3, "blind": q["blind"]})
         job.screwed = out
     return job.screwed
 

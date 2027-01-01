@@ -22,17 +22,40 @@ const range = (from, to, step) =>
   Array.from({ length: Math.max(0, Math.floor((from - to) / step) + 1) }, (_, i) => +(from - i * step).toFixed(2));
 
 // upright: [x, y, r] of what stands in the plates of the halves, under: what stands in the ejector plates, channels: x of the water
-// lines, slides: [y, half width] on both long sides, tall: height of the mould
+// lines, slides: [y, half width] on both long sides, ends: [x, half width] on the upper and lower edge, tall: height of the mould
 export function kitOf(g) {
-  const { W, L, E, T1, T2, Ts, H, e1, e2, rest, travel, Xi, Yi, upright, under, channels, slides, tall, d } = g;
+  const {
+    W,
+    L,
+    E,
+    T1,
+    T2,
+    Ts,
+    H,
+    e1,
+    e2,
+    rest,
+    travel,
+    Xi,
+    Yi,
+    upright,
+    under,
+    channels,
+    slides,
+    ends = [],
+    tall,
+    d,
+  } = g;
   const X = W / 2;
   const Y = L / 2;
   const offSlides = (y, r) => slides.every(([c, h]) => Math.abs(y - c) >= h + r && Math.abs(y + c) >= h + r);
+  const offEnds = (x, r) => ends.every(([c, h]) => Math.abs(x - c) >= h + r && Math.abs(x + c) >= h + r);
   const four = (x, y) => [-1, 1].flatMap((i) => (y ? [-1, 1] : [1]).map((j) => [i * x, j * y]));
 
   // ---------- threads in the upper edge, and feet under the lower one ----------
   const mass = W * L * tall * 7.85e-6;
   const edge = (x, r, deep, head, more = []) =>
+    offEnds(x, Math.max(r, head)) &&
     [x, -x].every(
       (q) =>
         channels.every((c) => Math.abs(c - q) >= head + d) &&
@@ -63,6 +86,7 @@ export function kitOf(g) {
       ([x, y]) =>
         (x - D / 2 - 3 >= Xi || y - D / 2 - 3 >= Yi) &&
         offSlides(y, D / 2 + 3) &&
+        offEnds(x, D / 2 + 3) &&
         [x, -x].every((q) => channels.every((c) => Math.abs(c - q) >= D / 2 + d / 2 + 3)) &&
         four(x, y).every((c) => clear(c[0], c[1], D / 2, upright, 3)) &&
         taken.every(([q, r, deep]) => y + D / 2 + 2 < Y - deep || Math.abs(Math.abs(x) - Math.abs(q)) >= D / 2 + r + 3),

@@ -3,13 +3,14 @@
 // Sources: "Blow molding" in the Encyclopedia of Polymer Science and Technology (pinching force per length, relief of 90 % of the walls at 45°,
 // blow ratio up to 4, shrinkage), Plastics Technology "How to size a machine and tooling" (the larger of pinching and blowing force counts),
 // LyondellBasell "A guide to polyolefin blow molding" (pinching edge 0.1 to 0.5 mm, vents 0.05 to 0.1 mm, air 80 to 120 psi, water 4 to 20 °C).
-// Swelling of the parison, heights of the neck and base blocks and sizes of screws and pins are common values or own choice.
+// The parison over a handle, 4 mm wider than it, and its shifted middle; swelling of the parison, heights of the neck and base blocks and sizes of screws and pins are common values or own choice.
 import { need, num, roundUp, say, sel, upTo } from "./machfields";
 import { coolingTime } from "./mould";
 
 const PI = Math.PI;
 const f2 = (v) => String(+v.toFixed(2)).replace(".", ",");
 const pass = (x) => !!x;
+const neat = (v) => +v.toFixed(3);
 // pinch: N/cm of pinched length, Sd, St: how much the parison grows in diameter and in thickness behind the die; the rest as in PLASTICS of mould.js
 export const RESINS = {
   HDPE: {
@@ -180,7 +181,7 @@ export const BLOWS = {
     title: "Plastik Kalıpları",
     icon: "Boxes",
     // Source: Sıkma kuvveti, kesme kenarı, çapak yuvası ve şişirme oranı: Encyclopedia of Polymer Science, LyondellBasell ve Plastics Technology kılavuzları; hortumun şişmesi yaygın değerler
-    note: "Şişe ve bidon gibi içi boş parçalar için ekstrüzyon şişirme kalıbı. İki yarım kalıp sıcak hortumun üstüne kapanır, dipte hortumu sıkıp kaynatır, hava hortumu kalıba yaslar. Kalıp; dip, gövde ve boyun bloklarından, çakı plakalarından, üfleme piminden ve arka plakalardan kurulur.",
+    note: "Şişe ve bidon gibi içi boş parçalar için ekstrüzyon şişirme kalıbı. İki yarım kalıp sıcak hortumun üstüne kapanır, dipte hortumu sıkıp kaynatır, hava hortumu kalıba yaslar. Kalıp; dip, gövde ve boyun bloklarından, çakı plakalarından, üfleme piminden ve arka plakalardan kurulur. Kulplu bidonda hortum kulpu da örtecek genişlikte seçilir, kulpun içinde kesme kenarı ve çapak yuvası açılır.",
     inputs: [
       { k: "part", l: "İçi boş parça", t: "part", d: BOTTLE },
       sel(
@@ -230,10 +231,23 @@ export const BLOWS = {
       const bore = p.bore * k;
       const neck = p.neck * k;
       need(s > 0.2 && s < bore / 2, "Et kalınlığı anlaşılamadı; değerini elle yazın");
+      // A handle: the flat parison has to lie over all of it, so that both its sides are pinched together round the opening. Its middle moves
+      // from the axis of the mouth towards the handle, no further than the neck needs
+      const holes = (p.holes || []).map((c) => c.map((x) => x * k));
+      const grip = holes.map((c) => {
+        const side = c[0] + c[2] > 0 ? 2 : 1;
+        const near = rows.filter((e) => e[0] >= c[1] && e[0] <= c[3]);
+        const out = Math.max(...near.map((e) => Math.abs(e[side])));
+        return { out, side: side === 2 ? 1 : -1, thick: Math.max(4, out - Math.max(Math.abs(c[0]), Math.abs(c[2]))) };
+      });
+      const both = new Set(grip.map((c) => c.side)).size > 1;
+      const most = Math.max(0, ...grip.map((c) => c.out));
+      const cover = !grip.length ? 0 : both ? 2 * most + 8 : most + neck / 2 + 8;
+      const off = !grip.length || both ? 0 : neat((grip[0].side * (most - neck / 2)) / 2);
       // ---------- parison ----------
       const slim = 0.9 * bore; // drops through the mouth, so that the neck has no flash
       const stiff = Math.sqrt((4.5 * s * round) / PI); // thinner, its wall would fill the parison
-      const auto = Math.max(across / slim <= 3.6 ? slim : across / 2.5, stiff);
+      const auto = Math.max(across / slim <= 3.6 ? slim : across / 2.5, stiff, (2 * cover) / PI);
       const dp = v.dp || Math.round(auto * 2) / 2;
       const ratio = across / dp;
       const inside = dp <= bore;
@@ -241,6 +255,10 @@ export const BLOWS = {
       need(ratio >= 1.05, "Hortum parçadan geniş; hortum çapını küçültün");
       need(tp < dp / 3, "Bu et kalınlığı için hortum çok ince; hortum çapını büyütün");
       const flat = (PI * dp) / 2 + tp; // width of the parison pressed flat
+      need(
+        flat >= cover - 6,
+        `Hortum kulpu örtmüyor: yassı eni ${f2(flat)} mm, en az ${f2(cover - 6)} mm gerekir; hortum çapını büyütün`,
+      );
       const lead = H + BLOW.tail + BLOW.head;
       const shot = ((PI * (dp - tp) * tp * lead) / 1000) * q.rho * n;
       const net = (p.V / 1000) * q.rho * n;
@@ -253,14 +271,21 @@ export const BLOWS = {
         );
       // ---------- flash pockets [x0, y0, x1, y1] about each cavity ----------
       const room = flat / 2 + 4;
-      const fits = (r) => least(r) >= room + v.land + 1;
+      const fits = (r) =>
+        off ? -r[1] >= room - off + v.land + 1 && r[2] >= room + off + v.land + 1 : least(r) >= room + v.land + 1;
       const low = rows.find(fits);
       const high = [...rows].reverse().find(fits);
-      if (!low) warn.push("Hortum parçanın her yanından taşıyor; çapak bütün çevrede kesilir");
+      if (!low && !holes.length) warn.push("Hortum parçanın her yanından taşıyor; çapak bütün çevrede kesilir");
       const deep = Math.max(0.5, 0.9 * tp);
       const base = -BLOW.under;
-      const pockets = low ? [[-room, base - 1, room, low[0]]] : [[-room, base - 1, room, H + 1]];
-      if (low && !inside) pockets.push([-room, high[0], room, H + 1]);
+      const pockets = low ? [[off - room, base - 1, off + room, low[0]]] : [[off - room, base - 1, off + room, H + 1]];
+      const from = Math.min(
+        high?.[0] ?? H,
+        ...holes.map((c, i) => Math.max(c[1] - 2 * grip[i].thick - 5, low?.[0] ?? 0)),
+      );
+      if (low && !inside) pockets.push([off - room, from, off + room, H + 1]);
+      if (holes.some((c) => Math.min(c[2] - c[0], c[3] - c[1]) < 2 * (v.land + deep) + 4))
+        warn.push("Kulpun içi çok dar; çapağı elle kesmek gerekir, açıklığı büyütün");
       // ---------- blocks ----------
       const slimRows = [];
       for (const r of [...rows].reverse()) {
@@ -277,7 +302,7 @@ export const BLOWS = {
         `Parça bu kalıp için çok kısa; boyun ile dip arasında en az 64 mm gövde gerekir (şimdi ${f2(hb)} mm)`,
       );
       const d = hb < 90 ? 8 : 10;
-      const reach = Math.max(wide, room);
+      const reach = Math.max(wide, room + Math.abs(off));
       const Xc = n === 1 ? 0 : reach + 10;
       const W = roundUp(2 * (Xc + reach + BLOW.edge), 10);
       const cav = n === 1 ? [0] : [-Xc, Xc];
@@ -297,8 +322,17 @@ export const BLOWS = {
       need(T, "Parça bu kalıp için çok derin");
       const posts = (m > 2 ? [1, m - 1] : [1]).map((i) => +(yb + i * gap).toFixed(3));
       // ---------- forces ----------
-      const top = inside ? 0 : flat - neck + 2 * (H - (low ? high[0] : 0));
-      const cut = low ? flat + top : 2 * (H + flat);
+      const top = inside ? 0 : flat - neck + 2 * (H - (low ? from : 0));
+      // beside a handle the parison hangs out as far up as the part is narrower than it
+      const beyond = [off - room + 4, off + room - 4].map(
+        (x, i) => rows.filter((e) => (i ? e[2] < x : e[1] > x)).length,
+      );
+      const round0 = low
+        ? flat + top
+        : holes.length
+          ? 2 * flat - neck + ((beyond[0] + beyond[1]) / rows.length) * H
+          : 2 * (H + flat);
+      const cut = round0 + holes.reduce((g, c) => g + c[4], 0);
       const Fk = ((q.pinch * cut) / 10) * n;
       const proj = p.proj * k * k * n;
       const Fb = (v.P / 10) * proj;
@@ -340,6 +374,7 @@ export const BLOWS = {
               pockets.map((c) => [at(bar(c[0], Math.max(base, c[1]), c[2], Math.min(H, c[3])), x), "m"]),
             ),
             ...cav.map((x) => [at(skin, x), "s"]),
+            ...cav.flatMap((x) => holes.map((c) => [at(bar(...c.slice(0, 4)), x), "m"])),
           ],
           key: [
             ["s", "Parça"],
@@ -377,6 +412,7 @@ export const BLOWS = {
           dp,
           tp,
           inside,
+          off,
           press,
           cycle,
           vent: q.vent,
@@ -394,6 +430,10 @@ export const BLOWS = {
             `Ø${f2(dp)}`,
             `mm, et ${f2(tp)} mm ; ${inside ? "ağzın içinden iner" : "ağızdan geniş, omuzda da kesilir"}`,
           ],
+          ...(holes.length
+            ? [["Kulp", holes.length, `açıklık ; yassı hortum ${f2(flat)} mm, kulpu örtmek için ${f2(cover - 6)} mm`]]
+            : []),
+          ...(off ? [["Hortum ekseninin kayması", Math.abs(off), "mm, ağzın ekseninden kulpa doğru"]] : []),
           ["Şişirme oranı", ratio, "en çok 4", pass(ratio <= 4)],
           ["Kafa: kalıp çapı ve aralığı", `Ø${f2(dp / q.Sd)}`, `mm, aralık ${f2(tp / q.St)} mm`],
           ["Hortum ağırlığı, bir baskı", shot, `g (çapak % ${say(Math.max(0, 1 - net / shot) * 100, 2)})`],

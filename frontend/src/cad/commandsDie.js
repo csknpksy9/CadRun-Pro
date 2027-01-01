@@ -85,7 +85,7 @@ function* read(kind, id, extra, dir) {
     if (!q) return undefined;
     where = { face: q.ref }; body = B.find((b) => b.id === q.body) || B.find((b) => b.faces.some((f) => f.f === q.ref.f));
   }
-  (FORMS.includes(kind) ? readPlastic(body, dir, { [FORGE]: "forge", [TRIM]: "forge", [HOLED]: "forge", [VACUUM]: "form" }[kind]) : kind === BLOWN ? readBottle(body, dir) : kind === RIM ? readRim(body) : kind === DRAW ? readCup(body) : kind === BAR || kind === TUBE ? readBar(body) : kind === DUST ? readPowder(body) : readPart(where, body)).then((v) => opened(kind, id, v, extra)).catch((e) => log(`Parça okunamadı: ${e.response?.data?.detail || e.message}`, "err"));
+  (FORMS.includes(kind) ? readPlastic(body, dir, { [MOULD]: "cross", [FORGE]: "forge", [TRIM]: "forge", [HOLED]: "forge", [VACUUM]: "form" }[kind]) : kind === BLOWN ? readBottle(body, dir) : kind === RIM ? readRim(body) : kind === DRAW ? readCup(body) : kind === BAR || kind === TUBE ? readBar(body) : kind === DUST ? readPowder(body) : readPart(where, body)).then((v) => opened(kind, id, v, extra)).catch((e) => log(`Parça okunamadı: ${e.response?.data?.detail || e.message}`, "err"));
   return undefined;
 }
 const start = (kind, extra) => function* () {

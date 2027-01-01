@@ -47,6 +47,11 @@ test("a tapped hole gets its drill and the tap of its own standard, a large one 
   const [m] = ofKind(r, "threadmill"); expect(m).toMatchObject({ std: "G 1 1/4", d: 41.91, a: 55 }); expect(toolOf(r, m)).toMatchObject({ k: "tmill", ang: 55 });
   expect(r.notes.join()).toContain("NPT 1/2 konik");
 });
+test("large tapered and trapezoidal threads are milled: one along its cone, the other in passes", () => {
+  const r = plan([hole("NPT 2", "a"), hole("Tr 40×7", "b")], mill, cam, { features: [] }), [a, b] = ["NPT 2", "Tr 40×7"].map((n) => ofKind(r, "threadmill").find((o) => o.std === n));
+  expect(a).toMatchObject({ t: 1 / 16, a: 60 }); expect(toolOf(r, a).rows || 1).toBe(1); expect(a.depth).toBeLessThanOrEqual(20);
+  expect(b).toMatchObject({ a: 30, passes: 4 }); expect(toolOf(r, b)).toMatchObject({ k: "tmill", ang: 30 });
+});
 test("threads on the axis are cut on a lathe with the insert of their angle, from the side that is free", () => {
   const rows = [{ k: "thread", ...th("G 3/8"), clear: true, rear: true }, { k: "thread", ...th("Tr 20×4", { inner: false, r: 10, h: 2.25 }), clear: true, rear: true }, { k: "thread", ...th("M30", { inner: false, r: 15 }), clear: false, rear: true }];
   const r = plan(rows, lathe, cam, { features: [] }), T = ofKind(r, "thread");
