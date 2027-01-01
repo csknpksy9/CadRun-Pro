@@ -5619,7 +5619,6 @@
   "NBR kauçuk (70 Shore A)": "NBR-Gummi (70 Shore A)",
   "NC punta matkabı": "NC-Anbohrer",
   "NEW (YENI: yeni parça, montaj, teknik resim, 2B çizim ve son dosyalar), CLOSE (KAPAT), OPEN, QSAVE, SAVEAS, PROJECTS, IMPORT, EXPORTDWG (DWG), EXPORTDXF (DXF), EXPORTSTEP (STEP: 3B ölçü, tolerans ve renklerle), EXPORTSTL (STL), EXPORTIGES, EXPORT (biçim ve sürüm seçerek kaydet: DWG, DXF R12-2018, DWT, PLT, SVG, BREP, 3MF, OBJ, PLY, GLB, USD) · dosyaları pencereye sürükleyip bırakabilirsiniz": "NEW (neues Teil, Baugruppe, technische Zeichnung, 2D-Zeichnung und zuletzt benutzte Dateien), CLOSE, OPEN, QSAVE, SAVEAS, PROJECTS, IMPORT, EXPORTDWG (DWG), EXPORTDXF (DXF), EXPORTSTEP (STEP: mit 3D-Maßen, Toleranzen und Farben), EXPORTSTL (STL), EXPORTIGES, EXPORT (mit gewähltem Format und Version speichern: DWG, DXF R12-2018, DWT, PLT, SVG, BREP, 3MF, OBJ, PLY, GLB, USD) · Dateien können in das Fenster gezogen werden",
-  "NX parça ve montaj": "NX-Teil und -Baugruppe",
   "Named Views": "Benannte Ansichten",
   "Narinlik": "Schlankheitsgrad",
   "Naylon (PA)": "Nylon (PA)",
@@ -12192,5 +12191,12 @@
   "Gereken basınç (MPa)": "Nötiger Druck (MPa)",
   "gereken basınç {0} MPa": "nötiger Druck {0} MPa",
   "Dolum, ince duvarlar boyunca akan eriyik için çözülmüştür: kalınlık boyunca sıcaklık, donma ve kaymayla ısınma hesaba katılır; ütüleme, çekme, çarpılma ile giriş ve memedeki kayıplar katılmaz. Soğuma, bütün kalıp yüzeyi aynı sıcaklıkta sayılarak bulunur. Hazır plastik değerleri örnek türlere aittir; elinizdeki türün değerlerini üreticisinden alıp girin. Kalıp imalatından önce deneme basımıyla doğrulayın": "Die Füllung wurde für Schmelze berechnet, die entlang dünner Wände fließt: Temperatur über die Wanddicke, Erstarren und Scherwärme sind enthalten; Nachdruck, Schwindung, Verzug sowie Verluste an Anschnitt und Düse nicht. Beim Abkühlen wird überall dieselbe Werkzeugtemperatur angenommen. Die vorgegebenen Kunststoffwerte gehören zu Beispieltypen; geben Sie die Werte Ihres Typs vom Hersteller ein. Vor dem Werkzeugbau mit einem Probeschuss prüfen",
-  "Dolum hesabı kararsız oldu. Ağ inceliğini veya dolum süresini değiştirip yeniden deneyin": "Die Füllberechnung wurde instabil. Ändern Sie die Netzfeinheit oder die Füllzeit und versuchen Sie es erneut"
+  "Dolum hesabı kararsız oldu. Ağ inceliğini veya dolum süresini değiştirip yeniden deneyin": "Die Füllberechnung wurde instabil. Ändern Sie die Netzfeinheit oder die Füllzeit und versuchen Sie es erneut",
+  "SketchUp, Shapr3D, Alibre, IronCAD, Creo View": "SketchUp, Shapr3D, Alibre, IronCAD, Creo View",
+  "Creo": "Creo",
+  "Alibre": "Alibre",
+  "ZIP'teki {0} Creo dosyası yerine yanlarındaki STEP dosyaları açılıyor: Creo dosyaları henüz eksik okunuyor": "Statt der {0} Creo-Dateien im ZIP werden die STEP-Dateien daneben geöffnet: Creo-Dateien werden noch unvollständig gelesen",
+  "Dosyada bozuk bir yüzey grubu var, atlandı; geri kalanı açıldı": "Die Datei enthält eine fehlerhafte Flächengruppe; sie wurde ausgelassen, der Rest ist geöffnet",
+  "Creo dosyalarının okunması henüz eksik: gelen yüzeyler ölçüsünde ve yerindedir, eksikler olabilir. Tamamı için Creo'da STEP olarak kaydedip onu açın": "Creo-Dateien werden noch unvollständig gelesen: die geladenen Flächen stimmen in Maß und Lage, es können aber welche fehlen. Für das ganze Teil in Creo als STEP speichern und dieses öffnen",
+  "NX ve Creo parça ve montajı (.prt.1, .asm.1)": "NX- und Creo-Teil und -Baugruppe (.prt.1, .asm.1)"
 }
