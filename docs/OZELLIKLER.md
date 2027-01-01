@@ -125,6 +125,7 @@ Dışarıdan açılan bir parçada yalnız şekil vardır, neyin ne için yapıl
 - Kauçuk gibi çok uzayan malzemeler: Shore A sertliğinden, hazır katsayılardan (Mooney-Rivlin, Yeoh) ya da çekme deneyinin noktalarından
 - Düşürme ve çarpma: sert zemine çarpan parçada zamana göre gerilme, çarpma kuvveti, kalıcı ezilme, geri sıçrama
 - Doğal frekans, titreşen yük, burkulma, yorulma, kalıcı ve zamana bağlı ısı, ısıl gerilme
+- Kalıp dolumu (plastik enjeksiyon): yolluk girişi modelde tıklanır, plastik listeden seçilir ya da değerleri girilir; eriyiğin adım adım ilerleyişi, dolum süresi, girişte gereken basınç, kalıbı açan kuvvet, cephe sıcaklığı, donan kalınlık, birleşme izleri, hava sıkışabilecek yerler ve eksik kalan bölge bulunur
 - Sonuçta renkli görünüm, şekil büyütme, canlandırma, kesit, değer okuma ve HTML rapor
 
 Hesabın kapsamı (kullanmadan önce bilinmesi iyi olur):
@@ -135,8 +136,9 @@ Hesabın kapsamı (kullanmadan önce bilinmesi iyi olur):
 - Kiriş hesabı küçük yer değiştirme ve elastik malzeme içindir. Değen profiller tam kaynaklı sayılır, levhalar rijittir. Kirişin yana dönerek burkulması ve ince kesit duvarlarının yerel burkulması hesaplanmaz.
 - Cıvata statik dayanımda hesaba girer. Gövdesi deliğin duvarına dayanmaz sayılır; dişlerin sıyrılması ve cıvata yorulması ayrıca denetlenmelidir.
 - Kauçukta sönüm, zamanla gevşeme ve ilk yüklemelerdeki yumuşama hesaba girmez. Yalnızca sertlik verilirse davranış yaklaşıktır; büyük uzamalarda çekme deneyinin noktalarını girin.
+- Kalıp dolumu ince duvarlı parçalar içindir: duvar boyunca akış, kalınlık boyunca sıcaklık, donma ve kaymayla ısınma hesaplanır. Ütüleme, çekme, çarpılma, çökme, yolluk ve memedeki kayıplar, elyaf yönü ve sıkışan havanın basıncı hesaba girmez. Hazır plastikler örnek türlerdir; aynı adlı başka bir türün akıcılığı belirgin farklı olabilir. Küçük deliklerin arkasındaki kısa birleşme izleri kaba ağda görünmeyebilir.
 - Hazır malzemelerin çoğunda değerin kaynağı yazar (çelik, alüminyum ve kauçuk üreticilerinin bilgi föyleri); pirinç, bakır, titanyum, naylon, ABS, PLA ve betonda tipik değerler vardır. Kendi malzemenizin sertifikasındaki değerleri girebilirsiniz.
-- Sonuçlar, elle hesaplanabilen örneklerle otomatik testlerde karşılaştırılır (`backend/tests/test_simulate.py`, `test_nonlinear.py`, `test_beams.py`, `test_bolts.py`). Analiz programlarının sınandığı üç NAFEMS örneğinde (LE1, LE10, FV2) fark %1,5'in altındadır (`test_benchmarks.py`). Ticari bir programla yan yana karşılaştırma henüz yapılmadı. Her analiz programında olduğu gibi, sonuç tasarım onayının yerini tutmaz.
+- Sonuçlar, elle hesaplanabilen örneklerle otomatik testlerde karşılaştırılır (`backend/tests/test_simulate.py`, `test_nonlinear.py`, `test_beams.py`, `test_bolts.py`). Analiz programlarının sınandığı üç NAFEMS örneğinde (LE1, LE10, FV2) fark %1,5'in altındadır (`test_benchmarks.py`). Ticari bir programla yan yana karşılaştırma henüz yapılmadı. Kalıp dolumu, elle hesaplanan akışlarda %6'nın altında farkla, ölçülmüş bir polipropilen gözünde ise 23 MPa ölçüme karşı 22,5 ile 23,5 MPa arası sonuç verdi (`test_filling.py`). Çok ince (0,5 mm) bir gözde yayımlanmış akış boyları hesaplananın yaklaşık yarısıdır; 1 mm'nin altındaki duvarlarda sonuca temkinli yaklaşın. Her analiz programında olduğu gibi, sonuç tasarım onayının yerini tutmaz.
 
 **Analiz Hazırlığı** sekmesi geometriyi denetler, küçük delik ve kavisleri ayıklar, yük bölgesi için yüzleri böler.
 
