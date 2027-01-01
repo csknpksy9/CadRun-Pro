@@ -161,3 +161,24 @@ def test_runner_takes_its_share_of_the_pressure():
     assert a["lost"] is None and 0 < b["lost"] < b["pmax"] and b["pmax"] > a["pmax"] + 0.5 * b["lost"]
     assert b["runner"] == pytest.approx(math.pi * 4 * 120)
     assert a["cool"] == pytest.approx(b["cool"], rel=0.1) and a["cool"] > a["time"]
+
+
+def test_parts_full_of_detail_are_solved_on_the_corners(monkeypatch):
+    fine, _ = fill(plate(), gate(0, 20, 1))
+    monkeypatch.setattr(filling, "LARGE", 10)
+    out, _ = fill(plate(), gate(0, 20, 1))
+    a, b = fine["summary"], out["summary"]
+    assert b["done"] and b["time"] == pytest.approx(a["time"], rel=0.05) and b["pmax"] == pytest.approx(a["pmax"], rel=0.15)
+    assert b["cool"] == pytest.approx(a["cool"], rel=0.1)
+    there = np.frombuffer(__import__("base64").b64decode(out["fields"]["fill"]), "f4")
+    assert len(there) == out["nodes"] and np.isfinite(there).all()  # the nodes between the corners too
+
+
+def test_small_roundings_do_not_stop_the_mesh():
+    import cadquery as cq
+    import meshing
+    brep = cad_engine._brep_text(cq.Workplane().box(20, 20, 4).edges().fillet(0.5).val())
+    model = meshing.Model(cad_engine.build_state([{"id": "b", "type": "imported", "params": {"brep": brep}}]).bodies)
+    with pytest.raises(ValueError):
+        meshing.build(model, {"size": 3})
+    assert 100 < len(meshing.build(model, {"size": 3, "ease": True}).T) < 50000

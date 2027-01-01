@@ -10,6 +10,9 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.76 | 1 Ocak 2027 | Kalıp dolumu analizinde parçanın çıkarılabilecek kadar soğuduğu an ve yollukta kaybolan basınç; küçük kavisleri çok olan parçalarda analizin "ağ çok büyük" deyip durması düzeltildi |
+| 0.75 | 1 Ocak 2027 | Enjeksiyon kalıbında SAN, PE-LD, sert PVC ve %30 cam elyaflı PA 6; parçanın eğimsiz yan yüzleri ve plastiğin aşındıracağı lokma çeliği uyarılır; montaj notlarına makine memesi ve pim delikleri eklendi |
+| 0.74 | 1 Ocak 2027 | Devirmeli Döküm Kalıbı: alüminyum parça okunur; yatarken potasına metal dökülen, sonra yavaşça dikilirken geniş ağzından sakin dolan kalıp kurulur. Ağız, pota, adım adım devirme süresi, hız ve devirme momenti hesaplanır |
 | 0.73 | 1 Ocak 2027 | Metal döküm analizi: kum kalıp, kokil ve basınçlı dökümde metalin kalıba akışı ve katılaşması; hız, soğuk birleşme, kapanan hava, sıcak nokta ve çekinti boşluğu; yolluk yüksekliğinden debi ve dolum süresi; 12 hazır alaşım |
 | 0.72 | 1 Ocak 2027 | İşlem Planı parçanın tek bağlamada bitip bitmediğine bakar; bitmiyorsa ikinci bağlamayı kendisi ekler ve planlar. İki bağlama tek programda yazılır, arada uyarı ve duruş (M00) vardır: parça çevrilmeden devam edilmez. Bağlama kalıbı montajında tezgahın aynası ve ayakları da görünür |
 | 0.71 | 1 Ocak 2027 | Hata günlüğü ve Sorun Bildir: program, yapılan işlemleri ve hataları bilgisayardaki bir günlüğe yazar, ani kapanmaların nedenini sonraki açılışta günlüğe ekler. Yardım > Sorun Bildir günlüğü gösterir, dosya olarak kaydeder; dosya ve parça adları ile çizimin içeriği günlüğe girmez, günlük kendiliğinden gönderilmez |

@@ -8,6 +8,7 @@ import math
 
 import numpy as np
 from scipy.sparse import csr_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 G = 9810.0  # mm/s²
@@ -167,6 +168,7 @@ class Pour:
         self.met = np.full(n, np.nan)  # when the metal first touched the wall there
         self.p = np.zeros(n)
         self.air, self.log = [], []
+        self.blocked = False  # no gate lets metal in any more
         self.A = c.A.copy()
         for at, _ in gates:
             self.A[at] = 0  # open to the metal that comes in
@@ -245,6 +247,8 @@ class Pour:
         cap = 3 * top + 2 * dx / dt * 0.7
         self.u = np.clip(u, -cap, cap)
         self.p = np.maximum(p, 0) * self.m.rho * 1e-9  # mm²/s² · g/cm³ → MPa
+        if not (np.isfinite(self.u).all() and np.isfinite(E).all()):
+            raise ValueError("Dolum hesabı kararsız oldu. Ağ inceliğini veya dolum süresini değiştirip yeniden deneyin")
         was = self.F
         self.F, self.E = new, E
         self.t += dt
@@ -271,15 +275,31 @@ class Pour:
         rhs = (self.give + want - c.add(flow, -flow))[ids] / (dt * dx)
         i, j = at[c.a], at[c.b]
         both = open_ & (i >= 0) & (j >= 0)
+        if stiff.any():  # melt that solid metal shuts in on all sides: nothing can leave or come, so no pressure can move it
+            _, group = connected_components(csr_matrix((np.ones(both.sum()), (i[both], j[both])), (len(ids), len(ids))), directed=False)
+            way = np.zeros(group.max() + 1, bool)
+            way[group[np.r_[i[open_ & (i >= 0) & (j < 0)], j[open_ & (j >= 0) & (i < 0)]]]] = True
+            if not way.all():
+                shut = ~way[group]
+                rhs[shut] -= (np.bincount(group, rhs) / np.bincount(group))[group[shut]]
+                self.close(ids[shut])
         d = np.bincount(i[open_ & (i >= 0)], minlength=len(ids)) + np.bincount(j[open_ & (j >= 0)], minlength=len(ids)) + 1e-6
         A = csr_matrix((np.r_[np.full(2 * both.sum(), -1.0), d], (np.r_[i[both], j[both], np.arange(len(ids))], np.r_[j[both], i[both], np.arange(len(ids))])), (len(ids), len(ids)))
         x = settle(A, rhs, d, self.p[ids] / (self.m.rho * 1e-9), 1e-3, 250)
         p[ids] = x
         return p
 
+    def close(self, at):
+        """Gates behind which the metal has frozen all around take no more; the others take their share."""
+        rest = self.give.copy()
+        rest[at] = 0
+        if rest.any():
+            self.give = rest * self.give.sum() / rest.sum()
+        else:
+            self.blocked = True
+
     def pockets(self, vents=None):
         """Empty places that the metal has shut in: [(volume, middle)], without the largest, which is still open."""
-        from scipy.sparse.csgraph import connected_components
         c, dry = self.c, self.F < 0.5
         on = dry[c.a] & dry[c.b]
         _, g = connected_components(csr_matrix((np.ones(on.sum()), (c.a[on], c.b[on])), (c.n, c.n)), directed=False)
@@ -306,7 +326,7 @@ class Pour:
                 self.time[new], self.front[new] = self.t, self.m.temp(self.E)[new]
                 self.met = np.where(np.isnan(self.met), self.t, self.met)
                 break
-            if self.t >= end * (1 - 1e-9) or (self.m.solid(self.E)[self.give > 0] > STOP).all():
+            if self.t >= end * (1 - 1e-9) or self.blocked or (self.m.solid(self.E)[self.give > 0] > STOP).all():
                 break
         return self
 
