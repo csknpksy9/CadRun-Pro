@@ -168,7 +168,7 @@ function tryOut(o, sheet, k, T, notes) {
 //   o: { spec, got: { id: projection }, T, sheet: base settings, fields: title block, list: rows of the parts list, paper, scale, layers, src: what the views show (part or feats) }
 // → { sheet, entities, scale }
 export function compose(o) {
-  const T = o.T || 2.5, S = { ...o, cache: {} }, main = o.got[o.spec.views[0].id].bbox, size = Math.max(main[2] - main[0], main[3] - main[1], 1e-6), wide = Math.max(1, Math.min(main[2] - main[0], main[3] - main[1])), notes = [...new Set(o.spec.notes || [])];
+  const T = o.T || 2.5, S = { ...o, cache: {} }, main = o.got[o.spec.views[0].id].bbox, size = Math.max(...o.spec.views.filter((w) => w.at !== "iso").map((w) => o.got[w.id]?.bbox).filter(Boolean).flatMap((b) => [b[2] - b[0], b[3] - b[1]]), 1e-6), wide = Math.max(1, Math.min(main[2] - main[0], main[3] - main[1])), notes = [...new Set(o.spec.notes || [])];
   let best = null;
   for (const [paper, orient] of PAPER.filter(([p]) => !o.paper || p === o.paper)) {
     if (o.list && best && size * best.k >= (paper === "A0" ? 90 : paper === "A1" ? 130 : 1e9)) break; // an assembly need not fill the largest sheets
