@@ -188,6 +188,7 @@ def test_a_lathe_turns_the_cone_of_a_tapered_thread():
     feats = tapered(NPT, False, 1)
     (q,) = [r for r in J.recognise(feats, LATHE)["features"] if r["k"] == "thread"]
     op = {"id": "a", "k": "thread", "tool": "x", "std": q["n"], "a": q["a"], "d": q["d"], "pitch": q["pitch"], "h": q["h"], "t": q["t"], "g": q["g"], "z1": q["z1"], "z0": q["z0"], "auto": 1, "s": 500}
+    assert q["h"] == NPT["ho"]
     fin = {"id": "f", "k": "tfinish", "tool": "y", "s": 500}
     r = J.compute(feats, LATHE, [fin, op], [{"id": "x", "n": 1, "k": "thread", "pitch": 1.8143, "ang": 60}, {"id": "y", "n": 2, "k": "turn", "ang": 35, "lead": 93, "rc": 0}])["ops"]
     assert not r["a"].get("error") and not r["f"].get("error"), r

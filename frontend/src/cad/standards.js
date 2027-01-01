@@ -134,7 +134,7 @@ export function propose(bodies, doc, L = finders) {
   const all = B.flatMap((b) => L.flatMap((find) => find(b, doc))).filter((q) => q.choices.length), out = [];
   // a face of a groove, keyway, seat or screw head is no thread; a whole size is asked about only where a common tapping hole has it
   const taken = all.filter((q) => (q.sure || q.id.startsWith("groove")) && !q.id.startsWith("thread")).flatMap((q) => q.faces);
-  const free = all.filter((q) => !q.id.startsWith("thread") || ((q.sure || (q.inner && /^M\d+$/.test(q.choices[0].label))) && !q.faces.some((r) => taken.some((s) => same(r, s))))).filter((q) => !done.has(q.id));
+  const free = all.filter((q) => !q.id.startsWith("thread") || ((q.sure || q.maybe || (q.inner && /^M\d+$/.test(q.choices[0].label))) && !q.faces.some((r) => taken.some((s) => same(r, s))))).filter((q) => !done.has(q.id));
   // the same hole seen by two finders is one line with all choices
   for (const q of free) {
     const twin = out.find((x) => x.faces.some((r) => q.faces.some((s) => same(r, s))) && !/^(groove|key|seat)/.test(x.id + q.id));
