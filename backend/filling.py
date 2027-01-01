@@ -55,7 +55,7 @@ def thickness(X, tri, V, A, most=300000):
         d, q = tree.query(s[go] + r[go, None] * m[go])
         way = S[q] - s[go]
         new = (way ** 2).sum(1) / np.maximum(2 * (way * m[go]).sum(1), 1e-12)
-        less = (d < 0.985 * r[go]) & (new < r[go])
+        less = (d < r[go] - np.minimum(0.015 * r[go], 0.03 * guess)) & (new < r[go])
         r[go[less]] = new[less]
         go = go[less]
         if not len(go):
@@ -67,7 +67,7 @@ def thickness(X, tri, V, A, most=300000):
     c, r = c[order[first]], r[order[first]]
     out, nodes = np.zeros(len(X)), cKDTree(X)
     for a in range(0, len(c), 4000):
-        L = nodes.query_ball_point(c[a:a + 4000], 1.03 * r[a:a + 4000])
+        L = nodes.query_ball_point(c[a:a + 4000], 1.5 * r[a:a + 4000])  # far enough for the sharp edges beside it
         k = np.array([len(q) for q in L])
         if k.sum():
             np.maximum.at(out, np.concatenate([np.asarray(q, int) for q in L if q]), np.repeat(r[a:a + 4000], k))
@@ -106,7 +106,7 @@ class Flow:
         e = 1 - (1 - np.linspace(0, 1, LAYERS + 1)) ** 1.6
         self.z, self.w = (e[1:] + e[:-1]) / 2, np.diff(e)
         self.temp = np.full((n, LAYERS), self.melt)
-        self.rate = np.full((n, LAYERS), 1.0)
+        self.rate = float(Q) / max(len(gates), 1) / np.maximum(h, 1e-6)[:, None] ** 3 * self.z  # as it is beside a gate
         self.share = np.zeros(n)  # of each node's volume that is filled
         self.full = np.zeros(n, bool)
         for q in gates:
@@ -114,6 +114,7 @@ class Flow:
         self.time, self.front, self.way = np.full(n, np.inf), np.full(n, np.nan), np.zeros((n, 3))
         self.time[self.full], self.front[self.full] = 0, self.melt
         self.p, self.t, self.now, self.top = np.zeros(n), 0.0, self.Q, np.zeros(n)
+        self.shear = np.zeros(n)  # the highest shear rate at the wall so far
         self.held = False  # whether the highest pressure has been reached
         self.log = []
         self.ml = None
@@ -139,7 +140,7 @@ class Flow:
         k = (S * b2)[self.T].mean(1)
         return csr_matrix(((self.K0 * k[:, None, None]).ravel(), (self.row, self.col)), (n, n))
 
-    def solve(self, K, act, sink, press):
+    def solve(self, K, act, sink, press, guess=None, tol=1e-5):
         """Pressure in the filled nodes. sink: what the nodes that fill in this step still take in (mm³/s)."""
         dof, gate = self.dof, self.gate
         n = len(self.X)
@@ -164,15 +165,16 @@ class Flow:
         d = A.diagonal()
         bad = d <= 1e-14 * d.max()
         A = (A + diags(np.where(bad, d.max() * 1e-9, d * 1e-10))).tocsr()
-        x0 = self.p[ids]
+        x0 = (self.p if guess is None else guess)[ids]
         if len(ids) < 400:
             from scipy.sparse.linalg import spsolve
             x = np.atleast_1d(spsolve(A.tocsc(), f))
         else:
             s = 1 / np.sqrt(A.diagonal())
             B = (diags(s) @ A @ diags(s)).tocsr()
-            ml = pyamg.smoothed_aggregation_solver(B, max_coarse=200, symmetry="symmetric")
-            x, bad = cg(B, s * f, x0=x0 / s, rtol=1e-6, maxiter=300, M=ml.aspreconditioner())
+            ml = pyamg.smoothed_aggregation_solver(B, max_coarse=200, symmetry="symmetric", smooth=("jacobi", {"degree": 1}),
+                                                    presmoother=("gauss_seidel", {"sweep": "forward"}), postsmoother=("gauss_seidel", {"sweep": "backward"}))
+            x, bad = cg(B, s * f, x0=x0 / s, rtol=tol, maxiter=300, M=ml.aspreconditioner())
             x = x * s
         p = np.zeros(n)
         p[ids] = x
@@ -236,7 +238,7 @@ class Flow:
             sink = np.where(act & ~was, left / dt, 0)
             if sink.sum() >= inflow * 1.2 and press is None:
                 sink *= inflow / sink.sum()
-            p = self.solve(K, act, sink, press)
+            p = self.solve(K, act, sink, press, p, 1e-4)
             into = -(K @ p)
         new = act & ~was
         self.share = np.where(act, 1.0, np.clip(old + np.where(ahead & ~act, into, 0) * dt / np.maximum(self.V, 1e-300), old, 1.0))
@@ -269,7 +271,9 @@ class Flow:
             at = np.flatnonzero(bare & (k > 0))
             mix = lambda v: (np.bincount(q.ravel(), np.repeat((np.where(ok, v[q], 0)).sum(1), 4), n) / np.maximum(k, 1))[at]  # noqa: E731, B023
             front, layers = mix(self.front), [mix(self.temp[:, i]) for i in range(LAYERS)]
-            self.front[at], self.temp[at] = front, np.stack(layers, 1)
+            way = np.stack([mix(np.nan_to_num(self.way[:, i])) for i in range(3)], 1)
+            size = np.linalg.norm(way, axis=1)
+            self.front[at], self.temp[at], self.way[at] = front, np.stack(layers, 1), np.where(size > 1e-6, 1, np.nan)[:, None] * way / np.maximum(size, 1e-6)[:, None]
         self.log.append((self.t, float(self.p[self.gate]), 1.0, self.now))
 
     def carry(self, K, new, dt):
@@ -312,6 +316,7 @@ class Flow:
             self.cool(np.flatnonzero(self.full & (self.dof != self.gate)), dt, stress)
         rate = np.where(self.eta < STIFF, rate, 0)
         self.rate[self.full & some] = np.maximum(rate[self.full & some], 1e-3)
+        self.shear[self.full] = np.maximum(self.shear, rate.max(1))[self.full]
         for _ in range(4):  # sheared like the melt they come from
             self.rate[new] = np.where(got[new, None] > 0, (W @ self.rate)[new] / np.maximum(got[new, None], 1e-300), self.rate[new])
 
@@ -354,3 +359,203 @@ class Flow:
     def frozen(self):
         """The share of the gap that no longer flows."""
         return ((self.temp < self.mat["Tn"]) * self.w).sum(1)
+
+
+# ---------- what the way of the front tells ----------
+
+def links(T):
+    """Pairs of nodes that share an element."""
+    e = np.sort(T[:, [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]]].reshape(-1, 2), 1)
+    return np.unique(e, axis=0)
+
+
+def welds(f, least=45.0):
+    """Where two fronts run into each other → groups of (nodes, angle between the two ways in degrees, temperature of the fronts), longest first"""
+    near = links(f.T)
+    step = float(np.median(np.linalg.norm(f.X[near[:, 0]] - f.X[near[:, 1]], axis=1)))
+    at, way, n = np.flatnonzero(f.used), np.nan_to_num(f.way), len(f.X)
+    both = np.r_[near, near[:, ::-1]]
+    for _ in range(2):  # without the chance of single nodes: the mean with those around that go much the same way
+        i, j = both[(way[both[:, 0]] * way[both[:, 1]]).sum(1) > 0.7].T
+        way = way + np.stack([np.bincount(i, way[j, k], n) for k in range(3)], 1)
+        way /= np.maximum(np.linalg.norm(way, axis=1), 1e-12)[:, None]
+    E = np.unique(np.r_[near, at[cKDTree(f.X[f.used]).query_pairs(1.3 * step, output_type="ndarray")]], axis=0)
+    E = E[np.isfinite(f.time[E]).all(1) & np.isfinite(f.way[E]).all((1, 2))]
+    a, b = E.T
+    d = f.X[b] - f.X[a]
+    size = np.linalg.norm(d, axis=1)
+    d = d / size[:, None]
+    u, v = way[a], way[b]
+    turn = np.degrees(np.arccos(np.clip((u * v).sum(1), -1, 1)))
+    meet = ((u * d).sum(1) > 0.25) & ((v * d).sum(1) < -0.25) & (turn > least)
+    a, b, turn = a[meet], b[meet], turn[meet]
+    if not len(a):
+        return []
+    used = np.unique(np.r_[a, b])
+    pairs = cKDTree(f.X[used]).query_pairs(max(1.2 * float(np.median(f.h[used])), 2.2 * step), output_type="ndarray")
+    i, j = np.r_[a, used[pairs[:, 0]]], np.r_[b, used[pairs[:, 1]]]
+    _, group = connected_components(coo_matrix((np.ones(len(i)), (i, j)), (n, n)), directed=False)
+    out = []
+    for g in np.unique(group[used]):
+        N, e = used[group[used] == g], group[a] == g
+        long = float(np.linalg.norm(np.ptp(f.X[N], axis=0)))
+        if len(N) > 3 and long > max(1.5 * np.median(f.h[N]), step) and turn[e].max() > 70:  # round a mere corner the front only bends
+            out.append({"nodes": N, "length": long, "turn": float(np.median(turn[e])), "temp": float(np.nanmedian(f.front[N]))})
+    return sorted(out, key=lambda q: -q["length"])
+
+
+def traps(f, most=12, least=0.03):
+    """Places that fill after everything around them: air can only leave there. → nodes, the last one first.
+    A place counts when the front arrives by more than `least` of the whole time later than on the way to a later place."""
+    t = np.where(f.used & np.isfinite(f.time), f.time, -1.0)
+    E = links(f.T)
+    E = E[(t[E] >= 0).all(1)]
+    E = np.where((t[E[:, 0]] >= t[E[:, 1]])[:, None], E, E[:, ::-1])  # the later one first
+    E = E[np.argsort(-t[E[:, 1]], kind="stable")]  # from the last places back to the gate: groups grow and meet
+    root, far, out = np.arange(len(t)).tolist(), least * max(float(t.max()), 1e-12), []
+    T = t.tolist()
+    for a, b in E.tolist():
+        while root[a] != a:
+            root[a] = root[root[a]]
+            a = root[a]
+        low = T[b]
+        while root[b] != b:
+            root[b] = root[root[b]]
+            b = root[b]
+        if a != b:
+            if T[a] < T[b] or (T[a] == T[b] and a > b):
+                a, b = b, a
+            if T[b] - low > far:
+                out.append(b)
+            root[b] = a
+    out += [k for k in range(len(t)) if root[k] == k and T[k] >= 0]
+    return sorted(out, key=lambda k: -T[k])[:most]
+
+
+# ---------- as a study ----------
+
+COUNT = {"coarse": 3500, "medium": 9000, "fine": 24000}  # elements aimed at; each becomes eight small ones
+SHOWN = 30  # pictures of the way of the front
+MAT = {"n": "akma üssü n", "tau": "geçiş gerilmesi τ*", "D1": "D1", "D2": "D2", "A1": "A1", "A2": "A2", "k": "ısı iletkenliği", "cp": "özgül ısı", "rho": "erime yoğunluğu"}
+
+
+def gates_of(case):
+    return [it for it in case.study.get("loads") or [] if it.get("kind") == "gate"]
+
+
+def sizes(case, want):
+    """The mesh of a filling study: fewer elements than for strength, small ones at the gates."""
+    import meshing
+    if not (isinstance(want.get("size"), (int, float)) and want["size"] > 0):
+        want["size"] = meshing.size_for(case.model, COUNT.get(want.get("level"), COUNT["medium"]))
+    h = want["size"]
+    near = [{"size": max(float(g["d"]) / 2, h / 6), "at": [float(g[k]) for k in "xyz"], "reach": float(g["d"])} for g in gates_of(case) if float(g.get("d") or 0) > 0]
+    want["refine"] = [*(want.get("refine") or []), *[q for q in near if q["size"] < h]]
+    return want
+
+
+def outside(tri):
+    return tri[:, [0, 3, 5, 3, 1, 4, 5, 4, 2, 3, 4, 5]].reshape(-1, 3)
+
+
+def run(case):
+    from simulate import num, pack
+    o, m = case.opts, case.mesh
+    mat = {k: float(v) for k, v in (o.get("mat") or {}).items()}
+    for k, what in MAT.items():
+        if not mat.get(k, 0) > 0:
+            raise ValueError(f"Plastiğin {what} değeri eksik")
+    if not mat["n"] < 1:
+        raise ValueError("Plastiğin akma üssü n 0 ile 1 arasında olmalı")
+    mat.setdefault("Tn", mat["D2"] - 273.15 + 25)
+    melt, wall, most, want = num(o, "melt", 230), num(o, "wall", 50), num(o, "most", 120), num(o, "time", 0)
+    if melt <= mat["Tn"] + 5:
+        raise ValueError(f"Erime sıcaklığı, plastiğin akmaz olduğu {mat['Tn']:.0f} °C'nin belirgin üstünde olmalı")
+    if wall >= mat["Tn"]:
+        raise ValueError(f"Kalıp sıcaklığı, plastiğin akmaz olduğu {mat['Tn']:.0f} °C'nin altında olmalı")
+    if not most > 0:
+        raise ValueError("En yüksek basınç sıfırdan büyük olmalı")
+    X, T = m.X, m.T[:, SMALL].reshape(-1, 4)
+    skin = outside(m.tri)
+    on = np.unique(skin)
+    case.tell(0.12, "Et kalınlıkları okunuyor")
+    P = X[skin]
+    area = float(np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1).sum() / 2)
+    V = float(case.vol.sum())
+    h = thickness(X, skin, V, area)
+    gates = []
+    for g in gates_of(case):
+        at, d = np.array([num(g, k) for k in "xyz"]), num(g, "d", 2)
+        name = g.get("name", "Yolluk girişi")
+        if not d > 0:
+            raise ValueError(f"{name}: çap sıfırdan büyük olmalı")
+        far = np.linalg.norm(X[on] - at, axis=1)
+        k = int(np.argmin(far))
+        if far[k] > m.info["size"] + d:
+            raise ValueError(f"{name} parçanın üzerinde değil. Yerini modelden yeniden seçin")
+        near = np.linalg.norm(X[on] - X[on[k]], axis=1)
+        gates.append(on[near <= max(d / 2, np.sort(near)[min(3, len(near) - 1)]) * 1.001])
+    if not gates:
+        raise ValueError("Yolluk girişi yok: eriyiğin parçaya girdiği yeri seçin")
+    n = len(X)
+    _, part = connected_components(coo_matrix((np.ones(3 * len(T)), (np.repeat(T[:, 0], 3), T[:, 1:].ravel())), (n, n)), directed=False)
+    fed = np.isin(part, [part[g[0]] for g in gates])
+    if not fed[np.unique(T)].all():
+        raise ValueError("Yolluk girişi olmayan gövde var. Her gövdeye en az bir giriş verin veya gövdeyi analizden çıkarın")
+    thick = float(np.median(h[on]))
+    if not want > 0:
+        want = 0.02 * thick ** 2 / (mat["k"] / (mat["rho"] * mat["cp"]) * 1e3)  # a small share of the time the wall needs to cool
+    f = Flow(X, T, h, gates, mat, melt, wall, V / want, most)
+    story = []
+
+    def each(f):
+        story.append((f.t, f.p.astype("f4"), f.log[-1][2]))
+    f.run(lambda q: case.tell(0.15 + 0.75 * min(q, 1), f"Kalıp doluyor (%{100 * q:.0f})"), each)
+    share, last = f.log[-1][2] if f.log else 0.0, f.p
+    done = share > 0.9999
+    if story and story[-1][0] < f.t:  # the last drop
+        each(f)
+    case.tell(0.92, "Birleşme izleri ve hava sıkışan yerler aranıyor")
+    seams, stuck = welds(f), traps(f) if done else []
+    # the force that drives the halves of the mould apart
+    way = "xyz".index(str(o.get("way") or "z"))
+    a = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])[:, way] / 2
+    push = last[skin].mean(1) * np.abs(a) / 2  # both halves are pushed alike; the mean of the two sides
+    force = float(push.sum())
+    table = np.unique(m.body[:, None].astype(np.int64) * n + m.T)
+    node = table % n
+    reached = np.isfinite(f.time)
+    bare = lambda v: np.where(reached, v, np.nan)  # noqa: E731
+    w = f.w / f.w.sum()
+    fields = {"fill": bare(f.time), "pin": bare(last), "front": bare(f.front), "bulk": bare(f.temp @ w), "skin": bare(100 * f.frozen()), "shear": bare(f.shear), "wallh": h}
+    out = case.picture(table, None, {k: v[node] for k, v in fields.items()})
+    place = {int(v): i for i, v in enumerate(case.node.tolist())}
+    tree = cKDTree(X[case.node])
+    spot = lambda k: place[k] if k in place else int(tree.query(X[k])[1])  # noqa: E731
+    end = f.t
+    pick = sorted({int(np.argmin([abs(q[0] - end * i / SHOWN) for q in story])) for i in range(1, SHOWN + 1)}) if story else []
+    frames, keep = [], []
+    for i in pick:
+        t, p, _ = story[i]
+        v = {"fill": np.where(f.time <= t, f.time, np.nan), "pin": np.where(f.time <= t, p, np.nan)}
+        frames.append({"value": float(t), "fields": {k: pack(q[case.node]) for k, q in v.items()}})
+        keep.append({"fields": {k: q[node] for k, q in v.items()}})
+    out["frames"], case.keep["frames"] = frames, keep
+    out["curve"] = {"x": [float(q[0]) for q in f.log], "y": [float(q[1]) for q in f.log]}
+    out["marks"] = {"welds": sorted({place[int(k)] for q in seams for k in q["nodes"] if int(k) in place}), "traps": [spot(k) for k in stuck], "gates": [spot(int(g[np.argmin(np.linalg.norm(X[g] - X[g].mean(0), axis=1))])) for g in gates]}
+    cold = float(np.nanmin(f.front[on])) if reached.any() else melt
+    top = float(max((q[1] for q in f.log), default=0))
+    if not done:
+        why = "basınç sınırına ulaşılıyor ve akış duruyor" if f.held else "plastik yolda donuyor"
+        case.notes.append(f"Parça tam dolmuyor: {why}. Giriş sayısını veya yerini, et kalınlığını, sıcaklıkları ya da dolum süresini değiştirin")
+    elif f.held or top > 0.99 * most:
+        case.notes.append("Basınç sınırına ulaşıldığı için dolum istenen süreden uzun sürüyor")
+    if done and melt - cold > 20:
+        case.notes.append(f"Eriyik en son dolan yerlere {melt - cold:.0f} °C soğuyarak varıyor. Daha hızlı dolum veya daha yakın bir giriş birleşme izlerini güçlendirir")
+    if float(np.percentile(h[on], 95)) > 3 * float(np.percentile(h[on], 5)):
+        case.notes.append("Et kalınlığı yer yer çok farklı. Kalın yerler en son donar; çökme ve çarpılma burada hesaplanmaz")
+    case.notes.append("Basınç, parçanın girişindeki basınçtır; yolluk, dağıtıcı ve memedeki kayıplar buna eklenir. Kalıp imalatından önce deneme basımıyla doğrulayın")
+    out["summary"] = {**m.info, "volume": V, "mass": V * mat["rho"] / 1e6, "time": end, "want": want, "share": share, "done": bool(done), "pmax": top, "most": most, "clamp": force, "rate": V / want / 1000,
+                      "cold": cold, "melt": melt, "walls": [float(np.percentile(h[on], q)) for q in (5, 50, 95)], "welds": [{"length": q["length"], "angle": 180 - q["turn"], "temp": q["temp"]} for q in seams[:20]],
+                      "traps": [{"at": X[k].round(2).tolist(), "time": float(f.time[k])} for k in stuck]}
+    return out
