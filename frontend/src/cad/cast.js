@@ -196,7 +196,7 @@ export const CASTS = {
     group: "kalip",
     title: "Metal Döküm Kalıpları",
     icon: "Boxes",
-    src: "Dolum süresi, yolluk ağzı, dağıtıcı ve taşma cebi: MM Science Journal 2024 (NADCA ve CSN 22 8601); çinko: zinc.org, IS 1655; ısı yükü: plaka ve gizli ısı bağıntısı; soğuma katsayısı, büzülme basıncı ve pim basıncı yaygın değerler; yan maça: IJERT CONV3IS26021 (takozun açma kuvveti, açılar)",
+    // Source: Dolum süresi, yolluk ağzı, dağıtıcı ve taşma cebi: MM Science Journal 2024 (NADCA ve CSN 22 8601); çinko: zinc.org, IS 1655; ısı yükü: plaka ve gizli ısı bağıntısı; soğuma katsayısı, büzülme basıncı ve pim basıncı yaygın değerler; yan maça: IJERT CONV3IS26021 (takozun açma kuvveti, açılar)
     note: "Alüminyum ve magnezyumda soğuk kamaralı makine için: erimiş metal kovana dökülür, piston onu dağıtıcı ve ince yolluk ağzından çok kısa sürede kalıba basar. Yan delikli parçada kalıba eğik pimli ya da hidrolik silindirli yan maçalar eklenir ve metal, maçaların yoluna çıkmayacak yandan gelir. Çinkoda (Zamak) sıcak kamaralı makine için: metal potadan memeyle, yolluk burcu ve suyla soğuyan yolluk konisinden gelir. Taşma cepleri ilk gelen soğuk metali ve havayı alır. Gözler ve dağıtıcı aynı sıcak iş çeliği lokmada işlenir.",
     inputs: [
       { k: "part", l: "Döküm parça", t: "part", d: MOULDSAMPLE },

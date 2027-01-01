@@ -40,7 +40,7 @@ export const ProfileDialog = () => {
           <div className="flex-1 overflow-y-auto rounded border border-[#2F3746]" data-testid="prof-sizes">
             {fam === "own" ? mine.map((p) => (
               <div key={p.id} className={`flex items-center justify-between px-2 text-[11.5px] ${prof.id === p.id ? "bg-[#00E5FF]/15 text-[#00E5FF]" : "text-[#C9D1D9]"}`}>
-                <button data-testid={`prof-own-${p.name}`} onClick={() => up({ prof: { k: "own", id: p.id } })} className="flex-1 truncate py-[3px] text-left">{p.name}</button>
+                <button data-testid={`prof-own-${p.name}`} onClick={() => up({ prof: { k: "own", id: p.id } })} translate="no" className="flex-1 truncate py-[3px] text-left">{p.name}</button>
                 {own.some((q) => q.id === p.id) && !doc.profs?.[p.id] && <button title="Kitaplıktan çıkar" onClick={() => { forgetProfile(p.id); setOwn(library()); if (prof.id === p.id) up({ prof: { k: "own" } }); }} className="pl-1 text-[#5E6877] hover:text-[#FF6B6B]">×</button>}
               </div>
             )) : sizesOf(prof.k).map((s) => <button key={s} data-testid={`prof-size-${s}`} onClick={() => up({ prof: { k: prof.k, s } })} className={`block w-full px-2 py-[3px] text-left font-mono text-[11.5px] ${prof.s === s ? "bg-[#00E5FF]/15 text-[#00E5FF]" : "text-[#C9D1D9] hover:bg-[#232936]"}`}>{s}</button>)}
@@ -54,7 +54,7 @@ export const ProfileDialog = () => {
           <p className="text-[11px] text-[#8C97A7]" data-testid="prof-info">{box ? `${profName(prof, seen)}: ${fmt(box[2] - box[0], 2)} × ${fmt(box[3] - box[1], 2)} mm, alan ${fmt(area / 100, 2)} cm², ${prof.k === "SIGMA" ? "alüminyumda" : "çelikte"} ${fmt(area * (prof.k === "SIGMA" ? 0.0027 : 0.00785), 2)} kg/m${familyOf(prof.k) ? ` · ${familyOf(prof.k).std}` : ""}` : ""}</p>
           <div className="grid grid-cols-2 gap-2 text-[11px] text-[#8C97A7]">
             <label>Döndürme°<input data-testid="prof-angle" value={set.angle} onChange={(e) => up({ angle: e.target.value })} className={`${inputCls} font-mono`} /></label>
-            <label>Köşeler<select data-testid="prof-corner" value={set.corner} onChange={(e) => up({ corner: e.target.value })} className={inputCls}><option value="miter">Gönye (açılı kesim)</option><option value="butt1">Düz, ilki boydan</option><option value="butt2">Düz, ikincisi boydan</option><option value="none">Kesme</option></select></label>
+            <label>Köşeler<select data-testid="prof-corner" value={set.corner} onChange={(e) => up({ corner: e.target.value })} className={inputCls}><option value="miter">Gönye (açılı kesim)</option><option value="butt1">Düz, ilki boydan</option><option value="butt2">Düz, ikincisi boydan</option><option value="none">Kesmeden bırak</option></select></label>
             <label className="flex items-center gap-1"><input type="checkbox" checked={!!set.mirror} onChange={(e) => up({ mirror: e.target.checked ? 1 : 0 })} />Kesiti aynala</label>
             <label className="flex items-center gap-1"><input type="checkbox" data-testid="prof-centroid" checked={set.at === "g"} onChange={(e) => up({ at: e.target.checked ? "g" : "c" })} />Ağırlık merkezinden</label>
           </div>

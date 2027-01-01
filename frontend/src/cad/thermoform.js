@@ -123,7 +123,7 @@ export const FORMERS = {
     group: "kalip",
     title: "Plastik Kalıpları",
     icon: "Boxes",
-    src: "Sıcaklık, çekme, eğim ve ısıtma süresi: Formech vakum kılavuzu; vakum deliği, soğutma suyu ve ısı geçişi: Hanser, Thermoforming bölüm 3 ve 22; kanal ve toplayıcı ölçüleri: Ditaiplastic kılavuzu; derinlik oranı, itici takoz ve kalıp aralığı: plasticsmfg.net kılavuzu; boşalma süresi: boğulmuş akış denklemi; kalıptan çıkma sıcaklığı ve ısıl yayılım yaygın değerler",
+    // Source: Sıcaklık, çekme, eğim ve ısıtma süresi: Formech vakum kılavuzu; vakum deliği, soğutma suyu ve ısı geçişi: Hanser, Thermoforming bölüm 3 ve 22; kanal ve toplayıcı ölçüleri: Ditaiplastic kılavuzu; derinlik oranı, itici takoz ve kalıp aralığı: plasticsmfg.net kılavuzu; boşalma süresi: boğulmuş akış denklemi; kalıptan çıkma sıcaklığı ve ısıl yayılım yaygın değerler
     note: "Isıtılan plastik levha çerçeveyle tutulur, kalıbın üstüne gelir; altındaki hava ince deliklerden emilince levha kalıbın biçimini alır. Dişi kalıpta parçanın dışı, erkek kalıpta içi kalıba değer; ölçüsü önemli olan yüzeyi kalıba verin.",
     inputs: [
       { k: "part", l: "Şekillendirilecek parça", t: "part", d: CUPSAMPLE },
