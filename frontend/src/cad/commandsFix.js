@@ -4,8 +4,10 @@ import { register as add, run } from "./engine";
 import { getState, log, setState } from "./store";
 import { API } from "./io";
 import { word } from "@/i18n";
-import { camOf, dropSetup, fitsMachine, mapSetup, newSetup, OPS, otherMaterial } from "./cam";
+import { camOf, dropSetup, fitsMachine, mapOp, mapSetup, newSetup, opName, OPS, otherMaterial } from "./cam";
+import { sentTool } from "./camtools";
 import { here, makePlan, planAgain, selCam, sent, setCam, setupHere, setupNow, settled, shapes, why } from "./commandsCam";
+import { asked, kN, lighter, limitOf, MAY, mm } from "./flex";
 import { chain, followers, groupsOf, nearChuck, turnText } from "./camleft";
 import { GRIPS, f2, hardest, holdName, holding, isJaw, pickOf } from "./fixture";
 import { listOf, openCalc } from "./commandsMach";
@@ -107,6 +109,83 @@ async function leaveNear(sid, same) {
   await planAgain(sid, [...new Set(go.map((q) => q.t.id))]);
   return true;
 }
+
+// ---------- how far the part gives way ----------
+async function bend(s) {
+  const c = cam(), q = asked(doc(), c, s, sent, getState().camRes[s.id]), { data } = await axios.post(`${API}/cam/flex`, { features: shapes(), ...q, tools: c.tools.map(sentTool), mach: c.mach });
+  return data?.ops ? { ...data, N: q.N } : null;
+}
+// After a plan: operations that push the part too far away get lighter cuts, and what stays too much is said
+export async function relieve(sid) {
+  const s = mainOf(sid), at = here();
+  if (!s || cam().stiff) return;
+  const L = [s, ...followers(cam(), s.id)].filter((q) => !q.sub && legsOf(q.id).some((t) => t.ops.length)), found = {};
+  await settled();
+  for (const q of L) {
+    if (at !== here()) return;
+    try {
+      log(`${q.name}: kesme ve sıkma kuvvetinde parçanın ne kadar esnediği hesaplanıyor...`);
+      const r = await bend(q);
+      if (!r) return;
+      if (at !== here()) return;
+      const ops = {};
+      let less = 0;
+      for (const t of legsOf(q.id)) for (const o of t.ops) {
+        const u = r.ops[o.id]?.u;
+        if (!(u >= 0)) continue;
+        const w = lighter(o, cam().tools.find((x) => x.id === o.tool), cam(), u);
+        if (w) { less++; setCam((c) => mapOp(c, t.id, o.id, (x) => ({ ...x, ...w.p }))); log(`${t.name}, ${opName(o)}: parça ${mm(u)} esniyordu; ${"ap" in w.p ? "paso derinliği" : "ilerleme"} azaltıldı, ${mm(w.u)} kaldı`, "warn"); }
+        ops[o.id] = { ...r.ops[o.id], u: w ? w.u : u };
+      }
+      const N = r.N && less ? asked(doc(), cam(), q, sent, getState().camRes[q.id]).N : r.N; // lighter cuts need less of the jaws
+      found[q.id] = { ...r, ops, N, ...(r.squeeze > 0 ? { squeeze: (r.squeeze * N) / r.N } : {}) };
+      if (found[q.id].squeeze > MAY.fine && q.hold.k === "chuck") found[q.id] = (await wider(q, found[q.id])) || found[q.id];
+      if (at !== here()) return;
+      tellBend(q, found[q.id], less);
+    } catch (e) { log(`${q.name}: esneme hesaplanamadı: ${why(e)}`, "warn"); }
+  }
+  await settled();
+  if (at === here()) setState({ camFlex: found });
+}
+// Three narrow jaws press a thin part out of round: wide ones in the shape of the part, where they fit and do press it less
+async function wider(s, r) {
+  const c = cam(), { ops, hold, ...setup } = sent(s, c), before = chain(c, s.id, true), at = here(), put = (h) => setCam((x) => mapSetup(x, s.id, (q) => ({ ...q, hold: h })));
+  const faces = before.length ? (await post("remain", { groups: groupsOf(c, before, sent), options: false })).left.map((q) => q.ref) : undefined;
+  const h = (await post("holds", { setup, faces, steel: steel(c) })).holds.find((q) => q.k === "pie" && q.ok);
+  if (!h || at !== here()) return null;
+  await settled();
+  const was = clashes(s.id);
+  put(kept(h));
+  await settled();
+  if (at !== here()) return null;
+  const w = clashes(s.id) > was ? null : await bend(cam().setups.find((q) => q.id === s.id));
+  if (at !== here()) return null;
+  if (!w || !(w.squeeze < 0.8 * r.squeeze)) { put(s.hold); return null; }
+  log(`${s.name}: dar ayaklar parçanın biçimini ${mm(r.squeeze)} bozuyordu; ${holdName(h)} seçildi, ${mm(w.squeeze)} kaldı`, "warn");
+  return w;
+}
+function tellBend(s, r, less) {
+  const L = legsOf(s.id).flatMap((t) => t.ops.map((o) => ({ t, o, u: r.ops[o.id]?.u }))).filter((q) => q.u >= 0), over = L.filter((q) => q.u > limitOf(q.o.k) * 1.001), top = L.reduce((a, q) => (q.u / limitOf(q.o.k) > (a ? a.u / limitOf(a.o.k) : -1) ? q : a), null);
+  if (!top) return;
+  if (over.length) log(`${s.name}: ${over.length} işlemde parça hâlâ fazla esniyor, en çok ${mm(Math.max(...over.map((q) => q.u)))} (${opName(top.o)}). Parçayı punta ya da sabit yatakla destekleyin, daha uzun tutun veya bu yeri başka bağlamada işleyin`, "err");
+  else log(`${s.name}: esneme sınırların içinde${less ? ` (${less} işlemde kesme hafifletildi)` : ""}. En çok zorlanan: ${opName(top.o)}, ${mm(top.u)}`, "result");
+  if (r.squeeze > MAY.fine) log(`${s.name}: gereken sıkma kuvveti (${kN(r.N)}) parçanın biçimini ${mm(r.squeeze)} bozuyor. Biçimli geniş ayak kullanın ya da paso derinliğini azaltıp daha az sıkın`, "err");
+  if (r.full === false) log(`${s.name}: ikinci bağlamaya bırakılan yerler doldurulamadı; esneme parçanın bitmiş biçimiyle hesaplandı, gerçekte daha azdır`, "warn");
+}
+register("CAMFLEX", async () => {
+  const s = setupHere(), m = s && mainOf(s.id);
+  if (!m) return;
+  try {
+    if (!legsOf(m.id).some((q) => q.ops.length)) return log("Önce İşlem Planı'nı oluşturun", "warn");
+    await settled();
+    log(`${m.name}: kesme ve sıkma kuvvetinde parçanın ne kadar esnediği hesaplanıyor...`);
+    const at = here(), r = await bend(m);
+    if (!r || at !== here()) return;
+    setState((q) => ({ camFlex: { ...q.camFlex, [m.id]: r } }));
+    tellBend(m, r, 0);
+  } catch (e) { log(`Esneme hesaplanamadı: ${why(e)}`, "err"); }
+}, { alias: ["ESNEME", "ESNEMEHESABI"], mode: "3d" });
+
 async function clampOn(way, h, from) {
   const { kind, stock, ...rest } = way.setup, rot = turnedBy(h), s = { ...newSetup(cam(), kind), ...rest, stock, ...(rot ? { rot } : {}), ...(way.walls ? { walls: 1 } : {}), from, hold: kept(h) };
   setCam((c) => ({ ...c, setups: [...c.setups, s] }));

@@ -10,7 +10,7 @@ import { choose, number, pick } from "./commandsSketch";
 import { Crib, OPS, autoValues, camOf, dropSetup, featureText, mapSetup, newCam, newOp, newSetup, newTilt, newSub, handedOver, leftFor, blank, R2, opName, plan, postName, putTilt, leftOut, machining, otherMaterial, holders, workpieces, ready, suits, fitsMachine, spindleOf, toolName, machineOf, wantsMore } from "./cam";
 import { sentTool } from "./camtools";
 import { caution, farText, isMade, sameMade } from "./toolfit";
-import { anew, further } from "./commandsFix";
+import { anew, further, relieve } from "./commandsFix";
 import { chain, followers, turnText, groupsOf, leftSet, onlyLeft, windowed } from "./camleft";
 import { clashText } from "./fixture";
 import { asks, demands, feedForRa, lensOn, sizesOn, turnedTo } from "./tbm";
@@ -51,7 +51,7 @@ async function compute() {
   clearTimeout(timer); timer = null;
   const my = ++seq, d = doc(), c = cam(), features = shapes(d);
   if (!features.length || !c.setups.length) return setState({ camRes: {}, camBusy: false, camSim: null });
-  setState({ camBusy: true });
+  setState({ camBusy: true, camFlex: {} });
   for (const s of c.setups) {
     let r;
     const { ops, ...setup } = sent(s, c);
@@ -345,7 +345,7 @@ async function planSides(sid, far, given) {
 register("CAMPLAN", async () => {
   const s = setupHere();
   if (!s) return;
-  try { await whole(async () => { anew(s.id); await makePlan(s.id); await further(s.id); }); } catch (e) { log(`İşlem planı oluşturulamadı: ${why(e)}`, "err"); }
+  try { await whole(async () => { anew(s.id); await makePlan(s.id); await further(s.id); await relieve(s.id); }); } catch (e) { log(`İşlem planı oluşturulamadı: ${why(e)}`, "err"); }
 }, { alias: ["ISLEMPLANI", "GOP"] });
 register("CAMPATHS", async () => {
   if (!(await planReady())) return;
@@ -490,7 +490,7 @@ register("CAMTBM", async () => {
   const s = setupHere();
   if (!s) return;
   if (!(doc().pmi || []).some(asks)) return log("Modelde tolerans yok. Önce modele toleranslı ölçü verin", "err");
-  try { await whole(async () => { anew(s.id); if (await makePlan(s.id, true)) { await further(s.id); setState({ dialog: "camtbm" }); } }); } catch (e) { log(`Plan oluşturulamadı: ${why(e)}`, "err"); }
+  try { await whole(async () => { anew(s.id); if (await makePlan(s.id, true)) { await further(s.id); await relieve(s.id); setState({ dialog: "camtbm" }); } }); } catch (e) { log(`Plan oluşturulamadı: ${why(e)}`, "err"); }
 }, { alias: ["TOLERANSLIPLAN", "TBM"] });
 
 export { autoValues, postName, run };
