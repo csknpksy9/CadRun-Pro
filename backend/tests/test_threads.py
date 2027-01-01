@@ -212,3 +212,22 @@ def test_a_tapered_thread_is_milled_along_its_cone(left):
             assert w == pytest.approx(RC2["d"] / 2 - max(top - q[3], 0) / 32 - 8, abs=2e-3)
         assert math.dist(a[1:3], b[4:6]) == pytest.approx(math.dist(b[1:3], b[4:6]), abs=1e-3)  # a true arc for the control
         assert (b[3] < a[3]) == bool(left)
+
+
+NPT1 = {"n": "NPT 1", "d": 33.401, "P": 2.2087, "drill": 29, "a": 60, "t": 1 / 16, "hi": 1.767, "ho": 1.767, "g": 10.16}
+R114 = {"n": "R 1 1/4", "d": 41.91, "P": 2.3091, "drill": 38.25, "a": 55, "t": 1 / 16, "hi": 1.4786, "ho": 1.4786, "g": 12.7}
+
+
+@pytest.mark.parametrize("th,inner", [(NPT1, False), (NPT1, True), (R114, False), ({**G, "n": "G 3/8", "drill": 15.25}, False)])
+def test_the_teeth_are_the_same_all_round(th, inner):
+    """Over whole turns a cut along the axis takes away as much at every angle: no pieces left standing in the groove."""
+    st = cad_engine.build_state(tapered(th, inner, 1))
+    assert not st.errors
+    body, V, P = next(iter(st.bodies.values())).cq(), cad_engine.cq.Vector, th["P"]
+    c, top, R = V(50, 45, 0) if inner else V(0, 0, 0), (30 if inner else 40) - 2 * P, th["d"] / 2
+    area = []
+    for deg in (1, 10, 25, 50, 90, 135, 162, 182, 225, 342, 350):
+        u = V(math.cos(math.radians(deg)), math.sin(math.radians(deg)), 0)
+        box = [c + u * r + V(0, 0, z) for r, z in ((R - 1.9 * P, top - 2 * P), (R + 0.6 * P, top - 2 * P), (R + 0.6 * P, top), (R - 1.9 * P, top))]
+        area.append(cad_engine.cq.Face.makeFromWires(cad_engine.cq.Wire.makePolygon(box, close=True)).intersect(body).Area())
+    assert max(area) - min(area) < 0.01 * P * P, area
