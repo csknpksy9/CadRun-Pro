@@ -124,14 +124,14 @@ export function hotModel(o, z) {
         notes: [
           `Dağıtıcı boşluğu dağıtıcının çevresinden ${side} mm dışarıda, boydan boya; iç köşeler freze çapında`,
           `Kablo yolu ${INLET.cable} mm geniş, üstten 12 mm derin`,
-          "İki yüzde 2'şer merkezleme pimi deliği Ø10 H7, derinlik 13",
+          "İki yüzde 2'şer merkezleme pimi deliği Ø10 H7, derinlik 16",
         ],
         extra: (m, body) => {
           cut(m, body, "pocket", "Dağıtıcı boşluğu", pocketLine, 0, g.Tf);
           const edge = g.form.y + g.form.h + side - 1;
           cut(m, body, "cable", "Kablo yolu", box4(-INLET.cable / 2, edge, INLET.cable / 2, L / 2), g.Tf - 12, 12);
-          holes(m, body, "dowl", "Pim delikleri", dowels, 10, 0, 13);
-          holes(m, body, "dowu", "Pim delikleri", dowels, 10, g.Tf - 13, 13);
+          holes(m, body, "dowl", "Pim delikleri", dowels, 10, 0, 16);
+          holes(m, body, "dowu", "Pim delikleri", dowels, 10, g.Tf - 16, 16);
         },
       }),
       place([0, 0, z.top]),
