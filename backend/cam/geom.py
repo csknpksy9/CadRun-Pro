@@ -37,9 +37,19 @@ def lines(g):
     return [q for p in getattr(g, "geoms", []) for q in lines(p)]
 
 
+def joined(L):
+    """The union of many regions. Where the exact one trips over nearly equal lines, they are put in order first, then it is made on a fine grid."""
+    for grid in (None, None, 1e-6, 1e-4):
+        try:
+            return shapely.union_all(L, grid_size=grid)
+        except shapely.errors.GEOSException:
+            L = shapely.make_valid(np.array(L, object))
+    return shapely.union_all(shapely.buffer(L, 1e-4))
+
+
 def union(L):
     L = [g for g in L if g is not None and not g.is_empty]
-    return shapely.union_all(L) if L else EMPTY
+    return joined(L) if L else EMPTY
 
 
 def grow(g, d):
@@ -118,14 +128,16 @@ class Mesh:
             up = self.n[:, 2] > 1e-7
             t = self.tris[up]
             top, low = t[:, :, 2].max(1), t[:, :, 2].min(1)
-            t = t[(top > z) & (low < hi)]
+            t = t[(top > z) & (low <= hi)]  # one that lies flat at hi is not in what is known
             whole = t[:, :, 2].min(1) >= z
-            L = [shapely.union_all(shapely.polygons(t[whole][:, :, :2]))] if whole.any() else []
+            L = [joined(shapely.polygons(t[whole][:, :, :2]))] if whole.any() else []
             L += [Polygon(c) for c in (clip(q, z) for q in t[~whole]) if len(c) > 2]
             g = union(L)
             if above is not None:
                 g = union([g, self._shadow[above]])
-            self._shadow[z] = g.buffer(1e-4, join_style="mitre").buffer(-1e-4, join_style="mitre")
+            # each level is built on the one above: without the simplifying, corners a millionth apart would pile up to hundreds of thousands
+            g = g.buffer(1e-4, join_style="mitre").buffer(-1e-4, join_style="mitre").simplify(1e-4)
+            self._shadow[z] = g if g.is_valid else union(polys(shapely.make_valid(g)))
         return self._shadow[z]
 
     def slab(self, z0, z1):
@@ -160,13 +172,13 @@ class Mesh:
     def region(self, faces, up=False):
         """Faces (their numbers) looked at from above."""
         m = np.isin(self.own, list(faces)) & (self.n[:, 2] > 1e-6 if up else np.abs(self.n[:, 2]) > 1e-6)
-        return shapely.union_all(shapely.polygons(self.tris[m][:, :, :2])).buffer(1e-4, join_style="mitre").buffer(-1e-4, join_style="mitre") if m.any() else EMPTY
+        return joined(shapely.polygons(self.tris[m][:, :, :2])).buffer(1e-4, join_style="mitre").buffer(-1e-4, join_style="mitre") if m.any() else EMPTY
 
     def slopes(self, a0, a1):
         """Where the surface seen from above is between a0 and a1 degrees steep."""
         a = np.degrees(np.arccos(np.clip(self.n[:, 2], -1, 1)))
         m = (a >= a0 - 0.01) & (a <= a1 + 0.01) & (self.n[:, 2] > 1e-6)
-        return shapely.union_all(shapely.polygons(self.tris[m][:, :, :2])) if m.any() else EMPTY
+        return joined(shapely.polygons(self.tris[m][:, :, :2])) if m.any() else EMPTY
 
     def number(self, face):
         return next((k for k, (_, f, _) in enumerate(self.faces) if f.IsSame(face)), None)

@@ -7,8 +7,9 @@ import { getState, setState, commit, log, subscribe } from "./store";
 import { API, download, pickFile } from "./io";
 import { payload } from "./solid";
 import { choose, number, pick } from "./commandsSketch";
-import { Crib, OPS, autoValues, camOf, dropSetup, featureText, mapSetup, newCam, newOp, newSetup, newTilt, newSub, handedOver, leftFor, blank, R2, opName, plan, postName, putTilt, leftOut, machining, otherMaterial, ready, suits, fitsMachine, spindleOf, toolName, machineOf } from "./cam";
+import { Crib, OPS, autoValues, camOf, dropSetup, featureText, mapSetup, newCam, newOp, newSetup, newTilt, newSub, handedOver, leftFor, blank, R2, opName, plan, postName, putTilt, leftOut, machining, otherMaterial, holders, workpieces, ready, suits, fitsMachine, spindleOf, toolName, machineOf } from "./cam";
 import { sentTool } from "./camtools";
+import { caution, farText, isMade, sameMade } from "./toolfit";
 import { chain, groupsOf, leftSet, onlyLeft, windowed } from "./camleft";
 import { clashText } from "./fixture";
 import { asks, demands, feedForRa, lensOn, sizesOn, turnedTo } from "./tbm";
@@ -20,7 +21,9 @@ export const setCam = (fn) => commit((d) => ({ ...d, cam: fn(d.cam || firstCam(d
 const firstCam = (d) => newCam(Object.values(d.mats || {})[0]);
 export const selCam = (setup, op = null) => setState({ camSel: { setup, op }, pick3d: [] });
 export const setupNow = (s = getState()) => { const L = camOf(s.doc).setups; return L.find((q) => q.id === s.camSel?.setup) || L[0] || null; };
-export const MESHES = { mesh: true }; // parts that came as a mesh are machined too
+const MESHES = { mesh: true }; // parts that came as a mesh are machined too
+// The model as it is machined: without the jaws and plates that hold it
+export const shapes = (d = doc()) => { const no = holders(d); return payload(d, MESHES).filter((f) => !no.has(f.id)); };
 export const why = (e) => e.response?.data?.detail || e.message;
 
 // the user's own tools, kept in the browser
@@ -30,11 +33,11 @@ export function keepTools(L) { try { localStorage.setItem(KEY, JSON.stringify(L.
 
 // ---------- paths follow the model and the operations while the CAM tab is open ----------
 export const sent = (s, c) => { const { ops, name, wcs, ...q } = s; const { ops: o, name: n, ...base } = c.setups.find((x) => x.id === s.on) || {}, turned = base.kind === "turn" && o.some((x) => !x.off && ["trough", "tfinish"].includes(x.k)); return { ...q, ...(s.sub || s.from ? { after: handedOver(c, s) } : {}), ...(s.on ? { base: { ...base, ...(turned ? { turned: 1 } : {}), ...(base.sub || base.from ? { after: handedOver(c, base) } : {}) } } : {}), ops: (ops || []).map((x) => ready(x, c)) }; };
-let last = [], timer = null, seq = 0;
+let last = [], timer = null, seq = 0, planning = 0;
 const inputs = (d) => [d.features, d.params, d.parts, d.rollback, d.cam.setups, d.cam.tools, d.cam.mat, d.cam.mach];
 subscribe(() => {
   const s = getState();
-  if (s.ribbon !== "cam" || !s.doc.cam) return;
+  if (planning || s.ribbon !== "cam" || !s.doc.cam) return;
   const now = inputs(s.doc);
   if (now.every((v, i) => v === last[i])) return;
   last = now;
@@ -45,7 +48,7 @@ let waiting = null;
 export function paths() { waiting = compute(); return waiting; }
 async function compute() {
   clearTimeout(timer); timer = null;
-  const my = ++seq, d = doc(), c = cam(), features = payload(d, MESHES);
+  const my = ++seq, d = doc(), c = cam(), features = shapes(d);
   if (!features.length || !c.setups.length) return setState({ camRes: {}, camBusy: false, camSim: null });
   setState({ camBusy: true });
   for (const s of c.setups) {
@@ -114,7 +117,7 @@ register("CAMSUB", async () => {
 export function setupHere(kind) {
   const have = setupNow(), c = cam(), M = machineOf(c);
   if (have && fitsMachine(c, have)) return have;
-  if (!payload(doc(), MESHES).length) { log("Modelde işlenecek parça yok. Önce bir parça çizin veya açın", "err"); return null; }
+  if (!shapes().length) { log("Modelde işlenecek parça yok. Önce bir parça çizin veya açın", "err"); return null; }
   const bad = c.setups.filter((q) => !fitsMachine(c, q)), keep = c.setups.filter((q) => !bad.includes(q)), S = getState(), own = [...new Set(S.pick3d.map((q) => q.body).filter(Boolean))], alone = own.length === 1 && S.bodies.length > 1 ? { bodies: own } : {};
   let s = keep.find((q) => !q.on);
   const fresh = !s, axis = spinning(alone.bodies), k = kind && M[kind] ? kind : !M.mill ? "turn" : !M.turn ? "mill" : axis ? "turn" : "mill";
@@ -125,7 +128,7 @@ export function setupHere(kind) {
   return s;
 }
 // The axis of the turned part: of the body that was picked, or the first that is one
-const spinning = (ids) => { for (const b of getState().bodies) if (b.solid !== false && (!ids || ids.includes(b.id))) { const a = spindleOf(b); if (a) return a; } return null; };
+const spinning = (ids) => { for (const b of workpieces(doc(), getState().bodies, { bodies: ids })) { const a = spindleOf(b); if (a) return a; } return null; };
 const needSetup = () => { const s = setupNow(); if (!s) log("Önce bir bağlama ekleyin (Freze Bağlaması veya Torna Bağlaması)", "err"); return s; };
 
 register("CAMAXIS", function* () {
@@ -143,8 +146,8 @@ register("CAMAVOID", function* () {
 }, { alias: ["YASAKBOLGE"], mode: "3d" });
 
 // ---------- features and plan ----------
-async function find(s, c = cam()) {
-  const { ops, ...setup } = sent(s, c), { data } = await axios.post(`${API}/cam/features`, { features: payload(doc(), MESHES), setup, mach: c.mach });
+async function find(s, c = cam(), reach) {
+  const { ops, ...setup } = { ...sent(s, c), ...(reach ? { reach: 1 } : {}) }, { data } = await axios.post(`${API}/cam/features`, { features: shapes(), setup, mach: c.mach });
   setState((q) => ({ camFound: { ...q.camFound, [s.id]: data.features } }));
   data.features.frame = data.frame;
   data.features.sides = data.sides || []; data.features.base = getState().camFound[s.on]?.frame;
@@ -171,19 +174,24 @@ async function leftTo(s, fresh) {
   const c = cam(), main = c.setups.find((q) => q.id === s.on) || s;
   if (!main.from) return null;
   if (!fresh && keptLeft?.id === main.id) return keptLeft.set;
-  const groups = groupsOf(c, chain(c, main.id, true), sent), { ops, ...setup } = sent(main, c), { data } = await axios.post(`${API}/cam/remain`, { features: payload(doc(), MESHES), groups, setup, mach: c.mach, options: false });
+  const groups = groupsOf(c, chain(c, main.id, true), sent), { ops, ...setup } = sent(main, c), { data } = await axios.post(`${API}/cam/remain`, { features: shapes(), groups, setup, mach: c.mach, options: false });
   keptLeft = { id: main.id, set: leftSet(data.left) };
   return keptLeft.set;
 }
+// While a plan grows, direction by direction, its paths wait: they are made once, at the end
 export async function makePlan(sid, tbm) {
-  const s = cam().setups.find((q) => q.id === sid), rows = await find(s), c = cam(), d = doc(), left = await leftTo(s, true), sides = rows.sides;
-  if (left) { const all = [...rows]; rows.splice(0, rows.length, ...onlyLeft(c, s, all, left)); rows.sides = sides.filter((q) => left.has(`${q.ref.f}/${q.ref.i || 0}`)); }
+  planning++;
+  try { return await planned(sid, tbm); } finally { planning--; setState({}); }
+}
+async function planned(sid, tbm) {
+  const s = cam().setups.find((q) => q.id === sid), rows = await find(s, cam(), true), c = cam(), d = doc(), kept = await leftTo(s, true), sides = rows.sides;
+  if (kept) { const all = [...rows]; rows.splice(0, rows.length, ...onlyLeft(c, s, all, kept)); rows.sides = sides.filter((q) => kept.has(`${q.ref.f}/${q.ref.i || 0}`)); }
   if (s.sub) rows.splice(0, rows.length, ...leftFor(c, s, rows));
-  if (!rows.length && !(left && rows.sides.length)) return log(`${s.name}: bu yönden işlenecek bir şey bulunmadı`, "warn");
+  if (!rows.length && !(kept && rows.sides.length)) return log(`${s.name}: bu yönden işlenecek bir şey bulunmadı`, "warn");
   const o = { features: d.features, own: ownTools(), square: [], live: machineOf(c).live !== undefined };
-  if (!s.on) await otherSides(s, rows);
+  const seen = !s.on ? await otherSides(s, rows) : null; // what the new directions show, so as not to ask twice
   for (const t of c.setups.filter((q) => q.on === sid)) { // left to the tilted planes: their slopes, holes and pockets with their walls
-    const R = await find(t), slope = t.dir?.f?.split("/")[0];
+    const R = seen?.get(t.id) || await find(t), slope = t.dir?.f?.split("/")[0];
     if (t.dir?.f) o.square.push(t.dir);
     for (const r of R) { if (r.k === "hole") o.square.push(...r.refs); if (r.k === "pocket") o.square.push(...r.refs, ...r.refs.map((q) => q.f.split("/")[0]).filter((q) => q !== slope).map((all) => ({ all }))); }
   }
@@ -194,14 +202,18 @@ export async function makePlan(sid, tbm) {
     if (s.kind === "turn") { const t = turnedTo(d.pmi, c, facesNow(), rows, rows.frame); D.table = withTurned(D.table, t.table); o.turned = { ...lensOn(t.out, sizesOn(t.out.sizes)), ...(t.out.ra ? { f: feedForRa(t.out.ra, 0.4) } : {}) }; o.tight = [...D.ways.keys()].some((h) => !h.off); o.bore = lensOn(t.out, sizesOn(t.out.bore)); o.lens = t.out; o.grooves = t.out.sizes; }
     table = D.table;
   }
-  const { ops: made, tools, notes } = plan(rows, s, { ...c, tools: cam().tools }, o), ops = left ? windowed(made, rows, s) : made;
-  setCam((x) => ({ ...mapSetup(x, sid, (q) => ({ ...q, ops })), tools }));
+  const { ops: made, tools, notes, left } = plan(rows, s, { ...c, tools: cam().tools }, o), ops = kept ? windowed(made, rows, s) : made;
+  setCam((x) => ({ ...mapSetup(x, sid, (q) => ({ ...q, ops, left })), tools }));
   selCam(sid);
   log(`${s.name}: ${ops.length} işlem oluşturuldu${s.ops.length ? `. Önceki ${s.ops.length} işlemin yerine geçti; Ctrl+Z geri alır` : ""}`, "result");
   ops.forEach((q, i) => log(`${i + 1}. ${opName(q)}: ${toolName(tools.find((t) => t.id === q.tool))}`));
   notes.forEach((n) => log(n, "warn"));
+  if (s.on) left.forEach((q) => log(q.t, "warn"));
   if (table) setState({ camTbm: { setup: sid, table, left: (d.pmi || []).filter(asks).length - new Set(table.map((q) => q.id)).size, done: ops.length } });
-  if (!s.on) await planSides(sid);
+  const far = rows.flatMap((r) => (r.fit?.far ? [r] : []));
+  if (!s.on) await planSides(sid, far);
+  if (!s.on) settleLeft(sid, far);
+  keepMade();
   const L = machining(cam(), sid);
   if (L.length > 1 && L[L.length - 1].last) log("Parçayı kesme en son yapılır: aynı bağlamadaki bütün frezelemeden sonra", "result");
   const M = otherMaterial(doc(), getState().bodies, s);
@@ -212,29 +224,46 @@ export async function makePlan(sid, tbm) {
 // Directions that the machine can turn to the tool in the same clamping, for what can not be made from the main one
 async function otherSides(s, rows) {
   const c = cam(), M = machineOf(c), turn = s.kind === "turn";
-  if (!c.mach?.kind || !(turn ? M.live : M.tilt) || c.setups.some((q) => q.on === s.id)) return;
+  if (!c.mach?.kind || !(turn ? M.live : M.tilt) || c.setups.some((q) => q.on === s.id)) return null;
+  const seen = new Map();
   let n = 0;
   for (const q of rows.sides) {
     if (!turn && !q.holes && (Math.abs(q.n[2]) < 1e-6 || Math.abs(q.n[2]) > 1 - 1e-6)) continue; // upright walls are cut from above
     if (turn && q.n[2] < -1e-6 && !M.b) continue;
     if (s.sub && (q.n[2] < 1e-6 || c.setups.some((x) => x.on === s.sub && x.dir?.f && x.dir.f === q.ref.f))) continue; // the first spindle has these
-    if (n >= 12) { log("On ikiden çok yön var; kalanları Eğik Düzlem ile kendiniz ekleyin", "warn"); break; }
+    if (n >= 40) { log("40'tan çok yön var; kalanları Eğik Düzlem ile kendiniz ekleyin", "warn"); break; }
     const t = { ...newTilt(cam(), s, q.ref), flip: q.flip, auto: 1 };
     try {
-      const left = await leftTo(s), all = await find(t), found = (left ? onlyLeft(cam(), t, all, left) : all).filter((r) => ["hole", "pocket", "step", "top"].includes(r.k) && r.refs?.length && !(r.k === "hole" && turn && q.n[2] > 1 - 1e-6));
+      const left = await leftTo(s), all = await find(t), found = seen.set(t.id, all) && (left ? onlyLeft(cam(), t, all, left) : all).filter((r) => ["hole", "pocket", "step", "top"].includes(r.k) && r.refs?.length && !(r.k === "hole" && turn && q.n[2] > 1 - 1e-6));
       if (!found.length) continue;
     } catch (e) { log(`${t.name}: ${why(e)}`, "warn"); continue; }
     setCam((x) => putTilt(x, t)); n++;
   }
   if (n) log(`${n} yön daha bulundu; aynı bağlamada işlenecek`, "result");
+  return seen;
 }
-async function planSides(sid) {
+// The tools that were worked out for this part go into the user's own library, each once
+function keepMade() {
+  const own = ownTools(), used = new Set(cam().setups.flatMap((s) => s.ops.map((o) => o.tool))), L = cam().tools.filter((t) => isMade(t) && used.has(t.id)), fresh = L.filter((t) => !own.some((q) => sameMade(q, t)));
+  if (!L.length) return;
+  if (fresh.length && keepTools([...own, ...fresh])) log(`${fresh.length} takım parçadan hesaplandı ve kitaplığınıza (Kendi takımlarım) eklendi`, "result");
+  for (const t of L) { const c = caution(t); if (c) log(`T${t.n} ${toolName(t)}: ${c}`, "warn"); }
+}
+const faceKey = (q) => `${q.f}|${q.i ?? 0}`;
+const drilledIn = (sid) => new Set(cam().setups.filter((s) => s.id === sid || s.on === sid).flatMap((s) => s.ops.filter((o) => o.k === "drill" && o.cycle !== "spot").flatMap((o) => (o.refs || []).map(faceKey))));
+// What one direction could not drill and another one did is done; the far one of two walls in line that no direction got to is named
+function settleLeft(sid, far) {
+  const D = drilledIn(sid), done = (L) => L.length > 0 && L.every((q) => D.has(faceKey(q))), open = [];
+  for (const r of far) if (!done(r.fit.far) && !open.some((q) => q.d === r.d && faceKey(q.fit.far[0]) === faceKey(r.fit.far[0]))) open.push(r);
+  setCam((x) => ({ ...x, setups: x.setups.map((s) => (s.id !== sid && s.on !== sid ? s : { ...s, left: [...(s.left || []).filter((q) => !done(q.refs)), ...(s.id === sid ? open.map((r) => ({ refs: r.fit.far, why: "yon", t: farText(r) })) : [])] })) }));
+  for (const s of cam().setups.filter((q) => q.id === sid || q.on === sid)) s.left.forEach((q) => log(`${s.name}: ${q.t}`, "warn"));
+}
+async function planSides(sid, far) {
   for (const t of cam().setups.filter((q) => q.on === sid && q.auto && !q.ops.length)) {
-    const rows = await find(t), left = await leftTo(t);
-    if (left) rows.splice(0, rows.length, ...onlyLeft(cam(), t, [...rows], left));
-    const front = cam().setups.find((q) => q.id === sid).kind === "turn", { ops, tools, notes } = plan(front ? rows.filter((r) => !(r.k === "hole" && Math.abs(rows.frame.n[0] * rows.base.n[0] + rows.frame.n[1] * rows.base.n[1] + rows.frame.n[2] * rows.base.n[2] - 1) < 1e-6)) : rows, t, cam(), { features: doc().features, own: ownTools(), noY: front && !machineOf(cam()).y && Math.abs(rows.frame.n.reduce((a, v, i) => a + v * rows.base.n[i], 0)) < 1e-6 });
-    if (!ops.length) { setCam((x) => dropSetup(x, t.id)); continue; }
-    setCam((x) => ({ ...mapSetup(x, t.id, (q) => ({ ...q, ops })), tools }));
+    const D = drilledIn(sid), all = await find(t, cam(), true), kept = await leftTo(t), rows = (kept ? onlyLeft(cam(), t, [...all], kept) : all).filter((r) => r.k !== "hole" || !(r.fit?.near || r.refs).length || !(r.fit?.near || r.refs).every((q) => D.has(faceKey(q)))), front = cam().setups.find((q) => q.id === sid).kind === "turn", { ops, tools, notes, left } = plan(front ? rows.filter((r) => !(r.k === "hole" && Math.abs(all.frame.n[0] * all.base.n[0] + all.frame.n[1] * all.base.n[1] + all.frame.n[2] * all.base.n[2] - 1) < 1e-6)) : rows, t, cam(), { features: doc().features, own: ownTools(), noY: front && !machineOf(cam()).y && Math.abs(all.frame.n.reduce((a, v, i) => a + v * all.base.n[i], 0)) < 1e-6 });
+    far.push(...rows.filter((r) => r.fit?.far));
+    if (!ops.length && !left.length) { setCam((x) => dropSetup(x, t.id)); continue; }
+    setCam((x) => ({ ...mapSetup(x, t.id, (q) => ({ ...q, ops, left })), tools }));
     log(`${t.name}: ${ops.length} işlem`, "result");
     notes.forEach((n) => log(`${t.name}: ${n}`, "warn"));
   }
@@ -325,7 +354,7 @@ const simulate = (playing) => async () => {
   if (!s) return;
   if (!getState().camRes[s.id]) await paths();
   await settled();
-  const R = getState().camRes, L = machining(cam(), s.id), open = (q) => q.ops.filter(([o]) => !o.off), lost = L.flatMap((q) => (R[q.s.id]?.error ? [`${q.s.name}: ${R[q.s.id].error}`] : open(q).filter(([o]) => !R[q.s.id]?.ops?.[o.id]?.moves).map(([o]) => `${q.s.name}, ${opName(o)}: takım yolu yok`)));
+  const R = getState().camRes, L = machining(cam(), s.id), open = (q) => q.ops.filter(([o]) => !o.off), lost = L.flatMap((q) => (R[q.s.id]?.error ? [`${q.s.name}: ${R[q.s.id].error}`] : open(q).filter(([o]) => !R[q.s.id]?.ops?.[o.id]?.moves).map(([o]) => `${q.s.name}, ${opName(o)}: ${R[q.s.id]?.ops?.[o.id]?.error || "takım yolu yok"}`)));
   [...new Set(lost)].forEach((t) => log(`Simülasyona alınmadı: ${t}`, "warn"));
   if (!L.some((q) => open(q).some(([o]) => R[q.s.id]?.ops?.[o.id]?.moves))) return log(`${s.name}: hesaplanmış takım yolu yok`, "err");
   setState({ camSim: { setup: s.id, at: 0, playing, speed: 20, stamp: Date.now() }, mode: "3d" });
@@ -343,7 +372,7 @@ register("CAMPOST", async () => {
 export async function program() {
   const c = cam(), d = doc(), { part, of, ...prog } = c.prog || {}; // the file and its first line carry the name of the part
   try {
-    const { data } = await axios.post(`${API}/cam/program`, { features: payload(d, MESHES), cam: { post: c.post, mat: c.mat, mach: c.mach, prog: { ...prog, name: partName(d) }, tools: c.tools.map((t) => ({ ...sentTool(t), name: toolName(t) })) }, setups: c.setups.filter((s) => c.setups.some((q) => (q.id === s.id || q.on === s.id) && q.ops.some((o) => !o.off))).map((s) => ({ ...sent(s, c), ops: s.ops.map((o) => ({ ...ready(o, c), name: opName(o) })), name: s.name, wcs: s.wcs })) });
+    const { data } = await axios.post(`${API}/cam/program`, { features: shapes(d), cam: { post: c.post, mat: c.mat, mach: c.mach, prog: { ...prog, name: partName(d) }, tools: c.tools.map((t) => ({ ...sentTool(t), name: toolName(t) })) }, setups: c.setups.filter((s) => c.setups.some((q) => (q.id === s.id || q.on === s.id) && q.ops.some((o) => !o.off))).map((s) => ({ ...sent(s, c), ops: s.ops.map((o) => ({ ...ready(o, c), name: opName(o) })), name: s.name, wcs: s.wcs })) });
     setState({ camCode: { ...data, post: c.post } });
   } catch (e) { setState({ camCode: { error: why(e), post: c.post } }); }
 }
