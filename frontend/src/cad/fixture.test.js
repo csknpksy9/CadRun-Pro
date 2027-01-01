@@ -5,6 +5,7 @@ import { projectFor, withProject } from "./machproj";
 import { material } from "./materials";
 import { newDoc } from "./store";
 import { holding, lever, push } from "./fixture";
+import { holders, workpieces } from "./cam";
 import { chain, onlyLeft, told, windowed } from "./camleft";
 
 const doc = newDoc(), made = (part, more) => { const v = { ...fresh("fixture"), part, F: 800, ...more }; return { v, r: solve("fixture", v, (q) => material(doc, q)) }; };
@@ -49,4 +50,13 @@ test("a further clamping makes only what is left", () => {
   expect(chain(cam, "b", true).map((s) => s.id)).toEqual(["a"]);
   expect(told(cam, "b").map((q) => q.s.id)).toEqual(["a", "c", "b"]);
   expect(told(cam, "a").map((q) => q.s.id)).toEqual(["a", "c"]);
+});
+test("the jaws of a fixture are no workpiece", () => {
+  const box = (id) => ({ id, type: "extrude", params: { op: "new" } }), b = (id) => ({ id, solid: true }), mech = [{ kind: "fixture", comps: { jaw: ["j1", "j2"], part: ["p"] } }], ids = (d, B, s) => workpieces(d, B, s).map((q) => q.id);
+  const alone = { mech, features: ["j1", "j2", "p"].map(box) }, beside = { mech, features: ["w", "j1", "j2", "p"].map(box) };
+  expect(ids(alone, [b("j1/0"), b("j2/0"), b("p/0")])).toEqual(["p/0"]);
+  expect([...holders(alone)]).toEqual(["j1", "j2"]);
+  expect(ids(beside, [b("w"), b("j1/0"), b("j2/0"), b("p/0")])).toEqual(["w"]);
+  expect(holders(beside, [{ bodies: ["j1/0"] }]).size).toBe(0); // a jaw that was chosen can be machined
+  expect(ids({ features: [box("w")] }, [b("w"), b("v")])).toEqual(["w", "v"]);
 });

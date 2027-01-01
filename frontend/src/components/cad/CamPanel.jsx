@@ -4,9 +4,9 @@ import { run } from "@/cad/engine";
 import { MATERIALS } from "@/cad/featuredefs";
 import { refName } from "@/cad/solid";
 import { isSolid } from "@/cad/featuredefs";
-import { CUT, MACHINES, OPS, POSTS, autoValues, camOf, dropSetup, fitsOp, leftOut, machining, mapOp, otherMaterial, mapSetup, minutes, opName, toolName } from "@/cad/cam";
+import { CUT, MACHINES, OPS, POSTS, autoValues, camOf, dropSetup, fitsOp, leftOut, machining, mapOp, otherMaterial, holders, mapSetup, minutes, opName, toolName } from "@/cad/cam";
 import { leftText, matText, selCam, setCam, setupNow } from "@/cad/commandsCam";
-import { HOLD_NAMES, clashText, f2 } from "@/cad/fixture";
+import { holdName, clashText, f2 } from "@/cad/fixture";
 import { checkOf, forceOf } from "@/cad/commandsFix";
 import { uid } from "@/cad/geom";
 import { OP_COLORS } from "./camScene";
@@ -87,7 +87,7 @@ const HoldRows = ({ s, res }) => {
   const h = s.hold, F = h && forceOf(s.id), q = h && F.F > 0 && checkOf(h, F.F, res?.part ? res.part[5] - res.part[2] : h.h), link = "text-[10.5px] text-[#5E8FC4] hover:text-[#00E5FF]";
   return <>
     {s.from && <Row k="Önceki bağlama"><span className="text-[11px] text-[#9CCBFF]" data-testid="cam-setup-from">{camOf(getState().doc).setups.find((x) => x.id === s.from)?.name || "silindi"}</span></Row>}
-    <Row k="Bağlama şekli"><div className="flex items-center justify-between gap-1 text-[11px]"><span className="truncate text-[#9CCBFF]" data-testid="cam-setup-hold">{h ? `${HOLD_NAMES[h.k]}${h.h > 0 ? `, ${f2(h.h)} mm` : ""}` : "seçilmedi"}</span><button data-testid="cam-hold-pick" className={link} onClick={() => run("CAMHOLD")}>{h ? "Değiştir" : "Seç"}</button></div></Row>
+    <Row k="Bağlama şekli"><div className="flex items-center justify-between gap-1 text-[11px]"><span className="truncate text-[#9CCBFF]" data-testid="cam-setup-hold">{h ? `${holdName(h)}${h.h > 0 ? `, ${f2(h.h)} mm` : ""}` : "seçilmedi"}</span><button data-testid="cam-hold-pick" className={link} onClick={() => run("CAMHOLD")}>{h ? "Değiştir" : "Seç"}</button></div></Row>
     {q && <Row k="Sıkma kuvveti"><span className={`text-[11px] ${q.have >= q.N ? "" : "text-[#FFB4B4]"}`} data-testid="cam-hold-force">{`gereken ${f2(q.N / 1000)} kN, eldeki ${f2(q.have / 1000)} kN`}</span></Row>}
     <div className="flex gap-3 px-3 py-1">{["soft", "nest", "chuck", "pie"].includes(h?.k) && !h.raw && <button data-testid="cam-fixture" className={link} onClick={() => run("CAMFIXTURE")}>Bağlama kalıbını hazırla</button>}<button data-testid="cam-second" className={link} onClick={() => run("CAMSECOND")}>İkinci bağlama öner</button></div>
   </>;
@@ -103,7 +103,7 @@ const SetupProps = ({ cam, s, res }) => {
       {!turn && <Row k="X yönü döndür°"><Num id="cam-setup-rot" value={s.rot} def={0} onChange={(v) => set({ rot: v })} /></Row>}
       {s.on && <Row k="Bağlama"><span className="text-[11px] text-[#9CCBFF]" data-testid="cam-setup-on">{cam.setups.find((q) => q.id === s.on)?.name} ile aynı</span></Row>}
       {s.sub && <Row k="Parçayı veren"><span className="text-[11px] text-[#9CCBFF]" data-testid="cam-setup-sub">{cam.setups.find((q) => q.id === s.sub)?.name}, aynı program</span></Row>}
-      {solids.length > 1 && <Row k="Parça"><Sel id="cam-setup-body" value={s.bodies?.[0] || ""} options={[["", "Bütün gövdeler"], ...solids.map((q) => [q.id, name(q.id)])]} onChange={(v) => set({ bodies: v ? [v] : undefined })} /></Row>}
+      {solids.length > 1 && <Row k="Parça"><Sel id="cam-setup-body" value={s.bodies?.[0] || ""} options={[["", holders(doc, []).size ? "Aparat dışındaki gövdeler" : "Bütün gövdeler"], ...solids.map((q) => [q.id, name(q.id)])]} onChange={(v) => set({ bodies: v ? [v] : undefined })} /></Row>}
       {own && <Row k="Ham parça"><Sel id="cam-stock-k" value={st.k} options={[...(turn ? [] : [["box", "Dikdörtgen blok"]]), ["cyl", "Silindir (çubuk)"], ...(turn ? [] : [["body", "Modeldeki gövde"]])]} onChange={(k) => stock({ k, ...(k === "body" ? { body: solids.find((q) => !(s.bodies || []).includes(q.id))?.id } : {}) })} /></Row>}
       {st.k === "body" && <Row k="Ham gövde"><Sel id="cam-stock-body" value={st.body || ""} options={solids.map((q) => [q.id, name(q.id)])} onChange={(v) => stock({ body: v })} /></Row>}
       {own && st.k !== "body" && <Row k={turn ? "Yarıçapta pay" : "Yanlarda pay"}><Num id="cam-stock-side" value={st.side} def={2} onChange={(v) => stock({ side: v })} /></Row>}
