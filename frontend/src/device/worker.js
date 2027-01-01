@@ -1,6 +1,15 @@
 // The engine of the program on a phone or tablet: Python and OpenCASCADE as WebAssembly, in a thread of their own.
 // Everything it loads lies in the program itself (engine/, put together by mobile/engine/build.py).
-let device;
+import { runReader } from "./reader";
+
+let device, home, reader;
+
+// The reader for files of closed programs is loaded with the first file that may need it
+const mayRead = (url) => /\/cad\/assembly$/.test(url);
+const loadReader = () => (reader ??= (async () => {
+  const get = () => fetch(`${home}cadmpeg.wasm`);
+  return WebAssembly.compileStreaming(get()).catch(async () => WebAssembly.compile(await (await get()).arrayBuffer()));
+})().catch(() => { reader = null; }));
 
 // The large libraries go from the file straight to the compiler: unpacked by Python they took four times the memory.
 async function library(py, base, { file, path }) {
@@ -11,6 +20,7 @@ async function library(py, base, { file, path }) {
 }
 
 async function start(base) {
+  home = base;
   const list = await (await fetch(`${base}engine.json`)).json();
   const { loadPyodide } = await import(/* @vite-ignore */ `${base}pyodide.mjs`);
   const say = (step) => postMessage({ step });
@@ -23,6 +33,7 @@ async function start(base) {
   for (const l of list.libraries) await library(py, base, l);
   say(4);
   device = await py.runPythonAsync(list.start);
+  device.run_reader = (module, args, folder, name, data) => { const r = runReader(module, args, folder, { [name]: data }); return [r.code, r.said, Object.entries(r.files)]; };
   device.tell_page = (part, text) => postMessage({ part, text });
   postMessage({ ready: true });
 }
@@ -30,7 +41,10 @@ async function start(base) {
 let queue = Promise.resolve(); // one after the other: the engine keeps one model
 async function answer({ id, method, url, kind, body }) {
   try {
-    const got = await device.answer(method, url, kind || "", body ? new Uint8Array(body) : undefined), [status, headers, bytes] = got;
+    if (mayRead(url)) device.reader = await loadReader();
+    const got = await device.answer(method, url, kind || "", body ? new Uint8Array(body) : undefined);
+    if (reader) { device.reader = null; reader = null; } // a hundred megabytes: loaded again in a second
+    const [status, headers, bytes] = got;
     const h = headers.toJs({ dict_converter: Object.fromEntries }), view = bytes.getBuffer ? bytes.getBuffer() : null, out = view ? view.data.slice() : bytes.toJs();
     view?.release();
     [headers, bytes, got].forEach((x) => x?.destroy?.());

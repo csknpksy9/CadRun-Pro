@@ -6,7 +6,7 @@ import { areaBy } from "@/cad/areas";
 import { openTab, setAllTabs, setTab, shownTabs, tabOn, tabsOf } from "@/cad/tabs";
 import { onMenu } from "@/cad/theme";
 import { ltypeLabel } from "@/cad/render2d";
-import { useLow, useSmall } from "@/cad/touch";
+import { TOUCH, useLow } from "@/cad/touch";
 import { run, submitText } from "@/cad/engine";
 import { useStore, setState, getState, setEntities } from "@/cad/store";
 import { namedLayer } from "@/cad/madeby";
@@ -19,7 +19,7 @@ const LayerSelect = () => {
       data-testid="ribbon-layer-select"
       value={doc.currentLayer}
       onChange={(e) => setState((s) => ({ doc: { ...s.doc, currentLayer: e.target.value } }))}
-      className="h-6 w-[150px] rounded border border-[#3E485C] bg-[#1A1E27] px-1 text-[11px] text-[#E6EDF3] outline-none focus:border-[#00E5FF]"
+      className="touch-field h-6 w-[150px] rounded border border-[#3E485C] bg-[#1A1E27] px-1 text-[11px] text-[#E6EDF3] outline-none focus:border-[#00E5FF]"
     >
       {doc.layers.map((l) => <option key={l.name} value={l.name} translate={namedLayer(l.name)}>{l.name}</option>)}
     </select>
@@ -29,7 +29,7 @@ const LayerSelect = () => {
 const COLORS = [["BYLAYER", "KatmanaGöre"], ["#ff0000", "Kırmızı"], ["#ffff00", "Sarı"], ["#00ff00", "Yeşil"], ["#00ffff", "Camgöbeği"], ["#0000ff", "Mavi"], ["#ff00ff", "Eflatun"], ["#ffffff", "Beyaz"], ["#808080", "Gri"], ["#ff7f00", "Turuncu"]];
 const LTYPES = ["BYLAYER", "Continuous", "Dashed", "Hidden", "Center", "Dot"];
 const LWS = [0, 0.13, 0.18, 0.25, 0.35, 0.5, 0.7, 1.0, 1.4, 2.0];
-const SEL = "h-[22px] w-[150px] rounded border border-[#3E485C] bg-[#1A1E27] px-1 text-[11px] text-[#E6EDF3] outline-none focus:border-[#00E5FF]";
+const SEL = "touch-field h-[22px] w-[150px] rounded border border-[#3E485C] bg-[#1A1E27] px-1 text-[11px] text-[#E6EDF3] outline-none focus:border-[#00E5FF]";
 const PropSelects = () => {
   const doc = useStore((s) => s.doc);
   const sel = useStore((s) => s.selection);
@@ -42,7 +42,7 @@ const PropSelects = () => {
   };
   const c = val("color", "curColor");
   return (
-    <div className="flex flex-col gap-1 pt-0.5">
+    <div className={TOUCH ? "flex items-center gap-1.5" : "flex flex-col gap-1 pt-0.5"}>
       <select data-testid="ribbon-color-select" className={SEL} value={COLORS.some((x) => x[0] === c) ? c : "custom"} onChange={(e) => apply("color", "curColor", e.target.value)}>
         {COLORS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         {!COLORS.some((x) => x[0] === c) && <option value="custom">{c}</option>}
@@ -77,7 +77,7 @@ const Drop = ({ at, items, close }) => {
       {items.map((t, i) => (t === "-" ? <div key={i} className="my-1 border-t border-[#2F3746]" /> : (
         <button key={t[0]} role="menuitem" data-testid={`ribbon-item-${slug(t[0])}`} title={`${t[1]} (${t[0]})`} onClick={() => { close(); start(t[0]); }}
           className={`flex w-full items-center gap-2 whitespace-nowrap px-3 py-[5px] text-left hover:bg-[#00E5FF]/15 hover:text-white ${now === t[0] ? "text-[#00E5FF]" : ""}`}>
-          <Icon name={t[2]} size={15} />{t[1]}
+          <Icon name={t[2]} size={TOUCH ? 21 : 15} />{t[1]}
         </button>
       )))}
     </div>
@@ -89,7 +89,17 @@ const Tool = ({ t }) => {
   const lit = useLit([cmd, ...(items || []).filter((x) => x !== "-").map((x) => x[0])]);
   const flip = () => setAt(at ? null : box.current.getBoundingClientRect()), id = slug(cmd || label);
   const look = at ? "bg-[#343D4E] text-white" : lit ? "bg-[#00E5FF]/20 text-[#00E5FF]" : big ? "text-[#E0E6ED]" : "text-[#D0D7DE]", hover = "transition-colors hover:bg-[#343D4E]";
-  const arrow = <Icon name="ChevronDown" size={11} className="shrink-0 opacity-70" />;
+  const arrow = <Icon name="ChevronDown" size={TOUCH ? 15 : 11} className="shrink-0 opacity-70" />;
+  if (TOUCH) return ( // one size for all, wide enough for a finger
+    <div ref={box} data-drop={at ? "open" : undefined} className={`flex h-[58px] shrink-0 rounded-md ${look}`}>
+      <button data-testid={cmd ? `ribbon-${id}` : `ribbon-menu-${id}`} onClick={() => (cmd ? (close(), start(cmd)) : flip())} aria-haspopup={cmd ? undefined : "menu"}
+        className="flex w-[70px] flex-col items-center justify-center gap-1 rounded-md px-0.5 text-center text-[11px] leading-[12px] active:bg-[#00E5FF]/25">
+        <span className="flex items-center gap-0.5"><Icon name={icon} size={23} className="shrink-0" />{!cmd && arrow}</span><span className="line-clamp-2 max-w-full">{label}</span>
+      </button>
+      {cmd && items && <button data-testid={`ribbon-menu-${id}`} onClick={flip} aria-label={`${label}: diğer seçenekler`} aria-haspopup="menu" className="grid w-[30px] place-items-center rounded-md border-l border-[#323A4A] active:bg-[#00E5FF]/25">{arrow}</button>}
+      {at && <Drop at={at} items={items} close={close} />}
+    </div>
+  );
   return (
     <div ref={box} data-drop={at ? "open" : undefined} className={`flex rounded ${big ? "h-[66px]" : "h-[22px]"} ${look}`}>
       <button data-testid={cmd ? `ribbon-${id}` : `ribbon-menu-${id}`} onClick={() => (cmd ? (close(), start(cmd)) : flip())} title={cmd ? `${label} (${cmd})` : label} aria-haspopup={cmd ? undefined : "menu"}
@@ -110,7 +120,7 @@ const TabMenu = ({ x, own, tab, area, allTabs, close }) => {
   useAway("[data-testid=tab-menu],[data-testid=ribbon-tabs-menu]", close);
   const flip = (k) => { const on = !tabOn(k, own); setTab(k, on); if (!on && k === tab) openTab(home); };
   return (
-    <div data-testid="tab-menu" className="fixed top-[88px] z-50 max-h-[calc(100vh-100px)] w-[250px] overflow-y-auto rounded-md border border-[#2F3746] bg-[#1E222B] py-1 text-[12px] text-[#D1D7E0] shadow-2xl shadow-black/60" style={{ left: Math.max(4, Math.min(x, window.innerWidth - 260)) }}>
+    <div data-testid="tab-menu" className={`fixed z-50 ${TOUCH ? "top-[calc(92px+var(--safe-area-inset-top,env(safe-area-inset-top,0px)))]" : "top-[88px]"} max-h-[calc(100vh-100px)] w-[250px] overflow-y-auto rounded-md border border-[#2F3746] bg-[#1E222B] py-1 text-[12px] text-[#D1D7E0] shadow-2xl shadow-black/60`} style={{ left: Math.max(4, Math.min(x, window.innerWidth - 260)) }}>
       <Check on={allTabs} data-testid="tab-toggle-all" onClick={() => { setAllTabs(!allTabs); close(); }}>Bütün alanları bir arada göster</Check>
       <div className="mt-1 border-t border-[#2F3746] px-3 pb-1 pt-1.5 text-[10.5px] text-[#8C97A7]">{allTabs ? "Bütün sekmeler" : `${areaBy(area).label} sekmeleri`}</div>
       {tabsOf({ area, allTabs }).filter((k) => k !== home).map((k) => <Check key={k} on={tabOn(k, own)} data-testid={`tab-toggle-${k}`} onClick={() => flip(k)}>{RIBBON[k].label}</Check>)}
@@ -126,12 +136,12 @@ export const Ribbon = () => {
   const sketch = useStore((s) => s.doc.space?.kind === "sketch");
   const area = useStore((s) => s.area), allTabs = useStore((s) => s.allTabs), ui = useStore((s) => s.ui), color = onMenu(areaBy(area).color, ui);
   const own = useStore((s) => s.ribbonTabs), [menu, setMenu] = useState(null), hide = useCallback(() => setMenu(null), []);
-  const small = useSmall(), low = useLow(), [wish, setWish] = useState(null), tools = !small || (wish ?? !low); // on a phone a tap on the open tab puts its tools away
+  const low = useLow(), [wish, setWish] = useState(null), tools = !TOUCH || (wish ?? !low); // on a phone or tablet a tap on the open tab puts its tools away
   return (
     <div className="z-[35] flex select-none flex-col border-b border-[#1A1D24] bg-[#252B37] shadow-md" data-testid="ribbon" style={{ borderTop: `2px solid ${color}` }}>
       <div className="flex h-[28px] items-end gap-0.5 overflow-x-auto overflow-y-hidden bg-[#1E222B] px-2 [scrollbar-width:none]" onContextMenu={(e) => { e.preventDefault(); setMenu(e.clientX); }}>
         {shownTabs({ area, allTabs, sketch, ribbon: tab, ribbonTabs: own }).map((k) => (
-          <button key={k} data-testid={`ribbon-tab-${k}`} onClick={() => { if (small) setWish(k === tab ? !tools : true); openTab(k); }} style={tab === k ? { color } : undefined}
+          <button key={k} data-testid={`ribbon-tab-${k}`} onClick={() => { if (TOUCH) setWish(k === tab ? !tools : true); openTab(k); }} style={tab === k ? { color } : undefined}
             className={`h-[24px] shrink-0 whitespace-nowrap rounded-t px-2.5 text-[11.5px] font-semibold tracking-wide transition-colors ${tab === k ? "bg-[#252B37]" : "text-[#9DA7B3] hover:text-white"}`}>
             {RIBBON[k].label}
           </button>
@@ -139,7 +149,18 @@ export const Ribbon = () => {
         <button data-testid="ribbon-tabs-menu" title="Sekmeleri göster veya gizle" onClick={(e) => setMenu(menu == null ? e.clientX : null)} className="mb-[3px] ml-1 flex h-[18px] shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 text-[11px] text-[#9DA7B3] hover:bg-[#343D4E] hover:text-white"><Icon name="ListChecks" size={13} />Sekmeler</button>
       </div>
       {menu != null && <TabMenu x={menu} own={own} tab={tab} area={area} allTabs={allTabs} close={hide} />}
-      {tools && <div className="flex h-[92px] items-stretch overflow-x-auto px-1" onClick={low ? (e) => { if (e.target.closest("[data-testid^=ribbon-]")?.tagName === "BUTTON" && !e.target.closest("[aria-haspopup=menu]")) setWish(false); } : undefined}>
+      {tools && TOUCH && (
+        <div className="flex h-[64px] items-center overflow-x-auto overscroll-x-contain px-1" data-testid="touch-tools" onClick={low ? (e) => { if (e.target.closest("button") && !e.target.closest("[aria-haspopup=menu]")) setWish(false); } : undefined}>
+          {panels.map((p) => (
+            <div key={p.title} className="flex shrink-0 items-center gap-0.5 border-r border-[#3A4355] px-1" data-testid={`ribbon-panel-${p.title.toLowerCase().replace(/\s+/g, "-")}`}>
+              {p.layers && <LayerSelect />}
+              {[...p.tools.filter((t) => t[3]), ...p.tools.filter((t) => !t[3])].map((t) => <Tool key={tab + t[0] + t[1]} t={t} />)}
+              {p.props && <PropSelects />}
+            </div>
+          ))}
+        </div>
+      )}
+      {tools && !TOUCH && <div className="flex h-[92px] items-stretch overflow-x-auto px-1">
         {panels.map((p) => {
           const big = p.tools.filter((t) => t[3]), small = p.tools.filter((t) => !t[3]);
           return (

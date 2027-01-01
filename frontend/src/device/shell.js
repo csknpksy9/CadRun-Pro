@@ -4,7 +4,7 @@
 // says where it goes.
 const OWN = /\.cadrun$/i, HOME = "CADRUN/", DIRECTORY = "DOCUMENTS";
 
-export function shellOf({ Filesystem, Share, FileViewer }, { ios = false, base64 = blob64, fetch: get = (u) => fetch(u) } = {}) {
+export function shellOf({ Filesystem, Share, FileViewer, Files, App }, { ios = false, src = (path) => path, base64 = blob64, fetch: get = (u) => fetch(u) } = {}) {
   const inside = ios ? "" : HOME; // on iOS the documents of the program are a folder of their own already
   const place = (name) => ({ path: inside + name, directory: DIRECTORY });
   const nameOf = (path) => path.slice(HOME.length);
@@ -23,15 +23,22 @@ export function shellOf({ Filesystem, Share, FileViewer }, { ios = false, base64
     await Filesystem.rename({ from: inside + part, to: inside + name, directory: DIRECTORY, toDirectory: DIRECTORY });
   };
   const failed = (e) => ({ path: null, error: String(e?.message || e) });
-  const pick = (accept, many) => new Promise((res) => {
-    const i = document.createElement("input"), end = (F) => { i.remove(); res(F.map((f) => ({ name: f.name, url: URL.createObjectURL(f) }))); };
+  // On Android the program itself opens the window of the system and copies what was chosen (FilesPlugin.java): the page may be
+  // ended meanwhile. On iOS the window of the page does.
+  const given = ({ files }) => files.map(({ name, path, error }) => ({ name, error, url: path && src(path) }));
+  const choose = (pictures, many) => (Files ? Files.pick({ pictures, many }).then(given) : new Promise((res) => {
+    const i = document.createElement("input"), end = (F) => { i.remove(); res(F.map((file) => ({ name: file.name, file }))); };
     i.type = "file"; i.multiple = many; i.style.display = "none";
-    if (accept) i.accept = accept; // endings that the system does not know, such as .step, could not be chosen
+    if (pictures) i.accept = "image/*"; // endings that the system does not know, such as .step, could not be chosen
     i.onchange = () => end([...i.files]);
     i.oncancel = () => end([]);
     document.body.append(i);
     i.click();
-  });
+  }));
+  // Files opened with CADRUN in another program
+  const came = [];
+  Files?.addListener("came", () => window.cadrunFiles?.());
+  if (!Files) App?.addListener("appUrlOpen", ({ url }) => { if (/^file:/.test(url)) { came.push({ name: decodeURIComponent(url.split("/").pop()), url: src(url) }); window.cadrunFiles?.(); } });
   const PICTURES = new Set(["png", "jpg", "jpeg", "jfif", "gif", "bmp", "webp", "svg", "avif", "ico", "tif", "tiff"]);
   return {
     async save_file(name, content, size) {
@@ -54,9 +61,9 @@ export function shellOf({ Filesystem, Share, FileViewer }, { ios = false, base64
         return { path };
       } catch (e) { return failed(e); }
     },
-    open_files: () => pick("", true),
-    pick_files: (exts, many) => pick(exts.every((e) => PICTURES.has(e)) ? "image/*" : "", many),
-    start_files: async () => [],
+    open_files: () => choose(false, true),
+    pick_files: (exts, many) => choose(exts.every((e) => PICTURES.has(e)), many),
+    start_files: async () => (Files ? given(await Files.waiting()) : came.splice(0)),
     async recent() {
       const got = await Filesystem.readdir({ path: inside, directory: DIRECTORY }).catch(() => ({ files: [] }));
       return got.files.filter((f) => f.type === "file" && OWN.test(f.name)).sort((a, b) => b.mtime - a.mtime).slice(0, 30)
@@ -82,7 +89,7 @@ const blob64 = (blob) => new Promise((res, rej) => { const r = new FileReader();
 
 const native = typeof window !== "undefined" && window.Capacitor;
 if (native?.isNativePlatform?.()) {
-  window.pywebview = { api: shellOf(native.Plugins, { ios: native.getPlatform() === "ios" }) };
+  window.pywebview = { api: shellOf(native.Plugins, { ios: native.getPlatform() === "ios", src: (path) => native.convertFileSrc(path) }) };
   // The back button of Android closes what is open, then ends the command; the program itself only goes to the background
   native.Plugins.App?.addListener("backButton", () => {
     if (window.cadrunBack?.()) return;

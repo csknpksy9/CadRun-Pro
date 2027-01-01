@@ -57,7 +57,7 @@ register("CLOSE", () => closeDoc(), { alias: ["KAPAT"] });
 register("OPEN", async () => {
   // a drawing may be chosen together with the files of its pictures
   let F;
-  try { F = await pickOpen(); } catch (e) { return log(`Dosya açılamadı: ${e.message}`, "err"); }
+  try { F = await pickOpen(); } catch (e) { setState({ opening: { name: "", error: `Dosya açılamadı: ${e.message}` } }); return log(`Dosya açılamadı: ${e.message}`, "err"); }
   if (!F.length) return undefined;
   if (getState().dialog === "start") setState({ dialog: null });
   return openFiles(F, true);

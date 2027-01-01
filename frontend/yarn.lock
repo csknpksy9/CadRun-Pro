@@ -151,6 +151,11 @@
     "@babel/helper-string-parser" "^7.29.20"
     "@babel/helper-validator-identifier" "^7.29.20"
 
+"@bjorn3/browser_wasi_shim@0.4.2":
+  version "0.4.2"
+  resolved "https://registry.yarnpkg.com/@bjorn3/browser_wasi_shim/-/browser_wasi_shim-0.4.2.tgz#7419f414ec01521653f1863b737d1f03e3e94725"
+  integrity sha512-/iHkCVUG3VbcbmEHn5iIUpIrh7a7WPiwZ3sHy4HZKZzBdSadwdddYDZAII2zBvQYV0Lfi8naZngPCN7WPHI/hA==
+
 "@cacheable/memory@^2.2.2":
   version "2.2.2"
   resolved "https://registry.yarnpkg.com/@cacheable/memory/-/memory-2.2.2.tgz#a9d0c5880c7d7b22de02f77d82102c6757113258"

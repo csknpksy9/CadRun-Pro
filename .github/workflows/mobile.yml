@@ -11,7 +11,7 @@ jobs:
   native:
     runs-on: ubuntu-latest
     timeout-minutes: 340
-    outputs: { key: "${{ steps.key.outputs.key }}" }
+    outputs: { key: "${{ steps.key.outputs.key }}", reader: "${{ steps.reader.outputs.cache-primary-key }}" }
     steps:
       - uses: actions/checkout@v7
       - id: key
@@ -28,6 +28,15 @@ jobs:
       - uses: actions/cache/save@v6
         if: steps.kept.outputs.cache-hit != 'true'
         with: { path: mobile/engine/native/out, key: "${{ steps.key.outputs.key }}" }
+      - uses: actions/cache/restore@v6
+        id: reader
+        with: { path: mobile/engine/reader, key: "cadmpeg-wasm-${{ hashFiles('backend/cadmpeg.sh', 'mobile/engine/reader.sh') }}" }
+      - name: Reader for SolidWorks, CATIA and NX files
+        if: steps.reader.outputs.cache-hit != 'true'
+        run: bash mobile/engine/reader.sh
+      - uses: actions/cache/save@v6
+        if: steps.reader.outputs.cache-hit != 'true'
+        with: { path: mobile/engine/reader, key: "${{ steps.reader.outputs.cache-primary-key }}" }
   page:
     needs: native
     runs-on: ubuntu-latest
@@ -38,6 +47,8 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/cache/restore@v6
         with: { path: mobile/engine/native/out, key: "${{ needs.native.outputs.key }}", fail-on-cache-miss: true }
+      - uses: actions/cache/restore@v6
+        with: { path: mobile/engine/reader, key: "${{ needs.native.outputs.reader }}", fail-on-cache-miss: true }
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: yarn, cache-dependency-path: frontend/yarn.lock }
       - uses: actions/setup-python@v7
@@ -78,13 +89,16 @@ jobs:
           (cd ../../frontend && npm version "$VERSION" --no-git-tag-version --allow-same-version)
           [ -n "$KEYSTORE" ] && [ -n "$CADRUN_KEYSTORE_PASSWORD" ] || echo "::warning::ANDROID_KEYSTORE ya da ANDROID_KEYSTORE_PASSWORD yok; paket deneme anahtarıyla imzalanıyor ve sürüme eklenmeyecek"
           if [ -n "$KEYSTORE" ]; then echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/own.jks"; export CADRUN_KEYSTORE="$RUNNER_TEMP/own.jks"; fi
-          ./gradlew --no-daemon -q assembleRelease
+          ./gradlew --no-daemon -q assembleRelease bundleRelease
           mkdir -p ../../paket && mv app/build/outputs/apk/release/app-release.apk "../../paket/CADRUN-$VERSION-Android.apk"
           ls -la ../../paket; rm -f "$RUNNER_TEMP/own.jks"
           asks=$("$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2" dump permissions "../../paket/CADRUN-$VERSION-Android.apk"); echo "$asks"
           if grep -q 'permission.INTERNET' <<< "$asks"; then echo "::error::the package may reach the internet"; exit 1; fi
       - uses: actions/upload-artifact@v7
         with: { name: "${{ env.KEYSTORE != '' && 'CADRUN-Android' || 'CADRUN-Android-deneme' }}", path: paket, compression-level: 0 }
+      # What Google Play takes instead of a package. It is uploaded there by hand and does not join the release.
+      - uses: actions/upload-artifact@v7
+        with: { name: "CADRUN-Play${{ env.KEYSTORE == '' && '-deneme' || '' }}", path: mobile/android/app/build/outputs/bundle/release/app-release.aab, compression-level: 0 }
       - name: The same with the trial in its page
         working-directory: mobile/android
         run: |

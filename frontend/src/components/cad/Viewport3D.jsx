@@ -376,7 +376,7 @@ export const Viewport3D = () => {
         const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: on || hot ? 0.22 : 0.07, side: THREE.DoubleSide, depthWrite: false }));
         m.userData = { ref, F };
         const l = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(P), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.6 }));
-        const t = label(name, on ? "#00E5FF" : hot ? "#FFB300" : "#8CC0F0", R * 0.42); t.position.set(...fromFrame(F, u - R + R * 0.23, v + R - R * 0.05));
+        const t = label(name, on ? "#00E5FF" : hot ? "#FFB300" : "#8CC0F0", R * 0.42); if (TOUCH) steady(t); t.position.set(...fromFrame(F, u - R + R * 0.23, v + R - R * 0.05));
         l.userData.edge = t.userData.edge = m.userData.edge = new THREE.Vector3(...F.n);
         planeG.add(m, l, t);
       }
@@ -423,6 +423,8 @@ export const Viewport3D = () => {
         }
       }
     };
+    // The same size on the screen from near and far: 13 points high
+    const steady = (t) => { const w = (165 / Math.max(200, el.clientHeight)) * 2 * Math.tan((camera.fov * Math.PI) / 360); t.material.sizeAttenuation = false; t.scale.set(w, (w * 40) / 256, 1); };
     const label = (text, color, w) => {
       const c = document.createElement("canvas"); c.width = 256; c.height = 40;
       const x = c.getContext("2d"); x.font = '600 26px "IBM Plex Sans", sans-serif'; x.fillStyle = tone(color); x.fillText(tr(text), 4, 29, 248);
@@ -555,7 +557,7 @@ export const Viewport3D = () => {
       camera.up.set(0, 0, 1);
       if (Math.abs(d.z) > 0.99) camera.up.set(0, d.z > 0 ? 1 : -1, 0);
       stop();
-      let far = r * 2.2;
+      let far = r * 2.2 * Math.max(1, 0.8 / camera.aspect); // a picture that is narrow and high sees less to the sides
       if (Math.max(...d.toArray().map(Math.abs)) > 0.999) { // square onto a plane: it fills the picture
         const s = getState(), size = modelBox().getSize(new THREE.Vector3()), none = !s.bodies.length && !meshG.children.length, R = size.length() * 1.24, side = new THREE.Vector3().crossVectors(camera.up, d);
         if (none) { if (sketchG.children.length === 0) c.set(0, 0, 0); far = standOff(R, R, 0); } else { const b2 = box().getSize(new THREE.Vector3()), along = (a) => Math.abs(a.x) * b2.x + Math.abs(a.y) * b2.y + Math.abs(a.z) * b2.z; far = standOff(along(side), along(camera.up), along(d) / 2); }
@@ -914,10 +916,9 @@ export const Viewport3D = () => {
       <OnModel />
       <ResultBar />
       <ViewCube ref={cubeRef} onPick={(v) => runtime.view3d?.pickView(v)} />
-      <div className="pointer-events-none absolute bottom-3 left-3 font-mono text-[10px] text-[#5E6877]" data-testid="viewport-hint">
-        {TOUCH ? "Bir parmak: döndür · İki parmak: kaydır ve yakınlaştır · Yüz, kenar veya taslağa dokun: seç · Çift dokun: ölçülerini düzenle"
-          : "Sol: döndür · Orta/Sağ: kaydır · Tekerlek: yakınlaştır · Yüz, kenar veya taslağa tıkla: seç · Ctrl: birden çok · Parçaya veya taslağa çift tıkla: ölçülerini düzenle"}
-      </div>
+      {!TOUCH && <div className="pointer-events-none absolute bottom-3 left-3 font-mono text-[10px] text-[#5E6877]" data-testid="viewport-hint">
+        Sol: döndür · Orta/Sağ: kaydır · Tekerlek: yakınlaştır · Yüz, kenar veya taslağa tıkla: seç · Ctrl: birden çok · Parçaya veya taslağa çift tıkla: ölçülerini düzenle
+      </div>}
     </div>
   );
 };

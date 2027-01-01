@@ -6,10 +6,41 @@
   const until = async (what, f, s = 60) => { for (const end = performance.now() + s * 1000; performance.now() < end; await sleep(100)) { const v = f(); if (v) return v; } throw new Error(`waited ${s} s for ${what}; the page says: ${document.querySelector("[data-testid=command-history]")?.innerText.slice(-300)}`); };
   const type = (v) => { const i = $("cmd-input"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, v); i.dispatchEvent(new Event("input", { bubbles: true })); return sleep(60).then(() => { i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); return sleep(250); }); };
   const cmd = async (...lines) => { for (const l of lines) await type(l); };
-  const log = () => document.querySelector("[data-testid=command-history]").innerText;
+  const log = () => document.querySelector("[data-testid=command-history]")?.innerText || "";
   window.addEventListener("error", (e) => say("ERROR", e.message));
   window.addEventListener("unhandledrejection", (e) => say("ERROR", e.reason?.message || e.reason));
+  // Files of every way of reading, from the window of the system (trial-android.sh touches their names there), and one that no one reads
+  const opened = (name) => until(`${name} opened`, () => {
+    const e = $("open-note-ok");
+    if (e) { const t = $("open-note").innerText; e.click(); throw new Error(t); }
+    const [, after] = log().split(`${name} okunuyor...`);
+    return after && !$("open-note") && /açıldı|oluşturuldu|bileşen/.test(after);
+  }, 120);
+  const open = async () => {
+    for (const name of ["cizim.dwg", "kutu.step", "kutu.igs", "plaka.sldprt", "pim.x_b"]) {
+      const t = performance.now();
+      say("PICK", name);
+      await cmd("OPEN");
+      await opened(name);
+      say("opened", name, `${Math.round(performance.now() - t)} ms`);
+    }
+    // Another program hands a file over; then the system ends the page while its user is choosing
+    say("HAND verilen.step");
+    await opened("verilen.step");
+    say("opened from another program");
+    localStorage.setItem("trial", "ended");
+    say("END cizim.dwg");
+    await cmd("OPEN");
+    await sleep(120000);
+    throw new Error("the page was not ended");
+  };
   try {
+    if (localStorage.getItem("trial") === "ended") {
+      localStorage.removeItem("trial");
+      await until("the file chosen before the page was ended", () => /cizim\.dwg açıldı/.test(log()), 240);
+      say("opened after the page was ended");
+      return say("PASSED");
+    }
     (await until("the start screen", () => $("start-part"))).click();
     say("page", `${innerWidth}x${innerHeight}`, navigator.userAgent);
     await until("the note about the engine", () => $("engine-note"));
@@ -41,6 +72,7 @@
     await cmd("SIMMESH");
     await until("the mesh of an analysis", () => /[\d.]+ eleman, /.test(log()), 180);
     say("mesh", log().match(/[\d.]+ eleman, .*/)[0]);
+    if (/Android/.test(navigator.userAgent)) await open();
     say("PASSED");
   } catch (e) { say("FAILED", e.message); }
 })();
