@@ -11089,7 +11089,6 @@
   "Parçanın bantta duruşu ve malzemeden yararlanma": "How the part lies on the strip, and use of the sheet",
   "Menüler": "Menus",
   "Çalışma alanları": "Work areas",
-  "Bir parmak: döndür · İki parmak: kaydır ve yakınlaştır · Yüz, kenar veya taslağa dokun: seç · Çift dokun: ölçülerini düzenle": "One finger: rotate · Two fingers: pan and zoom · Tap face, edge or sketch: select · Double tap: edit its dimensions",
   "3B motoru başlatılamadı: {0}. Açık öteki uygulamaları kapatıp yeniden deneyin": "The 3D engine could not start: {0}. Close other open apps and try again",
   "3B motoru hazırlanıyor. 2B çizim hemen kullanılabilir": "The 3D engine is getting ready. 2D drawing can be used right away",
   "Bellek yetmedi": "Not enough memory",
@@ -12411,5 +12410,18 @@
   "{0}: akışkan buradan giriyor değil çıkıyor; basınçları denetleyin": "{0}: the fluid leaves here instead of entering; check the pressures",
   "{0}: akışkan buradan çıkıyor değil giriyor; basınçları denetleyin": "{0}: the fluid enters here instead of leaving; check the pressures",
   "Basınç kaybı, yaygın dirsek ve geçişlerde %30 kadar sapabilir. Pompa ve vana seçimini buna göre paylı yapın": "The pressure loss may be off by about 30 % in common bends and transitions. Leave a margin when choosing pumps and valves",
-  "Akış hesabı kararsız oldu. Ağ inceliğini değiştirip yeniden deneyin": "The flow calculation became unstable. Change the mesh density and try again"
+  "Akış hesabı kararsız oldu. Ağ inceliğini değiştirip yeniden deneyin": "The flow calculation became unstable. Change the mesh density and try again",
+  "Komut yaz": "Type a command",
+  "Çizim yardımcıları": "Drawing aids",
+  "Izgaraya yapış": "Snap to grid",
+  "Yatay ve dikey": "Horizontal and vertical",
+  "Açılara yapış": "Snap to angles",
+  "Uç ve merkez yakala": "Catch ends and centres",
+  "Hizaya yapış": "Snap to alignment",
+  "Ölçüyü imleçte göster": "Show size at the cursor",
+  "Çizgi kalınlığını göster": "Show line widths",
+  "Tümünü göster": "Show all",
+  "Bırak": "Deselect",
+  "Bir parmak döndürür, iki parmak kaydırır ve yakınlaştırır. Seçmek için dokunun, ölçüleri için çift dokunun": "One finger turns the view, two fingers move and zoom it. Tap to select, double tap for the sizes",
+  "Bir ya da iki parmakla kaydırın, iki parmakla yakınlaştırın. Seçmek için dokunun; pencereyle seçmek için basılı tutup sürükleyin": "Move the view with one or two fingers, zoom with two. Tap to select; to select with a window, hold and drag"
 }

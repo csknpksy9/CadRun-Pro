@@ -18,7 +18,8 @@ import { useStore, getState, setState, setSheet, runtime, goSpace, log, switchTa
 import { activeLayout, activeVp, layoutsOf, layoutSheet, modelName, patchVp } from "@/cad/spaces";
 import { begin, closeDoc } from "@/cad/session";
 import { pinchZoom, pressed } from "@/cad/mac";
-import { useSmall } from "@/cad/touch";
+import { TOUCH } from "@/cad/touch";
+import { Aside, PickedBar, TouchHint } from "@/components/cad/TouchExtras";
 import { dropCon } from "@/cad/commandsCon";
 import { PALETTE_MODIFY } from "@/cad/menus";
 import { PAPERS, SCALES, scaleLabel } from "@/cad/sheet";
@@ -105,6 +106,7 @@ const DocTabs = () => {
   const active = useStore((s) => s.activeTab);
   const name = useStore((s) => s.doc.name);
   useStore((s) => s.dirty);
+  if (TOUCH && tabs.length < 2) return null; // its name is in the top row, a new one under Dosya
   return (
     <div className="flex h-[26px] shrink-0 items-end gap-0.5 overflow-x-auto overflow-y-hidden border-b border-[#2B3240] bg-[#161A21] px-1" data-testid="doc-tabs">
       {tabs.map((t, i) => (
@@ -166,7 +168,7 @@ function useBack() {
   useEffect(() => {
     window.cadrunBack = () => {
       if (document.querySelector("[role=dialog]")) return false;
-      if (getState().panel) setState({ panel: false });
+      if (getState().panel || getState().aids) setState({ panel: false, aids: false });
       else if (isActive()) cancel();
       else if (getState().selection.length || getState().selectedFeature) setState({ selection: [], selectedBody: null, selectedFeature: null, pick3d: [] });
       else return false;
@@ -180,7 +182,7 @@ export default function Workspace() {
   const result = useStore((s) => !!s.sim.view);
   const mode = useStore((s) => s.mode), turning = useStore((s) => s.turning);
   const vports = useStore((s) => s.vports);
-  const space = useStore((s) => s.space), small = useSmall();
+  const space = useStore((s) => s.space);
   useGlobalKeys();
   useBack();
   useEffect(() => begin(), []);
@@ -190,10 +192,10 @@ export default function Workspace() {
   return (
     <div className="workspace flex h-screen w-screen flex-col overflow-hidden bg-[#0B0D10] text-[#E6EDF3]" data-testid="workspace">
       <AuthBridge />
-      {small ? <SmallBar /> : <MenuBar right={<><DocTitle /><HeaderRight /></>} />}
+      {TOUCH ? <SmallBar /> : <MenuBar right={<><DocTitle /><HeaderRight /></>} />}
       <Ribbon />
       <div className="relative flex min-h-0 flex-1">
-        {!small && <ToolPalette />}
+        {!TOUCH && <ToolPalette />}
         <div className="relative flex min-w-0 flex-1 flex-col">
           <DocTabs />
           <div className="relative min-h-0 flex-1">
@@ -203,13 +205,14 @@ export default function Workspace() {
           </div>
           <div className={`absolute inset-0 ${mode === "3d" || turning ? "" : "invisible"}`}><Viewport3D /></div>
           {EngineNote && <Suspense fallback={null}><EngineNote /></Suspense>}
-          <div className={`pointer-events-none absolute left-3 top-2 font-mono text-[10.5px] text-[#5E6877] ${mode === "3d" && result ? "invisible" : ""}`} data-testid="viewport-label">
+          {TOUCH && <><Aside /><PickedBar /><TouchHint /></>}
+          {!TOUCH && <div className={`pointer-events-none absolute left-3 top-2 font-mono text-[10.5px] text-[#5E6877] ${mode === "3d" && result ? "invisible" : ""}`} data-testid="viewport-label">
             {`[${tr(mode === "2d" ? "Üst" : "Özel")}][${tr(mode === "2d" ? "2B Tel Kafes" : "3B Model")}]`}
-          </div>
+          </div>}
           </div>
           {mode === "2d" && <SpaceTabs />}
         </div>
-        {mode === "2d" && !small && <ToolPalette list={PALETTE_MODIFY} side="right" />}
+        {mode === "2d" && !TOUCH && <ToolPalette list={PALETTE_MODIFY} side="right" />}
         <RightPanel />
       </div>
       <PredictBar />

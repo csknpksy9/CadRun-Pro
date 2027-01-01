@@ -1,4 +1,5 @@
 // Phones and tablets: whether the screen is worked with fingers, whether it is small, and what fingers on a drawing mean.
+// A device worked with fingers gets a layout of its own (TOUCH); a phone differs from a tablet only in width (useSmall).
 // On a computer everything here leaves things as they are, also on one whose screen can be touched beside its mouse.
 import { useSyncExternalStore } from "react";
 
