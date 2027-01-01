@@ -23,6 +23,14 @@ export function turnText(cam, s) {
 // As the server asks for them; sent: the setup as it goes to the server
 export const groupsOf = (cam, L, sent) => L.map((s) => ({ setup: sent(s, cam), ops: kinds(s), on: cam.setups.filter((t) => t.on === s.id).map((t) => ({ setup: sent(t, cam), ops: kinds(t) })) })).map((g) => ({ ...g, setup: bare(g.setup), on: g.on.map((t) => ({ ...t, setup: bare(t.setup) })) }));
 const kinds = (s) => s.ops.filter((o) => !o.off && o.k !== "probe").map((o) => o.k), bare = ({ ops, ...s }) => s;
+// What lies near the chuck in a turned part: milling nearer to it than the half of a milling head, in the half of the part that the chuck
+// holds, and what stands beside it there. rows: [{r, t}], at: [[from, to]] above the end at the chuck
+export const HEAD = 50;
+export function nearChuck(rows, at, length) {
+  const L = rows.map((q, i) => ({ ...q, at: at[i] })).filter((q) => q.at && q.at[0] + q.at[1] < length), near = L.filter((q) => q.at[0] < HEAD), out = new Set(near);
+  for (let n = -1; n !== out.size;) { n = out.size; for (const q of L) if (!out.has(q) && [...out].some((w) => q.at[0] < w.at[1] && w.at[0] < q.at[1])) out.add(q); }
+  return [...out];
+}
 export const leftSet = (rows) => new Set(rows.filter((q) => !q.hid).map((q) => key(q.ref)));
 // What of the recognised features a further clamping has to make. left: the faces that are not made yet
 export function onlyLeft(cam, s, rows, left) {
