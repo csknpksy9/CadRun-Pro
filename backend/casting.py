@@ -444,6 +444,23 @@ def peaks(c, value, least):
     return sorted(out, key=lambda q: -val[q[0]])
 
 
+def cut_off(c, hard, k, mouth):
+    """When the last way from cube k to the metal at the mouths freezes. → (time, the cubes that are still liquid with k just after it)"""
+    def region(least):
+        on = hard >= least
+        q = on[c.a] & on[c.b]
+        _, part = connected_components(csr_matrix((np.ones(q.sum()), (c.a[q], c.b[q])), (c.n, c.n)), directed=False)
+        return on & (part == part[k])
+    times = np.unique(hard[hard <= hard[k]])
+    lo, hi = 0, len(times)  # open at times[lo], if it ever is; shut at times[hi]
+    if not region(times[0])[mouth].any():
+        return float(times[0]), region(times[0])
+    while hi - lo > 1:
+        i = (lo + hi) // 2
+        lo, hi = (i, hi) if region(times[i])[mouth].any() else (lo, i)
+    return float(times[lo]), region(times[hi]) if hi < len(times) else np.arange(c.n) == k
+
+
 def on_nodes(c, X):
     """Values of the cubes at the nodes: the mean of the near ones that hold a value."""
     d, k = c.tree.query(X, k=min(8, c.n))
@@ -554,9 +571,16 @@ def run(case):
     hot, late, beta = [], [], mat.get("beta", 0) / 100
     if done:
         mouth = np.concatenate([q for q, _ in into])
-        for k, size, whole in peaks(c, hard, 0.04 * (last - end))[:12]:
-            fed = bool(whole and hard[mouth].max() >= 0.97 * hard[k])
-            hot.append({"at": c.x[k].round(2).tolist(), "time": float(hard[k]), "size": size, "void": 0.0 if fed else beta * size, "fed": fed, "cube": k})
+        rest = np.ones(c.n, bool)
+        for k, size, whole in sorted(peaks(c, hard, 0.04 * (last - end))[:12], key=lambda q: q[2]):  # the highest last: what belongs to the others is not counted again
+            shuts, alone = cut_off(c, hard, k, mouth)
+            fed = shuts >= 0.97 * hard[k]
+            if whole:
+                size = float(c.V[alone & rest].sum())
+            elif not fed:
+                rest &= ~alone
+            hot.append({"at": c.x[k].round(2).tolist(), "time": float(hard[k]), "size": size, "void": 0.0 if fed else beta * size, "fed": bool(fed), "cube": k})
+        hot.sort(key=lambda q: -q["time"])
         late = [k for k, _, _ in peaks(c, f.time, 0.05 * end)][:12]
     shut = []
     for size, at, when in sorted(f.air, key=lambda q: -q[2]):  # where a pocket was seen last

@@ -107,6 +107,15 @@ def test_plate_with_bosses():
     assert simulate.cut(keep, [40, 0, 0], [1, 0, 0], "metal", 3)["nodes"] > 0
 
 
+def test_only_a_spot_with_an_open_way_to_the_gate_is_fed():
+    """A boss behind a thin wall freezes last and alone; the other one carries the gate and is fed."""
+    boss = [sketch("t", {"std": "XY"}, [circle(20, 20, 11, "c"), circle(64, 20, 9, "d")]), F("c", "extrude", sketch="t", h=24, op="add")]
+    hot = pour(plate(*boss, h=5), gate(64, 20, 24, 14))[0]["summary"]["hot"]
+    assert {round(q["at"][0] / 44): q["fed"] for q in hot} == {0: False, 1: True}
+    far = next(q for q in hot if not q["fed"])
+    assert far["time"] == max(q["time"] for q in hot) and 0 < far["size"] < 1.3 * math.pi * 121 * 24
+
+
 @pytest.mark.parametrize("y", [20, 20 + 1e-7])  # with the second the metal round the gate froze first and the pressure behind it grew without end
 def test_thin_plate_freezes_on_the_way(y):
     out = pour(plate(h=2), gate(0, y, 1, 4), flow="time", time=25)[0]
