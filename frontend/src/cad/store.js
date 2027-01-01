@@ -11,6 +11,7 @@ import { measured } from "./drive";
 import { cureDims, hasViews, refit, viewDims } from "./views";
 import { settle, paperDims, enter, activeLayout, activeVp, layoutsOf, autoViewport, layoutSheet } from "./spaces";
 import { tr } from "@/i18n";
+import { message } from "./journal";
 
 export const DEFAULT_LAYERS = [
   { name: "0", color: "#ffffff", ltype: "Continuous", on: true, locked: false, lw: 0.5 },
@@ -171,6 +172,7 @@ export function resetDoc(doc, { dirty = false, file = null } = {}) {
 }
 
 export function log(t, k = "info") {
+  message(t, k);
   setState((s) => ({ log: [...s.log.slice(-300), { t, k }] }));
 }
 

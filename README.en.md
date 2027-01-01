@@ -143,6 +143,8 @@ CADRUN is young and moving fast, which is why its version starts with 0.
 
 There is no measuring, advertising or tracking code in the program; your drawings stay on your computer. On Windows the window is drawn by Microsoft's WebView2. By itself that component asks Microsoft for settings and updates and sends a dump if it crashes; CADRUN turns this off ([`desktop/quiet.py`](desktop/quiet.py)), and every installer is tried to make sure the component sends no request out. The component that draws the window on Linux (Qt WebEngine) is tried the same way. The updater of WebView2 and the diagnostic data of Windows belong to Windows; CADRUN does not change them. The Linux and Mac packages were measured at system level too: on Linux the program reaches nothing outside; on a Mac its window does not call the macOS service with the lists of dangerous web sites (Safe Browsing), which macOS may still download by itself.
 
+The program writes what was done and what went wrong to a log on your computer. It is never sent anywhere by itself, and holds no names of files or parts, no folders and nothing of your drawing. **Help > Report a Problem** shows it; you save it as a file and share it if you wish.
+
 ## Run from source
 
 You need Python 3.13, Node.js (22.22.2 or later in the 22 series, or 24.15.0 and later; `yarn install` stops on older ones) and Yarn 1.

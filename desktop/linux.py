@@ -64,7 +64,7 @@ def empty(image):
     return len({image.pixel(x, y) for x in range(image.width()) for y in range(image.height())}) < 2
 
 
-def watch(window, data, version):
+def watch(window, data, version, ended):
     """Some graphics drivers, and computers without one, hand no picture to the window: the page works, and nobody sees it. Then the
     program starts once more and puts the picture together without the graphics card (only the 3D view uses it), and remembers that."""
     if plain_graphics(data, version):
@@ -76,6 +76,7 @@ def watch(window, data, version):
             return
         print("EMPTY-WINDOW", flush=True)  # for the log
         (Path(data) / "graphics.txt").write_text(version)
+        ended()
         env = {**outside_env(), "PYINSTALLER_RESET_ENVIRONMENT": "1"}
         os.execve(sys.executable, [sys.executable, *(sys.argv[1:] if getattr(sys, "frozen", False) else sys.argv)], env)
 

@@ -160,6 +160,13 @@ try {
   check(/G43 H1 Z/.test(code) && /M30/.test(code), `CAM program written (${code.trim().split("\n").length} lines)`);
   await page.screenshot({ path: path.join(out, "cam.png") });
   await page.keyboard.press("Escape"); await sleep(300);
+  const folder = (await page.evaluate(() => window.pywebview.api.journal_show("folder"))).path, journal = () => fs.readFileSync(path.join(folder, "cadrun-gunluk.txt"), "utf8");
+  await cmd("REPORT");
+  await until(async () => /\[komut\] EXTRUDE/.test(await page.$eval("[data-testid=report-text]", (e) => e.textContent)), "journal shown");
+  check(journal().includes(`CADRUN ${version} başladı`) && /\[komut\] BOX/.test(journal()), "the journal is written and shown");
+  check(!journal().includes(path.basename(dwg, ".dwg")) && !journal().includes(out), "no names of files in the journal");
+  await page.screenshot({ path: path.join(out, "report.png") });
+  await page.keyboard.press("Escape"); await sleep(300);
   const surface = await page.evaluate(async () => {
     const body = { features: [{ id: "s", type: "sphere", params: { r: 10, x: 0, y: 0, z: 0 } }], setup: { id: "a", kind: "mill" }, ops: [{ id: "o", k: "parallel", tool: "t", ae: 1, f: 500, s: 5000 }], tools: [{ id: "t", k: "ball", d: 6 }] };
     const r = await (await fetch("/api/cam/paths", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
@@ -255,6 +262,7 @@ try {
   app = await start();
   await until(async () => (await leftover()) === 1, "unsaved work offered after a crash", 15000);
   await app.page.screenshot({ path: path.join(out, "crash.png") });
+  check((await app.page.evaluate(() => window.pywebview.api.journal_read())).text.includes("Önceki oturum kapanışını bildirmedi"), "the journal tells that the program did not end as it should");
   await app.page.click("[data-testid=left-open]");
   await until(async () => (await text(app.page)).includes("kurtarıldı"), "work recovered");
   check(true, "work left by a crash is offered and recovered");

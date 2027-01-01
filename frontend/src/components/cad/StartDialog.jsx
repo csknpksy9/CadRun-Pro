@@ -5,6 +5,7 @@ import { log, setState, tabDoc, useStore } from "@/cad/store";
 import { drawOf, forget, openLeft, startNew } from "@/cad/session";
 import { fetchGiven, openFiles } from "@/cad/io";
 import { run } from "@/cad/engine";
+import { read } from "@/cad/journal";
 import { DLG, Head } from "./DraftDialogs";
 import { LangPick } from "./LangDialog";
 import { Icon } from "./Icon";
@@ -42,9 +43,9 @@ const Left = ({ r }) => {
 
 export const StartDialog = () => {
   const left = useStore((s) => s.left), tabs = useStore((s) => s.tabs);
-  const [recent, setRecent] = useState([]), [sheet, setSheet] = useState(false);
+  const [recent, setRecent] = useState([]), [sheet, setSheet] = useState(false), [fell, setFell] = useState(false);
   useEffect(() => {
-    const load = () => window.pywebview?.api?.recent?.().then(setRecent).catch(() => {});
+    const load = () => { window.pywebview?.api?.recent?.().then(setRecent).catch(() => {}); read().then((r) => setFell(r.crashed)); };
     load();
     window.addEventListener("pywebviewready", load);
     return () => window.removeEventListener("pywebviewready", load);
@@ -78,6 +79,7 @@ export const StartDialog = () => {
           ))}
         </div>
         <button data-testid="start-open" onClick={() => run("OPEN")} className={ROW}><Icon name="FolderOpen" size={18} className="text-[#00E5FF]" /><span><b className="font-semibold text-white">Dosya Aç...</b> <span className="text-[#8C97A7]">CADRUN, DWG, DXF, STEP, SolidWorks, CATIA, NX, PDF</span></span></button>
+        {fell && <div data-testid="start-fell" className="flex items-center gap-3 rounded border border-[#2F3746] bg-[#151820] px-3 py-2 text-[12px]"><span className="flex-1">Program geçen sefer bir hata yüzünden kapandı. Neden kapandığı günlüğe yazıldı.</span><button data-testid="start-report" onClick={() => run("REPORT")} className="shrink-0 rounded border border-[#3E485C] px-2.5 py-1 hover:border-[#00E5FF]">Sorun Bildir</button></div>}
         {left.length > 0 && <div data-testid="start-left"><Title>Kaydedilmeden kalan çalışmalar</Title><div className="flex max-h-[170px] flex-col gap-1.5 overflow-y-auto">{left.map((r) => <Left key={r.key} r={r} />)}</div></div>}
         {recent.length > 0 && <div data-testid="start-recent"><Title>Son dosyalar</Title><div className="flex max-h-[190px] flex-col overflow-y-auto">
           {recent.map((r) => <button key={r.path} title={r.path} onClick={() => openRecent(r)} className="flex items-baseline gap-3 rounded px-2 py-1 text-left text-[12px] hover:bg-[#2B3240]"><span className="shrink-0 text-white" translate="no">{r.name}</span><span className="min-w-0 flex-1 truncate text-[11px] text-[#8C97A7]">{r.folder}</span><span className="shrink-0 text-[11px] text-[#8C97A7]">{when(r.when)}</span></button>)}

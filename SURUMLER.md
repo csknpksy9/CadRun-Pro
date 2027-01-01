@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.71 | 1 Ocak 2027 | Hata günlüğü ve Sorun Bildir: program, yapılan işlemleri ve hataları bilgisayardaki bir günlüğe yazar, ani kapanmaların nedenini sonraki açılışta günlüğe ekler. Yardım > Sorun Bildir günlüğü gösterir, dosya olarak kaydeder; dosya ve parça adları ile çizimin içeriği günlüğe girmez, günlük kendiliğinden gönderilmez |
 | 0.70 | 1 Ocak 2027 | Kalıp dolumu analizi: plastik enjeksiyonda eriyiğin adım adım ilerleyişi, dolum süresi, gereken basınç, kalıbı açan kuvvet, birleşme izleri, hava sıkışan ve eksik kalan yerler; yolluk girişi modelde tıklanarak seçilir |
 | 0.69 | 1 Ocak 2027 | Makine projeleri imalata hazır: rulman, keçe, kama, cıvata, kaynak ve ölçüleriyle eksiksiz parçalar. Mengene döküm gövdeli gerçek bir tezgâh mengenesi; konik dişli ve sonsuz vida kapalı redüktör; vinçlerde kalın tambur mili, tork bağlantısı ve halat açısı denetimi. 300'den büyük UPN profillerinin eğimi düzeltildi |
 | 0.68 | 1 Ocak 2027 | CAM planı hazır takımın yetmediği yerde gereken takımı parçadan hesaplar (çap, boyun, boy, tutucu) ve kitaplığınıza ekler; uzun ve riskli takımları işaretler, hiçbir takımın ulaşamadığı yerleri nedeni ve önerisiyle listeler |
