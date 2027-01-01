@@ -237,7 +237,30 @@ def test_shrinkage_grows_away_from_the_gate():
     out, _ = fill(plate(), gate(0, 20, 1), mat=SHRINKS, hold=60)
     f = {k: np.frombuffer(__import__("base64").b64decode(v), np.float32) for k, v in {"pos": out["pos"], "s": out["fields"]["shrink"]}.items()}
     x = f["pos"].reshape(-1, 3)[:, 0]
-    assert f["s"][x < 15].mean() < f["s"][x > 65].mean() - 0.02
+    assert f["s"][x < 15].mean() < f["s"][x > 65].mean() - 0.05
+
+
+def test_shrinkage_does_not_hang_on_the_mesh():
+    """The pressure at the gate once hid what was still unsolved elsewhere: 0.31 to 0.55 % for the same plate."""
+    st = cad_engine.build_state(plate())
+    got = [simulate.solve(st, {"type": "fill", "bodies": {b: {} for b in st.bodies}, "loads": [gate(0, 20, 1)], "mesh": {"size": h}, "opts": {"mat": SHRINKS, "melt": 240, "wall": 60, "most": 120, "hold": 60}})[0]["summary"]["smaller"] for h in (4, 5, 8)]
+    assert max(got) < 1.03 * min(got)
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_the_rim_of_a_plate_is_no_channel(seed, monkeypatch):
+    """Whatever the rounding: a shift of a ten millionth of a mm made other places of the rim round each time, and the shrinkage uneven."""
+    got = {}
+
+    def look(X, *a, **k):
+        got["h"], got["kind"] = was(X + np.random.default_rng(seed).normal(0, 1e-7, X.shape) * bool(seed), *a, **k)
+        raise InterruptedError
+    was = filling.thickness
+    monkeypatch.setattr(filling, "thickness", look)
+    with pytest.raises(InterruptedError):
+        fill(plate(), gate(0, 20, 1), mat=SHRINKS)
+    assert (got["kind"] > 0.3).mean() < 0.01  # only the corners
+    assert (np.abs(got["h"] - 2) > 0.2).mean() < 0.01
 
 
 def test_no_shrinkage_without_proven_values():

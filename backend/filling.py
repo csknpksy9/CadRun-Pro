@@ -87,6 +87,16 @@ def thickness(X, tri, V, A, most=300000, shape=False):
         d, q = d.reshape(len(bare), -1), q.reshape(len(bare), -1)
         q = q[np.arange(len(bare)), np.where((d < 1.8 * r[q]).any(1), np.argmax(np.where(d < 1.8 * r[q], r[q], 0), 1), np.argmin(d - r[q], 1))]  # the widest whose box reaches there
         out[bare], own[bare] = r[q], kind[q]
+    if shape:  # only few balls lie far enough out for the rim of a wall. Where they were missed it got a small one from its corner: the widest flat one beside it is right
+        rim, flat = np.flatnonzero(own > 0.3), np.flatnonzero(kind < 0.3)
+        if len(rim) and len(flat):
+            for i, q in zip(rim, cKDTree(c[flat]).query_ball_point(X[rim], 4 * out[rim])):
+                q = flat[q]
+                q = q[(r[q] > 0.9 * out[i]) & (r[q] < 1.6 * out[i])]
+                q = q[((c[q] - X[i]) ** 2).sum(1) < (3 * r[q]) ** 2]
+                if len(q):
+                    k = q[np.argmax(r[q])]
+                    out[i], own[i] = max(out[i], r[k]), kind[k]
     if shape:  # the rim of a wall belongs to the wall: the flattest of the equally wide balls a little further in
         for a in range(0, len(c), 4000):
             L = nodes.query_ball_point(c[a:a + 4000], 2.5 * r[a:a + 4000])
@@ -444,7 +454,7 @@ class Flow:
         at = (self.temp < self.Ts) & np.isnan(self.hard) & self.full[:, None]
         self.hard[at] = np.broadcast_to(self.p[:, None], at.shape)[at]
 
-    def pack(self, hold, long, shut, tell=lambda f: None, tol=1e-5):
+    def pack(self, hold, long, shut, tell=lambda f: None, tol=1e-8):
         """After the filling: the pressure hold (MPa) at the gates for long seconds or until they freeze (shut, s after the filling) feeds what
         the cooling melt gives up; then each place lives on what it has. → [(s, pressure in the middle of the part, mm³ added)]
         Melt: compressibility km (1/MPa) and expansion am (1/K), both of the volume; solid: three times its expansion along a line."""
@@ -477,16 +487,20 @@ class Flow:
             ok = (i >= 0) & (j >= 0)
             A = csr_matrix((K.data[ok], (i[ok], j[ok])), (len(ids), len(ids))) + diags(np.bincount(at[self.used], weight[self.used], len(ids)) / dt)
             f = np.bincount(at[self.used], ((weight * old - fall * V) / dt)[self.used], len(ids))
-            g, stiff = at[self.gate], 1e6 * float(A.diagonal().max())
+            g, x0 = np.unique(at[self.gate]), old[ids].copy()
             press = hold if fed else 0.0 if t < shut else None  # held, let go while still open, frozen
             if press is not None:
-                A = A + csr_matrix(([stiff], ([g], [g])), A.shape)
-                f[g] += stiff * press
+                known, free = np.zeros(len(ids)), np.ones(len(ids))  # taken out of the equations: a stiff spring there would hide what is still wrong elsewhere
+                known[g], free[g] = press, 0
+                own = A.diagonal()
+                f = free * (f - A @ known) + (1 - free) * own * known
+                A = (diags(free) @ A @ diags(free) + diags((1 - free) * own)).tocsr()
+                x0[g] = press
             s = 1 / np.sqrt(A.diagonal())
             B = (diags(s) @ A @ diags(s)).tocsr()
             ml = pyamg.smoothed_aggregation_solver(B, max_coarse=200, symmetry="symmetric", smooth=("jacobi", {"degree": 1}),
                                                     presmoother=("gauss_seidel", {"sweep": "forward"}), postsmoother=("gauss_seidel", {"sweep": "backward"}))
-            x, _ = cg(B, s * f, x0=old[ids] / s, rtol=tol, maxiter=300, M=ml.aspreconditioner())
+            x, _ = cg(B, s * f, x0=x0 / s, rtol=tol, maxiter=300, M=ml.aspreconditioner())
             x = (x * s)[at]
             x[~self.used] = 0
             added += float((((x - old) * km + fall) * V).sum())
