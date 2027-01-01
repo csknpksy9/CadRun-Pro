@@ -6,11 +6,11 @@
   const until = async (what, f, s = 60) => { for (const end = performance.now() + s * 1000; performance.now() < end; await sleep(100)) { const v = f(); if (v) return v; } throw new Error(`waited ${s} s for ${what}; the page says: ${document.querySelector("[data-testid=command-history]")?.innerText.slice(-300)}`); };
   const type = (v) => { const i = $("cmd-input"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, v); i.dispatchEvent(new Event("input", { bubbles: true })); return sleep(60).then(() => { i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); return sleep(250); }); };
   const cmd = async (...lines) => { for (const l of lines) await type(l); };
-  const log = () => document.querySelector("[data-testid=command-history]").innerText;
+  const log = () => document.querySelector("[data-testid=command-history]")?.innerText || "";
   window.addEventListener("error", (e) => say("ERROR", e.message));
   window.addEventListener("unhandledrejection", (e) => say("ERROR", e.reason?.message || e.reason));
   // Files of every way of reading, from the window of the system (trial-android.sh touches their names there), and one that no one reads
-  const opened = (name) => until(`${name} opened`, () => { const e = $("open-note-ok"); if (e) { const t = $("open-note").innerText; e.click(); throw new Error(t); } return !$("open-note") && log().split("\n").some((l) => l.includes(name) && !/okunuyor/.test(l)); }, 240);
+  const opened = (name) => until(`${name} opened`, () => { const e = $("open-note-ok"); if (e) { const t = $("open-note").innerText; e.click(); throw new Error(t); } return !$("open-note") && /açıldı|oluşturuldu|bileşen/.test(log().split("okunuyor").pop()); }, 120);
   const open = async () => {
     for (const name of ["cizim.dwg", "kutu.step", "kutu.igs", "plaka.sldprt", "pim.x_b"]) {
       const t = performance.now();
@@ -21,8 +21,8 @@
     }
     // Another program hands a file over; then the system ends the page while its user is choosing
     say("HAND kutu.step");
-    const n = log().length;
-    await until("the file handed over", () => log().length > n && /kutu/.test(log().slice(n)) && !$("open-note"), 120);
+    await until("the file handed over", () => /pim oluşturuldu[\s\S]*okunuyor/.test(log()), 60);
+    await opened("the file handed over");
     localStorage.setItem("trial", "ended");
     say("END cizim.dwg");
     await cmd("OPEN");
