@@ -6074,7 +6074,6 @@
   "Parçanın malzemesi {0}, kesme değerleri ise {1} için. Yanlış hız takımı kırabilir; CAM malzemesini {2} yapın": "The material of the part is {0}, but the cutting values are for {1}. A wrong speed can break the tool; set the CAM material to {2}",
   "Parçanın plakaya basıncı": "Pressure of the part on the plate",
   "Parçanın plakaya konabilmesi için pres kursu en az {0} mm olmalı": "The press stroke must be at least {0} mm so that the part can be put on the plate",
-  "Parçanın yanlarında iki yarım kalıbın da bırakmadığı girinti ya da kulp var; iki parçalı şişirme kalıbı kurulamaz": "The sides of the part have a recess or handle that neither mould half releases; a two-part blow mould cannot be built",
   "Parçanın yeri okunamadı": "The place of the part could not be read",
   "Parçanın yolluk giren kenarı çok kıvrık; açılma yönünü değiştirin": "The edge of the part with the gate is too curved; change the opening direction",
   "Parçanın yuvası": "Nest of the part",
@@ -10954,7 +10953,6 @@
   "Şimdiki bakış": "Current view",
   "Şişe": "Bottle",
   "Şişe hacmi, ağza kadar": "Bottle volume, to the brim",
-  "Şişe ve bidon gibi içi boş parçalar için ekstrüzyon şişirme kalıbı. İki yarım kalıp sıcak hortumun üstüne kapanır, dipte hortumu sıkıp kaynatır, hava hortumu kalıba yaslar. Kalıp; dip, gövde ve boyun bloklarından, çakı plakalarından, üfleme piminden ve arka plakalardan kurulur": "Extrusion blow mould for hollow parts such as bottles and canisters. Two mould halves close on the hot parison, pinch and weld it at the bottom, and air presses it against the mould. The mould is built from base, body and neck blocks, cutting plates, blow pin and back plates",
   "Şişirme Kalıbı": "Blow Mould",
   "Şişirme kalıbı": "Blow mould",
   "Şişirme kalıbı, {0} gözlü": "Blow mould, {0} cavities",
@@ -12260,5 +12258,14 @@
   "yalnız bitirme": "finisher only",
   "ön dövme, bitirme": "blocker, finisher",
   "Lokma 796×896 mm'ye kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın": "The insert does not fit into die sets up to 796×896 mm; choose fewer cavities",
-  "gözler boyunca {0} mm": "along the cavities {0} mm"
+  "gözler boyunca {0} mm": "along the cavities {0} mm",
+  "Parçanın yanlarında iki yarım kalıbın da bırakmadığı girinti var; iki parçalı şişirme kalıbı kurulamaz": "The sides of the part have a recess that neither mould half releases; a two-part blow mould cannot be built",
+  "Hortum kulpu örtmüyor: yassı eni {0} mm, en az {1} mm gerekir; hortum çapını büyütün": "The parison does not cover the handle: {0} mm wide when flat, at least {1} mm needed; choose a larger parison diameter",
+  "Kulpun içi çok dar; çapağı elle kesmek gerekir, açıklığı büyütün": "The opening of the handle is very narrow; its flash must be cut by hand, make the opening larger",
+  "Kulp": "Handle",
+  "açıklık ; yassı hortum {0} mm, kulpu örtmek için {1} mm": "opening(s) ; flat parison {0} mm, {1} mm needed to cover the handle",
+  "Hortum ekseninin kayması": "Offset of the parison axis",
+  "mm, ağzın ekseninden kulpa doğru": "mm, from the axis of the mouth towards the handle",
+  "Kafanın ekseni ağzın ekseninden {0} mm kulpa doğru kaydırılır": "The axis of the head is moved {0} mm from the axis of the mouth towards the handle",
+  "Şişe ve bidon gibi içi boş parçalar için ekstrüzyon şişirme kalıbı. İki yarım kalıp sıcak hortumun üstüne kapanır, dipte hortumu sıkıp kaynatır, hava hortumu kalıba yaslar. Kalıp; dip, gövde ve boyun bloklarından, çakı plakalarından, üfleme piminden ve arka plakalardan kurulur. Kulplu bidonda hortum kulpu da örtecek genişlikte seçilir, kulpun içinde kesme kenarı ve çapak yuvası açılır": "Extrusion blow mould for hollow parts such as bottles and canisters. Two mould halves close on the hot parison, pinch and weld it at the bottom, and air presses it against the mould. The mould is built from base, body and neck blocks, cutting plates, blow pin and back plates. For a container with a handle the parison is chosen wide enough to cover it, and a pinching edge and a flash pocket are cut inside the handle"
 }

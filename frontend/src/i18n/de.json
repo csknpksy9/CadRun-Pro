@@ -6074,7 +6074,6 @@
   "Parçanın malzemesi {0}, kesme değerleri ise {1} için. Yanlış hız takımı kırabilir; CAM malzemesini {2} yapın": "Der Werkstoff des Teils ist {0}, die Schnittwerte gelten aber für {1}. Falsche Drehzahl kann das Werkzeug brechen; CAM-Werkstoff auf {2} stellen",
   "Parçanın plakaya basıncı": "Druck des Teils auf die Platte",
   "Parçanın plakaya konabilmesi için pres kursu en az {0} mm olmalı": "Pressenhub mindestens {0} mm, damit das Teil eingelegt werden kann",
-  "Parçanın yanlarında iki yarım kalıbın da bırakmadığı girinti ya da kulp var; iki parçalı şişirme kalıbı kurulamaz": "An den Seiten ist eine Vertiefung oder ein Griff, den keine Formhälfte freigibt; zweiteilige Blasform nicht möglich",
   "Parçanın yeri okunamadı": "Lage des Teils nicht lesbar",
   "Parçanın yolluk giren kenarı çok kıvrık; açılma yönünü değiştirin": "Anschnittkante des Teils zu stark gekrümmt; Öffnungsrichtung ändern",
   "Parçanın yuvası": "Aufnahme des Teils",
@@ -10954,7 +10953,6 @@
   "Şimdiki bakış": "Aktueller Blick",
   "Şişe": "Flasche",
   "Şişe hacmi, ağza kadar": "Randvollvolumen der Flasche",
-  "Şişe ve bidon gibi içi boş parçalar için ekstrüzyon şişirme kalıbı. İki yarım kalıp sıcak hortumun üstüne kapanır, dipte hortumu sıkıp kaynatır, hava hortumu kalıba yaslar. Kalıp; dip, gövde ve boyun bloklarından, çakı plakalarından, üfleme piminden ve arka plakalardan kurulur": "Extrusionsblasform für Hohlkörper wie Flaschen und Kanister. Zwei Formhälften schließen um den heißen Schlauch, quetschen und verschweißen ihn am Boden, Luft drückt ihn an die Form. Aufgebaut aus Boden-, Körper- und Halsblock, Schneidplatten, Blasdorn und Rückplatten",
   "Şişirme Kalıbı": "Blasform",
   "Şişirme kalıbı": "Blasform",
   "Şişirme kalıbı, {0} gözlü": "Blasform, {0} Kavitäten",
@@ -12260,5 +12258,14 @@
   "yalnız bitirme": "nur Fertigschmieden",
   "ön dövme, bitirme": "Vorschmieden, Fertigschmieden",
   "Lokma 796×896 mm'ye kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın": "Der Einsatz passt nicht in Formaufbauten bis 796×896 mm; weniger Kavitäten wählen",
-  "gözler boyunca {0} mm": "entlang der Kavitäten {0} mm"
+  "gözler boyunca {0} mm": "entlang der Kavitäten {0} mm",
+  "Parçanın yanlarında iki yarım kalıbın da bırakmadığı girinti var; iki parçalı şişirme kalıbı kurulamaz": "An den Seiten ist eine Vertiefung, die keine Formhälfte freigibt; zweiteilige Blasform nicht möglich",
+  "Hortum kulpu örtmüyor: yassı eni {0} mm, en az {1} mm gerekir; hortum çapını büyütün": "Der Schlauch deckt den Griff nicht ab: flach {0} mm breit, mindestens {1} mm nötig; größeren Schlauchdurchmesser wählen",
+  "Kulpun içi çok dar; çapağı elle kesmek gerekir, açıklığı büyütün": "Die Grifföffnung ist sehr schmal; der Butzen muss von Hand entfernt werden, Öffnung vergrößern",
+  "Kulp": "Griff",
+  "açıklık ; yassı hortum {0} mm, kulpu örtmek için {1} mm": "Öffnung(en) ; flacher Schlauch {0} mm, zum Abdecken des Griffs {1} mm",
+  "Hortum ekseninin kayması": "Versatz der Schlauchachse",
+  "mm, ağzın ekseninden kulpa doğru": "mm, von der Achse der Mündung zum Griff hin",
+  "Kafanın ekseni ağzın ekseninden {0} mm kulpa doğru kaydırılır": "Die Achse des Kopfes wird um {0} mm von der Achse der Mündung zum Griff hin versetzt",
+  "Şişe ve bidon gibi içi boş parçalar için ekstrüzyon şişirme kalıbı. İki yarım kalıp sıcak hortumun üstüne kapanır, dipte hortumu sıkıp kaynatır, hava hortumu kalıba yaslar. Kalıp; dip, gövde ve boyun bloklarından, çakı plakalarından, üfleme piminden ve arka plakalardan kurulur. Kulplu bidonda hortum kulpu da örtecek genişlikte seçilir, kulpun içinde kesme kenarı ve çapak yuvası açılır": "Extrusionsblasform für Hohlkörper wie Flaschen und Kanister. Zwei Formhälften schließen um den heißen Schlauch, quetschen und verschweißen ihn am Boden, Luft drückt ihn an die Form. Aufgebaut aus Boden-, Körper- und Halsblock, Schneidplatten, Blasdorn und Rückplatten. Bei einem Behälter mit Griff wird der Schlauch so breit gewählt, dass er ihn abdeckt; im Griff werden Quetschkante und Butzenkammer eingearbeitet"
 }

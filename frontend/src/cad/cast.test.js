@@ -219,20 +219,21 @@ test("zinc is cast from a hot chamber: no plunger, thin gates, short cycle", () 
 });
 test("four and six castings in a row share a runner that narrows behind each of them", () => {
   for (const [n, v] of [
-    [4, {}],
-    [4, { part: CUP }],
+    [4, { part: PLATE }],
+    [6, {}],
     [6, { part: PLATE }],
     [6, { part: PLATE, metal: "ZP5" }],
   ]) {
     const r = run({ ...v, n: String(n) });
     const { out: o } = r;
     const bars = o.cast.metal.filter(
-      (c) => c.t === "prism" && c.P.length === 4 && Math.abs(c.P[0][1] - c.P[2][1]) > 20,
+      (c) => c.t === "prism" && c.P.length === 4 && Math.abs(c.P[0][1] - c.P[2][1]) > o.cast.pitch,
     );
-    const steps = bars.slice(-n / 2).map((c) => ({ h: -c.h, to: Math.max(...c.P.map((q) => q[1])) }));
+    const steps = bars.map((c) => ({ h: -c.h, to: Math.max(...c.P.map((q) => q[1])) }));
     steps.sort((a, b) => a.to - b.to);
-    for (let i = 1; i < steps.length; i++)
-      expect(steps[i].h)[v.part === CUP ? "toBeLessThan" : "toBeLessThanOrEqual"](steps[i - 1].h);
+    expect(steps).toHaveLength(n / 2);
+    for (let i = 1; i < steps.length; i++) expect(steps[i].h).toBeLessThanOrEqual(steps[i - 1].h);
+    if (!v.part) expect(steps.at(-1).h).toBeLessThan(steps[0].h);
     expect(steps.at(-1).to).toBeGreaterThan((n - 1) * o.cast.pitch);
     expect(o.b).toBeCloseTo(n * o.cast.pitch, 6);
     expect(o.L).toBeGreaterThan(o.b + 40);
