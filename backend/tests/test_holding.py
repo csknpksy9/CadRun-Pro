@@ -223,3 +223,25 @@ def test_the_program_stops_until_the_part_is_turned_over(post, kind, stop):
     cut = lambda M: [q for q in M if "F" in q and ("X" in q or "Z" in q) and q[0] != "(" and q[0] != ";"]  # noqa: E731
     assert cut(L[:at]) and cut(L[at:]) and sum(q == "M30" for q in L) == 1 and "M30" in L[at:]
     assert post == "heidenhain" or not any("G55" in q for q in L[:at] if q[0] not in "(;") and any("G55" in q for q in L[at:] if q[0] not in "(;")
+
+
+def test_faces_near_the_chuck_can_be_left_to_the_next_clamping():
+    """A round bar with a flat pocket near the chuck and one at the front: the place is measured, and what is left on purpose counts as not made"""
+    part = [sketch("s1", {"std": "XY"}, circle(0, 0, 20)), F("e1", "extrude", sketch="s1", h=100, op="new")]
+    for k, z in (("near", 5), ("far", 80)):
+        part += [sketch(f"s{k}", {"std": "XZ", "d": 15}, rect(-6, z, 6, z + 12, k)), F(k, "extrude", sketch=f"s{k}", h=10, op="cut", flip=1)]
+    turn = {"kind": "turn", "stock": {"k": "cyl", "side": 2, "top": 1, "low": 10}, "org": {"z": "part"}}
+    side = next(q for q in J.recognise(part, turn, {"kind": "mt"})["sides"] if q["n"][1] < -0.99)
+    assert {q["f"].split("/")[0] for q in side["refs"]} == {"near", "far"}  # both are known by it, not only the larger one
+    tilt = {"kind": "mill", "on": "a", "dir": side["ref"], "flip": side["flip"], "base": turn}
+    floors = [r["refs"] for r in J.recognise(part, tilt, {"kind": "mt"})["features"] if r["k"] in ("pocket", "step")]
+    at = remain.spans(part, turn, [*floors, [{"f": "gone", "i": 0}]])
+    assert at["length"] == 100 and at["at"][-1] is None and sorted(at["at"][:-1]) == [[5, 17], [80, 92]]
+    near = floors[[q[0] for q in at["at"][:-1]].index(5)]
+    group = lambda later: [{"setup": {**turn, "later": later}, "ops": ["tface", "trough", "tfinish", "partoff"], "on": [{"setup": tilt, "ops": ["pocket"]}]}]  # noqa: E731
+    left = lambda later: remain.remaining(part, group(later), {"kind": "mt"})  # noqa: E731
+    assert not left([])["left"]
+    r = left(near)
+    assert [q["ref"]["f"] for q in r["left"]] == [near[0]["f"]] and not r["same"]
+    w = next(q for q in r["ways"] if q["flip"])
+    assert w["need"] == 1 and any(h["ok"] and not h["cover"] for h in w["holds"])

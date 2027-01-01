@@ -255,7 +255,7 @@ def stock(first, group, d, side_done):
 
 def remaining(feats, groups, mach=None, options=True, steel=True, then=None):
     """groups: the clampings of the part in their order, [{setup, ops: [kinds], on: [{setup, ops}]}].
-    then: a clamping that comes next; what its jaws cover is marked in `left` (hid).
+    then: a clamping that comes next; what its jaws cover is marked in `left` (hid). setup.later: faces a clamping leaves to the next one on purpose.
     → {left: [{ref, area}], share, same: faces that another direction of the same clamping would reach, ways: [{setup, n, area, faces, holds}]}"""
     from .job import job_of
     if not groups:
@@ -266,14 +266,16 @@ def remaining(feats, groups, mach=None, options=True, steel=True, then=None):
         S = places(first)
         P, N, A, K = S
         sight = Sight(first.mesh.tris)
-        done, C = np.zeros(len(P), bool), []
+        done, C, kept = np.zeros(len(P), bool), [], set()
         for g, job in zip(groups, jobs):
             c = Clamping(job, g, mach, first)
             dirs = list(c.ways) if any(k for k in g.get("ops") or []) else []
             for t in g.get("on") or []:
                 if t.get("ops"):
                     dirs.append(Job.matrix(first.frame)[:, :3] @ np.array(direction(job, t["setup"])))
-            done |= c.reached(sight, S, dirs)
+            put = numbers(first, g["setup"].get("later"))
+            done |= c.reached(sight, S, dirs) & ~np.isin(K, list(put))
+            kept |= put
             C.append(c)
         faces = np.unique(K)
         part = {int(k): float(A[(K == k) & done].sum() / A[K == k].sum()) for k in faces}
@@ -301,7 +303,7 @@ def remaining(feats, groups, mach=None, options=True, steel=True, then=None):
         for i in more:
             near |= seen[i] & ~shaded(last.job, last.here(P), last.R @ D[i])
         near &= ~last.under(last.here(P), N)
-        same = {k for k in lost if A[(K == k) & (near | done)].sum() / A[K == k].sum() >= 0.8 and A[(K == k) & near & miss].sum() > 0}
+        same = {k for k in lost if A[(K == k) & (near | done)].sum() / A[K == k].sum() >= 0.8 and A[(K == k) & near & miss].sum() > 0} - kept
         res["same"] = rows(same)
         anyway = np.any([*seen.values(), done], 0)
         if first.kind == "turn":
@@ -347,6 +349,25 @@ def remaining(feats, groups, mach=None, options=True, steel=True, then=None):
             need = [k for k in mine if k not in same]  # the rest can be cut before the part is turned over, so the jaws may cover it
             res["ways"].append({"setup": q, **({} if side_done or turn else {"walls": 1}), "n": [round(float(v), 6) for v in D[i]], "flip": bool(D[i][2] < -1 + 1e-6), "area": round(area, 2), "share": round(area / max(1e-9, float(A[miss].sum())), 4), "faces": rows(mine), "need": len(need), "holds": covered(job, first, S, mine, hold.ways(job, need or mine, steel), seen, D, [i, *axes])})
         return res
+
+
+def numbers(job, refs):
+    """The faces that are meant by references {f, i}"""
+    want = {(r["f"], r.get("i", 0)) for r in refs or []}
+    return {k for k, r in enumerate(holes.refs(job)) if r and (r["f"], r.get("i", 0)) in want} if want else set()
+
+
+def spans(feats, setup, sets):
+    """How far along the axis features lie, each given by its faces: {length, at: [[from, to] above the end at the chuck]}; None: no such face"""
+    from .job import job_of
+    with cad_engine._lock:
+        job = job_of(feats, setup)[1]
+        M, out = job.mesh, []
+        for refs in sets:
+            ks = numbers(job, refs)
+            z = M.tris[np.isin(M.own, list(ks))][:, :, 2] if ks else np.zeros(0)
+            out.append([round(float(z.min() - M.lo[2]), 3), round(float(z.max() - M.lo[2]), 3)] if z.size else None)
+        return {"length": round(float(M.hi[2] - M.lo[2]), 3), "at": out}
 
 
 def hidden(job, first, S, seen, D, ways):
@@ -469,4 +490,4 @@ def raw(job):
 
 from .job import Job  # noqa: E402
 
-__all__ = ["fixture", "holding", "remaining"]
+__all__ = ["fixture", "holding", "remaining", "spans"]

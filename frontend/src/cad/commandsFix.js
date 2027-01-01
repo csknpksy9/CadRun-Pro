@@ -5,8 +5,8 @@ import { getState, log, setState } from "./store";
 import { API } from "./io";
 import { word } from "@/i18n";
 import { camOf, dropSetup, fitsMachine, mapSetup, newSetup, OPS, otherMaterial } from "./cam";
-import { here, makePlan, selCam, sent, setCam, setupHere, setupNow, settled, shapes, why } from "./commandsCam";
-import { chain, followers, groupsOf, turnText } from "./camleft";
+import { here, makePlan, planAgain, selCam, sent, setCam, setupHere, setupNow, settled, shapes, why } from "./commandsCam";
+import { chain, followers, groupsOf, nearChuck, turnText } from "./camleft";
 import { GRIPS, f2, hardest, holdName, holding, isJaw, pickOf } from "./fixture";
 import { listOf, openCalc } from "./commandsMach";
 import { partName } from "./partname";
@@ -48,6 +48,9 @@ const MOST = 4; // clampings of a part that a plan makes by itself
 export async function further(sid) {
   const s = cam().setups.find((q) => q.id === sid), at = here(), same = () => { if (at !== here()) throw new Error("Plan hesaplanırken başka bir sekmeye geçildi, bu yüzden durdu. O sekmeye dönüp İşlem Planı'nı yeniden çalıştırın; kaldığı yerden sürer"); };
   if (!s || s.on || s.sub || cam().single || !s.ops.length) return;
+  const gone = await leaveNear(sid, same) ? followers(cam(), sid) : []; // clampings of an older plan would not know of it
+  same();
+  if (gone.length) { setCam((c) => gone.reduce((x, q) => dropSetup(x, q.id), c)); log(`${gone.map((q) => q.name).join(", ")} bu işlemlerle yeniden oluşturuluyor; Ctrl+Z eskisini geri getirir`, "warn"); }
   for (const q of followers(cam(), sid)) { await makePlan(q.id); same(); }
   const faces = (q) => `${JSON.stringify(q.dir?.f ? [q.dir.f, q.dir.i || 0] : q.dir || { std: "XY" })}|${q.flip ? 1 : 0}`; // which side of the part looks up
   let left = Infinity, added = null;
@@ -70,6 +73,39 @@ export async function further(sid) {
     if (h.special) log(`${next.name} parçaya özel aparat ister; Bağlama Kalıbı komutu onu çizer`, "result");
   }
   selCam(sid);
+}
+const key = (q) => `${q.f}|${q.i || 0}`, MILLED = ["pocket", "step", "top", "window", "surface"];
+// A plan that starts over: what was left to a clamping that is gone comes back
+export function anew(sid) {
+  const c = cam(), s = mainOf(sid);
+  if (s?.later && (c.single || !followers(c, s.id).length)) setCam((x) => ({ ...x, setups: x.setups.filter((q) => !(q.on === s.id && q.auto)).map((q) => (q.id === s.id ? { ...q, later: undefined, ops: [] } : q)) }));
+}
+// On a lathe the milling near the chuck waits for the second clamping, where it looks away from the jaws: no tool comes near them, and
+// the end that carries the part stays solid while the rest is cut. Only what the next clamping does reach is left to it.
+async function leaveNear(sid, same) {
+  const s = cam().setups.find((q) => q.id === sid);
+  if (s.kind !== "turn" || s.from || s.later) return;
+  const T = cam().setups.filter((q) => q.on === sid && q.auto && q.ops.length), Z = getState().camFound[sid]?.frame?.n, along = (t) => { const n = getState().camFound[t.id]?.frame?.n; return n && Z ? Math.abs(n[0] * Z[0] + n[1] * Z[1] + n[2] * Z[2]) : 1; };
+  const rows = T.filter((t) => along(t) < 0.9).flatMap((t) => (getState().camFound[t.id] || []).filter((r) => (r.k === "hole" || MILLED.includes(r.k)) && r.refs?.length && r.refs.every((q) => q.f)).map((r) => ({ r, t })));
+  if (!rows.length) return;
+  const { ops, ...setup } = sent(s, cam()), { at, length } = await post("spans", { setup, sets: rows.map((q) => q.r.refs) });
+  same();
+  const near = nearChuck(rows, at, length), c = cam(), groups = (later) => groupsOf({ ...c, setups: c.setups.map((q) => (q.id === sid ? { ...q, later } : q)) }, [{ ...s, later }], sent);
+  if (!near.length) return;
+  const today = await post("remain", { groups: groups(undefined), steel: steel(c) });
+  same();
+  let why_ = today.ways.some((w) => w.need > 0 && pickOf(w.holds, 1) >= 0) || new Set(near.filter((q) => MILLED.includes(q.r.k)).flatMap((q) => q.r.refs.map(key))).size >= 3;
+  if (!why_) { await settled(); same(); why_ = near.some(({ t }) => Object.values(getState().camRes[t.id]?.ops || {}).some((o) => o.clash)); } // one slot alone is worth no clamping unless a tool hits the jaws
+  if (!why_) return;
+  const all = near.flatMap((q) => q.r.refs).filter((q, i, L) => L.findIndex((w) => key(w) === key(q)) === i), r = await post("remain", { groups: groups(all), steel: steel(c) }), w = r.ways.find((q) => q.need > 0 && pickOf(q.holds, 1) >= 0);
+  same();
+  if (!w) return;
+  const h = w.holds[pickOf(w.holds, forceOf(sid).F)], free = new Set(w.faces.filter((_, i) => !(h.cover || []).includes(i)).map((q) => key(q.ref))), go = near.filter((q) => q.r.refs.every((f) => free.has(key(f)))), on = new Set(go.flatMap((q) => q.r.refs.map(key))), later = all.filter((q) => on.has(key(q)));
+  if (!later.length) return;
+  setCam((x) => mapSetup(x, sid, (q) => ({ ...q, later })));
+  log(`Aynaya yakın ${later.length} yüzeyin frezelenmesi ikinci bağlamaya bırakıldı: takım ayaklara yaklaşmaz, parça da burada dolu kalıp esnemez`, "result");
+  await planAgain(sid, [...new Set(go.map((q) => q.t.id))]);
+  return true;
 }
 async function clampOn(way, h, from) {
   const { kind, stock, ...rest } = way.setup, rot = turnedBy(h), s = { ...newSetup(cam(), kind), ...rest, stock, ...(rot ? { rot } : {}), ...(way.walls ? { walls: 1 } : {}), from, hold: kept(h) };
