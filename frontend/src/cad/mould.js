@@ -275,11 +275,11 @@ export const UNITS = [
   [596, 56, 32, 16, 20, 20, 26, 36, 25, 160],
 ];
 // Wider ones for 8 and 16 cavities
-const WIDER = [
+export const WIDER = [
   [696, 66, 32, 16, 20, 26, 36, 46, 25, 160],
   [796, 66, 32, 16, 20, 26, 36, 46, 25, 160],
 ];
-const LONGER = [746, 796, 846, 896];
+export const LONGER = [746, 796, 846, 896];
 export const LONG = [156, 196, 246, 296, 346, 396, 446, 496, 546, 596, 646, 696];
 export const PLATES = [26, 36, 46, 56, 66, 76, 86, 96, 116, 136, 156, 196];
 export const RISERS = [46, 56, 66, 76, 86, 96, 106, 126, 146, 166, 196];

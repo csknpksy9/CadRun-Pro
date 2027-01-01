@@ -12258,5 +12258,7 @@
   "ön şekil, bitirme": "Vorform, Fertigschmieden",
   "ön şekil, ön dövme, bitirme": "Vorform, Vorschmieden, Fertigschmieden",
   "yalnız bitirme": "nur Fertigschmieden",
-  "ön dövme, bitirme": "Vorschmieden, Fertigschmieden"
+  "ön dövme, bitirme": "Vorschmieden, Fertigschmieden",
+  "Lokma 796×896 mm'ye kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın": "Der Einsatz passt nicht in Formaufbauten bis 796×896 mm; weniger Kavitäten wählen",
+  "gözler boyunca {0} mm": "entlang der Kavitäten {0} mm"
 }

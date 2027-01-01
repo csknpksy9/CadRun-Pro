@@ -2,7 +2,7 @@
 // castmodel.js adds what only these dies have. The part is read as for an injection mould (backend/mouldpart.py): it opens along +Z, the halves meet at
 // z = 0. One insert holds all cavities and the runner. In the machine +X looks up: the shot sleeve, or the sprue of a hot
 // chamber die, lies below the castings.
-import { HEADS, LONG, MOULDSAMPLE, PLATES, RISERS, SAG, UNITS, farthest, stiffen } from "./mould";
+import { HEADS, LONG, LONGER, MOULDSAMPLE, PLATES, RISERS, SAG, UNITS, WIDER, farthest, stiffen } from "./mould";
 import {
   HEEL,
   cylinderRows,
@@ -219,6 +219,8 @@ export const CASTS = {
       sel("n", "Göz sayısı", "1", [
         ["1", "1"],
         ["2", "2"],
+        ["4", "4"],
+        ["6", "6"],
       ]),
       sel("face", "Yüzey kalitesi", "usual", [
         ["usual", "Normal"],
@@ -242,6 +244,7 @@ export const CASTS = {
       const p = v.part;
       const q = METALS[v.metal];
       const n = +v.n;
+      const many = n > 2;
       const warm = !!q.hot;
       const idle = v.idle || q.idle;
       const warn = [];
@@ -298,7 +301,10 @@ export const CASTS = {
       // ---------- runner: a fan at each gate, a trapezoid to the biscuit ----------
       const least = warm ? 37 : 0; // room for the ejector pin beside the sprue
       const one = channel(Math.max(least, 1.5 * Math.max(Ag, hg * wg)));
-      const main = n === 1 ? one : channel(Math.max(least, 2 * 1.5 * Math.max(Ag, hg * wg) * 1.1));
+      const fed = (c) => channel(Math.max(many ? 46 : least, c * 1.5 * Math.max(Ag, hg * wg) * 1.1)); // for so many cavities; wide enough for the ejector pins under it
+      const main = n === 1 ? one : fed(n);
+      // four or six castings stand in a row: on each side of the middle the runner grows narrower behind every casting, arms[i] feeds i + 1 of them
+      const arms = many ? Array.from({ length: n / 2 }, (_, i) => fed(i + 1)) : [];
       const hf = neat(Math.min(one.h, Math.max(1.3 * hg, 2)));
       const gx = entry.x * k;
       const fan = roundUp(Math.max(12, (wg - one.w) / 2, 1.5 * one.h), 1);
@@ -342,8 +348,14 @@ export const CASTS = {
       const slot = gear && gear.tip < 0 ? 4 - gear.tip : 0; // the angle pin reaches into the lower plate
       const T20 = PLATES.find((t) => t >= Math.max(hl + 25, slot + 10, gear ? 51 : 0));
       need(T1 && T20, "Parça bu kalıp tipi için çok yüksek");
+      const along = (size) => 2 * pitch * arms.reduce((g, c, i) => g + (i === n / 2 - 1 ? 0.5 : 1) * size(c), 0);
+      const row = many ? along((c) => c.w) : main.w * pitch; // the runner along the castings, in plan
       const runs = (foot) =>
-        n === 1 ? (one.w - 1.4 * one.h * 0.13) * one.h * foot : (pitch + foot) * main.h * 0.91 * main.w;
+        many
+          ? 0.91 * (foot * main.h * main.w + along((c) => c.w * c.h))
+          : n === 1
+            ? (one.w - 1.4 * one.h * 0.13) * one.h * foot
+            : (pitch + foot) * main.h * 0.91 * main.w;
       let shot = null;
       let sp = null; // hot chamber: the sprue
       if (warm) {
@@ -364,7 +376,7 @@ export const CASTS = {
         const all = n * (V + spill) + Vr + sp.V;
         const flat =
           n * (proj + count * wo * lo + (fan * (one.w + wg)) / 2) +
-          (n === 1 ? one.w * (foot - sp.Rb) : main.w * pitch + main.w * (foot - main.w - sp.Rb)) +
+          (n === 1 ? one.w * (foot - sp.Rb) : row + main.w * (foot - main.w - sp.Rb)) +
           PI * sp.Rb ** 2;
         const F = P * flat + wedge;
         const press = HOTPRESSES.find((x) => x * 1000 >= F * v.SF);
@@ -380,7 +392,7 @@ export const CASTS = {
           const all = n * (V + spill) + Vr + A * Lb;
           const flat =
             n * (proj + count * wo * lo + (fan * (one.w + wg)) / 2) +
-            (n === 1 ? one.w * Math.max(0, foot - D / 2) : main.w * pitch + main.w * gap) +
+            (n === 1 ? one.w * Math.max(0, foot - D / 2) : row + main.w * gap) +
             A;
           const F = P * flat + wedge;
           const i = PRESSES.findIndex((x) => x * 1000 >= F * v.SF);
@@ -405,7 +417,7 @@ export const CASTS = {
       const left = xs - Ds / 2 - 18;
       const right = xo + lo + 18;
       const long = 2 * roundUp((right - left) / 2, 1); // along the metal
-      const wide = n === 1 ? 2 * roundUp(Math.max(l / 2 + m, Ds / 2 + (aside ? 42 : 18)), 1) : 2 * pitch; // beside a sleeve between slides runs water
+      const wide = n === 1 ? 2 * roundUp(Math.max(l / 2 + m, Ds / 2 + (aside ? 42 : 18)), 1) : n * pitch; // beside a sleeve between slides runs water
       const [a, b] = aside ? [wide, long] : [long, wide];
       const cell = b / n;
       const shift0 = [neat((left + right) / 2), neat((n - 1) * (cell / 2))];
@@ -419,7 +431,9 @@ export const CASTS = {
       const must = [
         [xs + (warm ? sp.pin : 0), shift0[1], -(n === 1 ? one.h : main.h)],
         ...at.flatMap((y) => spots.map((c) => [xo + lo / 2, y + c, -ho])),
-        ...(n === 1 ? [] : at.map((y) => [xm - main.w / 2, y, -main.h])),
+        ...(n === 1
+          ? []
+          : at.map((y, i) => [xm - (many ? arms[0] : main).w / 2, y, -(many ? arms[Math.min(i, n - 1 - i)] : main).h])),
       ].map(back0);
       // ---------- cooling: holes along Y between those pins and beside the sleeve ----------
       const free = (x) =>
@@ -542,7 +556,7 @@ export const CASTS = {
       let slide = null;
       let unit = null;
       let L = null;
-      for (const u of UNITS) {
+      for (const u of [...UNITS, ...(many ? WIDER : [])]) {
         const [W, R, dp, M, rp] = u;
         const E = W - 2 * R - 4;
         const rx = E / 2 - Math.max(rp / 2 + 5, 11);
@@ -552,7 +566,7 @@ export const CASTS = {
           (W - R) / 2 - HEADS[M][0] / 2 - 2 >= Math.abs(Xs) + flange / 2 &&
           rx - rp / 2 - 3 >= Xi - 30 &&
           (!warm || aside || rx - rp / 2 - d / 2 - 4 >= Math.abs(Xs)); // the water of the spreader passes the return pins
-        const len = LONG.find(
+        const len = [...LONG, ...(many ? LONGER : [])].find(
           (c) =>
             c >= 0.55 * W &&
             c / 2 >= Yi + 22 &&
@@ -569,7 +583,12 @@ export const CASTS = {
           break;
         }
       }
-      need(unit, "Lokma 596×696 mm'ye kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın");
+      need(
+        unit,
+        many
+          ? "Lokma 796×896 mm'ye kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın"
+          : "Lokma 596×696 mm'ye kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın",
+      );
       const [W, R, dp, M, rp, e1, e2, Tc, over] = unit;
       const { E, db, posts, bolts, dowels, back, tie } = stand(unit, L);
       const H = RISERS.find((t) => t >= e1 + e2 + travel + rest);
@@ -581,6 +600,7 @@ export const CASTS = {
         R,
         L,
         beside: Yi,
+        many,
         blocked: [
           ...every.map((c) => [c[0], c[1], Math.max(pinHead, dp0 + 5) / 2 + 2]),
           [0, 0, 24],
@@ -638,7 +658,9 @@ export const CASTS = {
               -main.h,
               lean,
             ),
-        ...(n === 1 ? [] : [prism(bar(xm - main.w, -main.w / 2, xm + 0.5, at[1] + main.w / 2), -main.h, lean)]),
+        ...(n === 1 || many ? [] : [prism(bar(xm - main.w, -main.w / 2, xm + 0.5, at[1] + main.w / 2), -main.h, lean)]),
+        // the piece that feeds i + 1 castings on a side lies under those nearer to the middle too, where it is the narrower one
+        ...arms.map((c, i) => prism(bar(xm - c.w, at[i] - c.w / 2, xm + 0.5, at[n - 1 - i] + c.w / 2), -c.h, lean)),
         ...at.flatMap((y) => [
           {
             t: "loft",
@@ -796,7 +818,16 @@ export const CASTS = {
           [
             "Dağıtıcı",
             `${f2(main.w)}×${f2(main.h)}`,
-            `mm, duvarlar ${lean}°${n > 1 ? ` ; kollar ${f2(one.w)}×${f2(one.h)} mm` : ""}`,
+            `mm, duvarlar ${lean}°${
+              many
+                ? ` ; gözler boyunca ${arms
+                    .map((c) => `${f2(c.w)}×${f2(c.h)}`)
+                    .reverse()
+                    .join(", ")} mm`
+                : n > 1
+                  ? ` ; kollar ${f2(one.w)}×${f2(one.h)} mm`
+                  : ""
+            }`,
           ],
           [
             "Taşma cepleri",

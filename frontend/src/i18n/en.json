@@ -12258,5 +12258,7 @@
   "ön şekil, bitirme": "preform, finisher",
   "ön şekil, ön dövme, bitirme": "preform, blocker, finisher",
   "yalnız bitirme": "finisher only",
-  "ön dövme, bitirme": "blocker, finisher"
+  "ön dövme, bitirme": "blocker, finisher",
+  "Lokma 796×896 mm'ye kadar olan kalıp setlerine sığmıyor; göz sayısını azaltın": "The insert does not fit into die sets up to 796×896 mm; choose fewer cavities",
+  "gözler boyunca {0} mm": "along the cavities {0} mm"
 }
