@@ -9629,6 +9629,7 @@
   "{0} taban noktası <0,0,0>": "{0} Basispunkt <0,0,0>",
   "{0} takım": "{0} Sätze",
   "{0} takım yolu hazır{1}": "{0} Werkzeugwege fertig{1}",
+  "{0} takıma çarpıyordu, {1} seçildi": "ein Werkzeug traf auf: {0}. Stattdessen gewählt: {1}",
   "{0} taraf": "Seite {0}",
   "{0} taslak": "{0} Skizzen",
   "{0} taslağı": "{0} Skizze",

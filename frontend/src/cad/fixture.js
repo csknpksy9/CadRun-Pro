@@ -146,7 +146,9 @@ export const FIXTURES = {
   },
 };
 // The first way in the list that can be used: strong enough comes first, then what leaves the most faces free. → its place, -1: none
-export const pickOf = (L, F) => { const q = L.map((h, i) => { const c = holding({ ...h, H: h.H }, F || 1, {}); return [i, h.ok, c.have >= c.N, h.cover?.length || 0]; }).filter((x) => x[1]).sort((a, b) => b[2] - a[2] || a[3] - b[3] || a[0] - b[0]); return q[0]?.[0] ?? -1; };
+// The ways of holding that will do, the best first, and the best of them
+export const orderOf = (L, F) => { const q = L.map((h, i) => { const c = holding({ ...h, H: h.H }, F || 1, {}); return [i, h.ok, c.have >= c.N, h.cover?.length || 0]; }).filter((x) => x[1]).sort((a, b) => b[2] - a[2] || a[3] - b[3] || a[0] - b[0]); return q.map((x) => x[0]); };
+export const pickOf = (L, F) => orderOf(L, F)[0] ?? -1;
 export const holdText = (o) => (o.op ? `${opName(o.op)}, ${say(o.F, 3)} N` : "");
 export const clashText = (c) => `takım bağlamaya çarpıyor (${c.name}, ${f2(c.deep)} mm). Bağlama yüksekliğini azaltın veya başka bağlama şekli seçin`;
 export const HOLD_NAMES = { vise: "Mengene", soft: "Biçimli yumuşak çene", nest: "Yuvalı bağlama plakası", clamp: "Tabla ve pabuç", vblock: "V yatağı ve pabuç", vac: "Vakum tablası", mag: "Mıknatıslı tabla", chuck: "Ayna, yumuşak ayak", pie: "Ayna, biçimli geniş ayak", arbor: "Genişleyen malafa", collet: "Pens" };
