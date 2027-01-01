@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { getState, log, runtime, setState } from "@/cad/store";
 import { LIVE, MillStock, TurnStock, arcPoints, between, dents, pieces, profileOf } from "@/cad/camsim";
-import { OPS, camOf, opName, ready } from "@/cad/cam";
+import { OPS, camOf, opName, ready, workpieces } from "@/cad/cam";
 import { told } from "@/cad/camleft";
 import { cutting, holding } from "@/cad/camtools";
 import { SolidStock, profileDistance, rawOf } from "@/cad/camsolid";
@@ -42,11 +42,12 @@ export function camScene(scene) {
   const drawHold = (s, r, setup) => {
     const own = setup.on ? s.camRes[setup.on] : r;
     if (!own?.fix?.length || !own.frame) return;
-    const G = new THREE.Group(), jaw = new THREE.MeshStandardMaterial({ color: "#6F86A6", metalness: 0.3, roughness: 0.6, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }), strap = new THREE.MeshStandardMaterial({ color: "#D9A93A", metalness: 0.3, roughness: 0.5, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }), edge = new THREE.LineBasicMaterial({ color: tone("#9DB4D3"), transparent: true, opacity: 0.7 });
+    const G = new THREE.Group(), jaw = new THREE.MeshStandardMaterial({ color: "#B5743C", metalness: 0.2, roughness: 0.7, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }), strap = new THREE.MeshStandardMaterial({ color: "#D9A93A", metalness: 0.3, roughness: 0.5, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }), far = jaw.clone(), edge = new THREE.LineBasicMaterial({ color: tone("#D9A066"), transparent: true, opacity: 0.55 });
+    far.opacity = 0.12; // the chuck or the vise behind: there, but not in the way of the part
     const path = (Path, c) => { const p = new Path(); for (let i = 0; i + 1 < c.length; i += 2) p[i ? "lineTo" : "moveTo"](c[i], c[i + 1]); return p; };
     for (const q of own.fix) {
       const sh = path(THREE.Shape, q.P[0]); sh.holes = q.P.slice(1).map((c) => path(THREE.Path, c));
-      const geo = new THREE.ExtrudeGeometry(sh, { depth: q.z1 - q.z0, bevelEnabled: false }), m = new THREE.Mesh(geo, q.up ? strap : jaw), l = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), edge);
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: q.z1 - q.z0, bevelEnabled: false }), m = new THREE.Mesh(geo, q.up ? strap : ["Ayna", "Mengene gövdesi", "Pens başlığı", "Malafa flanşı"].includes(q.name) ? far : jaw), l = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), edge);
       m.position.z = l.position.z = q.z0; m.name = "hold"; m.renderOrder = 5; G.add(m, l);
     }
     if (setup.on) G.applyMatrix4(across(own.frame, r.frame));
@@ -316,8 +317,8 @@ export function camScene(scene) {
   };
   const compare = (me) => {
     if (me.turn) return;
-    const s = getState(), inv = g.matrix.clone().invert(), v = new THREE.Vector3(), T = [], want = me.setup.bodies?.length ? new Set(me.setup.bodies) : null;
-    for (const b of s.bodies) if (b.solid !== false && (!want || want.has(b.id))) for (const i of b.indices) { v.fromArray(b.positions, i * 3).applyMatrix4(inv); T.push(v.x, v.y, v.z); }
+    const s = getState(), inv = g.matrix.clone().invert(), v = new THREE.Vector3(), T = [], want = workpieces(s.doc, s.bodies, me.setup);
+    for (const b of want) for (const i of b.indices) { v.fromArray(b.positions, i * 3).applyMatrix4(inv); T.push(v.x, v.y, v.z); }
     const P = me.stock.part(T), w = me.setup.on ? 2 : 1, q = me.stock.compare(P, w), { ny, nx, H, c } = me.stock, tone = new Array(nx * ny).fill(OK);
     for (let i = w; i < nx - w; i++) for (let j = w; j < ny - w; j++) { const k = i * ny + j, [lo, hi] = me.stock.around(P, k, w); if (H[k] < lo - 0.05) tone[k] = BAD; else if (H[k] > hi + 0.05 + c * 0.1) tone[k] = LEFT; }
     me.compared = { ...q, tone }; me.seen = null; paint(me); tell(me, true);

@@ -20,7 +20,8 @@ LEAST = 3.0  # a jaw that holds less than this holds nothing
 DEEP = 6.0  # room under the openings of the part
 SPARE = 0.05  # play of a carved shape around the part
 NAMES = {"vise": "Mengene", "soft": "Biçimli yumuşak çene", "nest": "Yuvalı bağlama plakası", "clamp": "Tabla ve pabuç", "vblock": "V yatağı ve pabuç", "vac": "Vakum tablası", "mag": "Mıknatıslı tabla",
-         "chuck": "Ayna, yumuşak ayak", "pie": "Ayna, biçimli geniş ayak", "arbor": "Genişleyen malafa"}
+         "chuck": "Ayna, yumuşak ayak", "pie": "Ayna, biçimli geniş ayak", "arbor": "Genişleyen malafa", "collet": "Pens"}
+COLLET = 21.0  # the largest radius a collet takes
 CARVED = ("soft", "nest", "chuck", "pie")  # made for this part: with a model and a drawing
 
 
@@ -99,6 +100,14 @@ def solids(job, hold):
         if k == "arbor":
             r = val(hold, "d", 10) / 2
             return [{"name": "Malafa", "P": Point(0, 0).buffer(r), "z0": lo - 20, "z1": z1, "in": True}, {"name": "Malafa flanşı", "P": Point(0, 0).buffer(max(R0 * 0.6, 1.6 * r)), "z0": lo - 45, "z1": lo - 20}]
+        if hold.get("raw"):  # the bar is held behind the part, never the part itself
+            lo = float(job.bottom)
+            z1 = min(lo + h, float(job.part_bottom))
+        if k == "collet":
+            r = val(hold, "d", 2 * np.hypot(*job.mesh.hi[:2])) / 2
+            bar, lean, nose = Point(0, 0).buffer(r, quad_segs=32), r + max(4.0, 0.35 * r), max(r + 22.0, 38.0)
+            return [{"name": "Pens", "P": Point(0, 0).buffer(lean, quad_segs=24).difference(bar), "z0": lo - 25, "z1": z1},
+                    {"name": "Pens başlığı", "P": Point(0, 0).buffer(nose, quad_segs=24).difference(Point(0, 0).buffer(lean, quad_segs=24)), "z0": z1 - max(30.0, z1 - lo + 20), "z1": z1 - 2}]
         return jaws(job, hold, lo, z1, R0)
     a = math.radians(val(hold, "a", 0) - val(job.setup, "rot", 0))
     u, v = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))  # the jaws close along u
@@ -168,12 +177,17 @@ def jaws(job, hold, lo, z1, R0):
             B = Polygon([(x + 0.8 * math.cos(m), y + 0.8 * math.sin(m)), *((x + R1 * math.cos(q), y + R1 * math.sin(q)) for q in A)])
         else:
             w = max(20.0, min(50.0, 1.1 * rg)) / 2
+            A = np.radians((-59, 59)) + m  # three jaws share the middle: each keeps to its own third, pointed on thin parts
+            third = Polygon([(x, y), *((x + 4 * R1 * math.cos(q), y + 4 * R1 * math.sin(q)) for q in A)])
             n, s = np.array((math.cos(m), math.sin(m))), np.array((-math.sin(m), math.cos(m)))
             B = Polygon([np.array((x, y)) + n * a + s * b for a, b in ((0.0, -w), (R1, -w), (R1, w), (0.0, w))])
-            B = B.difference(Point(x, y).buffer(max(rg - 6, 0.3 * rg)))
+            B = B.intersection(third).difference(Point(x, y).buffer(max(rg - 6, 0.3 * rg)))
+        if hold.get("raw"):  # the bar goes on through the chuck
+            out.append({"name": "Ayna ayağı", "P": B.difference(Point(x, y).buffer(rg, quad_segs=48)), "z0": lo - foot, "z1": z1})
+            continue
         out += [{"name": "Yumuşak ayak", "P": B.difference(g if wide else Point(x, y).buffer(rg, quad_segs=48)), "z0": lo, "z1": z1}, {"name": "Yumuşak ayak", "P": B.difference(free), "z0": lo - foot, "z1": lo}]
     R0 = max(R0, R1)
-    return out + [{"name": "Ayna", "P": Point(x, y).buffer(R0, quad_segs=24).difference(Point(x, y).buffer(0.26 * R0)), "z0": lo - foot - 60, "z1": lo - foot}]
+    return out + [{"name": "Ayna", "P": Point(x, y).buffer(R0, quad_segs=24).difference(Point(x, y).buffer(max(0.26 * R0, rg + 1 if hold.get("raw") else 0))), "z0": lo - foot - 60, "z1": lo - foot}]
 
 
 def strap_places(job, hold):
@@ -396,19 +410,24 @@ def ways(job, faces, steel=True):
         return [round(float(v), 3) for v in (q[0] * math.cos(a) - q[1] * math.sin(a), q[0] * math.sin(a) + q[1] * math.cos(a))]
     C = cylinders(job)
     if job.kind == "turn":
+        proud = min(zmax, lo + max(LEAST, math.floor(6 * H) / 10))  # the part stands out of the jaws, it does not sink in them
         for d, o, r, hollow, a, b, part in C:
             if abs(d[2]) < 1 - 1e-6 or math.hypot(o[0], o[1]) > 0.01:
                 continue
             if hollow and part > 0.9 and r >= 4 and b - a >= max(6, 0.6 * r) and a < lo + 0.5 * H:
                 put("arbor", 0.35 + 0.2 * min(1, (b - a) / (2 * r)), h=min(b - lo, H) - 0.5, d=2 * r, area=2 * math.pi * r * (b - a) * 0.8, w=2 * r)
             # outside: only what no wider place below keeps the jaws from
-            top = min(b, zmax)
+            top = min(b, proud if proud - a >= LEAST else zmax)
             wide = outline(job, max(0.05, a - lo - 0.02)) if a > lo + 0.05 else EMPTY
             if hollow or top - a < LEAST or (not wide.is_empty and max(np.hypot(*np.array(p.exterior.coords).T).max() for p in polys(wide)) > r + 0.02):
                 continue
             grip = top - a
-            put("chuck", 0.55 * min(1, grip / max(8, 0.35 * H)) + 0.25 * part + 0.2 * min(1, r / max(g_all.bounds[2], 1e-9)) - (0.35 if part < 0.7 else 0), h=top - lo, d=2 * r, area=2 * math.pi * r * grip * 0.35 * part, w=2 * r, grip=grip, part=part)
+            deep = 0.4 if top > proud + 1e-6 else 0  # only the far end is round: the part sinks into the jaws
+            if part > 0.9 and r <= COLLET:
+                put("collet", 0.6 * min(1, grip / max(8, 0.35 * H)) + 0.25 * part + 0.2 * min(1, r / max(g_all.bounds[2], 1e-9)) + (0.05 if r <= 13 else -0.1) - deep, h=top - lo, d=2 * r, area=2 * math.pi * r * grip * 0.8, w=2 * r, grip=grip, part=part)
+            put("chuck", 0.55 * min(1, grip / max(8, 0.35 * H)) + 0.25 * part + 0.2 * min(1, r / max(g_all.bounds[2], 1e-9)) - (0.35 if part < 0.7 else 0) - deep, h=top - lo, d=2 * r, area=2 * math.pi * r * grip * 0.35 * part, w=2 * r, grip=grip, part=part)
         if room >= LEAST:
+            room = proud - lo
             g = outline(job, room)
             if not g.is_empty and Point(0, 0).within(g.convex_hull):
                 put("pie", 0.42 + 0.2 * min(1, room / max(8, 0.35 * H)), h=min(room, 40.0), area=g.length * min(room, 40.0) * 0.5, w=2 * max(np.hypot(*np.array(p.exterior.coords).T).max() for p in polys(g)), grip=min(room, 40.0))

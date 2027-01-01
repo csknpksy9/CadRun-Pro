@@ -7,7 +7,7 @@ import { getState, setState, commit, log, subscribe } from "./store";
 import { API, download, pickFile } from "./io";
 import { payload } from "./solid";
 import { choose, number, pick } from "./commandsSketch";
-import { Crib, OPS, autoValues, camOf, dropSetup, featureText, mapSetup, newCam, newOp, newSetup, newTilt, newSub, handedOver, leftFor, blank, R2, opName, plan, postName, putTilt, leftOut, machining, otherMaterial, ready, suits, fitsMachine, spindleOf, toolName, machineOf } from "./cam";
+import { Crib, OPS, autoValues, camOf, dropSetup, featureText, mapSetup, newCam, newOp, newSetup, newTilt, newSub, handedOver, leftFor, blank, R2, opName, plan, postName, putTilt, leftOut, machining, otherMaterial, holders, workpieces, ready, suits, fitsMachine, spindleOf, toolName, machineOf } from "./cam";
 import { sentTool } from "./camtools";
 import { chain, groupsOf, leftSet, onlyLeft, windowed } from "./camleft";
 import { clashText } from "./fixture";
@@ -20,7 +20,9 @@ export const setCam = (fn) => commit((d) => ({ ...d, cam: fn(d.cam || firstCam(d
 const firstCam = (d) => newCam(Object.values(d.mats || {})[0]);
 export const selCam = (setup, op = null) => setState({ camSel: { setup, op }, pick3d: [] });
 export const setupNow = (s = getState()) => { const L = camOf(s.doc).setups; return L.find((q) => q.id === s.camSel?.setup) || L[0] || null; };
-export const MESHES = { mesh: true }; // parts that came as a mesh are machined too
+const MESHES = { mesh: true }; // parts that came as a mesh are machined too
+// The model as it is machined: without the jaws and plates that hold it
+export const shapes = (d = doc()) => { const no = holders(d); return payload(d, MESHES).filter((f) => !no.has(f.id)); };
 export const why = (e) => e.response?.data?.detail || e.message;
 
 // the user's own tools, kept in the browser
@@ -45,7 +47,7 @@ let waiting = null;
 export function paths() { waiting = compute(); return waiting; }
 async function compute() {
   clearTimeout(timer); timer = null;
-  const my = ++seq, d = doc(), c = cam(), features = payload(d, MESHES);
+  const my = ++seq, d = doc(), c = cam(), features = shapes(d);
   if (!features.length || !c.setups.length) return setState({ camRes: {}, camBusy: false, camSim: null });
   setState({ camBusy: true });
   for (const s of c.setups) {
@@ -114,7 +116,7 @@ register("CAMSUB", async () => {
 export function setupHere(kind) {
   const have = setupNow(), c = cam(), M = machineOf(c);
   if (have && fitsMachine(c, have)) return have;
-  if (!payload(doc(), MESHES).length) { log("Modelde işlenecek parça yok. Önce bir parça çizin veya açın", "err"); return null; }
+  if (!shapes().length) { log("Modelde işlenecek parça yok. Önce bir parça çizin veya açın", "err"); return null; }
   const bad = c.setups.filter((q) => !fitsMachine(c, q)), keep = c.setups.filter((q) => !bad.includes(q)), S = getState(), own = [...new Set(S.pick3d.map((q) => q.body).filter(Boolean))], alone = own.length === 1 && S.bodies.length > 1 ? { bodies: own } : {};
   let s = keep.find((q) => !q.on);
   const fresh = !s, axis = spinning(alone.bodies), k = kind && M[kind] ? kind : !M.mill ? "turn" : !M.turn ? "mill" : axis ? "turn" : "mill";
@@ -125,7 +127,7 @@ export function setupHere(kind) {
   return s;
 }
 // The axis of the turned part: of the body that was picked, or the first that is one
-const spinning = (ids) => { for (const b of getState().bodies) if (b.solid !== false && (!ids || ids.includes(b.id))) { const a = spindleOf(b); if (a) return a; } return null; };
+const spinning = (ids) => { for (const b of workpieces(doc(), getState().bodies, { bodies: ids })) { const a = spindleOf(b); if (a) return a; } return null; };
 const needSetup = () => { const s = setupNow(); if (!s) log("Önce bir bağlama ekleyin (Freze Bağlaması veya Torna Bağlaması)", "err"); return s; };
 
 register("CAMAXIS", function* () {
@@ -144,7 +146,7 @@ register("CAMAVOID", function* () {
 
 // ---------- features and plan ----------
 async function find(s, c = cam()) {
-  const { ops, ...setup } = sent(s, c), { data } = await axios.post(`${API}/cam/features`, { features: payload(doc(), MESHES), setup, mach: c.mach });
+  const { ops, ...setup } = sent(s, c), { data } = await axios.post(`${API}/cam/features`, { features: shapes(), setup, mach: c.mach });
   setState((q) => ({ camFound: { ...q.camFound, [s.id]: data.features } }));
   data.features.frame = data.frame;
   data.features.sides = data.sides || []; data.features.base = getState().camFound[s.on]?.frame;
@@ -171,7 +173,7 @@ async function leftTo(s, fresh) {
   const c = cam(), main = c.setups.find((q) => q.id === s.on) || s;
   if (!main.from) return null;
   if (!fresh && keptLeft?.id === main.id) return keptLeft.set;
-  const groups = groupsOf(c, chain(c, main.id, true), sent), { ops, ...setup } = sent(main, c), { data } = await axios.post(`${API}/cam/remain`, { features: payload(doc(), MESHES), groups, setup, mach: c.mach, options: false });
+  const groups = groupsOf(c, chain(c, main.id, true), sent), { ops, ...setup } = sent(main, c), { data } = await axios.post(`${API}/cam/remain`, { features: shapes(), groups, setup, mach: c.mach, options: false });
   keptLeft = { id: main.id, set: leftSet(data.left) };
   return keptLeft.set;
 }
@@ -343,7 +345,7 @@ register("CAMPOST", async () => {
 export async function program() {
   const c = cam(), d = doc(), { part, of, ...prog } = c.prog || {}; // the file and its first line carry the name of the part
   try {
-    const { data } = await axios.post(`${API}/cam/program`, { features: payload(d, MESHES), cam: { post: c.post, mat: c.mat, mach: c.mach, prog: { ...prog, name: partName(d) }, tools: c.tools.map((t) => ({ ...sentTool(t), name: toolName(t) })) }, setups: c.setups.filter((s) => c.setups.some((q) => (q.id === s.id || q.on === s.id) && q.ops.some((o) => !o.off))).map((s) => ({ ...sent(s, c), ops: s.ops.map((o) => ({ ...ready(o, c), name: opName(o) })), name: s.name, wcs: s.wcs })) });
+    const { data } = await axios.post(`${API}/cam/program`, { features: shapes(d), cam: { post: c.post, mat: c.mat, mach: c.mach, prog: { ...prog, name: partName(d) }, tools: c.tools.map((t) => ({ ...sentTool(t), name: toolName(t) })) }, setups: c.setups.filter((s) => c.setups.some((q) => (q.id === s.id || q.on === s.id) && q.ops.some((o) => !o.off))).map((s) => ({ ...sent(s, c), ops: s.ops.map((o) => ({ ...ready(o, c), name: opName(o) })), name: s.name, wcs: s.wcs })) });
     setState({ camCode: { ...data, post: c.post } });
   } catch (e) { setState({ camCode: { error: why(e), post: c.post } }); }
 }
