@@ -47,7 +47,7 @@ export const CURLDIES = {
     label: "Yuvarlama Kalıbı",
     group: "kalip",
     icon: "Spline",
-    src: "S. Ataşimşek, Sac Kalıpları (1977), 4. bölüm: yuvarlama kalıpları",
+    // Source: S. Ataşimşek, Sac Kalıpları (1977), 4. bölüm: yuvarlama kalıpları
     note: "Menteşe gözü gibi yuvarlatılan kenar iki operasyonda yapılır. Önce kenarın ucu 90° bükülür (tek yanlı L kalıbı, aynı parçadan okunur). Sonra sac bu kalıbın yarığına dik konur; zımba inerken kenar zımbanın yuvarlak kanalında sarılır.",
     inputs: [
       { k: "part", l: "Kenarı yuvarlanacak parça", t: "part", d: CURLSAMPLE },
@@ -163,7 +163,7 @@ export const CURLDIES = {
         warn.push("Yarıçap sac kalınlığına göre büyük; geri yaylanma gözü açar. Kanal yarıçapını denemeyle küçültün");
       if (Math.abs(own) > 0.05)
         warn.push(
-          `Açınım boyu yuvarlamada tarafsız eksene göre ${f2(Math.abs(own))} mm ${own > 0 ? "uzun" : "kısa"} olmalı (kaynak tablosu); sacı kesmeden önce deneyin`,
+          `Açınım boyu yuvarlamada tarafsız eksene göre ${f2(Math.abs(own))} mm ${own > 0 ? "uzun" : "kısa"} olmalı; sacı kesmeden önce deneyin`,
         );
       const others = part.folds.length - 1;
       if (others)

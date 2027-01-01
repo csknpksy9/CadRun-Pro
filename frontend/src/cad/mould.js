@@ -305,7 +305,7 @@ export const MOULDS = {
     group: "kalip",
     title: "Plastik Kalıpları",
     icon: "Boxes",
-    src: "Soğuma: plaka bağıntısı; itme: Menges; yolluk ağzı: w = n·√A/30; akış katsayıları ve ölçü kuralları yayımlanmış tasarım kılavuzlarından; kalıp seti ölçüleri yaygın sıralardan",
+    // Source: Soğuma: plaka bağıntısı; itme: Menges; yolluk ağzı: w = n·√A/30; akış katsayıları ve ölçü kuralları yayımlanmış tasarım kılavuzlarından; kalıp seti ölçüleri yaygın sıralardan
     note: "İki ya da üç plakalı kalıp. Yan delikler için eğik pimli ya da hidrolik silindirli yan maçalar, içe bakan tırnaklar için eğik iticiler kurulur. Dişi ve erkek lokmalar parçanın çekme payı eklenmiş modelinden kesilir, plakalara gömülür. Parçayı itici pimler ya da sıyırıcı plaka iter. Tek gözde yolluk doğrudan parçaya, çok gözde ayırma yüzeyinden yandan ya da üç plakalı kalıpta üstten nokta yollukla ya da sıcak yollukla girer.",
     inputs: [
       { k: "part", l: "Plastik parça", t: "part", d: MOULDSAMPLE },
@@ -1245,7 +1245,7 @@ const own = (k) => MOULDS.mould.inputs.find((q) => q.k === k);
 MOULDS.thermoset = {
   ...MOULDS.mould,
   label: "Sıkıştırma ve Transfer Kalıbı",
-  src: "Sıkıştırma basıncı ve derinlik payı: Crescent Institute ders notu; itme: Menges; toz hacim oranı, pişme süresi ve pota payı yaygın değerler",
+  // Source: Sıkıştırma basıncı ve derinlik payı: Crescent Institute ders notu; itme: Menges; toz hacim oranı, pişme süresi ve pota payı yaygın değerler
   note: "Isıyla sertleşen plastikler (fenolik, üre, melamin, epoksi, BMC) için. Sıkıştırmada toz ya da tablet alttaki dişinin üstündeki boşluğa konur, zımba onu parçaya basar; transferde üstteki potadan yollukla gözlere geçer. Kalıp fişek rezistanslarla ısıtılır, parçayı itici pimler iter.",
   inputs: [
     own("part"),

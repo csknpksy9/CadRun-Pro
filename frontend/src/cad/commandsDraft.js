@@ -194,7 +194,7 @@ register("DIMEDIT", function* () {
 register("DIMBREAK", function* () {
   const D = yield* dims("Kesilecek ölçüleri seçin (Enter: kaldırmak için boş seçim yapmayın)");
   if (!D?.length) return;
-  const o = yield* pick("Kesme", "A:Kesişen_nesnelerde R:Kaldır", "A"), map = {};
+  const o = yield* pick("Ölçü kesme", "A:Kesişen_nesnelerde R:Kaldır", "A"), map = {};
   D.forEach((d) => {
     if (o === "R") return (map[d.id] = { ...d, brk: undefined });
     const L = dimGeom({ ...eff(d), brk: undefined }).lines.flatMap((l) => l.slice(1).map((q, i) => ({ t: "line", a: l[i], b: q }))), box = boxOf(d), own = new Set([d.ref?.src, ...Object.values(d.ref || {}).map((x) => x?.[0])]);
@@ -389,7 +389,7 @@ register("WBLOCK", function* () {
   let entities, base, name;
   if (o === "B") { name = (yield* txt("Blok adı", Object.keys(d.blocks)[0]))?.trim(); const b = d.blocks[name]; if (!b) return log("Blok bulunamadı", "err"); ({ entities, base } = b); }
   else { base = yield* pt("Taban noktası"); const ids = base && (yield* sel(undefined, { fresh: true })); if (!ids) return; entities = ids.map(byId); name = (yield* txt("Dosya adı", "blok"))?.trim(); }
-  const f = yield* pick("Biçim", "D:DWG X:DXF C:cadrun", "D"), out = { ...d, name, base: [0, 0], features: [], cloudId: null, layouts: undefined, entities: entities.map((e) => transform(e, mTranslate(-base[0], -base[1]))) };
+  const f = yield* pick("Dosya biçimi", "D:DWG X:DXF C:cadrun", "D"), out = { ...d, name, base: [0, 0], features: [], cloudId: null, layouts: undefined, entities: entities.map((e) => transform(e, mTranslate(-base[0], -base[1]))) };
   import("./io").then((io) => io.saveDrawing(out, { D: "dwg", X: "dxf", C: "cadrun" }[f]));
 }, { alias: ["W", "BLOKYAZ"] });
 register("XCLIP", function* () {
@@ -470,7 +470,7 @@ register("ARCTEXT", function* () {
   addEnts(...[...s].map((c, i) => { const m = a - W[i] / R / 2; a -= W[i] / R; return { type: "text", anno: true, p: polar(e.c, R, m), h, rot: m - Math.PI / 2, align: "center", text: c, group }; }).filter((t) => t.text !== " "));
 }, { alias: ["YAYMETIN"] });
 register("FIELD", function* () {
-  const k = yield* pick("Alan", "tarih:Tarih saat:Saat ad:Çizim_adı title:Antet_başlığı number:Çizim_no creator:Çizen alan:Nesne_alanı uzunluk:Nesne_uzunluğu", "tarih");
+  const k = yield* pick("Yazı alanı", "tarih:Tarih saat:Saat ad:Çizim_adı title:Antet_başlığı number:Çizim_no creator:Çizen alan:Nesne_alanı uzunluk:Nesne_uzunluğu", "tarih");
   let id = "";
   if (k === "alan" || k === "uzunluk") { const r = yield* ent("Nesneyi seçin"); if (!r) return; id = `:${r.id}`; }
   const e = { type: "text", anno: true, h: doc().settings.textH, rot: 0, text: `%<${k}${id}>%`, ...(doc().curStyle ? { st: doc().curStyle } : {}) }, p = yield* pt("Yeri", { preview: (c) => [{ ...e, p: c }] });

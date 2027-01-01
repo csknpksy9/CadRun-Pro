@@ -66,7 +66,7 @@ export const PORTHOLES = {
     group: "kalip",
     title: "Ekstrüzyon Kalıpları",
     icon: "Boxes",
-    src: "Port oranı (kutu 10-30, boru 8-15), maçanın çıkıntısı ve yatak kuralı: sohu.com 489579713; köprü ve kaynak odası örnekleri: Materials 11 (2018) 1517 ve Metals 13 (2023) 911; akma gerilmesi: Appl. Sci. 10, 263; köprü hesabı kiriş formülü; oda derinliğinin kovana göre dağılımı, 650 MPa ve pres ölçüleri yaygın değerler",
+    // Source: Port oranı (kutu 10-30, boru 8-15), maçanın çıkıntısı ve yatak kuralı: sohu.com 489579713; köprü ve kaynak odası örnekleri: Materials 11 (2018) 1517 ve Metals 13 (2023) 911; akma gerilmesi: Appl. Sci. 10, 263; köprü hesabı kiriş formülü; oda derinliğinin kovana göre dağılımı, 650 MPa ve pres ölçüleri yaygın değerler
     note: "Alüminyum boru, kutu ve içi boş profiller için iki parçalı kalıp. Takoz üst kalıbın köprülerinde bölünür, portlardan geçip alt kalıbın kaynak odasında yeniden birleşir; profil, köprülere asılı maça ile alt kalıbın açıklığı arasından çıkar. Profilde bu yüzden boyuna kaynak izleri olur.",
     inputs: [
       { k: "part", l: "Profil", t: "part", d: BOXSAMPLE },

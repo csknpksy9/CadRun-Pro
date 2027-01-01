@@ -173,7 +173,7 @@ def jaws(job, hold, lo, z1, R0):
             B = B.difference(Point(x, y).buffer(max(rg - 6, 0.3 * rg)))
         out += [{"name": "Yumuşak ayak", "P": B.difference(g if wide else Point(x, y).buffer(rg, quad_segs=48)), "z0": lo, "z1": z1}, {"name": "Yumuşak ayak", "P": B.difference(free), "z0": lo - foot, "z1": lo}]
     R0 = max(R0, R1)
-    return out + [{"name": "Ayna", "P": Point(x, y).buffer(R0, quad_segs=24).difference(Point(x, y).buffer(0.26 * R0)), "z0": lo - foot - 60, "z1": lo - foot}]
+    return out + [{"name": "Torna aynası", "P": Point(x, y).buffer(R0, quad_segs=24).difference(Point(x, y).buffer(0.26 * R0)), "z0": lo - foot - 60, "z1": lo - foot}]
 
 
 def strap_places(job, hold):
