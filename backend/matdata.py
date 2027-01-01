@@ -9,8 +9,80 @@ from xml.etree import ElementTree
 BLOCK = b"\x14\0\x06\0\x08\0"
 
 
+OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+
+
+def compound(data):
+    """The streams of a compound file, the container of SolidWorks up to 2014: [(name with its folders, size, a function that gives the bytes)]"""
+    if data[:8] != OLE or len(data) < 512:
+        return []
+    ss, ms = 1 << min(struct.unpack_from("<H", data, 30)[0], 16), 1 << min(struct.unpack_from("<H", data, 32)[0], 12)
+    dirs, _, least, mini, _, more, _ = struct.unpack_from("<7I", data, 48)
+    END, sector = 0xFFFFFFFA, lambda i: data[(i + 1) * ss:(i + 2) * ss]
+    words = lambda b: struct.unpack(f"<{len(b) // 4}I", b[:len(b) // 4 * 4])
+    heads, seen = list(struct.unpack_from("<109I", data, 76)), set()
+    while more < END and more not in seen and len(sector(more)) == ss:  # the table of tables goes on elsewhere in large files
+        seen.add(more)
+        w = words(sector(more))
+        heads, more = heads + list(w[:-1]), w[-1]
+    table = [x for k in heads if k < END for x in words(sector(k))]
+
+    def chain(i, table, get):
+        out, n = [], 0
+        while i < len(table) and n <= len(table):
+            out.append(get(i))
+            i, n = table[i], n + 1
+        return b"".join(out)
+    D = chain(dirs, table, sector)
+    E = [D[k:k + 128] for k in range(0, len(D) - 127, 128)]
+    if not E:
+        return []
+    small, short = chain(struct.unpack_from("<I", E[0], 116)[0], table, sector), words(chain(mini, table, sector))
+    out, todo, been = [], [(struct.unpack_from("<I", E[0], 76)[0], "")], set()
+    while todo:
+        i, folder = todo.pop()
+        if i >= len(E) or i in been:
+            continue
+        been.add(i)
+        e = E[i]
+        left, right, child = struct.unpack_from("<3I", e, 68)
+        name = folder + e[:max(0, min(64, struct.unpack_from("<H", e, 64)[0]) - 2)].decode("utf-16-le", "replace")
+        todo += [(left, folder), (right, folder)]
+        if e[66] == 2:
+            at, size = struct.unpack_from("<2I", e, 116)
+            get = (lambda at=at, size=size: chain(at, short, lambda k: small[k * ms:(k + 1) * ms])[:size]) if size < least else (lambda at=at, size=size: chain(at, table, sector)[:size])
+            out.append((name, size, get))
+        else:
+            todo.append((child, name + "/"))
+    return out
+
+
+def _unpacked(b, room):
+    """A packed stream of the old container: a mark of 16 bytes, then pieces with their size, their packed size and themselves"""
+    out, i = [], 16
+    while i + 8 <= len(b):
+        size, packed = struct.unpack_from("<2I", b, i)
+        i += 8
+        if not size or i + packed > len(b):
+            break
+        if size > room:
+            return None
+        try:
+            out.append(zlib.decompressobj().decompress(b[i:i + packed], size))
+        except zlib.error:
+            return None
+        room, i = room - size, i + packed
+    return b"".join(out)
+
+
 def streams(data, wanted, room=1 << 29):
     """The named pieces of a SolidWorks file: (name, bytes)"""
+    for name, size, get in compound(data):
+        packed = name.endswith("__ZLB")
+        name = name[:-5] if packed else name
+        if size <= room and wanted(name) and (body := _unpacked(get(), room) if packed else get()):
+            room -= len(body)
+            yield name, body
     i = 0
     while (i := data.find(BLOCK, i)) >= 0:
         i += len(BLOCK)
@@ -31,6 +103,13 @@ def streams(data, wanted, room=1 << 29):
             room -= size
             yield name, body
             i = at + n + packed
+
+
+def saved_with(data):
+    """The SolidWorks version a file was saved with, as its year, or None"""
+    found = []
+    list(streams(data, lambda n: found.extend(re.findall(r"^_MO_VERSION_(\d{4,5})/", n)) and False))
+    return max(int(v) for v in found) // 1000 + 2007 if found else None
 
 
 def _xml(body):

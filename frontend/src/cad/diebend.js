@@ -374,7 +374,7 @@ export const BENDDIES = {
     label: "Bükme Kalıbı",
     group: "kalip",
     icon: "CornerRightUp",
-    src: "S. Ataşimşek, Sac Kalıpları (1977), 2. bölüm; Sac Metal Kalıpları 10 (MEB, 2025), 8. bölüm; yaylar ISO 10243 hafif yük, üretici kataloğu (HPC)",
+    // Source: S. Ataşimşek, Sac Kalıpları (1977), 2. bölüm; Sac Metal Kalıpları 10 (MEB, 2025), 8. bölüm; yaylar ISO 10243 hafif yük, üretici kataloğu (HPC)
     note: "Bükümler parçanın modelinden okunur. Karşılıklı iki 90° büküm karşı baskılı U kalıbıyla tek vuruşta, tek büküm V kalıbıyla ya da 90° ise tek yanlı L kalıbıyla yapılır. Kalıp kapalı konumda kurulur; parça kalıba açınımı kesilmiş olarak girer.",
     inputs: [
       { k: "part", l: "Bükülecek parça", t: "part", d: BENTSAMPLE },

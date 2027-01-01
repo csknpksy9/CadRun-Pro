@@ -43,7 +43,7 @@ bash desktop/linux-package.sh         # yalnız Linux: dist/ içinde .deb ve App
 
 Sürümler elle yayımlanmaz. Ana daldaki bir değişikliğin `windows`, `macos` ve `linux` çalışmaları (varsa `mobile` da) geçince `yayim` işi hepsini aynı anda tek sürüm olarak çıkarır; kuralları `.github/yayim.py` içindedir. Biri geçmezse hiçbiri çıkmaz. Bir değişiklik Mac sırasında beklerken yenisi gelirse onun yerine yenisi çıkar ve ikisini de içerir. Yalnız belge ya da deneme değişmişse yeni sürüm çıkmaz.
 
-Acil bir düzeltmede `yayim` elle, `windows` çalışmasının numarası ve "hemen" seçeneğiyle başlatılır: hazır paketler hemen çıkar, ötekiler geçince eklenir.
+Acil bir düzeltmede `yayim` elle, `windows` çalışmasının numarası ve "hemen" seçeneğiyle başlatılır: hazır paketler hemen çıkar, ötekiler geçince eklenir. Ciddi hatası bilinen ama paketleri hazırlanan bir değişiklik `.github/yayim-tutulan.txt` dosyasına yazılır ve yayımlanmaz.
 
 ## Eğitim kitabı ve videoları
 

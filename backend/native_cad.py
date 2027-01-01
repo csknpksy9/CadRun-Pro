@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import zlib
 from pathlib import Path
 
 import cadquery as cq
@@ -94,6 +95,63 @@ def flagged(data):
     return data[:i] + FLAG.sub(lambda m: m[0][:-1] + (b"1 " if m[3] == b"T" else b"0 ") if len(m[2]) == int(m[1]) else m[0], text)
 
 
+XB = b"""**ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz**************************
+**PARASOLID !"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~0123456789**************************
+**PART1;
+MC=unknown;
+APPL=unknown;
+FORMAT=binary;
+GUISE=transmit;
+**PART2;
+SCH=%s;
+USFLD_SIZE=0;
+**PART3;
+**END_OF_HEADER*****************************************************************
+"""
+
+
+def parasolid(data):
+    """The shapes that a SolidWorks part keeps in the form of its geometry kernel, each as a Parasolid file: [[file, ...], ...], the
+    most promising set first: the part as a whole (one for each configuration), then its bodies one by one"""
+    sets, bodies = [], []
+    for name, b in sorted(matdata.streams(data, lambda n: re.search(r"Config-\d+(-Partition|-FeatureBodies/LocalBodies)$", n), exchange.UNPACKED)):
+        for m in re.finditer(rb"x[\x01\x5e\x9c\xda]", b) if b[:2] != b"PS" else [None]:
+            try:
+                x = b if m is None else zlib.decompressobj().decompress(b[m.start():], exchange.UNPACKED)
+            except zlib.error:
+                continue
+            schema = re.search(rb"SCH_\w+", x[:200])
+            if x[:2] != b"PS" or not schema or b"(deltas)" in x[:80]:
+                continue
+            if name.endswith("-Partition"):
+                sets.append([XB.replace(b"%s", schema[0]) + x])
+            else:
+                bodies.append(XB.replace(b"%s", schema[0]) + x)
+    return sets + ([bodies] if bodies else [])
+
+
+def _kernel(folder, name, data):
+    """The bodies of a SolidWorks part straight from its Parasolid data → ([{ name, brep }], whether something was left out), or None"""
+    for files in parasolid(data):
+        out, lost = [], False
+        for x in files:
+            try:
+                step, some, _ = _step(_store(folder, "a.x_b", x), name)
+                out += [{**b, "name": None} for b in exchange.flattened(exchange.import_assembly(step, "stp"))]
+            except ValueError:
+                lost = True
+                continue
+            lost = lost or some
+        if out:
+            return out, lost
+    return None
+
+
+def _year(data):
+    v = matdata.saved_with(data)
+    return f" SolidWorks {v} ile kaydedilmiş." if v else ""
+
+
 def _step(path, name):
     """→ (STEP bytes, whether something of the shape was left out, what cadmpeg reports)"""
     out, report = path + ".stp", path + ".json"
@@ -114,13 +172,13 @@ class Reader:
         self.folder = folder
         self.files = {base(n).lower(): (base(n), d) for n, d in files}
         self.given = set(self.files)
-        for _, data in list(self.files.values()):
-            if data[8:].find(matdata.BLOCK, 0, 64) >= 0:
+        for name, data in list(self.files.values()):
+            if data[8:].find(matdata.BLOCK, 0, 64) >= 0 or data[:8] == matdata.OLE and ext_of(name) == "sldasm":
                 for n, d in inside(data):
                     self.files.setdefault(n.lower(), (n, d))
         self.asm = exchange.Assembly("")
         self.trees, self.parts, self.used, self.said, self.guessed = {}, {}, set(), {}, {}
-        self.missing, self.unread, self.partial, self.open, self.configs = set(), set(), set(), set(), {}
+        self.missing, self.unread, self.partial, self.open, self.second, self.configs = set(), set(), set(), set(), set(), {}
 
     # ---------- part files ----------
     def part(self, key):
@@ -136,19 +194,24 @@ class Reader:
         try:
             step, lost, rep = _step(path, name)
             got = exchange.import_assembly(step, "stp")
-        except ValueError:
-            if ext_of(name) != "catpart":
+            bodies = exchange.flattened(got)
+        except ValueError as e:
+            if ext_of(name) not in ("catpart", "sldprt"):
                 raise
+            found = _kernel(self.folder, name, data) if ext_of(name) == "sldprt" else None
             says = _dump(path)
-            drawn = _displayed(data, says)
-            if drawn is None:
+            drawn = _displayed(data, says) if ext_of(name) == "catpart" else None
+            if found:
+                self.second.add(name)
+            elif ext_of(name) == "sldprt":
+                raise e if not str(e).startswith(name) else ValueError(f"{name}: içindeki geometri okunamadı.{_year(data)} Kendi programında STEP olarak kaydedip onu açın")
+            elif drawn is None:
                 if _only_drawn(says):
                     raise ValueError(f"{name}: içinde okunabilen bir katı ya da yüzey yok. Dosyada yalnızca taslak varsa: CATIA taslakları henüz okunamıyor")
                 raise
-            lost, rep = False, {}
-            got = {"parts": {}, "components": []}
+            bodies, lost = found or ([], False)
+            got, rep = {"parts": {}, "components": []}, {}
         shapes, whole = [], True
-        bodies = exchange.flattened(got)
         for b in bodies:
             s, sound = checked(b["brep"])
             whole = whole and sound
@@ -320,6 +383,8 @@ class Reader:
             out.append(f"Bazı yüzeyler eksik olabilir: {some(self.partial)}")
         for name, n in sorted(self.guessed.items()):
             out.append(f"{name}: dosyada okunamayan {n} yüzey, çevresindeki kenarlardan hesaplandı. Ölçü almadan önce kontrol edin")
+        if self.second:
+            out.append(f"Dosyanın sürümü tam tanınmadı, katı içindeki Parasolid verisinden okundu: {some(self.second)}. Son yapılan değişiklik eksik olabilir, ölçü almadan önce kontrol edin")
         if self.open:
             out.append(f"Kapalı bir katı olarak okunamadı: {some(self.open)}")
         several = [f for f, c in self.configs.items() if len(c) > 1]
