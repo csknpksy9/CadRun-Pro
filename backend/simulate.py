@@ -1162,7 +1162,9 @@ def cut(keep, o, n, field=None, frame=None):
 
 def solve(st, study, names=None, tell=lambda f, t: None):
     """→ (what the screen gets, what a cut needs)"""
-    if study.get("beam"):
+    if study.get("type") == "flow":
+        from passage import Passage as kind
+    elif study.get("beam"):
         from beams import Frame as kind
     elif study.get("shell"):
         from thin import Thin as kind

@@ -317,16 +317,23 @@ def edges_of_face(face):
 
 def boolean(op, target, tools, fid, fuzzy=0.0):
     """target: Body, tools: [Body] → Body, or None when nothing is left. fuzzy: how far apart faces and edges may lie to count as touching."""
-    b = {"add": BRepAlgoAPI_Fuse, "cut": BRepAlgoAPI_Cut, "common": BRepAlgoAPI_Common}[op]()
-    b.SetArguments(listed([target.shape]))
-    b.SetTools(listed([t.shape for t in tools]))
-    b.SetRunParallel(True)
-    if fuzzy:
-        b.SetFuzzyValue(fuzzy)
-    b.Build()
-    if not b.IsDone():
-        raise ValueError("Gövdeler birleştirilemedi; yüzeyler tam üst üste geliyor olabilir")
+    def work():
+        b = {"add": BRepAlgoAPI_Fuse, "cut": BRepAlgoAPI_Cut, "common": BRepAlgoAPI_Common}[op]()
+        b.SetArguments(listed([target.shape]))
+        b.SetTools(listed([t.shape for t in tools]))
+        b.SetRunParallel(True)
+        if fuzzy:
+            b.SetFuzzyValue(fuzzy)
+        b.Build()
+        if not b.IsDone():
+            raise ValueError("Gövdeler birleştirilemedi; yüzeyler tam üst üste geliyor olabilir")
+        return b
+    b = work()
     b.SimplifyResult(True, True, 1e-4)
+    if not BRepCheck_Analyzer(b.Shape()).IsValid():  # two holes of the same size that meet: joining their faces spoils the body, so they stay in pieces
+        plain = work()
+        if BRepCheck_Analyzer(plain.Shape()).IsValid():
+            b = plain
     shape = b.Shape()
     solids = cq.Shape.cast(shape).Solids()
     if not solids:

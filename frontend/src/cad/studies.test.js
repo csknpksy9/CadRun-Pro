@@ -157,6 +157,17 @@ test("every plastic in the list has all its values, in a sensible order of tempe
     expect(e > 30 && e < 600).toBe(true); // Pa s at 1000 1/s: usual for injection moulding
   }
 });
+test("flow through a part: openings only, the fluid in one piece, no material needed", () => {
+  const loads = [{ id: "a", name: "Giriş", kind: "inlet", refs: [FACE], how: "v", v: 2 }, { id: "b", name: "Çıkış", kind: "outlet", refs: [FACE] }], d = { ...start("flow", { loads }), mats: {} };
+  expect(loadFits("flow", "inlet") && loadFits("flow", "outlet")).toBe(true);
+  expect(loadFits("static", "inlet") || loadFits("fill", "outlet") || loadFits("flow", "force") || loadFits("flow", "gate")).toBe(false);
+  expect(missing(d, BODIES, { ...d.studies[0], loads: [] })).toEqual(["Akış girişi ekleyin", "Akış çıkışı ekleyin"]);
+  expect(missing(d, BODIES, d.studies[0])).toEqual([]);
+  const { study, error } = send({ ...d, studies: [{ ...d.studies[0], opts: { fluid: "own", mu: 5 } }] });
+  expect(error).toBeUndefined();
+  expect(study.opts).toMatchObject({ mat: { rho: 998, mu: 5 }, rough: 1.5, mode: "auto" }); expect(study.opts.rho).toBeUndefined();
+  expect(study.loads.map((q) => q.kind)).toEqual(["inlet", "outlet"]); expect(study.loads[0].v).toBe(2);
+});
 test("filling of a mould: gates only, the plastic in one piece, no material of the body needed", () => {
   const gate = { id: "g", name: "Yolluk girişi 1", kind: "gate", x: 1, y: 0, z: 2, d: 3 }, d = { ...start("fill", { loads: [gate, { id: "l", name: "Kuvvet", kind: "force", refs: [FACE], v: 1 }] }), mats: {} };
   const { study, error } = send(d);

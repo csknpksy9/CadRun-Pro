@@ -5,6 +5,7 @@ import { material } from "./materials";
 import { MELT, MELTS, meltOf } from "./melts";
 import { word } from "@/i18n";
 import { ALLOY, ALLOYS, WAYS, castOf } from "./alloys";
+import { FLUID, FLUIDS, fluidOf } from "./fluids";
 
 export const TYPES = {
   static: { label: "Statik dayanım", icon: "Weight", text: "Gerilme, yer değiştirme, emniyet katsayısı. Montajda parçalar arası temas" },
@@ -15,6 +16,7 @@ export const TYPES = {
   drop: { label: "Düşürme ve çarpma", icon: "ArrowDownToLine", text: "Sert zemine çarpan parçadaki en yüksek gerilme, çarpma kuvveti, kalıcı ezilme" },
   fill: { label: "Kalıp dolumu", icon: "Droplets", text: "Plastik enjeksiyon: eriyiğin ilerleyişi, gereken basınç, birleşme izleri, hava sıkışan yerler" },
   cast: { label: "Metal döküm", icon: "Flame", text: "Kum, kokil ve basınçlı döküm: metalin kalıba akışı ve katılaşması, hız, soğuk birleşme, kapanan hava, çekinti boşluğu" },
+  flow: { label: "İç akış", icon: "Waves", text: "Parçanın içinden geçen su, yağ veya hava: basınç kaybı, hız, debinin çıkışlara dağılımı, akış çizgileri" },
   harmonic: { label: "Titreşen yük", icon: "Activity", text: "Belli frekans aralığında titreşen yüke verilen en büyük yanıt" },
 };
 const FACE = { k: "refs", l: "Yüzler", t: "refs", acc: ["face"] };
@@ -31,6 +33,7 @@ export const FIXES = {
   pin: { label: "Dönebilen uç", icon: "Triangle", cmd: "SIMPIN", beam: true, params: [FACE], tip: "Uç yerinden oynamaz ama her yöne dönebilir. Yalnızca kiriş analizinde kullanılır" },
 };
 const heat = true;
+const MOUTH = { ...FACE, l: "Ağzın yüzü" };
 export const LOADS = {
   force: { label: "Kuvvet", icon: "ArrowDown", cmd: "SIMFORCE", params: [PLACE, V("Kuvvet (N, toplam)", 1000), { k: "how", l: "Yönü", t: "sel", d: "normal", o: [["normal", "Yüze dik, içeri"], ["dir", "Seçilen yönde"]] }, { ...DIR, when: (p) => p.how === "dir" }, { ...FLIP, when: (p) => p.how === "dir" }] },
   pressure: { label: "Basınç", icon: "ArrowDownToLine", cmd: "SIMPRESSURE", params: [FACE, V("Basınç (MPa)", 1)] },
@@ -46,6 +49,8 @@ export const LOADS = {
   glow: { label: "Işınım", icon: "Sun", cmd: "SIMGLOW", heat, params: [FACE, { k: "e", l: "Yayma katsayısı (0-1)", t: "num", d: 0.8 }, V("Çevre sıcaklığı (°C)", 20)] },
   flux: { label: "Isı akısı", icon: "Flame", cmd: "SIMFLUX", heat, params: [FACE, V("Isı akısı (W/m²)", 1000)] },
   gate: { label: "Yolluk girişi", icon: "Droplet", cmd: "SIMGATE", fill: true, params: [{ k: "at", l: "Yeri", t: "spot" }, ...["x", "y", "z"].map((k) => ({ k, l: `${k.toUpperCase()} (mm)`, t: "num", d: 0 })), { k: "d", l: "Çapı (mm)", t: "num", d: 2 }], tip: "Eriyiğin parçaya girdiği yer. Birden çok giriş birlikte beslenir" },
+  inlet: { label: "Akış girişi", icon: "LogIn", cmd: "SIMINLET", flow: true, params: [MOUTH, { k: "how", l: "Verilen", t: "sel", d: "q", o: [["q", "Debi"], ["v", "Hız"], ["p", "Basınç"]] }, { k: "q", l: "Debi (L/dk)", t: "num", d: 10, when: (p) => (p.how || "q") === "q" }, { k: "v", l: "Hız (m/s)", t: "num", d: 1, when: (p) => p.how === "v" }, { k: "p", l: "Basınç (bar)", t: "num", d: 1, when: (p) => p.how === "p" }], tip: "Akışkanın parçaya girdiği ağız. Deliğin çevresindeki düz yüzü veya deliğin iç yüzünü seçin. Basınç verirseniz bu, hızın payı içinde toplam basınçtır" },
+  outlet: { label: "Akış çıkışı", icon: "LogOut", cmd: "SIMOUTLET", flow: true, params: [MOUTH, { k: "p", l: "Basınç (bar)", t: "num", d: 0 }], tip: "Akışkanın parçadan çıktığı ağız. 0 bar: açık havaya" },
   power: { label: "Isı gücü", icon: "Zap", cmd: "SIMPOWER", heat, params: [{ ...FACE, none: "Bütün hacim" }, V("Güç (W, toplam)", 10)] },
 };
 export const PAIR = { params: [FACE, { k: "kind", l: "Davranış", t: "sel", d: "contact", o: [["bonded", "Yapışık (kaynaklı gibi)"], ["contact", "Temas (ayrılabilir)"], ["free", "Birbirini görmez"]] }, { k: "mu", l: "Sürtünme katsayısı", t: "num", d: 0, when: (p) => p.kind === "contact" }] };
@@ -71,6 +76,8 @@ const SHELL = [{ k: "shell", l: "İnce parçayı kabuk olarak çöz", t: "bool",
 const YIELD = { k: "plastic", l: "Kalıcı şekil değiştirme", t: "bool", d: 0 };
 const sprue = (p) => p.flow === "sprue";
 export const OPTS = {
+  flow: [{ k: "fluid", l: "Akışkan", t: "sel", d: "water", o: [...Object.entries(FLUIDS).map(([k, m]) => [k, m.label]), ["own", "Kendi değerlerim"]] }, ...FLUID.map(([k, l]) => ({ k, l, t: "num", d: FLUIDS.water[k], when: (p) => p.fluid === "own" })), { k: "rough", l: "Yüzey pürüzlülüğü (µm)", t: "num", d: 1.5 },
+    { k: "mode", l: "Akış biçimi", t: "sel", d: "auto", o: [["auto", "Kendiliğinden"], ["lam", "Düzgün (laminer)"], ["turb", "Çalkantılı (türbülanslı)"]] }],
   cast: [{ k: "process", l: "Döküm yöntemi", t: "sel", d: "sand", o: Object.entries(WAYS).map(([k, w]) => [k, w.label]) }, { k: "alloy", l: "Alaşım", t: "sel", d: "alsi7mg", o: [...Object.entries(ALLOYS).map(([k, m]) => [k, m.label]), ["own", "Kendi değerlerim"]] }, ...ALLOY.map(([k, l]) => ({ k, l, t: "num", d: ALLOYS.alsi7mg[k], when: (p) => p.alloy === "own" })),
     { k: "pour", l: "Döküm sıcaklığı (°C)", t: "opt", of: castOf }, { k: "wall", l: "Kalıp sıcaklığı (°C)", t: "opt", of: castOf }, { k: "h", l: "Kalıba ısı geçişi (W/m²K)", t: "opt", of: castOf }, { k: "b", l: "Kalıbın ısı çekme gücü (W√s/m²K)", t: "opt", of: castOf },
     { k: "flow", l: "Dolum", t: "sel", d: "auto", o: [["auto", "Kendiliğinden"], ["time", "Süresi verilen"], ["sprue", "Yolluk ölçüsünden"]] }, { k: "time", l: "Dolum süresi (s)", t: "num", d: 3, when: (p) => p.flow === "time" }, { k: "head", l: "Düşey yolluğun yüksekliği (mm)", t: "num", d: 200, when: sprue }, { k: "base", l: "Düşey yolluğun taban çapı (mm)", t: "num", d: 12, when: sprue },
@@ -89,8 +96,10 @@ export const LEVELS = [["coarse", "Kaba (hızlı)"], ["medium", "Orta (dengeli)"
 
 export const studiesOf = (doc) => (doc.studies || []).filter((s) => (s.part || null) === (doc.part || null));
 export const pours = (type) => type === "fill" || type === "cast"; // something flows into a mould
-export const loadFits = (type, kind) => (pours(type) || !!LOADS[kind].fill ? pours(type) && !!LOADS[kind].fill : type !== "drop" && (type === "thermal") === !!LOADS[kind].heat);
-export const heldBy = (type) => !["thermal", "drop", "fill", "cast"].includes(type); // supports count
+export const flows = (type) => type === "flow"; // something goes through the part
+export const bare = (type) => pours(type) || flows(type); // the material of the part does not matter
+export const loadFits = (type, kind) => (flows(type) || !!LOADS[kind].flow ? flows(type) && !!LOADS[kind].flow : pours(type) || !!LOADS[kind].fill ? pours(type) && !!LOADS[kind].fill : type !== "drop" && (type === "thermal") === !!LOADS[kind].heat);
+export const heldBy = (type) => !["thermal", "drop", "fill", "cast", "flow"].includes(type); // supports count
 export const boltsFit = (s) => s.type === "static" && !s.opts.beam && !s.opts.shell;
 export const patchStudy = (doc, id, f) => ({ ...doc, studies: doc.studies.map((s) => (s.id === id ? f(s) : s)) });
 export const patchItem = (doc, id, list, item, p) => patchStudy(doc, id, (s) => ({ ...s, [list]: (s[list] || []).map((q) => (q.id === item ? { ...q, ...p } : q)) }));
@@ -120,7 +129,7 @@ export function toSolver(doc, bodies, s, only) {
   const names = namesOf(doc), bad = [], here = bodiesIn(doc, bodies, s);
   const val = (v, what) => { const x = evalFormula(v, names); if (x == null || x === "" || !Number.isFinite(+x)) { bad.push(`${what}: değer hesaplanamıyor`); return 0; } return +x; };
   if (!here.length) return { error: "Analize girecek katı gövde yok" };
-  const none = pours(s.type) ? [] : here.filter((q) => !q.mat);
+  const none = bare(s.type) ? [] : here.filter((q) => !q.mat);
   if (none.length && only !== "mesh") return { error: `Malzemesi seçilmemiş gövde var: ${none.slice(0, 4).map((q) => q.b.name).join(", ")}${none.length > 4 ? "…" : ""}. Analiz panelindeki Malzemeler bölümünden verin` };
   const items = (list) => (s[list] || []).filter((q) => !q.skip).map((q) => {
     if (list === "fixtures" && FIXES[q.kind].beam && !s.opts.beam) bad.push(`${q.name}: bu mesnet yalnızca kiriş analizinde kullanılır`);
@@ -149,6 +158,11 @@ export function toSolver(doc, bodies, s, only) {
     for (const [k] of ALLOY) delete opts[k];
     opts.rule = m.rule;
   }
+  if (s.type === "flow") {
+    const m = fluidOf(s.opts);
+    opts.mat = Object.fromEntries(FLUID.map(([k, l]) => [k, opts[k] ?? val(m[k], l)]));
+    for (const [k] of FLUID) delete opts[k];
+  }
   const { level = "medium", size, refine = [], curved = 1 } = s.mesh, mesh = { ...(level === "size" ? { size: val(size, "Eleman boyu") } : { level }), curved: !!curved, refine: refine.filter((r) => r.refs?.length).map((r) => ({ refs: r.refs, size: val(r.size, "Yerel eleman boyu") })) };
   if (level === "size" && !(mesh.size > 0)) bad.push("Eleman boyu sıfırdan büyük olmalı");
   const study = { type: s.type, bodies: Object.fromEntries(here.map((q) => [q.b.id, material(doc, q.mat) || {}])), fixtures: only || !heldBy(s.type) ? [] : items("fixtures"), loads: only ? [] : items("loads").filter((q) => loadFits(s.type, q.kind)), pairs: items("pairs").map(({ mu, ...q }) => (mu && s.type === "static" ? { ...q, mu } : q)), contact: s.contact, ...(s.type === "static" && s.contact === "contact" && s.mu ? { mu: val(s.mu, "Sürtünme katsayısı") } : {}), mesh, opts, ...(s.type === "static" && !only && boltsFit(s) && s.bolts?.length ? { bolts: items("bolts") } : {}), ...(opts.beam ? { beam: 1 } : {}), ...(opts.shell ? { shell: 1, thick: opts.thick } : {}), ...(only ? { only } : {}) };
@@ -163,8 +177,9 @@ export const defaults = (def) => Object.fromEntries(def.params.filter((d) => d.d
 // What is still missing before a study can run, in words
 export function missing(doc, bodies, s) {
   const out = [], here = bodiesIn(doc, bodies, s);
-  if (!here.length) return [bodies.some((b) => !b.solid && b.faces?.length) ? "Modelde katı gövde yok (yüzeyler için seçeneklerden kabuğu açın)" : "Modelde katı gövde yok"];
+  if (!here.length) return [!bare(s.type) && bodies.some((b) => !b.solid && b.faces?.length) ? "Modelde katı gövde yok (yüzeyler için seçeneklerden kabuğu açın)" : "Modelde katı gövde yok"];
   if (pours(s.type)) return s.loads.some((q) => !q.skip && loadFits(s.type, q.kind)) ? [] : ["Yolluk girişi ekleyin"];
+  if (flows(s.type)) return ["inlet", "outlet"].filter((k) => !s.loads.some((q) => !q.skip && q.kind === k)).map((k) => (k === "inlet" ? "Akış girişi ekleyin" : "Akış çıkışı ekleyin"));
   if (here.some((q) => !q.mat)) out.push("Malzeme seçin");
   if (["static", "buckling", "fatigue"].includes(s.type) && !s.fixtures.some((q) => !q.skip)) out.push("Mesnet ekleyin");
   const L = s.loads.filter((q) => !q.skip && loadFits(s.type, q.kind));

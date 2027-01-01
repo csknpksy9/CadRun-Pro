@@ -64,6 +64,14 @@ def test_extrude_up_to_a_face():
     assert vol(f) == pytest.approx(80000 + PI * 25 * 40, rel=1e-6)
 
 
+@pytest.mark.parametrize("z", [16, 20])
+def test_two_bores_of_the_same_size_meet(z):
+    """The bore from above ends inside the one from the front: joining the pieces of their walls made the body invalid."""
+    f = [*block(60, 40, z), sketch("s2", {"std": "XY", "d": z}, rect(0, 0, 60, 40), circle(20, 20, 5)), F("e2", "extrude", sketch="s2", h=40 - z, op="add"),
+         sketch("s3", {"std": "XZ"}, circle(20, 20, 5)), F("e3", "extrude", sketch="s3", h=25, op="cut")]
+    assert vol(f) == pytest.approx(92779 if z == 16 else 92799, abs=1)
+
+
 def test_holes_and_islands_in_a_sketch():
     s = sketch("s", {"std": "XY"}, rect(0, 0, 100, 100), circle(50, 50, 30), circle(50, 50, 10, "i"))
     r = cad_engine.build([s, F("e", "extrude", sketch="s", h=1)])
