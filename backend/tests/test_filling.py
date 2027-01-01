@@ -182,3 +182,10 @@ def test_small_roundings_do_not_stop_the_mesh():
     with pytest.raises(ValueError):
         meshing.build(model, {"size": 3})
     assert 100 < len(meshing.build(model, {"size": 3, "ease": True}).T) < 50000
+
+
+def test_round_channel_drawn_in_the_part():
+    out, _ = fill([sketch("s", {"std": "XY"}, [circle(0, 0, 2.5)]), F("b", "extrude", sketch="s", h=80, op="new")], gate(0, 0, 0, 3), time=80 * math.pi * 2.5 ** 2 / 50000)
+    c = out["curve"]
+    law = filling.Runner(72, 5, 1, ABS, 240, 60).flow(50000)
+    assert np.interp(0.9 * c["x"][-1], c["x"], c["y"]) == pytest.approx(law, rel=0.2)
