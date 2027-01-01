@@ -3,6 +3,7 @@ import gzip
 import io
 import math
 import os
+import re
 import struct
 import tempfile
 import zipfile
@@ -345,6 +346,10 @@ def import_assembly(data, fmt):
             with open(path, "wb") as fh:
                 fh.write(unpacked(data, fmt))
             parts, comps, info = _read_xcaf(path, fmt in IGES)
+            if not comps and fmt in STEP and _one_by_one(path):
+                parts, comps, info = _read_xcaf(path, False)
+                if comps:
+                    notes.append("Dosyada bozuk bir yüzey grubu var, atlandı; geri kalanı açıldı")
     elif fmt in ("brep", "brp"):
         asm = Assembly("BREP")
         comps = [asm.component(asm.solid("", cq.Shape.importBrep(io.BytesIO(data)).wrapped), IDENTITY)]
@@ -355,6 +360,39 @@ def import_assembly(data, fmt):
         raise ValueError("Dosyada yüzey ya da katı yok")
     comps = made_rigid(parts, comps)
     return {"parts": parts, "components": comps, "notes": notes, **({"info": info} if info else {})}
+
+
+SHELLS = re.compile(rb"#(\d+)\s*=\s*SHELL_BASED_SURFACE_MODEL\s*\(\s*('(?:[^']|'')*')\s*,\s*\(([#\d,\s]+)\)\s*\)\s*;")
+
+
+def _one_by_one(path):
+    """Gives every shell of a surface model a model of its own: OpenCASCADE drops all of them when one is faulty. → whether there was one to part"""
+    with open(path, "rb") as fh:
+        data = fh.read()
+    last = max((int(m[1]) for m in re.finditer(rb"^\s*#(\d+)\s*=", data, re.M)), default=0)
+    split = {}
+
+    def models(m):
+        nonlocal last
+        shells = m[3].split(b",")
+        if len(shells) < 2:
+            return m[0]
+        ids = [int(m[1]), *range(last + 1, last + len(shells))]
+        last += len(shells) - 1
+        split[int(m[1])] = ids
+        return b"\n".join(b"#%d=SHELL_BASED_SURFACE_MODEL(%s,(%s));" % (i, m[2], x.strip()) for i, x in zip(ids, shells))
+
+    data = SHELLS.sub(models, data)
+    if not split:
+        return False
+
+    def items(m):
+        return m[1] + re.sub(rb"#(\d+)", lambda r: b",".join(b"#%d" % i for i in split.get(int(r[1]), [int(r[1])])), m[2]) + m[3]
+
+    data = re.sub(rb"(\w*SHAPE_REPRESENTATION\s*\(\s*'(?:[^']|'')*'\s*,\s*\()([#\d,\s]+)(\))", items, data)
+    with open(path, "wb") as fh:
+        fh.write(data)
+    return True
 
 
 STEP, IGES = ("step", "stp", "p21", "stpz", "stepz", "gz"), ("iges", "igs")
