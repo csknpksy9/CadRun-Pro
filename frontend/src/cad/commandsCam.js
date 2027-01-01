@@ -354,7 +354,7 @@ const simulate = (playing) => async () => {
   if (!s) return;
   if (!getState().camRes[s.id]) await paths();
   await settled();
-  const R = getState().camRes, L = machining(cam(), s.id), open = (q) => q.ops.filter(([o]) => !o.off), lost = L.flatMap((q) => (R[q.s.id]?.error ? [`${q.s.name}: ${R[q.s.id].error}`] : open(q).filter(([o]) => !R[q.s.id]?.ops?.[o.id]?.moves).map(([o]) => `${q.s.name}, ${opName(o)}: takım yolu yok`)));
+  const R = getState().camRes, L = machining(cam(), s.id), open = (q) => q.ops.filter(([o]) => !o.off), lost = L.flatMap((q) => (R[q.s.id]?.error ? [`${q.s.name}: ${R[q.s.id].error}`] : open(q).filter(([o]) => !R[q.s.id]?.ops?.[o.id]?.moves).map(([o]) => `${q.s.name}, ${opName(o)}: ${R[q.s.id]?.ops?.[o.id]?.error || "takım yolu yok"}`)));
   [...new Set(lost)].forEach((t) => log(`Simülasyona alınmadı: ${t}`, "warn"));
   if (!L.some((q) => open(q).some(([o]) => R[q.s.id]?.ops?.[o.id]?.moves))) return log(`${s.name}: hesaplanmış takım yolu yok`, "err");
   setState({ camSim: { setup: s.id, at: 0, playing, speed: 20, stamp: Date.now() }, mode: "3d" });
