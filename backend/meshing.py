@@ -248,7 +248,8 @@ class Mesh:
 
 @meshes
 def build(model, mesh, tell=lambda m: None, sizes=None):
-    """mesh: {size | level, refine: [{refs, size}]}; sizes: (points of old elements (e, 4, 3), wanted size at them (e, 4))"""
+    """mesh: {size | level, refine: [{refs, size}], curved: small elements along tight curves, ease: without them if there would be
+    too many}; sizes: (points of old elements (e, 4, 3), wanted size at them (e, 4))"""
     import gmsh
     h = pick_size(model, mesh)
     if expected(model, h) > MOST * 1.5:
@@ -303,10 +304,18 @@ def build(model, mesh, tell=lambda m: None, sizes=None):
                 gmsh.model.mesh.field.setNumbers(f, "FieldsList", fields)
                 gmsh.model.mesh.field.setAsBackgroundMesh(f)
             opt("Mesh.MeshSizeMin", min(least) / 12)
+            if mesh.get("ease"):
+                gmsh.model.mesh.generate(2)
+                if sum(len(t) for t in gmsh.model.mesh.getElements(2)[1]) > MOST / 2:
+                    opt("Mesh.MeshSizeFromCurvature", 0)
+                    gmsh.model.mesh.clear()
             fail = None
-            for way in (1, 10, 4):  # Delaunay, then the parallel and the frontal one for shapes it can not fill
+            for way, finer in [(1, 1), *([(1, 1.6), (1, 2.6)] if mesh.get("ease") else []), (10, 1), (4, 1)]:
+                # Delaunay, with smaller elements where the coarse faces of thin walls cut each other; then the parallel and the
+                # frontal one for shapes it can not fill (nothing can be tried after the parallel one has failed on a bad surface)
                 try:
                     opt("Mesh.Algorithm3D", way)
+                    opt("Mesh.MeshSizeMax", h / finer)
                     if fail is not None:
                         gmsh.model.mesh.clear()
                     gmsh.model.mesh.generate(3)

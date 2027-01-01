@@ -37,7 +37,7 @@ const steps = (lo, hi, n) => { const raw = (hi - lo) / n || 1, e = 10 ** Math.fl
 const CURVES = {
   thermal: { title: "Sıcaklık (°C), zamana (s) göre", x: "s", y: "°C", head: ["Süre (s)", "En yüksek (°C)", "En düşük (°C)"] },
   harmonic: { title: "En büyük yer değiştirme (mm), frekansa (Hz) göre", x: "Hz", y: "mm", head: ["Frekans (Hz)", "En büyük yer değiştirme (mm)"] },
-  fill: { title: "Girişteki basınç (MPa), zamana (s) göre", x: "s", y: "MPa", head: ["Süre (s)", "Girişteki basınç (MPa)"] },
+  fill: { title: "Gereken basınç (MPa), zamana (s) göre", x: "s", y: "MPa", head: ["Süre (s)", "Gereken basınç (MPa)"] },
   cast: { title: "Katılaşan pay (%), zamana (s) göre", x: "s", y: "%", head: ["Süre (s)", "Katılaşan pay (%)"] },
   drop: { title: "Çarpma kuvveti (N), zamana (ms) göre", x: "ms", y: "N", head: ["Süre (ms)", "Kuvvet (N)"] },
 };
