@@ -374,6 +374,7 @@ export const BLOWS = {
               pockets.map((c) => [at(bar(c[0], Math.max(base, c[1]), c[2], Math.min(H, c[3])), x), "m"]),
             ),
             ...cav.map((x) => [at(skin, x), "s"]),
+            ...cav.flatMap((x) => holes.map((c) => [at(bar(...c.slice(0, 4)), x), "m"])),
           ],
           key: [
             ["s", "Parça"],
