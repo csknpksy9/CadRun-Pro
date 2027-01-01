@@ -77,7 +77,7 @@ function seats([X, Y], arms, n, from) {
 export const FIXTURES = {
   fixture: {
     label: "Bağlama Kalıbı", group: "kalip", icon: "Grip", title: "Bağlama Kalıbı",
-    src: "Kesme kuvveti Kienzle bağıntısı, kc1 ve mc değerleri Iscar malzeme grupları tablosu (plastik için yaygın değer); sürtünme katsayısı 0,19 ve saplamanın akmanın üçte birine kadar sıkılması Carr Lane bağlama kuvveti sayfası; yüzey basıncı sınırı, mengene ve ayna kuvveti yaygın değerlerdir",
+    // Source: Kesme kuvveti Kienzle bağıntısı, kc1 ve mc değerleri Iscar malzeme grupları tablosu (plastik için yaygın değer); sürtünme katsayısı 0,19 ve saplamanın akmanın üçte birine kadar sıkılması Carr Lane bağlama kuvveti sayfası; yüzey basıncı sınırı, mengene ve ayna kuvveti yaygın değerlerdir
     note: "Parçanın dış biçimi çeneye ya da plakaya işlenir; parça ikinci bağlamada bitmiş yüzünden oturur. Köşelerde freze yarıçapı için boşaltma, parçanın altındaki deliklerin karşısında takım boşluğu bırakılır.",
     inputs: [
       { k: "part", l: "Bağlanacak parça", t: "part", d: FLANGESAMPLE },

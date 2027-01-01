@@ -524,7 +524,7 @@ export const PROGDIES = {
     label: "Bükmeli Adımlı Kalıp",
     group: "kalip",
     icon: "Workflow",
-    src: "S. Ataşimşek, Sac Kalıpları (1977), 1., 2. ve 7. bölüm; istasyon düzeni bu programın kuralıdır",
+    // Source: S. Ataşimşek, Sac Kalıpları (1977), 1., 2. ve 7. bölüm; istasyon düzeni bu programın kuralıdır
     note: "Delme, çentik açma, bükme ve ayırma tek kalıpta, her vuruşta bir parça. Bükümler bant boyunca yatar ve aşağı yapılır; parçalar ayırma istasyonuna kadar tabanlarındaki köprüyle birbirine bağlı kalır.",
     inputs: [
       { k: "part", l: "Bükümlü parça", t: "part", d: PROGSAMPLE },
