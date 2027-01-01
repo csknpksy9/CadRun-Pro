@@ -133,6 +133,10 @@ export function dimGeom(ent) {
     if (!one || (one === 1) !== (end === d1)) arrow(end, mul(ur, tight ? -1 : 1));
     if (tight) out.lines.push([start, sub(start, mul(ur, 2 * A))]);
     if (reach) out.lines.push([end, add(end, mul(ur, reach))]);
+    if (e.tOff && Math.abs(dot(e.tOff, perp(ur))) < T * 0.6) { // a text that was moved past an end still stands on its line
+      const m = dot(sub(add(outside ? add(end, mul(ur, tail + T * 0.4 + w / 2)) : mid(d1, d2), e.tOff), start), ur), lo = m - w / 2 - T * 0.4, hi = m + w / 2 + T * 0.4;
+      if (hi > value + tail + T * 0.5) out.lines.push([end, add(start, mul(ur, hi))]); else if (lo < -tail - T * 0.5) out.lines.push([start, add(start, mul(ur, lo))]);
+    }
     out.dl = [d1, d2];
     const central = e.tad === "center" && !outside && !e.tOff && !L.boxed;
     if (central) { const m = mid(d1, d2), k = mul(u, w / 2 + T * 0.3); out.lines.push([d1, sub(m, k)], [add(m, k), d2]); } else if (one) { const m = mid(d1, d2), k = mul(u, Math.min(value / 2, Math.max(w / 2 + T, value * 0.12))); out.lines.push(one === 1 ? [sub(m, k), d2] : [d1, add(m, k)]); } else out.lines.push([d1, d2]);
@@ -140,21 +144,23 @@ export function dimGeom(ent) {
     place(add(c, mul(perp(ur), central ? -T / 2 : gap)), rot, L, value);
   } else if (e.kind === "radius" || e.kind === "diameter" || e.kind === "jogged") {
     const back = !!e.back && e.kind === "radius", a = ang(e.c, e.off) + (back ? Math.PI : 0), v = [Math.cos(a), Math.sin(a)], p = polar(e.c, e.r, a), far = dist(e.off, e.c), dia = e.kind === "diameter", value = dia ? e.r * 2 : e.r;
-    const L = label(e, dia ? "Ø" : "R", value), w = L.w * T, inside = !back && far <= e.r; // back: the text stands on the side of the centre, as at the foot of a shoulder
+    const tight = !back && e.kind !== "jogged" && value < (dia ? 2.6 : 1.3) * A; // no room for the arrows in the circle: they point at it from outside
+    const L = label(e, dia ? "Ø" : "R", value), w = L.w * T, inside = !back && !tight && far <= e.r; // back: the text stands on the side of the centre, as at the foot of a shoulder
     let from = dia ? polar(e.c, e.r, a + Math.PI) : e.c;
     if (e.kind === "jogged") {
       const o = e.jog || polar(e.c, e.r * 0.3, a + 0.6), m1 = add(o, mul(sub(p, o), 0.45)), m2 = add(m1, mul(perp(norm(sub(p, o))), T * 0.8));
       out.lines.push([o, m1], [m1, m2]); from = m2;
     }
-    if (dia) arrow(from, mul(v, -1));
-    arrow(p, e.kind === "jogged" ? norm(sub(p, from)) : v);
+    if (dia) arrow(from, mul(v, tight ? 1 : -1));
+    arrow(p, e.kind === "jogged" ? norm(sub(p, from)) : mul(v, tight ? -1 : 1));
+    if (tight && dia) out.lines.push([from, sub(from, mul(v, 2 * A))]);
     if (inside) {
       // text above the dimension line, centred between its ends unless the pick is nearer the circle
       const rot = readable(a), room = Math.max(0, e.r - w / 2 - A * 1.2), c = dia ? polar(e.c, Math.min(far, room), a) : polar(e.c, e.r / 2, a);
       out.lines.push([from, p]);
       place(add(e.kind === "jogged" ? mid(from, p) : c, mul(perp([Math.cos(rot), Math.sin(rot)]), gap)), rot, L, value);
     } else {
-      const s = (back ? -v[0] : v[0]) >= -1e-9 ? 1 : -1, q = e.off;
+      const s = (back ? -v[0] : v[0]) >= -1e-9 ? 1 : -1, q = tight ? polar(e.c, Math.max(far, e.r + 2 * A), a) : e.off;
       out.lines.push(...(back ? [[q, p]] : [[from, p], [p, q]]), [q, add(q, [s * (w + T * 0.6), 0])]);
       place(add(q, [s * (w / 2 + T * 0.3), gap]), 0, L, value);
     }

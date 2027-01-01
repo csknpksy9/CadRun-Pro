@@ -2,6 +2,8 @@
 import { add, sub, mid, dist, ang, polar, span, mTranslate, transform, ellipseAt, ellipseOpen, curveOf, curveParam, imageCorners, insertMatrix, gctx } from "./geom";
 import { dynGrips } from "./dyn";
 import { regular, dragged } from "./regular";
+import { dimGeom } from "./dims";
+import { carried } from "./carry";
 
 const mv = (e, from) => (p) => transform(e, mTranslate(p[0] - from[0], p[1] - from[1]));
 
@@ -33,12 +35,15 @@ export function gripsOf(e) {
       { p: polar(e.c, e.ry, (e.rot || 0) + Math.PI / 2), to: (p) => ({ ...e, ry: dist(e.c, p) }) },
       ...(ellipseOpen(e) ? ["t0", "t1"].map((k) => ({ p: ellipseAt(e, e[k]), to: (p) => ({ ...e, [k]: curveParam(curveOf({ ...e, t0: undefined }), p) }) })) : []),
     ];
-    case "dim": return [e.p1 && { p: e.p1, to: (p) => ({ ...e, p1: p }) }, e.p2 && { p: e.p2, to: (p) => ({ ...e, p2: p }) }, { p: e.off, to: (p) => ({ ...e, off: p }) }].filter(Boolean);
+    case "dim": return [e.p1 && { p: e.p1, to: (p) => ({ ...e, p1: p }) }, e.p2 && { p: e.p2, to: (p) => ({ ...e, p2: p }) }, { p: e.off, to: (p) => ({ ...e, off: p }) }, ...(["linear", "aligned"].includes(e.kind) ? [dimGeom(e).text.p].map((t) => ({ p: t, to: (p) => carried(e, sub(p, t)) })) : [])].filter(Boolean);
     case "xline": case "ray": return [{ p: e.p, to: (p) => ({ ...e, p }) }, { p: add(e.p, e.dir), to: (p) => ({ ...e, dir: sub(p, e.p).map((v, _, a) => v / (Math.hypot(...a) || 1)) }) }];
     case "image": return [{ p: e.p, to: mv(e, e.p) }, ...(e.fl ? [] : [{ p: imageCorners(e)[2], to: (p) => { const k = Math.max(0.01, dist(p, e.p) / Math.hypot(e.w, e.h)); return { ...e, w: e.w * k, h: e.h * k }; } }])];
     case "insert": { const b = gctx.blocks?.[e.name]; return [{ p: e.p, to: (p) => ({ ...e, p }) }, ...(b ? dynGrips(e, insertMatrix(e, b)) : [])]; }
     case "sym": {
-      if (e.kind !== "cut") return e.p ? [{ p: e.p, to: mv(e, e.p) }] : [];
+      // a symbol with a leader: the place it points at and the frame move on their own
+      if (e.kind === "view") return [{ p: e.p, to: mv(e, e.p) }, ...(e.label ? [{ p: e.q, to: (q) => ({ ...e, q }) }] : [])];
+      if (e.kind !== "cut" && e.p && e.q) return [{ p: e.p, to: (p) => ({ ...e, p }) }, { p: e.q, to: (q) => ({ ...e, q }) }];
+      if (e.kind !== "cut") return e.p || e.q ? [{ p: e.p || e.q, to: mv(e, e.p || e.q) }] : [];
       if (e.pts) return e.pts.map((q, i) => ({ p: q, to: (p) => { const pts = e.pts.map((x, j) => (j === i ? p : x)); return { ...e, pts, p: pts[0], q: pts[pts.length - 1] }; } }));
       return [{ p: e.p, to: (p) => ({ ...e, p }) }, { p: e.q, to: (q) => ({ ...e, q }) }];
     }
