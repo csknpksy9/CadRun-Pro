@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.78 | 1 Ocak 2027 | PTC Creo parçaları ve montajları açılır (.prt.1, .asm.3 gibi adlarla da). Eski sürümlerin Parasolid (X_T) kalıpları, bozuk bir yüzey grubu yüzünden hiç açılmayan STEP dosyaları, SketchUp, Shapr3D, Alibre, IronCAD ve Creo View dosyaları eklendi; SolidWorks, CATIA ve NX okuyucusu yenilendi |
 | 0.75 | 1 Ocak 2027 | Enjeksiyon kalıbında SAN, PE-LD, sert PVC ve %30 cam elyaflı PA 6; parçanın eğimsiz yan yüzleri ve plastiğin aşındıracağı lokma çeliği uyarılır; montaj notlarına makine memesi ve pim delikleri eklendi |
 | 0.74 | 1 Ocak 2027 | Devirmeli Döküm Kalıbı: alüminyum parça okunur; yatarken potasına metal dökülen, sonra yavaşça dikilirken geniş ağzından sakin dolan kalıp kurulur. Ağız, pota, adım adım devirme süresi, hız ve devirme momenti hesaplanır |
 | 0.73 | 1 Ocak 2027 | Metal döküm analizi: kum kalıp, kokil ve basınçlı dökümde metalin kalıba akışı ve katılaşması; hız, soğuk birleşme, kapanan hava, sıcak nokta ve çekinti boşluğu; yolluk yüksekliğinden debi ve dolum süresi; 12 hazır alaşım |

@@ -5624,7 +5624,6 @@
   "NBR kauçuk (70 Shore A)": "NBR rubber (70 Shore A)",
   "NC punta matkabı": "NC spot drill",
   "NEW (YENI: yeni parça, montaj, teknik resim, 2B çizim ve son dosyalar), CLOSE (KAPAT), OPEN, QSAVE, SAVEAS, PROJECTS, IMPORT, EXPORTDWG (DWG), EXPORTDXF (DXF), EXPORTSTEP (STEP: 3B ölçü, tolerans ve renklerle), EXPORTSTL (STL), EXPORTIGES, EXPORT (biçim ve sürüm seçerek kaydet: DWG, DXF R12-2018, DWT, PLT, SVG, BREP, 3MF, OBJ, PLY, GLB, USD) · dosyaları pencereye sürükleyip bırakabilirsiniz": "NEW (new part, assembly, technical drawing, 2D drawing and recent files), CLOSE, OPEN, QSAVE, SAVEAS, PROJECTS, IMPORT, EXPORTDWG (DWG), EXPORTDXF (DXF), EXPORTSTEP (STEP: with 3D dimensions, tolerances and colours), EXPORTSTL (STL), EXPORTIGES, EXPORT (save with a chosen format and version: DWG, DXF R12-2018, DWT, PLT, SVG, BREP, 3MF, OBJ, PLY, GLB, USD) · you can drag and drop files onto the window",
-  "NX parça ve montaj": "NX part and assembly",
   "Named Views": "Named Views",
   "Narinlik": "Slenderness",
   "Naylon (PA)": "Nylon (PA)",
@@ -12139,5 +12138,12 @@
   "Makine memesinin deliği yolluğun ağzından (Ø{0}) küçük, ucunun küre yarıçapı burcunkinden küçük olacak; yoksa yolluk burçta kalır": "The hole of the machine nozzle must be smaller than the mouth of the sprue (Ø{0}) and its tip radius smaller than that of the bush; otherwise the sprue stays in the bush",
   "Pim delikleri plakalar bir arada bağlıyken delinip raybalanacak": "Drill and ream the dowel holes with the plates clamped together",
   "İşlem planı hâlâ hesaplanıyor; bu komut plan bitince kendiliğinden sürecek": "The operation plan is still being calculated; this command goes on by itself when it is done",
-  "Takım yolları hesaplanıyor; simülasyon bitince açılacak": "The tool paths are being calculated; the simulation opens when they are done"
+  "Takım yolları hesaplanıyor; simülasyon bitince açılacak": "The tool paths are being calculated; the simulation opens when they are done",
+  "SketchUp, Shapr3D, Alibre, IronCAD, Creo View": "SketchUp, Shapr3D, Alibre, IronCAD, Creo View",
+  "Creo": "Creo",
+  "Alibre": "Alibre",
+  "ZIP'teki {0} Creo dosyası yerine yanlarındaki STEP dosyaları açılıyor: Creo dosyaları henüz eksik okunuyor": "Opening the STEP files beside them instead of the {0} Creo files in the ZIP: Creo files are still read incompletely",
+  "Dosyada bozuk bir yüzey grubu var, atlandı; geri kalanı açıldı": "The file has a faulty group of surfaces; it was left out, the rest is open",
+  "Creo dosyalarının okunması henüz eksik: gelen yüzeyler ölçüsünde ve yerindedir, eksikler olabilir. Tamamı için Creo'da STEP olarak kaydedip onu açın": "Creo files are still read incompletely: the surfaces that came are true in size and place, but some may be missing. For the whole part save it as STEP in Creo and open that",
+  "NX ve Creo parça ve montajı (.prt.1, .asm.1)": "NX and Creo part and assembly (.prt.1, .asm.1)"
 }

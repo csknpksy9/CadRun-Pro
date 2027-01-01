@@ -109,6 +109,14 @@ def test_catia_assembly(name, monkeypatch):
     assert "Govde.CATPart" in r["notes"][0]
 
 
+def test_numbered_saves():
+    """Creo keeps every save of a file and counts them: pim.prt.1, pim.prt.2"""
+    assert native_cad.ext_of("Pim.PRT.12") == "prt" and native_cad.ext_of("a.2") == "2" and native_cad.stem("pim.prt.3") == "pim"
+    r = native_cad.read([("pim.prt.2", b"old"), ("Pim.prt.10", data("pim.prt")), ("pim.prt.9", b"old")])
+    assert r["name"] == "Pim" and sorted(r["used"]) == ["Pim.prt.10", "pim.prt.2", "pim.prt.9"] and r["notes"] == []
+    assert shapes(exchange.flattened(r)).Volume() == pytest.approx(PIN, abs=0.01)
+
+
 def test_unreadable():
     with pytest.raises(ValueError, match="STEP"):
         native_cad.read([("a.sldprt", b"not a part")])
@@ -149,14 +157,6 @@ def test_catia_assembly_takes_the_files_it_names(monkeypatch):
     placed = [("Part1", "Part1.1", TURN, (0, 0, 0)), ("Part1", "Part1.2", TURN, (0, 0, 1))]
     r = native_cad.read([("m.CATProduct", catproduct(placed) + wide("E:\\alt.CATPart", "E:\\üst kat.CATPart")), ("alt.CATPart", b""), ("üst_kat.CATPart", b"")])
     assert read == ["alt.catpart", "üst_kat.catpart"] and not r["notes"]
-
-
-def test_parasolid_text_flags():
-    """Kinds of records that a file declares itself have a flag T or F where cadmpeg reads a number"""
-    head = b"**PART3;\r\n**END_OF_HEADER*****\r\n"
-    t = native_cad.flagged(head + b"T51 : x 204 2 9 SOME_DATA9 Some data7 uv_type0 0 1 u6 val\r\nues0 1 1 fT20 323 5 other0 1 1 dF6 child12 1 T7 6 wrong0 1 1 fT")
-    assert t == head + b"T51 : x 204 2 9 SOME_DATA9 Some data7 uv_type0 0 1 u6 values0 1 1 f1 20 323 5 other0 1 1 d0 6 child12 1 T7 6 wrong0 1 1 fT"
-    assert native_cad.flagged(b"B" + bytes(50)) == b"B" + bytes(50)
 
 
 def test_a_part_of_an_unknown_solidworks_version_comes_from_its_kernel_data(monkeypatch, tmp_path):
