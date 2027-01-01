@@ -3,6 +3,7 @@ import axios from "axios";
 import { register as add, run } from "./engine";
 import { getState, log, setState } from "./store";
 import { API } from "./io";
+import { word } from "@/i18n";
 import { camOf, dropSetup, fitsMachine, mapSetup, newSetup, OPS, otherMaterial } from "./cam";
 import { here, makePlan, selCam, sent, setCam, setupHere, setupNow, settled, shapes, why } from "./commandsCam";
 import { chain, followers, groupsOf, turnText } from "./camleft";
@@ -120,9 +121,9 @@ export async function openFixture(id) {
   const s = mainOf(id || setupNow()?.id);
   if (!s?.hold || !["soft", "nest", "chuck", "pie"].includes(s.hold.k)) return log("Bu bağlama standart parçalarla yapılır. Parçaya özel aparat için Bağlama Şekli'nden biçimli çene ya da yuvalı plaka seçin", "warn");
   try {
-    const c = cam(), { ops, ...setup } = sent(s, c), part = await post("fixture", { setup }), F = Math.max(1, Math.round(forceOf(s.id).F)), name = `${partName(doc()) || doc().name || "Parça"} ${s.name}`;
-    const own = otherMaterial(doc(), getState().bodies, s)?.name || c.mat, old = listOf().find((e) => e.kind === "fixture" && e.name === `Bağlama kalıbı, ${name}`);
-    openCalc("fixture", old?.id || null, { name: `Bağlama kalıbı, ${name}`, v: { part: { ...part, name: partName(doc()) || doc().name || "Parça" }, F, mat: own, have: (GRIPS[s.hold.k] || 30000) / 1000 } });
+    const c = cam(), { ops, ...setup } = sent(s, c), part = await post("fixture", { setup }), F = Math.max(1, Math.round(forceOf(s.id).F)), name = `${word("Bağlama kalıbı")}, ${partName(doc()) || doc().name || "Parça"} ${s.name}`;
+    const own = otherMaterial(doc(), getState().bodies, s)?.name || c.mat, old = listOf().find((e) => e.kind === "fixture" && e.name === name);
+    openCalc("fixture", old?.id || null, { name, v: { part: { ...part, name: partName(doc()) || doc().name || "Parça" }, F, mat: own, have: (GRIPS[s.hold.k] || 30000) / 1000 } });
   } catch (e) { log(`Bağlama aparatı hazırlanamadı: ${why(e)}`, "err"); }
 }
 register("CAMFIXTURE", async () => {

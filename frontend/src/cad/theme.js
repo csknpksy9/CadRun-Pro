@@ -108,7 +108,7 @@ export function setLook(p) {
 export function flipGrid() {
   const on = !getState().grid;
   setLook({ grid: on, arrows: on });
-  log(`<Izgara ve koordinat okları ${on ? "açık" : "kapalı"}>`);
+  log(on ? "<Izgara ve koordinat okları açık>" : "<Izgara ve koordinat okları kapalı>");
 }
 export function flipArrows() {
   const on = !getState().arrows;
