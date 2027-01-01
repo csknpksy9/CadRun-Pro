@@ -4,7 +4,7 @@ import { useStore, getState, setState, setEntities, commit, log } from "@/cad/st
 import { named, namedLayer } from "@/cad/madeby";
 import { HATCH_NAMES, entArea, entLength, fmt, isClosed } from "@/cad/geom";
 import { parseTol, tolText } from "@/cad/dims";
-import { ltypesOf } from "@/cad/render2d";
+import { ltypeLabel, ltypesOf } from "@/cad/render2d";
 import { sizesOf, measured } from "@/cad/drive";
 import { applyValue, shownValue } from "@/cad/commandsValue";
 import { setDyn, valueOf } from "@/cad/dyn";
@@ -21,7 +21,7 @@ import { CamPanel } from "./CamPanel";
 
 const H = ({ children }) => <div className="border-b border-[#2B3240] bg-[#151820] px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[#6B7585]">{children}</div>;
 const ENT_FIELDS = { circle: [["r", "Yarıçap"]], arc: [["r", "Yarıçap"]], text: [["h", "Yükseklik"], ["text", "Metin"]], ellipse: [["rx", "Yarıçap X"], ["ry", "Yarıçap Y"]], dim: [["pre", "Ön ek (örn. 4×)"], ["text", "Metin (<> = ölçü)"], ["tol", "Tolerans"], ["suf", "Son ek"], ["prec", "Ondalık"]], hatch: [["pattern", "Desen"], ["scale", "Aralık (mm)"], ["angle", "Ek açı°"]] };
-const TYPE_TR = { line: "Çizgi", polyline: "Çoklu çizgi", circle: "Daire", arc: "Çember yayı", ellipse: "Elips", spline: "Spline", point: "Nokta", text: "Metin", hatch: "Tarama", dim: "Ölçü", leader: "Kılavuz çizgisi", sym: "Teknik resim sembolü", insert: "Blok", table: "Tablo", xline: "Yapı çizgisi", ray: "Işın", viewport: "Görünüm penceresi", image: "Resim", attdef: "Öznitelik tanımı", wipeout: "Örtü" };
+const TYPE_TR = { line: "Çizgi", polyline: "Çoklu çizgi", circle: "Daire", arc: "Çember yayı", ellipse: "Elips", spline: "Serbest Eğri", point: "Nokta", text: "Metin", hatch: "Tarama", dim: "Ölçü", leader: "Kılavuz çizgisi", sym: "Teknik resim sembolü", insert: "Blok", table: "Tablo", xline: "Yapı çizgisi", ray: "Işın", viewport: "Görünüm penceresi", image: "Resim", attdef: "Öznitelik tanımı", wipeout: "Örtü" };
 
 const num = (v) => +String(v).replace(",", ".");
 const EntityProps = () => {
@@ -49,7 +49,7 @@ const EntityProps = () => {
       </Row>
       <Row k="Çizgi tipi">
         <select data-testid="props-ltype" value={e.ltype || "BYLAYER"} onChange={(ev) => upd({ ltype: ev.target.value === "BYLAYER" ? undefined : ev.target.value })} className={inCls}>
-          {["BYLAYER", ...ltypesOf(doc)].map((l) => <option key={l} value={l}>{l === "BYLAYER" ? "KatmanaGöre" : l}</option>)}
+          {["BYLAYER", ...ltypesOf(doc)].map((l) => <option key={l} value={l}>{ltypeLabel(l)}</option>)}
         </select>
       </Row>
       <Row k="Kalınlık">

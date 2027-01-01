@@ -22,7 +22,8 @@ let firstSelect = false, firstPick = false;
 
 export function resolveName(raw) {
   const n = String(raw).trim().toUpperCase().replace(/^[_.'-]+/, "");
-  return registry[n] ? n : aliases[n] || null;
+  const plain = (t) => t.normalize("NFD").replace(/\p{M}/gu, ""); // "çizgi" and "ÇİZGİ" are CIZGI too
+  return registry[n] ? n : aliases[n] || aliases[plain(n)] || null;
 }
 
 // Whether a thing picked in the 3D view is of a kind that a prompt asks for

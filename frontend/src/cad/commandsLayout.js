@@ -2,6 +2,7 @@
 import { idSet } from "./lookup";
 import { register, ucs } from "./engine";
 import { getState, setState, log, runtime, goSpace, commit } from "./store";
+import { word } from "@/i18n";
 import { layoutsOf, layoutSheet, activeLayout, activeVp, modelEnts, patchVp, vpToPaper, vpToModel, autoViewport } from "./spaces";
 import { uid, dist, ang, mid, bbox, boxOf, samplePts, transform, isClosed, fmt, deg, segs } from "./geom";
 import { SCALES, scaleLabel, placement, sheetGeom } from "./sheet";
@@ -15,7 +16,7 @@ const frame = (a) => ({ base: undefined, corner: true, preview: (c) => [{ type: 
 
 // ---------- layouts ----------
 const curLayout = () => activeLayout(doc()) || layoutsOf(doc())[0];
-const nextName = () => { const used = new Set(layoutsOf(doc()).map((l) => l.name)); let i = 1; while (used.has(`Layout${i}`)) i++; return `Layout${i}`; };
+const nextName = () => { const used = new Set(layoutsOf(doc()).map((l) => l.name)); let i = 1; while (used.has(word(`Pafta${i}`)) || used.has(`Layout${i}`)) i++; return word(`Pafta${i}`); };
 const inLayouts = (fn) => { goSpace(null); setDoc((d) => ({ layouts: fn(layoutsOf(d)) })); };
 register("LAYOUTNEW", function* () {
   const name = (yield* txt("Yeni paftanın adı", nextName()))?.trim();
