@@ -3,6 +3,7 @@
 import { evalFormula, namesOf } from "./solid";
 import { material } from "./materials";
 import { MELT, MELTS, meltOf } from "./melts";
+import { word } from "@/i18n";
 import { ALLOY, ALLOYS, WAYS, castOf } from "./alloys";
 
 export const TYPES = {
@@ -94,7 +95,7 @@ export const boltsFit = (s) => s.type === "static" && !s.opts.beam && !s.opts.sh
 export const patchStudy = (doc, id, f) => ({ ...doc, studies: doc.studies.map((s) => (s.id === id ? f(s) : s)) });
 export const patchItem = (doc, id, list, item, p) => patchStudy(doc, id, (s) => ({ ...s, [list]: (s[list] || []).map((q) => (q.id === item ? { ...q, ...p } : q)) }));
 export function freshStudy(doc, type, id, name) {
-  const have = new Set((doc.studies || []).map((s) => s.name)), base = name || TYPES[type].label;
+  const have = new Set((doc.studies || []).map((s) => s.name)), base = name || word(TYPES[type].label);
   let n = base;
   for (let k = 2; have.has(n); k++) n = `${base} ${k}`;
   return { id, name: n, type, ...(doc.part ? { part: doc.part } : {}), off: [], fixtures: [], loads: [], pairs: [], bolts: [], contact: "bonded", mesh: { level: "medium", refine: [], curved: 1 }, opts: {} };

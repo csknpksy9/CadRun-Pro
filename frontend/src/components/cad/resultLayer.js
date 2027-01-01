@@ -4,6 +4,7 @@ import { FIELDS, LOW_IS_BAD, autoScale, dispOf, f32, follows, part, ramp, reach,
 import { STD_FRAMES, fromFrame } from "@/cad/solid";
 import { sketchOf } from "@/cad/spaces";
 import { heldBy, loadFits } from "@/cad/studies";
+import { tr } from "@/i18n";
 
 const TWO_SIDED = new Set(["s1", "s2", "s3", "sx", "sy", "sz", "sxy", "syz", "sxz", "ux", "uy", "uz", "temp"]);
 const GREY = [122, 134, 152];
@@ -16,7 +17,8 @@ function colours(name, n, turned) {
   t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true;
   return t;
 }
-export function tag(text, color, back) {
+export function tag(said, color, back) {
+  const text = tr(said);
   const c = document.createElement("canvas"), x = c.getContext("2d"), font = '600 30px "IBM Plex Sans", sans-serif';
   x.font = font;
   c.width = Math.ceil(x.measureText(text).width) + 24; c.height = 44;
