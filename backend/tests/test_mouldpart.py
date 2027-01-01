@@ -148,3 +148,18 @@ def test_a_casting_with_a_slide_and_its_metal_fill_the_block():
         assert not r["errors"] and len(r["bodies"]) == 1
         V[keep] = r["bodies"][0]["volume"]
     assert sum(V.values()) == pytest.approx(100 * 130 * 73, rel=1e-5) and V["part"] > q["V"] + 1000 and V["slide0"] > 16 * 18 * 20
+
+
+def test_a_basket_full_of_side_holes_gets_two_slides():
+    t = 0.1051  # 6 degrees
+    wall = lambda z, e: rect(-30 - e - t * z, -20 - e - t * z, 30 + e + t * z, 20 + e + t * z)  # noqa: E731
+    P = [sketch("s", {"std": "XY"}, *wall(0, 0)), F("b", "extrude", sketch="s", op="new", h=24, taper=-6), sketch("t", {"std": "XY", "d": 2}, *wall(2, -2)), F("c", "extrude", sketch="t", op="cut", h=30, flip=1, taper=-6, target="b")]
+    P += [sketch("h", {"std": "XZ", "d": -50}, *[circle(8 * i - 20, 6 * j + 7, 2, f"c{i}{j}") for i in range(6) for j in range(2)]), F("g", "extrude", sketch="h", op="cut", h=100, flip=1, target="b")]
+    q = cad_engine.mould_part(P, {})
+    assert q["side"] == 0 and [s["way"] for s in q["slides"]] == [1, -1]
+
+
+def test_a_long_part_lies_along_the_mould_and_is_filled_from_its_near_side():
+    bow = [sketch("s", {"std": "XY"}, *rect(-60, -10, 60, 10)), F("b", "extrude", sketch="s", op="new", h=4), sketch("t", {"std": "XY"}, *rect(-50, -11, 50, 4)), F("c", "extrude", sketch="t", op="cut", h=4, flip=1, target="b")]
+    q = cad_engine.mould_part(bow, {})
+    assert q["box"][:2] == pytest.approx([-10, -60], abs=1e-2) and q["gate"]["x"] == pytest.approx(-10, abs=1e-2)

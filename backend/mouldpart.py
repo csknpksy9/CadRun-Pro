@@ -38,8 +38,9 @@ def wall(body):
     size = np.linalg.norm(n, axis=1)
     if not size.sum() > 0:
         return None
-    near = pick.choice(len(tri), 800, p=size / size.sum())  # places spread evenly over the skin
-    u, v = pick.random((2, 800, 1))
+    many = int(min(800, max(200, 800 * 5000 / len(tri))))
+    near = pick.choice(len(tri), many, p=size / size.sum())  # places spread evenly over the skin
+    u, v = pick.random((2, many, 1))
     u, v = np.where(u + v > 1, 1 - u, u), np.where(u + v > 1, 1 - v, v)
     P, N = tri[near, 0] + u * (tri[near, 1] - tri[near, 0]) + v * (tri[near, 2] - tri[near, 0]), -n[near] / size[near][:, None]
     away = float(np.ptp(tri.reshape(-1, 3), axis=0).max()) * 1e-6
@@ -126,11 +127,41 @@ def wires(shape, z, fine=13):
 ROOM = 5  # how far the window of a slide reaches beyond what it moulds
 
 
+MANY = 6  # so many pieces are each tried as solids; more of them, the holes of a basket for one, by rays
+
+
+def inner(piece, n=150):
+    """Places just inside the skin of a piece, spread evenly."""
+    T, pick = evaluate.triangles(piece), np.random.default_rng(1)
+    w = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    size = np.linalg.norm(w, axis=1)
+    near = pick.choice(len(T), n, p=size / size.sum())
+    q = np.sort(pick.random((n, 2)), axis=1)
+    q = np.stack([q[:, 0], q[:, 1] - q[:, 0], 1 - q[:, 1]], 1)
+    deep = 0.03 * min(np.ptp(T.reshape(-1, 3), axis=0))  # more than the flat facets of a round wall miss
+    return (T[near] * q[:, :, None]).sum(axis=1) - w[near] / size[near][:, None] * deep
+
+
+def free_ways(side, others, ways):
+    """The ways along which nothing stands before each piece, seen by rays."""
+    tri, P = np.concatenate([evaluate.triangles(q) for q in others]), np.stack([inner(q) for q in side])
+    out = [set() for _ in side]
+    for k, v in ways.items():
+        far, _ = evaluate.first_hit(P.reshape(-1, 3), np.tile(np.array(v, float), (P.size // 3, 1)), tri)
+        for own, hit in zip(out, np.isfinite(far).reshape(P.shape[:2]).mean(axis=1)):
+            if hit < 0.01:  # a ray along an edge may graze it
+                own.add(k)
+    return out
+
+
 def drawn(side, part, core, b):
     """Which way the pieces that the part holds can be drawn out: ({way: pieces}, pieces that cannot leave). As few ways as will do."""
     ways = {"+x": (1, 0, 0), "-x": (-1, 0, 0), "+y": (0, 1, 0), "-y": (0, -1, 0)}
     far = max(b.xlen, b.ylen)
-    can = [{k for k, v in ways.items() if molds.leaves(q, (part, core), cq.Vector(*v), far)} for q in side]
+    if len(side) > MANY:  # slides_of tries the slide itself as a solid
+        can = free_ways(side, (part, core), ways)
+    else:
+        can = [{k for k, v in ways.items() if molds.leaves(q, (part, core), cq.Vector(*v), far)} for q in side]
     stay = [q for q, c in zip(side, can) if not c]
     free = [(q, c) for q, c in zip(side, can) if c]
     for use in (["+x"], ["-x"], ["+y"], ["-y"], ["+x", "-x"], ["+y", "-y"]):
@@ -263,7 +294,8 @@ def read(st, p):
         shape = shape.moved(cq.Location(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), 180))
     b = box_of(shape)
     shape = shape.moved(cq.Location(cq.Vector(-(b.xmin + b.xmax) / 2, -(b.ymin + b.ymax) / 2, 0)))
-    level = molds.parting_height(molds.parted(Body(shape.wrapped, fid="p"), cq.Vector(0, 0, 1), "p")[0], kernel.Frame((0, 0, 0), (0, 0, 1), (1, 0, 0)))
+    plain = molds.plugged(Body(shape.wrapped, fid="p"), cq.Vector(0, 0, 1), "p")[0]  # side holes do not say where the halves meet
+    level = molds.parting_height(molds.parted(plain, cq.Vector(0, 0, 1), "p")[0], kernel.Frame((0, 0, 0), (0, 0, 1), (1, 0, 0)))
     shape = shape.moved(cq.Location(cq.Vector(0, 0, -level)))
     part = Body(shape.wrapped, fid="p")
     b = box_of(shape)
@@ -280,6 +312,13 @@ def read(st, p):
             shape = shape.moved(cq.Location(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), turn))
             part, b = Body(shape.wrapped, fid="p"), box_of(shape)
             up, core, side = cut()
+    elif b.xlen > 2 * b.ylen and not (p.get("forge") or p.get("form") or p.get("flange")):  # long parts lie side by side in a mould, each filled from its long side
+        tri = evaluate.triangles(part)  # now it lies along X: how far from either long side a runner at its middle meets it
+        o = np.array([[1e-3, s * 1e3, z] for s in (1, -1) for z in (0.05, -0.05)])
+        far = evaluate.first_hit(o, np.array([[0, -s, 0.0] for s in (1, 1, -1, -1)]), tri)[0] - 1e3 + np.array([b.ymax] * 2 + [-b.ymin] * 2)
+        shape = shape.moved(cq.Location(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), 90 if far[:2].min() <= far[2:].min() + 1e-3 else -90))
+        part, b = Body(shape.wrapped, fid="p"), box_of(shape)
+        up, core, side = cut()
     slides, stuck_left = slides_of(part, up, core, side, b) if side else ([], 0)
     lifts = lifts_of(part, core, side, b) if side and not slides else []  # `side` still counts these places: only an injection mould has lifters
     slab = cq.Solid.makeBox(b.xlen + 4 * m, b.ylen + 4 * m, b.zlen + 2 * m, cq.Vector(b.xmin - 2 * m, b.ymin - 2 * m, 1e-3))

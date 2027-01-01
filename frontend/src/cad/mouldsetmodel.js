@@ -131,13 +131,13 @@ export function potModel(o, z) {
           ...bolts.map((c) => ({ ...c, d: M + 1, text: `Ø${M + 1}, üstten havşa Ø${capD + 2} derinlik ${capH + 1}` })),
         ],
         notes: [
-          `Altta iki merkezleme pimi deliği Ø10 H7, derinlik 13`,
+          `Altta iki merkezleme pimi deliği Ø10 H7, derinlik 16`,
           `Isıtıcı delikleri 2×Ø${HEATER} H7, boydan boya; ortadan ${f3(xh)} mm, alttan ${f3(T / 2)} mm`,
         ],
         extra: (m, body) => {
           holes(m, body, "collar", "Pota flanşı yuvası", [mid], flange, 0, POT.collarH);
           holes(m, body, "caps", "Cıvata havşaları", bolts, capD + 2, T - capH - 1, capH + 1);
-          holes(m, body, "dowels", "Pim delikleri", dowels, 10, 0, 13);
+          holes(m, body, "dowels", "Pim delikleri", dowels, 10, 0, 16);
           m.add("wires", "extrude", "Isıtıcı delikleri", {
             sketch: m.sketch(
               "wiresk",

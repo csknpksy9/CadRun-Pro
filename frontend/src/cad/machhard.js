@@ -46,7 +46,7 @@ export function through(key, M, clamp, { cls = "8.8", washers = 2, taper = 0, fi
 export function into(key, M, clamp, deep, { head = "hex", cls = "8.8", washer = head === "hex" } = {}) {
   const [s, k, , D, h, dh, dk, sw] = SCREWS[M], a = washer ? h : 0, l = [...LENGTHS].reverse().find((q) => q <= a + clamp + deep - 0.5) || 12, grip = l - a - clamp, std = { hex: "ISO 4017", cap: "ISO 4762", sunk: "ISO 10642" }[head];
   if (grip < 0.75 * M) throw new Error(`M${M} cıvata ${num(clamp)} mm parçada yeterince tutunmuyor`);
-  return { key, name: `Cıvata M${M}×${l}${washer ? " ve pul" : ""}`, mat: "Çelik", text: `Çelik ${cls}`, std: `${std}${washer ? " / ISO 7089" : ""}`, fix: { M, l, clamp, tap: grip },
+  return { key, name: washer ? `Cıvata M${M}×${l} ve pul` : `Cıvata M${M}×${l}`, mat: "Çelik", text: `Çelik ${cls}`, std: `${std}${washer ? " / ISO 7089" : ""}`, fix: { M, l, clamp, tap: grip },
     build: (m) => {
       const body = disc(m, "body", `Cıvata M${M}`, -a, M, l, "new");
       if (head === "hex") m.add("head", "extrude", "Cıvata başı", { sketch: m.sketch("hsk", "Baş taslağı", YZ(-a), hex(s)), op: "add", h: k, flip: 1, target: body });

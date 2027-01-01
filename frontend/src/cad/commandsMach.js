@@ -5,6 +5,8 @@ import { commit, getState, log, newTab, setState, subscribe, tabDoc, updateDoc }
 import { uid } from "./geom";
 import { parseTol } from "./dims";
 import { material } from "./materials";
+import { word } from "@/i18n";
+import { namedItem } from "./madeby";
 import { MACH, ready, solve } from "./machcalc";
 import { isProject } from "./machasm";
 import { isAssembly } from "./parts";
@@ -63,9 +65,9 @@ export function placeOf(entry, d = doc()) {
 function freeTabName(base) { const s = getState(), taken = new Set(s.tabs.filter((t) => t.id !== s.activeTab).map((t) => tabDoc(t.id)?.name || t.name)); let name = base; for (let n = 2; taken.has(name); n++) name = `${base} ${n}`; return name; }
 // Opens the drawing the entry is to be made in and gives the entry for it
 export function settle(entry, where = placeOf(entry)) {
-  const base = (entry.name || "").trim() || MACH[entry.kind].label, d = doc();
+  const given = (entry.name || "").trim(), { label } = MACH[entry.kind], auto = !given || given === label || !namedItem(given, label), base = auto ? word(given || label) : given, d = doc();
   if (where !== "new" && canJoin(entry, d)) {
-    if (isBlank(d) && !getState().file && !d.cloudId && /^(Çizim|Parça|Montaj)\d*$/.test(d.name || "")) commit((n) => ({ ...n, name: freeTabName(base) }));
+    if (isBlank(d) && !getState().file && !d.cloudId && ["Çizim", "Parça", "Montaj"].some((w) => (d.name || "").startsWith(word(w)) && /^\d*$/.test(d.name.slice(word(w).length)))) commit((n) => ({ ...n, name: freeTabName(base) }));
     return entry;
   }
   const { matprops, sheet = {} } = pack(d), { id, asm, comps, roles, ...rest } = entry, own = Object.fromEntries(["owner", "company", "creator", "logo", "dept", "tb"].filter((k) => sheet[k] !== undefined).map((k) => [k, sheet[k]]));
