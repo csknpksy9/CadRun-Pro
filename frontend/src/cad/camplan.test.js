@@ -77,3 +77,23 @@ test("a plan stops when another tab is opened, and writes nothing there", async 
   expect(getState().doc.cam?.setups?.length || 0).toBe(0);
   await expect(makePlan(s.id)).rejects.not.toThrow(/zaten hesaplanıyor/);
 });
+
+const win = (id, o) => ({ k: "window", z: -6, h: 6, room: 13, corner: 3, thru: 0.5, refs: [ref(`${id}/s/0`), ref(`${id}/s/1`)], ...o });
+test("an opening through a wall is cleared and finished from its own side, once", async () => {
+  const s = start("mt"), UP = { ref: { e: ["a", "b"], i: 0, n: 1, p: [0, 9, 9] }, n: [0, 1, 0], holes: 1 }, DOWN = { ref: ref("c/end"), n: [0, -1, 0], holes: 1 };
+  post.mockImplementation(async (url, { setup }) => (setup.kind === "turn"
+    ? { data: { features: [{ k: "outside", d: 66, l: 50 }], sides: [DOWN, UP], frame } }
+    : { data: { features: setup.dir.e ? [win("w1"), win("w2", { far: true })] : [win("w1", { far: true }), win("w2")], sides: [], frame: { ...frame, n: [0, setup.dir.e ? 1 : -1, 0] } } }));
+  const check = () => {
+    const T = L().filter((q) => q.on);
+    expect(T).toHaveLength(2);
+    for (const t of T) { expect(t.ops.map((o) => o.k)).toEqual(["pocket", "contour"]); expect(t.ops.every((o) => o.thru === 0.5 && o.refs.every((r) => r.f.startsWith(t.dir.e ? "w1" : "w2")))).toBe(true); }
+  };
+  await makePlan(s.id); check();
+  setCam((c) => ({ ...c, setups: c.setups.map((q) => (q.on ? q : { ...q, found: undefined })).slice(0, 2) })); // a plan of an older version
+  await makePlan(s.id); check();
+});
+test("without a Y axis an opening is named instead", () => {
+  const c = newCam("Çelik"), r = plan([win("w")], newSetup(c, "mill"), c, { noY: true });
+  expect(r.ops).toEqual([]); expect(r.notes[0]).toMatch(/Y ekseni ister/);
+});

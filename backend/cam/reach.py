@@ -10,6 +10,7 @@ from kernel import find_face
 from .drop import Dropper
 from .geom import grow, polys, union
 from .holes import INLINE, find, refs
+from .windows import seen
 
 SIZES = [16, 14, 12, 11, 10, 9, 8, 7, 6, 5.5, 5, 4.5, 4, 3.5, *(round(v / 10, 1) for v in range(30, 2, -1))]
 USUAL = [16, 12, 10, 8, 6, 5, 4, 3, 2.5, 2, 1.5, 1, 0.8, 0.6, 0.5]  # a little smaller but on every shelf
@@ -99,7 +100,8 @@ def floor_tools(job, row):
     why: dar (too narrow for any cutter) or derin (one that fits would be too long and slender: ld)"""
     M, z = job.mesh, row["z"]
     ks = [M.number(find_face(job.bodies, r)[1]) for r in row["refs"]]
-    need = standing(job, union([M.region([k]) for k in ks]).difference(M.shadow(z + 2e-3)), z)
+    floor = union([w["g"] for w in seen(job) if set(w["ks"]) & set(ks)]) if row["k"] == "window" else union([M.region([k]) for k in ks])
+    need = standing(job, floor.difference(M.shadow(z + 2e-3)), z)
     if need.area < 0.02:
         return {"done": 1}
     deep, S, known = float(job.height(grow(need, 0.5))) - z, grow(job.stock, 1.0), {}
@@ -189,7 +191,7 @@ def hole_tools_to(job, row, bot):
 def fit(job, rows):
     """The rows of what can be machined, each with the tools that reach it"""
     for r in rows:
-        if r["k"] in ("pocket", "step") and r.get("refs"):
+        if r["k"] in ("pocket", "step", "window") and r.get("refs"):
             r["fit"] = floor_tools(job, r)
         elif r["k"] == "hole" and r.get("refs") and (job.kind != "turn" or r.get("off")):
             r["fit"] = hole_tools(job, r)
