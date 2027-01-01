@@ -125,7 +125,7 @@ export const MachineDialog = () => {
               {r.charts?.map((c) => <Chart key={c.title} c={c} />)}
               {r.facts && <Against facts={r.facts} />}
             </>}
-            {tab === "steps" && <table className="w-full" data-testid="mach-steps"><tbody>{r.steps.map(([l, f, x]) => <tr key={l} className="border-t border-[#232936] align-top"><td className="w-[24%] py-1 pr-2 text-[#8C97A7]">{l}</td><td className="py-1 pr-2 font-mono text-[11px]">{f}</td><td className="py-1 text-right font-mono text-[11px] text-white">{x}</td></tr>)}<tr className="border-t border-[#232936]"><td className="py-1 text-[#8C97A7]">Dayanılan kaynak</td><td colSpan={2} className="py-1">{D.src}</td></tr></tbody></table>}
+            {tab === "steps" && <table className="w-full" data-testid="mach-steps"><tbody>{r.steps.map(([l, f, x]) => <tr key={l} className="border-t border-[#232936] align-top"><td className="w-[24%] py-1 pr-2 text-[#8C97A7]">{l}</td><td className="py-1 pr-2 font-mono text-[11px]">{f}</td><td className="py-1 text-right font-mono text-[11px] text-white">{x}</td></tr>)}</tbody></table>}
             {tab === "table" && r.table && <table className="w-full" data-testid="mach-table"><thead><tr className="text-left text-[#8C97A7]">{r.table.head.map((h) => <th key={h} className="font-normal">{h}</th>)}</tr></thead><tbody>{r.table.rows.map((q) => <tr key={q[0]} className="border-t border-[#232936]">{q.map((c, i) => <td key={i} className={`py-0.5 font-mono ${c === "uygun" ? "text-[#4cd07d]" : ""}`}>{c}</td>)}</tr>)}</tbody></table>}
           </>}
         </div>
