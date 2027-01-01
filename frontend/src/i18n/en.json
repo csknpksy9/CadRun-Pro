@@ -905,7 +905,6 @@
   "Bağlama dişleri M{0}, derinlik {1}": "Fixing threads M{0}, depth {1}",
   "Bağlama eklenemedi: {0}": "The setup could not be added: {0}",
   "Bağlama kalıbı": "Fixture assembly",
-  "Bağlama kalıbı, {0}": "Fixture, {0}",
   "Bağlama kalıbını hazırla": "Prepare the fixture",
   "Bağlama kalıpları": "Fixtures",
   "Bağlama plakasına 4 havşa başlı cıvatayla tutturulur; iki yüz birlikte taşlanacak, kalınlık farkı en çok 0,02": "Fixed to the clamping plate with 4 countersunk screws; both faces ground together, thickness difference at most 0.02",
@@ -919,7 +918,6 @@
   "Bağlama sapı Ø{0}": "Shank Ø{0}",
   "Bağlama sapı Ø{0}, delikli": "Shank Ø{0}, bored",
   "Bağlama yüksekliğinde parçadan bir yer yok": "There is nothing of the part at the gripping height",
-  "Bağlama {0}": "Setup {0}",
   "Bağlama Şekli": "Holding Method",
   "Bağlama şekilleri bulunamadı: {0}": "No holding methods found: {0}",
   "Bağlama şekli": "Holding method",
@@ -3825,7 +3823,6 @@
   "Isıyla sertleşen plastikler (fenolik, üre, melamin, epoksi, BMC) için. Sıkıştırmada toz ya da tablet alttaki dişinin üstündeki boşluğa konur, zımba onu parçaya basar; transferde üstteki potadan yollukla gözlere geçer. Kalıp fişek rezistanslarla ısıtılır, parçayı itici pimler iter": "For thermosetting plastics (phenolic, urea, melamine, epoxy, BMC). In compression, powder or preforms go into the chamber above the lower cavity and the punch presses them into the part; in transfer the material passes from the pot above through the sprue into the cavities. Cartridge heaters heat the mould and ejector pins push the part",
   "Izgara": "Grid",
   "Izgara (F7)": "Grid (F7)",
-  "Izgara ve koordinat okları {0}": "Grid and coordinate arrows {0}",
   "Izgarayı Göster / Gizle": "Show / Hide Grid",
   "IŞIN": "RAY",
   "Işık gücü": "Light strength",
@@ -11510,7 +11507,6 @@
   "Eğik pul taslağı": "Sketch of the wedge washer",
   "Pul deliği": "Washer hole",
   "M{0} cıvata {1} mm parçada yeterince tutunmuyor": "The M{0} bolt does not get enough thread in a part of {1} mm",
-  "ve pul": "and washer",
   "Anahtar yuvası": "Hexagon socket",
   "Anahtar yuvası taslağı": "Sketch of the hexagon socket",
   "Havşa baş": "Countersunk head",
@@ -12137,5 +12133,8 @@
   "Cam elyafı çeliği aşındırır; lokmalar için sertleştirilmiş çelik (1.2343 ya da 1.2083) seçin": "Glass fibre wears the steel; choose hardened steel (1.2343 or 1.2083) for the inserts",
   "Parçanın {0} cm² yan yüzünde eğim yok; kalıptan çıkarken çizilir. Derinliğine göre 1/8° ile 4° arası, çoğunlukla 1° eğim verin": "{0} cm² of the side faces of the part have no draft and will be scratched on leaving the mould. Give 1/8° to 4° depending on depth, mostly 1°",
   "Makine memesinin deliği yolluğun ağzından (Ø{0}) küçük, ucunun küre yarıçapı burcunkinden küçük olacak; yoksa yolluk burçta kalır": "The hole of the machine nozzle must be smaller than the mouth of the sprue (Ø{0}) and its tip radius smaller than that of the bush; otherwise the sprue stays in the bush",
-  "Pim delikleri plakalar bir arada bağlıyken delinip raybalanacak": "Drill and ream the dowel holes with the plates clamped together"
+  "Pim delikleri plakalar bir arada bağlıyken delinip raybalanacak": "Drill and ream the dowel holes with the plates clamped together",
+  "Cıvata M{0}×{1} ve pul": "Bolt M{0}×{1} and washer",
+  "Izgara ve koordinat okları açık": "Grid and coordinate arrows on",
+  "Izgara ve koordinat okları kapalı": "Grid and coordinate arrows off"
 }
