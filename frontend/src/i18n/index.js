@@ -70,12 +70,23 @@ function beside(s, deep) {
   }
   return null;
 }
+// "Cıvata M6×20 ve pul", "1. ve 2. büküm": two texts joined by a word; good only when nothing of them stays in Turkish
+function both(s, deep) {
+  const i = s.lastIndexOf(" ve "), was = lost;
+  if (i < 1) return null;
+  lost = 0;
+  const t = `${part(s.slice(0, i), deep + 1)} ${{ en: "and", de: "und" }[now]} ${part(s.slice(i + 4), deep + 1)}`, whole = !lost;
+  lost = was;
+  return whole ? t : null;
+}
 let lost = 0; // letters that stayed in Turkish
 const open = (s) => /\p{Ll}{3}/u.test(s) && !s.includes('"');
 function look(s, deep) {
   const known = exact(s);
   if (known !== null) return known === s && !LETTER.test(s) ? null : known;
   if (deep > 6) return null;
+  const nth = s.match(/^(.*\p{L}.*)(_\d+)$/u); // the second of a name: "Cıvata M6×20 ve pul_2"
+  if (nth) { const t = look(nth[1], deep + 1); return t === null ? null : t + nth[2]; }
   for (const cutAt of SPLIT) { // sentences that are all known, one after another
     const L = s.split(cutAt);
     if (L.length < 3) continue;
@@ -97,8 +108,10 @@ function look(s, deep) {
   lost = 0;
   const near = best && !best.lost ? null : beside(s, deep);
   if (near !== null && (!best || lost < best.lost)) best = { lost, text: near };
-  if (best) { lost = was + best.lost; return best.text; }
   lost = was;
+  const pair = best && !best.lost ? null : both(s, deep);
+  if (pair !== null) return pair;
+  if (best) { lost = was + best.lost; return best.text; }
   for (const cutAt of SPLIT) {
     const L = k.split(cutAt);
     if (L.length < 3) continue;

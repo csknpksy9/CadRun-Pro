@@ -6,6 +6,7 @@ import { toDoc } from "./importdoc";
 import { drawnAlone, layoutsOf, modelName, outOfSpace, pack, partAlone, everyEnt, shownName } from "./spaces";
 import { sheetFrom } from "./sheet";
 import { payload } from "./solid";
+import { inWords } from "./madeby";
 import { sceneExtras, stepExtras } from "./stepfile";
 import { uid } from "./geom";
 import { IMPORT_ACCEPT, plainName, extOf, isNative, isPicture, kindOf, mayHoldParts, refusal } from "./formats";
@@ -167,7 +168,7 @@ export async function refused(e) {
 
 export async function exportSolid(fmt) {
   const { doc, bodies } = getState(), name = modelName(doc);
-  const feats = payload(doc, { mesh: true });
+  const feats = payload(inWords(outOfSpace(doc)), { mesh: true });
   if (!feats.length) return log("Dışa aktarılacak 3B gövde yok. Önce EXTRUDE/BOX vb. ile katı oluşturun.", "err");
   log(`${fmt.toUpperCase()} oluşturuluyor...`);
   try {
