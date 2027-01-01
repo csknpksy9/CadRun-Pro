@@ -177,11 +177,56 @@ class ISO(MillTurn, Transfer, Probing):
             self.index()
         if self.second:
             self.go_on()
+        end = self
+        for prev, q in zip([(self.setup, self.res, self.tilted), *self.later], self.later):
+            end = end.next_clamping(prev[0], *q)
         if not self.follows:
-            self.foot()
-        elif ops:
+            end.foot()
+            self.out, self.notes = end.out, end.notes
+        elif ops and not self.turned_over:
             self.home()
         return "\n".join(self.out) + "\n"
+
+    # ---------- the next clamping of the same part ----------
+    later, turned_over, halt = (), False, "M0"  # clampings that follow in the same program; whether this is one of them; the code that stops until the operator goes on
+
+    def next_clamping(self, before, s, r, tilted):
+        """Everything stands still and away from the part, and the program goes on only after the operator has turned the part over."""
+        self.home()
+        self.flat()
+        self.line("M9")
+        self.line("M5")
+        how = "PARCAYI TERS CEVIRIN" if flipped(before, s) else "PARCAYI YAN YATIRIN"
+        q = type(self)({**self.cam, "prog": self.o}, s, r, tilted)
+        with_ = (s.get("hold") or {}).get("name") or HOLDS.get((s.get("hold") or {}).get("k"))
+        self.say("=" * 30)
+        self.say(f"DURAK: {before.get('name') or 'BAGLAMA'} BITTI")
+        self.say(f"{how}, {s.get('name') or 'SONRAKI BAGLAMA'} ICIN BAGLAYIN")
+        if with_:
+            self.say(f"BAGLAMA SEKLI: {with_}")
+        self.say(f"TALASI TEMIZLEYIN, {q.zero()} SIFIRINI OLCUN")
+        self.say("HAZIR OLUNCA CYCLE START")
+        self.halted(f"{how}, {s.get('name') or ''}")
+        self.say("=" * 30)
+        self.note(f"{before.get('name')} ile {s.get('name')} arasında program {self.halt} ile durur. Parçayı çevirip yeniden bağlayın, sıfırını ölçün, sonra çevrimi başlatın")
+        q.follows = q.turned_over = True
+        q.out, q.notes, q.n = self.out, self.notes, self.n
+        for k in ("pgm", "probed"):
+            if hasattr(self, k):
+                setattr(q, k, getattr(self, k))
+        q.modes()
+        q.write()
+        return q
+
+    def halted(self, text):
+        self.line(self.halt)
+
+    def zero(self):
+        return self.wcs()
+
+    def modes(self):
+        """The state a program begins with"""
+        self.line("G21 G18 G40 G80 G97 G99" if self.turn else "G21 G17 G40 G49 G80 G90 G94")
 
     # ---------- tilted planes ----------
     moved, tilt_on, reload = False, False, False  # reload: a tool is called again after the plane has changed
@@ -288,16 +333,16 @@ class ISO(MillTurn, Transfer, Probing):
     def head(self):
         self.out += ["%", f"O{self.number():04d} ({plain(self.title())[:30]})"]
         self.listing()
-        self.line("G21 G18 G40 G80 G97 G99" if self.turn else "G21 G17 G40 G49 G80 G90 G94")
+        self.modes()
 
     def title(self):
-        return f"{self.o.get('name') or 'CADRUN'} {self.setup.get('name') or ''}"
+        return f"{self.o.get('name') or 'CADRUN'} {f'{len(self.later) + 1} BAGLAMA' if self.later else self.setup.get('name') or ''}"
 
     def listing(self):
         b = self.res["box"]
         self.say(f"HAM PARCA {b[3] - b[0]:g} X {b[4] - b[1]:g} X {b[5] - b[2]:g}" if not self.turn else f"HAM PARCA CAP {b[3] - b[0]:g} BOY {b[5] - b[2]:g}")
         seen = []
-        for op in self.ops:
+        for op in [*self.ops, *(o for s, _, more in self.later for w in (s, *(q[0] for q in more)) for o in w["ops"] if not o.get("off"))]:
             t = self.tools.get(op.get("tool"))
             if t and t["id"] not in seen:
                 seen.append(t["id"])
@@ -500,14 +545,14 @@ class ISO(MillTurn, Transfer, Probing):
 
 
 class Fanuc(ISO):
-    name, tilts = "Fanuc", True
+    name, tilts, halt = "Fanuc", True, "M00"
 
     def tapmode(self, op):
         self.line(f"M29 S{self.speed(op)}")
 
 
 class Mazak(ISO):
-    name, ext, tilts = "Mazak EIA/ISO", "eia", True
+    name, ext, tilts, halt = "Mazak EIA/ISO", "eia", True, "M00"
 
 
 class Linux(Touching, ISO):
@@ -539,6 +584,9 @@ class Linux(Touching, ISO):
     def head(self):
         self.say(self.title())
         self.listing()
+        self.modes()
+
+    def modes(self):
         self.line("G21 G18 G40 G80 G90 G7 G95 G97" if self.turn else "G21 G17 G40 G49 G80 G90 G94 G64 P0.005")
 
     def home(self):
@@ -591,6 +639,9 @@ class Grbl(ISO):
     def head(self):
         self.say(self.title())
         self.listing()
+        self.modes()
+
+    def modes(self):
         self.line("G21 G17 G90 G94")
 
     def begin(self, op, t, r, change, nxt):
@@ -622,6 +673,11 @@ class Siemens(Touching, ISO):
     name, ext, dec, tilts = "Siemens Sinumerik", "mpf", 4, True
     minute, turnwise, angle = "G94", "G95", "C=DC({})"
     lp, rp, probed = "(", ")", False
+
+    def halted(self, text):
+        self.line(f'MSG("{plain(text)[:60]}")')
+        self.line("M0")
+        self.line('MSG("")')
 
     def var(self, i):
         return f"R{i}"
@@ -690,6 +746,9 @@ class Siemens(Touching, ISO):
     def head(self):
         self.say(self.title())
         self.listing()
+        self.modes()
+
+    def modes(self):
         self.line("G18 G71 G90 G40 G95 G97 DIAMON" if self.turn else "G17 G71 G90 G40 G94 G60" if self.o.get("exact") else "G17 G71 G90 G40 G94 G64")
 
     def tool(self, t):
@@ -784,6 +843,9 @@ class Heidenhain(ISO):
     name, ext, dec, tilts, reload = "Heidenhain", "h", 4, True, True
     tcp, tcp_off = "M128", "M129"
 
+    def zero(self):
+        return "TEZGAH"
+
     def step5(self, m, w, v):
         d = m[4:7] if m[0] == 5 else (0, 0, 1)
         self.line("LN", *self.xyz(m[1:4], True), *(k + self.num(q, 6) for k, q in zip(("TX", "TY", "TZ"), d)), "R0", self.feed(m[-1]))
@@ -868,6 +930,9 @@ class Heidenhain(ISO):
         self.line(f"BLK FORM 0.1 Z X{self.num(b[0])} Y{self.num(b[1])} Z{self.num(b[2])}")
         self.line(f"BLK FORM 0.2 X{self.num(b[3])} Y{self.num(b[4])} Z{self.num(b[5])}")
         self.listing()
+        self.modes()
+
+    def modes(self):
         if self.tilted and not self.table:
             self.line("PLANE RESET STAY")
 
@@ -997,6 +1062,31 @@ def milled(tilted):
     return any(not o.get("off") for q in tilted for o in q[0]["ops"])
 
 
+HOLDS = {"vise": "Mengene", "soft": "Bicimli yumusak cene", "nest": "Yuvali plaka", "clamp": "Tabla ve pabuc", "vblock": "V yatagi", "vac": "Vakum tablasi", "mag": "Miknatisli tabla",
+         "chuck": "Ayna, yumusak ayak", "pie": "Ayna, bicimli genis ayak", "arbor": "Genisleyen malafa", "collet": "Pens"}
+
+
+def flipped(a, b):
+    """Whether the part is turned end for end between two clampings (or laid on its side)"""
+    return (a.get("dir") or {"std": "XY"}) == (b.get("dir") or {"std": "XY"}) and bool(a.get("flip")) != bool(b.get("flip"))
+
+
+def chained(parts, notes):
+    """[(part, the clampings that go on in its program)]: one clamping after the other on the same machine, with a stop between them"""
+    out, last = [], {}
+    for q in parts:
+        s, group = q[0], last.get(q[0].get("from"))
+        if group and group[0][0].get("kind") == s.get("kind") and len(q) == 3:
+            group[1].append(q)
+        else:
+            if group:
+                notes.append(f"{s.get('name')} ayrı bir programdır: {group[0][0].get('name')} programı bitince parçayı çevirip yeniden bağlayın, sıfırını ölçün, sonra bunu çalıştırın")
+            group = (q, [])
+            out.append(group)
+        last[s.get("id")] = group
+    return out
+
+
 def after_turning(cam, s, r, tilted, i, notes):
     """What a Mazatrol turning program leaves open, as a program of its own: milling, then cutting the part off.
     Its zero is the one of the Mazatrol program, the finished face."""
@@ -1022,6 +1112,9 @@ def write(cam, parts):
     if k in ("pbq", "mazatrol") and any(len(q) > 3 for q in parts):
         parts = [t for q in parts for t in (q[:3], *q[3:])]
         notes.append("Parça aktarma Mazatrol çıktısına yazılmadı; ikinci iş milinin işlemleri ayrı dosyada")
+    if k in ("pbq", "mazatrol"):  # a program of its own for each clamping: its end is the stop
+        names = {q[0].get("id"): q[0].get("name") for q in parts}
+        notes += [f"{names[q[0]['from']]} programı (varsa freze programıyla birlikte) bitince DURUN: parçayı çevirip {q[0].get('name')} için yeniden bağlayın, sıfırını ölçün, sonra onun programını çalıştırın" for q in parts if q[0].get("from") in names]
     if k == "pbq":
         for i, (s, r, tilted) in enumerate(parts):
             data, more = pbq.write(cam, s, r, r["job"], milled(tilted))
@@ -1038,13 +1131,13 @@ def write(cam, parts):
         return {"files": files, "notes": notes}
     if k not in POSTS:
         raise ValueError(f"Bilinmeyen kumanda: {k}")
-    for i, (s, r, tilted, *second) in enumerate(parts):
+    for i, ((s, r, tilted, *second), later) in enumerate(chained(parts, notes)):
         c = POSTS[k]({**cam, "prog": {**(cam.get("prog") or {}), "no": int((cam.get("prog") or {}).get("no") or 1000) + i}}, s, r, tilted)
-        c.second = second[0] if second else None
+        c.second, c.later = second[0] if second else None, later
         if c.turn and k == "grbl":
             raise ValueError("GRBL çıktısı yalnızca freze için")
         t = c.write()
-        files.append({"name": f"{stem(cam, s)}.{c.ext}", "text": t})
+        files.append({"name": f"{stem(cam, {**s, 'name': f'{len(later) + 1} BAGLAMA'} if later else s)}.{c.ext}", "text": t})
         notes += [q for q in c.notes if q not in notes]
     return {"files": files, "notes": notes}
 

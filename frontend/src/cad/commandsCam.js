@@ -10,7 +10,8 @@ import { choose, number, pick } from "./commandsSketch";
 import { Crib, OPS, autoValues, camOf, dropSetup, featureText, mapSetup, newCam, newOp, newSetup, newTilt, newSub, handedOver, leftFor, blank, R2, opName, plan, postName, putTilt, leftOut, machining, otherMaterial, holders, workpieces, ready, suits, fitsMachine, spindleOf, toolName, machineOf, wantsMore } from "./cam";
 import { sentTool } from "./camtools";
 import { caution, farText, isMade, sameMade } from "./toolfit";
-import { chain, groupsOf, leftSet, onlyLeft, windowed } from "./camleft";
+import { further } from "./commandsFix";
+import { chain, followers, turnText, groupsOf, leftSet, onlyLeft, windowed } from "./camleft";
 import { clashText } from "./fixture";
 import { asks, demands, feedForRa, lensOn, sizesOn, turnedTo } from "./tbm";
 
@@ -188,7 +189,7 @@ export async function makePlan(sid, tbm) {
 }
 // A plan belongs to the drawing it was started in: in another tab its answers would go into the wrong document
 let planFor = null;
-const here = () => { const s = getState(); return `${s.activeTab}|${s.opened || ""}`; };
+export const here = () => { const s = getState(); return `${s.activeTab}|${s.opened || ""}`; };
 const sameDoc = () => { if (planning && planFor !== here()) throw new Error("Plan hesaplanırken başka bir sekmeye geçildi, bu yüzden durdu. O sekmeye dönüp İşlem Planı'nı yeniden çalıştırın; kaldığı yerden sürer"); };
 // What an earlier plan or machine left behind and would stop every new plan: clampings that the chosen machine can not take, and
 // directions that stood on a face that is gone (a changed part, or a jaw that is no longer taken for the part)
@@ -314,7 +315,7 @@ async function planSides(sid, far, given) {
 register("CAMPLAN", async () => {
   const s = setupHere();
   if (!s) return;
-  try { await makePlan(s.id); } catch (e) { log(`İşlem planı oluşturulamadı: ${why(e)}`, "err"); }
+  try { await makePlan(s.id); await further(s.id); } catch (e) { log(`İşlem planı oluşturulamadı: ${why(e)}`, "err"); }
 }, { alias: ["ISLEMPLANI", "GOP"] });
 register("CAMPATHS", async () => {
   last = []; await paths();
@@ -400,6 +401,8 @@ const simulate = (playing) => async () => {
   const R = getState().camRes, L = machining(cam(), s.id), open = (q) => q.ops.filter(([o]) => !o.off), lost = L.flatMap((q) => (R[q.s.id]?.error ? [`${q.s.name}: ${R[q.s.id].error}`] : open(q).filter(([o]) => !R[q.s.id]?.ops?.[o.id]?.moves).map(([o]) => `${q.s.name}, ${opName(o)}: ${R[q.s.id]?.ops?.[o.id]?.error || "takım yolu yok"}`)));
   [...new Set(lost)].forEach((t) => log(`Simülasyona alınmadı: ${t}`, "warn"));
   if (!L.some((q) => open(q).some(([o]) => R[q.s.id]?.ops?.[o.id]?.moves))) return log(`${s.name}: hesaplanmış takım yolu yok`, "err");
+  const next = followers(cam(), s.on || s.id)[0];
+  if (next) log(`DURAK: bu simülasyon ${cam().setups.find((q) => q.id === next.from)?.name} sonuna kadardır. ${turnText(cam(), next)}. Sonrası için ${next.name} seçip simülasyonu yeniden açın`, "warn");
   setState({ camSim: { setup: s.id, at: 0, playing, speed: 20, stamp: Date.now() }, mode: "3d" });
 };
 register("CAMSIM", simulate(true), { alias: ["SIMULASYON", "SIMTP"] });
@@ -454,7 +457,7 @@ register("CAMTBM", async () => {
   const s = setupHere();
   if (!s) return;
   if (!(doc().pmi || []).some(asks)) return log("Modelde tolerans yok. Önce modele toleranslı ölçü verin", "err");
-  try { if (await makePlan(s.id, true)) setState({ dialog: "camtbm" }); } catch (e) { log(`Plan oluşturulamadı: ${why(e)}`, "err"); }
+  try { if (await makePlan(s.id, true)) { await further(s.id); setState({ dialog: "camtbm" }); } } catch (e) { log(`Plan oluşturulamadı: ${why(e)}`, "err"); }
 }, { alias: ["TOLERANSLIPLAN", "TBM"] });
 
 export { autoValues, postName, run };

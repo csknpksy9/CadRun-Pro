@@ -1,0 +1,62 @@
+// A part that one clamping does not finish: the plan adds the next one, tells where the program stops, and knows when to end
+import axios from "axios";
+import { run } from "./engine";
+import { setCam } from "./commandsCam";
+import { followers, turnText } from "./camleft";
+import { newSetup, newTilt } from "./cam";
+import { getState, setState } from "./store";
+
+const ref = (f) => ({ f, i: 0, n: 1, p: [0, 0, 0] }), frame = { o: [0, 0, 0], n: [0, 0, 1], x: [1, 0, 0] }, face = { ref: ref("e/start"), area: 10 };
+const PIE = { k: "pie", name: "Ayna, biçimli geniş ayak", special: true, ok: true, h: 10, grip: 10, w: 40, H: 40, area: 900, cover: [] };
+const way = { setup: { kind: "turn", dir: { std: "XY" }, flip: 1, stock: { k: "cyl", side: 0, top: 0.5, low: 0 }, org: { z: "part" }, clear: 10 }, flip: true, need: 1, faces: [face], holds: [{ ...PIE, k: "chuck", cover: [0] }, PIE] };
+const said = () => getState().log.map((q) => q.msg ?? q.t ?? q.text).join("\n"), L = () => getState().doc.cam.setups, mains = () => L().filter((q) => !q.on);
+let post, rest;
+const start = (more) => {
+  setState({ log: [], doc: { ...getState().doc, cam: undefined, features: [{ id: "e", type: "extrude", name: "e", params: {} }] }, bodies: [{ id: "e", solid: true, faces: [{ f: "e/end" }, { f: "e/start" }] }], ribbon: "cam", mode: "3d" });
+  setCam((c) => ({ ...c, mach: { kind: "mt" }, setups: [newSetup(c, "turn")], ...more }));
+};
+beforeEach(() => {
+  rest = (n) => (n > 1 ? { left: [], ways: [], same: [], hidden: 0 } : { left: [face], ways: [way], same: [], hidden: 0 });
+  post = vi.spyOn(axios, "post").mockImplementation(async (url, b) => (url.endsWith("/remain") ? { data: b.options === false ? { left: [face] } : rest(b.groups.length) } : { data: { features: [{ k: "front", l: 1 }, { k: "outside", d: 40, l: 40 }], sides: [], frame } }));
+});
+afterEach(() => post.mockRestore());
+const done = async (t) => { run("CAMPLAN"); await vi.waitFor(() => expect(said()).toMatch(t), { timeout: 4000 }); await new Promise((r) => setTimeout(r, 20)); };
+
+test("the plan adds the clamping that is needed, and planning again adds no third", async () => {
+  start();
+  await done(/2 bağlamada bitiyor/);
+  expect(mains().map((q) => q.name)).toEqual(["Bağlama 1", "Bağlama 2"]);
+  const [a, b] = mains();
+  expect(b).toMatchObject({ from: a.id, flip: 1, wcs: 55, hold: { k: "pie" } }); // the jaws that cover nothing
+  expect(b.ops.length).toBeGreaterThan(0);
+  expect(said()).toMatch(/DİKKAT: parça tek bağlamada bitmiyor.*M00/);
+  expect(getState().camSel?.setup ?? a.id).toBe(a.id);
+  setState({ log: [] });
+  await done(/2 bağlamada bitiyor/);
+  expect(mains()).toHaveLength(2);
+});
+test("a clamping that brings nothing does not stay, and the same side is not turned up twice", async () => {
+  start();
+  rest = () => ({ left: [face], ways: [way], same: [], hidden: 0 });
+  await done(/kaldırıldı/);
+  expect(mains()).toHaveLength(1);
+});
+test("it is left out when the person wants one clamping, and when nothing is left", async () => {
+  start({ single: 1 });
+  await done(/işlem oluşturuldu/);
+  expect(mains()).toHaveLength(1);
+  start();
+  rest = () => ({ left: [], ways: [], same: [], hidden: 0 });
+  await done(/tek bağlamada bitiyor/);
+  expect(mains()).toHaveLength(1);
+});
+test("clampings are counted without their milling directions", () => {
+  let c = { setups: [] };
+  const a = newSetup(c, "turn"); c = { setups: [a] };
+  for (let i = 0; i < 23; i++) c = { setups: [...c.setups, newTilt(c, a, ref(`f${i}`))] };
+  const b = { ...newSetup(c, "turn"), from: a.id };
+  expect([b.name, b.wcs]).toEqual(["Bağlama 2", 55]);
+  expect(followers({ setups: [...c.setups, b] }, a.id)).toEqual([b]);
+  expect(turnText({ post: "fanuc", setups: [a, b] }, b)).toMatch(/M00.*G55/);
+  expect(turnText({ post: "pbq", setups: [a, b] }, b)).toMatch(/Bağlama 1 programı bitince/);
+});

@@ -238,7 +238,7 @@ export function spindleOf(b) {
 }
 export const camOf = (doc) => doc.cam || newCam();
 export function newSetup(cam, kind, o = {}) {
-  let i = cam.setups.length + 1; while (cam.setups.some((s) => s.name === `Bağlama ${i}`)) i++;
+  let i = cam.setups.filter((s) => !s.on).length + 1; while (cam.setups.some((s) => s.name === `Bağlama ${i}`)) i++;
   const table = kind === "mill" && cam.mach?.kind === "m4"; // the zero lies on the axis of the table
   return { id: uid("su"), name: `Bağlama ${i}`, kind, dir: { std: "XY" }, stock: kind === "turn" ? { k: "cyl", side: 2, top: 1, low: 10 } : { k: "box", side: 2, top: 1, low: 0 }, org: kind === "turn" ? { z: "part" } : table ? (cam.mach.ax === "B" ? { x: 0, y: -1, z: "mid" } : { x: -1, y: 0, z: "mid" }) : { x: -1, y: -1, z: "part" }, clear: 10, wcs: 53 + Math.min(6, i), ops: [], ...o };
 }
