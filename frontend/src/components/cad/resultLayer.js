@@ -88,7 +88,8 @@ export function resultLayer() {
     if (v.marks && r.marks) { // what the filling of a mould leaves: weld lines, trapped air, the gates
       if (r.marks.welds.length) { const g = geometry(new Uint32Array(r.marks.welds)); group.add(new THREE.Points(g, clipped(new THREE.PointsMaterial({ color: 0xff1fd1, size: 6, sizeAttenuation: false })))); }
       const label = (node, text, back) => { const t = tag(text, "#ffffff", back); t.userData.node = node; now.tags.push(t); group.add(t); };
-      r.marks.traps.forEach((q) => label(q, "hava", "#a80f14dd"));
+      r.marks.traps.forEach((q) => label(q, r.type === "cast" ? "son dolan" : "hava", "#a80f14dd"));
+      r.marks.hot?.forEach((q) => label(q, "sıcak nokta", "#c2410cdd"));
       r.marks.gates.forEach((q) => label(q, "giriş", "#1f6f3add"));
     }
     capped(sim.cut);

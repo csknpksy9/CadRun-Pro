@@ -26,7 +26,7 @@ const Legend = ({ r, v }) => {
           </div>
         </div>
       )}
-      {r.marks && <p className="mt-1.5 max-w-[150px] text-[10.5px] leading-snug text-[#8C97A7]">{["fill", "pin"].includes(v.key) && <span className="block">Gri: eriyik ulaşmamış</span>}{v.marks && r.marks.welds.length > 0 && <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-[#FF1FD1]" />birleşme izi</span>}</p>}
+      {r.marks && <p className="mt-1.5 max-w-[150px] text-[10.5px] leading-snug text-[#8C97A7]">{["fill", "pin", "metal", "solid", "speed"].includes(v.key) && <span className="block">Gri: eriyik ulaşmamış</span>}{v.marks && r.marks.welds.length > 0 && <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-[#FF1FD1]" />birleşme izi</span>}</p>}
       {own && <button data-testid="legend-auto" className="mt-1 text-[10.5px] text-[#5AB0FF] hover:text-[#00E5FF]" onClick={() => setView({ lo: null, hi: null })}>Kendiliğinden ölçekle</button>}
     </div>
   );
@@ -38,6 +38,7 @@ const CURVES = {
   thermal: { title: "Sıcaklık (°C), zamana (s) göre", x: "s", y: "°C", head: ["Süre (s)", "En yüksek (°C)", "En düşük (°C)"] },
   harmonic: { title: "En büyük yer değiştirme (mm), frekansa (Hz) göre", x: "Hz", y: "mm", head: ["Frekans (Hz)", "En büyük yer değiştirme (mm)"] },
   fill: { title: "Girişteki basınç (MPa), zamana (s) göre", x: "s", y: "MPa", head: ["Süre (s)", "Girişteki basınç (MPa)"] },
+  cast: { title: "Katılaşan pay (%), zamana (s) göre", x: "s", y: "%", head: ["Süre (s)", "Katılaşan pay (%)"] },
   drop: { title: "Çarpma kuvveti (N), zamana (ms) göre", x: "ms", y: "N", head: ["Süre (ms)", "Kuvvet (N)"] },
 };
 const Curve = ({ r, name }) => {
@@ -81,7 +82,7 @@ export const ResultBar = () => {
           <Btn id="result-probe" icon="Pipette" title="Tıklanan noktadaki değeri oku" onClick={() => run("SIMPROBE")} />
           {probes > 0 && <Btn id="result-unprobe" icon="Eraser" title="Okunan değerleri temizle" onClick={() => setSim({ probes: [] })} />}
         </>}
-        {r.marks && <Btn id="result-marks" on={v.marks} icon="MapPin" title="Birleşme izleri, hava sıkışan yerler ve girişler" onClick={() => setView({ marks: !v.marks })} />}
+        {r.marks && <Btn id="result-marks" on={v.marks} icon="MapPin" title={r.type === "cast" ? "Sıcak noktalar, son dolan yerler ve girişler" : "Birleşme izleri, hava sıkışan yerler ve girişler"} onClick={() => setView({ marks: !v.marks })} />}
         <Btn id="result-section" icon="SquareSplitHorizontal" title="Kesit" onClick={() => run("SECTION3D")} />
         <button data-testid="result-close" onClick={closeResult} className="flex h-[22px] items-center rounded border border-[#2F3746] px-1.5 hover:border-[#00E5FF]">Modele dön</button>
         {old && <span className="rounded bg-[#FFB300]/15 px-1.5 py-0.5 text-[#FFD27A]" data-testid="result-stale">Model sonradan değişti; yeniden çözün</span>}
