@@ -1,0 +1,10 @@
+const { film } = require('./lib');
+film('v41', async (h) => { const { t, S, say, p } = h;
+  await h.load('uc.cadrun'); await h.iso(5); await h.rec();
+  await say('Boru ucu: üst kısmı düz silindir, çapı 21,2 mm'); await S(900);
+  await say('THREAD3D: silindire tıkla, program uyan dişleri söyler'); await t('THREAD3D'); await h.pick(-7.5, -7.5, 25); await S(900); console.log(await h.log(4)); await h.shot('41-oneri');
+  await say('NPT 1/2 yaz. Boyu 0 bırak'); await t('NPT 1/2'); console.log(await h.log(3)); await t('0'); console.log(await h.log(3));
+  await say('G: gerçek diş. Uca doğru incelir (1:16)'); await t('G'); await h.idle(); await h.esc(); await h.esc(); await h.click(200, 300); await h.esc(); await h.iso(6); await S(900); await h.shot('41-dis'); await h.save('uc2.cadrun');
+  await say('Kesitte dişin konikliği görülür'); await t('SECTION3D', 'Y'); await S(1600); await h.shot('41-kesit'); await S(900); await t('SECTION3D'); await h.esc();
+  await say('Teknik Resim: diş çizgisi eğiktir, yazısı NPT 1/2'); await h.id('area-resim'); await S(800); if (!await p.$('[role=dialog]')) await t('VIEWBASE'); await p.waitForSelector('[data-testid=drawing-create]:not([disabled])'); await S(1000); await h.id('drawing-create'); await S(4000); await h.idle(); await t('ZE'); await S(1500); console.log(await h.log(4)); await h.shot('41-pafta'); await S(900);
+});
