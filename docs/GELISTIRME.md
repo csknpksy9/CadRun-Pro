@@ -54,6 +54,8 @@ git clone --depth 1 -b videolar https://github.com/csknpksy9/CadRun-Pro /tmp/vid
 python docs/kitap/uret.py /tmp/videolar/resimler /tmp/videolar frontend/public/manual/cadrun-tr.pdf
 ```
 
+Kısa kılavuzlar (İngilizce, Almanca, İspanyolca) bir belgeden PDF olarak dışa aktarılır. Resimleri `docs/kitap/kisa.py` yeniler; yalnız onlarda geçen resimleri `docs/kitap/film/kisa.js` çeker.
+
 `docs/kitap/film` videoları çeken betiklerdir: programı 8001 numaralı bağlantı noktasında kendisi kullanır, resimleri ve kareleri kaydeder, `film.py` alt yazılı videoya çevirir. 3B noktaya tıklayan betikler için `Viewport3D.jsx` içinde kamera kurulduktan sonra `window.__cam = [camera, renderer]` yazan geçici bir derleme gerekir. Örnek parçaların hepsi kitap için çizilmiştir; başkasının dosyası kullanılmaz.
 
 ## İsteğe bağlı bulut kaydı
