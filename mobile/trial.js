@@ -10,19 +10,24 @@
   window.addEventListener("error", (e) => say("ERROR", e.message));
   window.addEventListener("unhandledrejection", (e) => say("ERROR", e.reason?.message || e.reason));
   // Files of every way of reading, from the window of the system (trial-android.sh touches their names there), and one that no one reads
-  const opened = (name) => until(`${name} opened`, () => { const e = $("open-note-ok"); if (e) { const t = $("open-note").innerText; e.click(); throw new Error(t); } return !$("open-note") && /açıldı|oluşturuldu|bileşen/.test(log().split("okunuyor").pop()); }, 120);
+  const opened = (name) => until(`${name} opened`, () => {
+    const e = $("open-note-ok");
+    if (e) { const t = $("open-note").innerText; e.click(); throw new Error(t); }
+    const [, after] = log().split(`${name} okunuyor...`);
+    return after && !$("open-note") && /açıldı|oluşturuldu|bileşen/.test(after);
+  }, 120);
   const open = async () => {
     for (const name of ["cizim.dwg", "kutu.step", "kutu.igs", "plaka.sldprt", "pim.x_b"]) {
       const t = performance.now();
       say("PICK", name);
       await cmd("OPEN");
-      await opened(name.replace(/\..*/, ""));
+      await opened(name);
       say("opened", name, `${Math.round(performance.now() - t)} ms`);
     }
     // Another program hands a file over; then the system ends the page while its user is choosing
-    say("HAND kutu.step");
-    await until("the file handed over", () => /pim oluşturuldu[\s\S]*okunuyor/.test(log()), 60);
-    await opened("the file handed over");
+    say("HAND verilen.step");
+    await opened("verilen.step");
+    say("opened from another program");
     localStorage.setItem("trial", "ended");
     say("END cizim.dwg");
     await cmd("OPEN");

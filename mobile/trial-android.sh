@@ -30,6 +30,7 @@ choose() { # a file in the window of the system
 }
 adb root >/dev/null; sleep 3; adb wait-for-device
 for f in mobile/trial-files/*; do adb push "$f" /sdcard/Download/ >/dev/null; done
+adb push mobile/trial-files/kutu.step /sdcard/Download/verilen.step >/dev/null
 adb shell content call --method scan_volume --uri content://media --arg external_primary >/dev/null
 done_steps=" "
 adb logcat -c; adb shell am start -W -n $APP/.MainActivity
@@ -43,8 +44,8 @@ for i in $(seq 1 200); do
     done_steps="$done_steps $step;"; name=${step#* }
     case $step in
       PICK*) choose "$name" ;;
-      HAND*) id=$(adb shell content query --uri content://media/external/file --projection _id:_display_name | tr -d '\r' | sed -n "s/.*_id=\([0-9]*\), _display_name=$name\$/\1/p" | head -1)
-        adb shell am start -a android.intent.action.VIEW -d "content://media/external/file/$id" -t application/octet-stream --grant-read-uri-permission $APP ;;
+      HAND*) adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null; choose "$name"; sleep 3 # in the program "Files"
+        adb shell pidof $APP >/dev/null && adb shell dumpsys activity activities | grep -m1 topResumedActivity | grep -q $APP || { picture chooser; touch_text CADRUN; sleep 1; touch_text "Just once"; } ;;
       END*) sleep 3; adb shell "ps -A -o PID,NAME | grep sandboxed_process"; adb shell "kill -9 \$(pidof -s \$(ps -A -o NAME | grep webview.*sandboxed_process | head -1))"; sleep 2; choose "$name" ;;
     esac
   fi
