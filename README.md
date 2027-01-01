@@ -50,7 +50,7 @@ Bu dal yalnız kitabın videolarını ve resimlerini tutar; program [ana daldad�
 ## Kalıp araçları
 
 <table>
-<tr><td width="33%"><a href="v27.mp4"><img src="kucuk/v27.jpg" alt=""><br><b>Sac kesme kalıbı</b></a><br>0:46</td><td width="33%"><a href="v28.mp4"><img src="kucuk/v28.jpg" alt=""><br><b>Bükme, adımlı, çekme kalıpları</b></a><br>0:58</td><td width="33%"><a href="v29.mp4"><img src="kucuk/v29.jpg" alt=""><br><b>Plastik enjeksiyon kalıbı</b></a><br>0:45</td></tr>
+<tr><td width="33%"><a href="v27.mp4"><img src="kucuk/v27.jpg" alt=""><br><b>Sac kesme kalıbı</b></a><br>0:50</td><td width="33%"><a href="v28.mp4"><img src="kucuk/v28.jpg" alt=""><br><b>Bükme, adımlı, çekme kalıpları</b></a><br>0:58</td><td width="33%"><a href="v29.mp4"><img src="kucuk/v29.jpg" alt=""><br><b>Plastik enjeksiyon kalıbı</b></a><br>0:45</td></tr>
 <tr><td width="33%"><a href="v31.mp4"><img src="kucuk/v31.jpg" alt=""><br><b>Şişirme, vakum, ekstrüzyon, toz</b></a><br>1:41</td><td width="33%"><a href="v30.mp4"><img src="kucuk/v30.jpg" alt=""><br><b>Döküm ve dövme kalıpları</b></a><br>1:37</td></tr>
 </table>
 
