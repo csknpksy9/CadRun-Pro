@@ -264,7 +264,7 @@ async function otherSides(s, rows) {
     if (!turn && !q.holes && (Math.abs(q.n[2]) < 1e-6 || Math.abs(q.n[2]) > 1 - 1e-6)) continue; // upright walls are cut from above
     if (turn && q.n[2] < -1e-6 && !M.b) continue;
     if (s.sub && (q.n[2] < 1e-6 || c.setups.some((x) => x.on === s.sub && x.dir?.f && x.dir.f === q.ref.f))) continue; // the first spindle has these
-    if (n >= 40) { log("40'tan çok yön var; kalanları Eğik Düzlem ile kendiniz ekleyin", "warn"); break; }
+    if (n >= 60) { log("60'tan çok yön var; kalanları Eğik Düzlem ile kendiniz ekleyin", "warn"); break; }
     const t = { ...newTilt(cam(), s, q.ref), flip: q.flip, auto: 1 };
     try {
       const left = await leftTo(s), all = await find(t), found = seen.set(t.id, all) && (left ? onlyLeft(cam(), t, all, left) : all).filter((r) => ["hole", "pocket", "step", "top", "window"].includes(r.k) && r.refs?.length && !(r.k === "hole" && turn && q.n[2] > 1 - 1e-6 && !wantsMore(r, doc().features)));
@@ -324,7 +324,7 @@ register("CAMPLAN", async () => {
   try { await makePlan(s.id); await further(s.id); } catch (e) { log(`İşlem planı oluşturulamadı: ${why(e)}`, "err"); }
 }, { alias: ["ISLEMPLANI", "GOP"] });
 register("CAMPATHS", async () => {
-  last = []; await paths();
+  last = []; await paths(); await settled();
   const c = cam(), R = getState().camRes; let n = 0, bad = 0;
   for (const s of c.setups) { if (R[s.id]?.error) log(`${s.name}: ${R[s.id].error}`, "err"); for (const o of s.ops) { const r = R[s.id]?.ops[o.id]; if (r?.error) { bad++; log(`${s.name}, ${opName(o)}: ${r.error}`, "err"); } else if (r) { n++; if (r.clash) log(`${s.name}, ${opName(o)}: ${clashText(r.clash)}`, "err"); r.notes.forEach((t) => log(`${opName(o)}: ${t}`, "warn")); } } }
   log(n || bad ? `${n} takım yolu hazır${bad ? `, ${bad} işlem hesaplanamadı` : ""}` : "Hesaplanacak işlem yok", bad ? "err" : "result");

@@ -12,7 +12,7 @@ from . import probe
 from .drop import Dropper, along
 from .geom import EMPTY, EPS, LineString, Point, edge_points, grow, lines, longest_mid, merged, polys, ring_left, started, turned, union
 from .path import Path, arc_points, cut
-from .windows import seen
+from .windows import BAND, SIDE, banded, seen, trace
 
 AIR = 1.0  # beside the raw stock the tool goes down this far away from it, mm
 
@@ -478,8 +478,10 @@ class Mill:
             jobs.append((flat[k], grow(self.mesh.region([k]), 1e-2)))
         if sides:
             z = min(self.mesh.span(k)[0][2] for k in sides) - num(self.op, "thru")
-            W = [LineString(t[[0, 1, 2, 0], :2]) for k in sides for t in self.mesh.tris[self.mesh.own == k]]
-            jobs.append((z, grow(union(W), reach + 0.02)))
+            M, up = self.mesh, [k for k in sides if np.abs(self.mesh.n[self.mesh.own == k][:, 2]).max() < SIDE]
+            W = [LineString(t[[0, 1, 2, 0], :2]) for k in sides if k not in up for t in M.tris[M.own == k]]
+            T = trace(M.tris, M.n, M.own, up)
+            jobs.append((z, grow(union([*W, *([banded(T).simplify(BAND / 2)] if T else [])]), reach + 0.02)))
         if not F:
             jobs.append((self.bottom() - num(self.op, "below"), None))
         sheet = self.mesh.shadow(self.mesh.lo[2] - 1)

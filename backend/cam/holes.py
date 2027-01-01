@@ -174,6 +174,8 @@ def features(job):
 def sides(job):
     """Other directions from which flat faces and holes of the part look, seen from this clamping:
     [{ref, n: direction, area, holes, flats}], the largest first. For machines that can turn the part or the tool."""
+    if job.looks is not None:
+        return job.looks
     M, R, out = job.mesh, refs(job), []
     round_ = job.kind == "turn"
     spans = job.hollow()
@@ -230,7 +232,8 @@ def sides(job):
         except ValueError:
             n = job.st.axis(e["ref"])[1]
         e["flip"] = int(np.dot(M.T[:, :3] @ np.array(n.toTuple()), e["n"]) < 0)
-    return sorted(out, key=lambda e: (-e["holes"], -e["area"]))
+    job.looks = sorted(out, key=lambda e: (-e["holes"], -e["area"]))
+    return job.looks
 
 
 def drilled(job):
