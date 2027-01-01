@@ -23,6 +23,16 @@ def prepare(api, window, started_with, fill):
     BrowserView._append_app_name = lambda self, text: text  # WORDS has the name where Turkish puts it
     twice = {os.path.realpath(p) for p in started_with}
 
+    # A window of WebKit makes macOS fetch Apple's lists of dangerous web sites (proxy.safebrowsing.apple) while the program is open.
+    # Here only the program's own page is shown, and nothing leaves the computer; measured with net_audit_unix.sh.
+    load = BrowserView.load_url
+
+    def load_url(self, url):
+        self.webview.configuration().preferences().setFraudulentWebsiteWarningEnabled_(False)
+        load(self, url)
+
+    BrowserView.load_url = load_url
+
     # double click in Finder, "open with", or a file dropped on the icon; also while the program is open
     def application_openFiles_(self, app, names):
         paths = []
