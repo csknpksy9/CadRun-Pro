@@ -12220,5 +12220,7 @@
   "Ütüleme, giriş donmadan bitiyor: plastik geri akabilir. Süreyi en az {0} s yapın": "Holding ends before the gate is frozen: plastic can flow back. Make it at least {0} s",
   "Bazı yerlerde basınç, duvarın ortası katılaşmadan bitiyor: çökme veya iç boşluk olabilir. Ütüleme basıncını artırın, girişi büyütün veya eti inceltin": "In some places the pressure ends before the middle of the wall is solid: sink marks or voids are possible. Raise the holding pressure, enlarge the gate or make the wall thinner",
   "Bu plastik için denenmiş çekme değerleri yok; çekme ve çarpılma hesaplanmadı": "There are no proven shrinkage values for this plastic; shrinkage and warpage were not calculated",
-  "Soğuma çekmesi": "Shrinkage"
+  "Soğuma çekmesi": "Shrinkage",
+  "PC (çok akıcı, optik tür)": "PC (very fluid, optical grade)",
+  "PA6, %30 cam elyaflı": "PA6, 30 % glass fibre"
 }

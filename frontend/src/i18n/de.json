@@ -12220,5 +12220,7 @@
   "Ütüleme, giriş donmadan bitiyor: plastik geri akabilir. Süreyi en az {0} s yapın": "Der Nachdruck endet, bevor der Anschnitt eingefroren ist: Kunststoff kann zurückfließen. Mindestens {0} s einstellen",
   "Bazı yerlerde basınç, duvarın ortası katılaşmadan bitiyor: çökme veya iç boşluk olabilir. Ütüleme basıncını artırın, girişi büyütün veya eti inceltin": "An manchen Stellen endet der Druck, bevor die Wandmitte erstarrt ist: Einfallstellen oder Lunker sind möglich. Nachdruck erhöhen, Anschnitt vergrößern oder Wand dünner machen",
   "Bu plastik için denenmiş çekme değerleri yok; çekme ve çarpılma hesaplanmadı": "Für diesen Kunststoff gibt es keine erprobten Schwindungswerte; Schwindung und Verzug wurden nicht berechnet",
-  "Soğuma çekmesi": "Schwindung"
+  "Soğuma çekmesi": "Schwindung",
+  "PC (çok akıcı, optik tür)": "PC (sehr fließfähig, optischer Typ)",
+  "PA6, %30 cam elyaflı": "PA6, 30 % Glasfaser"
 }

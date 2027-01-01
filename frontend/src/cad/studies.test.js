@@ -1,3 +1,4 @@
+import { MELTS } from "./melts";
 // Studies of the model: what goes to the solver, when a result is out of date, and how values become colours and words
 import { curveText, material, propsOf, pullText, readCurve, readPull, readSn, stateOf, setMaterial, snText, MECH } from "./materials";
 import { MATERIALS } from "./featuredefs";
@@ -147,6 +148,14 @@ test("rubber has its own values, and ready materials name their source", () => {
   expect(stateOf(null, "Çelik")).toMatch("S235");
   expect(stateOf({ matprops: { Çelik: { sy: 240 } } }, "Çelik")).toMatch("bu çizimde");
   expect(stateOf(null, "Pirinç")).toBe(null);
+});
+test("every plastic in the list has all its values, in a sensible order of temperatures", () => {
+  for (const m of Object.values(MELTS)) {
+    for (const k of ["n", "tau", "D1", "D2", "A1", "A2", "Tn", "k", "cp", "rho", "melt", "wall", "eject"]) expect(m[k]).toBeGreaterThan(0);
+    expect(m.wall < m.eject && m.eject < m.Tn && m.Tn < m.melt && m.n < 1).toBe(true);
+    const K = m.melt + 273.15, e0 = m.D1 * Math.exp((-m.A1 * (K - m.D2)) / (m.A2 + K - m.D2)), e = e0 / (1 + ((e0 * 1000) / m.tau) ** (1 - m.n));
+    expect(e > 30 && e < 600).toBe(true); // Pa s at 1000 1/s: usual for injection moulding
+  }
 });
 test("filling of a mould: gates only, the plastic in one piece, no material of the body needed", () => {
   const gate = { id: "g", name: "Yolluk girişi 1", kind: "gate", x: 1, y: 0, z: 2, d: 3 }, d = { ...start("fill", { loads: [gate, { id: "l", name: "Kuvvet", kind: "force", refs: [FACE], v: 1 }] }), mats: {} };
