@@ -85,7 +85,8 @@ function joint(v, b, Rp) {
 
 export const MACH = {
   shaft: {
-    label: "Mil", group: "mil", icon: "Cylinder", src: "Goodman, şekil değiştirme enerjisi; yüzey ve çentik katsayıları Shigley, Peterson",
+    // Source: Goodman, şekil değiştirme enerjisi; yüzey ve çentik katsayıları Shigley, Peterson
+    label: "Mil", group: "mil", icon: "Cylinder",
     note: "Mil x ekseni boyunca, soldan 0'dan başlar. Kuvvet aşağı doğru, tork bir yönde artı yazılır; verilen ve alınan torkların toplamı sıfır olmalıdır.",
     inputs: [
       { k: "seg", l: "Kademeler (soldan sağa)", t: "rows", cols: [["L", "Boy", 40], ["d", "Çap", 30], ["r", "Sağ köşe R", 1], ["key", "Kama", 0, "bool"], ["fit", "Geçme", "", "text"]], d: [{ L: 40, d: 30, r: 1, key: 0, fit: "k6" }, { L: 100, d: 40, r: 1, key: 0, fit: "" }, { L: 60, d: 35, r: 1, key: 1, fit: "h6" }, { L: 40, d: 30, r: 0, key: 0, fit: "k6" }] },
@@ -117,7 +118,8 @@ export const MACH = {
     },
   },
   key: {
-    label: "Kama", group: "mil", icon: "RectangleHorizontal", src: "DIN 6885-1 ölçüleri, DIN 6892 C yöntemi",
+    // Source: DIN 6885-1 ölçüleri, DIN 6892 C yöntemi
+    label: "Kama", group: "mil", icon: "RectangleHorizontal",
     inputs: [...POWER, num("d", "Mil çapı", "mm", 40), num("KA", "İşletme katsayısı", "", 1.25), num("L", "Kama boyu (0: hesapla)", "mm", 0), sel("form", "Biçim", "A", [["A", "A, uçları yuvarlak"], ["B", "B, uçları düz"]]), sel("i", "Kama sayısı", "1", [["1", "1"], ["2", "2 (180° karşılıklı)"]]), num("ReS", "Mil akma dayanımı", "MPa", 340), num("ReH", "Göbek akma dayanımı", "MPa", 235), num("ReK", "Kama akma dayanımı", "MPa", 340), S(1.5)],
     run(v) {
       const k = keyFor(v.d); need(k, "Kama tablosu 6-230 mm arası miller içindir");
@@ -133,7 +135,8 @@ export const MACH = {
     },
   },
   bearing: {
-    label: "Rulman", group: "mil", icon: "CircleDot", src: "ISO 281, ISO 76; sabit bilyalı rulman. Yük sayıları tipik katalog değerleridir",
+    // Source: ISO 281, ISO 76; sabit bilyalı rulman. Yük sayıları tipik katalog değerleridir
+    label: "Rulman", group: "mil", icon: "CircleDot", note: "Yük sayıları tipik değerlerdir; seçtiğiniz üreticinin değerleriyle denetleyin.",
     inputs: [num("Fr", "Radyal yük", "N", 2000), num("Fa", "Eksenel yük", "N", 0), num("n", "Devir", "dev/dk", 1450), num("Lh", "İstenen ömür", "saat", 20000), sel("rel", "Güvenilirlik", "90", Object.keys(A1).map((k) => [k, `%${k}`])), sel("d", "Mil çapı", "30", [["0", "Farketmez"], ...[...new Set(BEARINGS.map((b) => b.d))].map((d) => [String(d), String(d)])]),
       sel("name", "Rulman", "", (v) => [["", "En küçük uygun olan"], ...BEARINGS.filter((b) => v.d === "0" || b.d === +v.d).map((b) => [b.name, b.name]), ["own", "Elle (C, C0)"]]), num("C", "Dinamik yük sayısı C", "kN", 20.3, { when: (v) => v.name === "own" }), num("C0", "Statik yük sayısı C0", "kN", 11.2, { when: (v) => v.name === "own" }), num("f0", "f0 katsayısı", "", 14), num("S0", "İstenen statik emniyet", "", 1)],
     run(v) {
@@ -153,7 +156,8 @@ export const MACH = {
     },
   },
   press: {
-    label: "Sıkı Geçme", group: "gecme", icon: "Combine", src: "DIN 7190 (elastik), kalın cidarlı halka bağıntıları",
+    // Source: DIN 7190 (elastik), kalın cidarlı halka bağıntıları
+    label: "Sıkı Geçme", group: "gecme", icon: "Combine",
     inputs: [num("d", "Geçme çapı", "mm", 50), num("di", "Mil iç çapı (0: dolu)", "mm", 0), num("Dg", "Göbek dış çapı", "mm", 90), num("L", "Geçme boyu", "mm", 60), ...POWER.map((f) => (f.k === "by" ? { ...f, d: "T" } : f.k === "T" ? { ...f, d: 400 } : f)), num("Fa", "Eksenel kuvvet", "N", 0), num("mu", "Sürtünme katsayısı", "", 0.12), S(1.5), sel("hole", "Delik", "H7", same(["H6", "H7", "H8"])), sel("shaft", "Mil", "", [["", "En gevşek uygun olan"], ...same(["p6", "r6", "s6", "t6", "u6"])]),
       { k: "matH", l: "Göbek malzemesi", t: "mat", d: "S355 çelik", none: 0 }, { k: "matS", l: "Mil malzemesi", t: "mat", d: "C45 çelik", none: 0 }, num("Rz", "Yüzey pürüzlülüğü Rz (mil + göbek)", "µm", 12), num("t0", "Ortam sıcaklığı", "°C", 20)],
     run(v) {
@@ -175,7 +179,8 @@ export const MACH = {
     },
   },
   fit: {
-    label: "ISO Geçme", group: "gecme", icon: "Diff", src: "ISO 286-1, ISO 286-2",
+    // Source: ISO 286-1, ISO 286-2
+    label: "ISO Geçme", group: "gecme", icon: "Diff",
     inputs: [num("d", "Anma çapı", "mm", 40), sel("ready", "Sık kullanılan", "H7/k6", [["", "Kendim seçeceğim"], ["H8/f7", "H8/f7, serbest dönen yatak"], ["H7/g6", "H7/g6, boşluksuza yakın kayan"], ["H7/h6", "H7/h6, elle geçen, merkezleyen"], ["H7/js6", "H7/js6, hafif ara geçme"], ["H7/k6", "H7/k6, rulman ve kamalı göbek"], ["H7/n6", "H7/n6, sıkıca oturan ara geçme"], ["H7/p6", "H7/p6, hafif sıkı"], ["H7/r6", "H7/r6, orta sıkı"], ["H7/s6", "H7/s6, sıkı"], ["H7/u6", "H7/u6, ısıtılarak takılan"], ["H11/d9", "H11/d9, bol boşluk"]]), sel("hole", "Delik", "H7", same(HOLES), { when: (v) => !v.ready }), sel("shaft", "Mil", "k6", same(SHAFTS), { when: (v) => !v.ready })],
     run(v) {
       const [h, s] = v.ready ? v.ready.split("/") : [v.hole, v.shaft], H = fit(v.d, h), W = fit(v.d, s);
@@ -188,7 +193,8 @@ export const MACH = {
     },
   },
   bolt: {
-    label: "Cıvata Bağlantısı", group: "baglanti", icon: "Bolt", src: "VDI 2230 (sadeleştirilmiş), ISO 898-1",
+    // Source: VDI 2230 (sadeleştirilmiş), ISO 898-1
+    label: "Cıvata Bağlantısı", group: "baglanti", icon: "Bolt",
     note: "Kuvvetler bir cıvataya düşen paydır. Sıkılan parçalar iki yanı altıgen başlı/somunlu bir cıvatayla tutulmuş sayılır.",
     inputs: [sel("size", "Cıvata", "", [["", "En küçük uygun olan"], ...Object.keys(BOLTS).map((k) => [k, k])]), sel("cls", "Kalite", "8.8", same(CLASSES)), num("FA", "Eksenel çekme (en çok)", "N", 8000), num("FA0", "Eksenel çekme (en az)", "N", 0), num("FQ", "Enine kuvvet", "N", 0), num("SG", "Kaymaya karşı emniyet", "", 1.2), num("muT", "Parçalar arası sürtünme", "", 0.12), num("lk", "Sıkılan boy", "mm", 40), num("ls", "Dişsiz gövde boyu", "mm", 0), num("mu", "Diş ve baş sürtünmesi", "", 0.12), num("nu", "Akmaya göre sıkma", "", 0.9), num("aA", "Sıkma dağılımı αA (tork anahtarı 1,6)", "", 1.6), num("fz", "Oturma payı", "µm", 8), num("ni", "Yük giriş katsayısı n", "", 1), num("Ep", "Parçaların elastisite modülü", "MPa", 210000), num("pG", "Parçaların ezilme sınırı", "MPa", 490)],
     run(v) {
@@ -207,7 +213,8 @@ export const MACH = {
     },
   },
   boltgroup: {
-    label: "Cıvata Grubu (kesme)", group: "baglanti", icon: "Grip", src: "Elastik yöntem (Shigley 8-12)",
+    // Source: Elastik yöntem (Shigley 8-12)
+    label: "Cıvata Grubu (kesme)", group: "baglanti", icon: "Grip",
     inputs: [num("F", "Düşey kuvvet", "N", 16000), num("e", "Kuvvetin grup merkezine uzaklığı", "mm", 425), num("nx", "Yatayda cıvata", "adet", 2), num("ny", "Düşeyde cıvata", "adet", 2), num("sx", "Yatay aralık", "mm", 150), num("sy", "Düşey aralık", "mm", 120), sel("size", "Cıvata", "M16", same(Object.keys(BOLTS))), sel("cls", "Kalite", "8.8", same(CLASSES)), num("planes", "Kesme düzlemi", "adet", 1), sel("where", "Kesilen yer", "thread", [["thread", "Dişli bölüm"], ["body", "Gövde"]]), num("t", "En ince levha", "mm", 10), num("Re", "Levha akma dayanımı", "MPa", 235), S(1.5)],
     run(v) {
       const n = Math.round(v.nx) * Math.round(v.ny); need(n >= 1 && v.nx >= 1 && v.ny >= 1, "En az bir cıvata olmalı"); need(n > 1 || v.e === 0, "Tek cıvata moment taşıyamaz; uzaklığı 0 yapın");
@@ -221,7 +228,8 @@ export const MACH = {
     },
   },
   weld: {
-    label: "Köşe Kaynağı", group: "baglanti", icon: "Flame", src: "EN 1993-1-8, yöne bağlı yöntem", note: "Birbirine paralel, aynı boyda iki köşe dikişi. Kuvvetler iki dikişin toplamıdır; dik kuvvet levha düzlemi içinde, dikişe diktir.",
+    // Source: EN 1993-1-8, yöne bağlı yöntem
+    label: "Köşe Kaynağı", group: "baglanti", icon: "Flame", note: "Birbirine paralel, aynı boyda iki köşe dikişi. Kuvvetler iki dikişin toplamıdır; dik kuvvet levha düzlemi içinde, dikişe diktir.",
     inputs: [num("a", "Dikiş kalınlığı a", "mm", 4), num("L", "Bir dikişin boyu", "mm", 100), num("N", "Dikişe dik kuvvet", "N", 40000), num("V", "Dikiş boyunca kuvvet", "N", 30000), num("M", "Eğilme momenti (dikiş boyunca)", "N·m", 0), sel("st", "Çelik", "S235", same(Object.keys(WELDSTEEL))), num("g", "Kısmi emniyet γM2", "", 1.25)],
     run(v) {
       const [fu, bw] = WELDSTEEL[v.st], l = v.L - 2 * v.a; need(l > 0, "Dikiş boyu kalınlığına göre çok kısa");
@@ -231,7 +239,8 @@ export const MACH = {
     },
   },
   gear: {
-    label: "Dişli Çifti", group: "aktarma", icon: "Cog", src: "ISO 21771 geometri; ISO 6336 (B ve C yöntemleri, sadeleştirilmiş). Dayanım değerleri tipik",
+    // Source: ISO 21771 geometri; ISO 6336 (B ve C yöntemleri, sadeleştirilmiş). Dayanım değerleri tipik
+    label: "Dişli Çifti", group: "aktarma", icon: "Cog", note: "Malzeme dayanımları tipik değerlerdir; seçtiğiniz üreticinin değerleriyle denetleyin.",
     inputs: [num("m", "Modül mn", "mm", 3), num("z1", "Pinyon diş sayısı", "", 20), num("z2", "Çark diş sayısı", "", 60), num("b", "Diş genişliği", "mm", 30), num("be", "Helis açısı", "°", 0), num("x1", "Pinyon profil kaydırması", "", 0), num("x2", "Çark profil kaydırması", "", 0), ...POWER, num("KA", "İşletme katsayısı", "", 1.25), num("KH", "Yük dağılımı KHβ", "", 1.3), sel("q", "ISO kalitesi", "7", same(Object.keys(K1))),
       sel("m1", "Pinyon malzemesi", "case", Object.entries(GEARMATS).map(([k, r]) => [k, r[0]])), sel("m2", "Çark malzemesi", "case", Object.entries(GEARMATS).map(([k, r]) => [k, r[0]])), num("SH", "Yüzey emniyeti (istenen)", "", 1.1), num("SF", "Diş dibi emniyeti (istenen)", "", 1.4), num("B1", "Pinyon mil deliği (0: yok)", "mm", 25), num("B2", "Çark mil deliği (0: yok)", "mm", 35)],
     run(v) {
@@ -256,7 +265,8 @@ export const MACH = {
     },
   },
   belt: {
-    label: "Kayış", group: "aktarma", icon: "Infinity", src: "Eytelwein bağıntısı", note: "Sürtünmeyle ileten düz veya V kayışın kuvvetleri. V kayışta profil ve adet, üreticinin güç tablosundan seçilir.",
+    // Source: Eytelwein bağıntısı
+    label: "Kayış", group: "aktarma", icon: "Infinity", note: "Sürtünmeyle ileten düz veya V kayışın kuvvetleri. V kayışta profil ve adet, üreticinin güç tablosundan seçilir.",
     inputs: [...POWER.slice(1, 3).map(({ when, ...f }) => f), num("d1", "Küçük kasnak çapı", "mm", 100), num("d2", "Büyük kasnak çapı", "mm", 250), num("a", "Eksen aralığı", "mm", 500), num("mu", "Sürtünme katsayısı", "", 0.3), sel("kind", "Kayış", "v", [["v", "V kayış"], ["flat", "Düz kayış"]]), num("phi", "Kanal açısı", "°", 38, { when: (v) => v.kind === "v" }), num("q", "Kayış kütlesi (toplam)", "kg/m", 0.2), num("KA", "İşletme katsayısı", "", 1.2)],
     run(v) {
       const D = Math.max(v.d1, v.d2), d = Math.min(v.d1, v.d2); need(v.a > (D + d) / 2, "Eksen aralığı kasnaklar için çok küçük");
@@ -266,7 +276,8 @@ export const MACH = {
     },
   },
   chain: {
-    label: "Zincir", group: "aktarma", icon: "Link", src: "ISO 606 ölçüleri",
+    // Source: ISO 606 ölçüleri
+    label: "Zincir", group: "aktarma", icon: "Link",
     inputs: [...POWER.slice(1, 3).map(({ when, ...f }) => (f.k === "n" ? { ...f, d: 200 } : f)), num("z1", "Küçük dişli diş sayısı", "", 19), num("z2", "Büyük dişli diş sayısı", "", 38), sel("type", "Zincir", "10B", same(Object.keys(CHAINS))), num("rows", "Sıra sayısı", "", 1), num("a", "Eksen aralığı", "mm", 600), num("KA", "İşletme katsayısı", "", 1.3), S(7)],
     run(v) {
       const [p, FB, q, A] = CHAINS[v.type]; need(v.z1 >= 9 && v.z2 >= 9, "Diş sayıları en az 9 olmalı");
@@ -277,7 +288,8 @@ export const MACH = {
     },
   },
   screw: {
-    label: "Hareket Vidası", group: "aktarma", icon: "Tornado", src: "Sürtünmeli eğik düzlem bağıntıları (trapez, kare diş)",
+    // Source: Sürtünmeli eğik düzlem bağıntıları (trapez, kare diş)
+    label: "Hareket Vidası", group: "aktarma", icon: "Tornado",
     inputs: [num("d", "Anma çapı", "mm", 32), num("P", "Hatve", "mm", 6), num("i", "Ağız sayısı", "", 1), num("F", "Eksenel yük", "N", 10000), num("fl", "Diş yanak açısı (trapez 15, kare 0)", "°", 15), num("mu", "Dişte sürtünme", "", 0.12), num("muC", "Bilezikte sürtünme", "", 0.12), num("dc", "Bilezik ortalama çapı (0: yok)", "mm", 40), num("Ln", "Somun boyu", "mm", 48), num("pz", "Somun basınç sınırı", "MPa", 12), num("L", "Basılan serbest boy (0: yok)", "mm", 500), sel("ends", "Uçlar", "1", [["0.5", "İki ucu ankastre"], ["0.7", "Bir ucu ankastre, öbürü mafsallı"], ["1", "İki ucu mafsallı"], ["2", "Bir ucu serbest"]]), num("n", "Vida devri", "dev/dk", 60), ...MAT(), S(2)],
     run(v) {
       const d2 = v.d - v.P / 2, d3 = v.d - v.P - (v.fl > 0 ? (v.P <= 1.5 ? 0.3 : v.P <= 5 ? 0.5 : v.P <= 12 ? 1 : 2) : 0); need(d3 > 0, "Hatve bu çap için çok büyük");
@@ -288,7 +300,8 @@ export const MACH = {
     },
   },
   spring: {
-    label: "Basma Yayı", group: "yay", icon: "Tally4", src: "EN 13906-1, tel EN 10270-1",
+    // Source: EN 13906-1, tel EN 10270-1
+    label: "Basma Yayı", group: "yay", icon: "Tally4",
     inputs: [...WIRE, num("n", "Etkin sarım", "", 8), sel("ends", "Uçlar", "ground", ENDS), num("L0", "Serbest boy (0: hesapla)", "mm", 0), num("F1", "Ön yük", "N", 50), num("F2", "En büyük yük", "N", 200), sel("seat", "Oturuş", "0.5", [["0.5", "İki ucu düz ve paralel tutulu"], ["0.7", "Bir ucu mafsallı"], ["1", "İki ucu mafsallı"], ["2", "Bir ucu serbest"]])],
     run(v) {
       const w = index(v), R = (G * v.d ** 4) / (8 * v.D ** 3 * v.n), k = curve(w), tau = (F) => (8 * F * v.D) / (PI * v.d ** 3), nt = v.n + 2, Lc = v.ends === "ground" ? nt * v.d : (nt + 1.5) * v.d, Sa = v.n * (0.0015 * (v.D ** 2 / v.d) + 0.1 * v.d), s2 = v.F2 / R, L0 = v.L0 > 0 ? v.L0 : Math.ceil(Lc + Sa + s2), L2 = L0 - s2; need(L0 > Lc, "Serbest boy, sarımların üst üste geldiği boydan kısa");
@@ -303,7 +316,8 @@ export const MACH = {
     },
   },
   tension: {
-    label: "Çekme Yayı", group: "yay", icon: "MoveHorizontal", src: "EN 13906-2",
+    // Source: EN 13906-2
+    label: "Çekme Yayı", group: "yay", icon: "MoveHorizontal",
     inputs: [...WIRE, num("n", "Etkin sarım", "", 20), num("F0", "Ön gerilim kuvveti", "N", 20), num("F", "En büyük yük", "N", 120), num("LH", "Kanca boyu (her biri)", "mm", 20)],
     run(v) {
       const w = index(v), R = (G * v.d ** 4) / (8 * v.D ** 3 * v.n), Rm = wireRm(v.wire, v.d), z = 0.45 * Rm, t = (8 * v.F * v.D) / (PI * v.d ** 3), t0 = (8 * v.F0 * v.D) / (PI * v.d ** 3), LK = (v.n + 1) * v.d, L0 = LK + 2 * v.LH; need(v.F >= v.F0, "Yük ön gerilimden küçükse yay açılmaz");
@@ -313,7 +327,8 @@ export const MACH = {
     },
   },
   torsion: {
-    label: "Burulma Yayı", group: "yay", icon: "RotateCw", src: "EN 13906-3",
+    // Source: EN 13906-3
+    label: "Burulma Yayı", group: "yay", icon: "RotateCw",
     inputs: [...WIRE, num("n", "Etkin sarım", "", 6), num("M", "Moment", "N·mm", 1500)],
     run(v) {
       const w = index(v), al = (3667 * v.M * v.D * v.n) / (E_WIRE * v.d ** 4), q = (w + 0.07) / (w - 0.75), s = (32 * v.M) / (PI * v.d ** 3), Rm = wireRm(v.wire, v.d), z = 0.7 * Rm, De = (v.D * v.n) / (v.n + al / 360);
@@ -322,7 +337,8 @@ export const MACH = {
     },
   },
   buckling: {
-    label: "Burkulma", group: "mukavemet", icon: "Spline", src: "Euler ve Johnson",
+    // Source: Euler ve Johnson
+    label: "Burkulma", group: "mukavemet", icon: "Spline",
     inputs: [num("F", "Basma kuvveti", "N", 40000), num("L", "Boy", "mm", 1500), sel("ends", "Uçlar", "1", [["2", "Bir ucu serbest"], ["1", "İki ucu mafsallı"], ["0.7", "Bir ucu ankastre, öbürü mafsallı"], ["0.5", "İki ucu ankastre"]]), sel("sec", "Kesit", "tube", [["round", "Dolu daire"], ["tube", "Boru"], ["rect", "Dikdörtgen"]]), num("D", "Dış çap", "mm", 60, { when: (v) => v.sec !== "rect" }), num("t", "Et kalınlığı", "mm", 4, { when: (v) => v.sec === "tube" }), num("b", "En", "mm", 50, { when: (v) => v.sec === "rect" }), num("h", "Yükseklik", "mm", 30, { when: (v) => v.sec === "rect" }), ...MAT("S355 çelik"), S(3)],
     run(v) {
       const di = v.sec === "tube" ? v.D - 2 * v.t : 0; need(v.sec !== "tube" || (v.t > 0 && di >= 0), "Et kalınlığı yarıçaptan büyük olamaz");
@@ -332,7 +348,8 @@ export const MACH = {
     },
   },
   stress: {
-    label: "Bileşik Gerilme", group: "mukavemet", icon: "CircleDashed", src: "Mohr dairesi, von Mises, Tresca",
+    // Source: Mohr dairesi, von Mises, Tresca
+    label: "Bileşik Gerilme", group: "mukavemet", icon: "CircleDashed",
     inputs: [num("sx", "σx", "MPa", 80), num("sy", "σy", "MPa", -20), num("t", "τxy", "MPa", 40), ...MAT("S355 çelik"), S(1.5)],
     run(v) {
       const c = (v.sx + v.sy) / 2, R = Math.hypot((v.sx - v.sy) / 2, v.t), a = c + R, b = c - R, vm = Math.sqrt(a * a - a * b + b * b), tr = Math.max(Math.abs(a - b), Math.abs(a), Math.abs(b));
@@ -340,7 +357,8 @@ export const MACH = {
     },
   },
   ring: {
-    label: "Segman", group: "baglanti", icon: "CircleOff", src: "DIN 471 ölçüleri; kanal ezilmesi ve omuz kesmesi",
+    // Source: DIN 471 ölçüleri; kanal ezilmesi ve omuz kesmesi
+    label: "Segman", group: "baglanti", icon: "CircleOff",
     inputs: [sel("d", "Mil çapı", "40", RINGS.map(([d]) => [String(d), String(d)])), num("F", "Eksenel kuvvet", "N", 5000), num("e", "Kanaldan mil ucuna kalan boy", "mm", 5), num("Re", "Mil akma dayanımı", "MPa", 340), S(2)],
     run(v) {
       const [d, d2, s] = RINGS.find(([x]) => x === +v.d), A = (PI * (d * d - d2 * d2)) / 4, p = v.F / A, h = (d - d2) / 2, t = v.F / (PI * d2 * v.e), n1 = v.Re / p, n2 = (0.577 * v.Re) / t;

@@ -83,7 +83,7 @@ export const COMPDIES = {
     label: "Kombine Kesme Kalıbı",
     group: "kalip",
     icon: "Layers2",
-    src: "S. Ataşimşek, Sac Kalıpları (1977), Şekil 615 ve 701, kesme bağıntıları 1. ve 7. bölüm; lastik yay kuvveti Gent bağıntısı, boyutları ISO 10069-1; alt çakıda en az et yaygın tasarım değerleridir, elde bir kaynakla karşılaştırılmadı; kendi değerinizi yazabilirsiniz",
+    // Source: S. Ataşimşek, Sac Kalıpları (1977), Şekil 615 ve 701, kesme bağıntıları 1. ve 7. bölüm; lastik yay kuvveti Gent bağıntısı, boyutları ISO 10069-1; alt çakıda en az et yaygın tasarım değerleridir, elde bir kaynakla karşılaştırılmadı; kendi değerinizi yazabilirsiniz
     note: "Delikler ve çevre aynı vuruşta kesilir; delik yeri ile çevre arasındaki hassasiyet adımlı kalıptan yüksektir, parça düz çıkar. Parça üst kalıpta kalır ve presin düşürücü çubuğuyla itilir. Kalıp kapalı konumda kurulur.",
     inputs: [
       { k: "part", l: "Kesilecek parça", t: "part", d: SAMPLE },
