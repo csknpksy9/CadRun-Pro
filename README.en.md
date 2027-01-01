@@ -9,13 +9,13 @@
 [![Release](https://img.shields.io/github/v/release/csknpksy9/CadRun-Pro?label=release&color=00b8d4)](https://github.com/csknpksy9/CadRun-Pro/releases/latest)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-**[Download for Windows, Mac, Linux and Android](https://github.com/csknpksy9/CadRun-Pro/releases/latest)** · [User manual](frontend/public/manual/cadrun-en.pdf) · [Videos (Turkish)](https://github.com/csknpksy9/CadRun-Pro/tree/videolar) · [Türkçe](README.md)
+**[Download for Windows, Mac, Linux and Android](https://github.com/csknpksy9/CadRun-Pro/releases/latest)** · [User manual](frontend/public/manual/cadrun-en.pdf) · [44 short videos (Turkish)](https://github.com/csknpksy9/CadRun-Pro/tree/videolar) · [Türkçe](README.md)
 
 <img src="docs/resimler/freze-simulasyonu.gif" alt="Milling simulation of a flange in CADRUN: the stock is machined step by step" width="880">
 
 </div>
 
-With CADRUN you draw a part, model it in 3D, check its strength, make the technical drawing and write the CNC program, all in one window and on one file. It is free, works offline, needs no account and does not send your drawings anywhere.
+With CADRUN you draw a part, model it in 3D, check its strength, make the technical drawing, build its mould and write the CNC program, all in one window and on one file. It is free, works offline, needs no account and does not send your drawings anywhere.
 
 > The interface comes in English, German and Turkish. It starts in Turkish: choose **English** at the top of the start screen, or type `LANGUAGE`. The pictures here and in the [English manual](frontend/public/manual/cadrun-en.pdf) still show the Turkish labels; the manual gives each with its translation.
 
@@ -31,48 +31,72 @@ Commands, layers, blocks and a command line that AutoCAD and ZWCAD users will re
 <td width="50%" valign="top">
 <img src="docs/resimler/3b-parca.png" alt="3D model of a flange with its model tree">
 <h3>3D design and assemblies</h3>
-Sketch-based parts with an editable history. Surface, sheet metal, profile and mould tools; assemblies with mates and interference checks.
+Sketch-based parts with an editable history. Surface, sheet metal and profile tools; assemblies with mates and interference checks. Metric, G, NPT, UNC/UNF, trapezoidal and many other threads are ready in their standard sizes.
 </td>
 </tr>
 <tr>
-<td valign="top">
+<td width="50%" valign="top">
 <img src="docs/resimler/teknik-resim.png" alt="Assembly drawing of a vise with title block and parts list">
 <h3>Technical drawings</h3>
-Views and sections from the model, ISO tolerances, surface symbols, a title block with your company logo and a parts list. Output as PDF, DWG and DXF.
+Views from the model and every kind of section: full, half, offset, aligned, broken-out. ISO tolerances, surface symbols, a title block with your company logo and a parts list. Tolerances written on the model come to the sheet. Output as PDF, DWG and DXF.
 </td>
-<td valign="top">
-<img src="docs/resimler/analiz.png" alt="Stress distribution in a bracket">
-<h3>Analysis (CAE)</h3>
-Finite element strength, natural frequency, buckling, fatigue, heat, drop and impact; filling of plastic injection moulds; filling and solidification of metal castings. Contact, friction, preloaded bolts, beams, rubber and permanent deformation are taken into account.
+<td width="50%" valign="top">
+<img src="docs/resimler/torna.png" alt="Turning simulation of a stepped shaft">
+<h3>Manufacturing (CAM)</h3>
+Automatic operation plan, simulation and G-code for milling, turning and multitasking machines: Fanuc, Siemens, Heidenhain, Mazak EIA/ISO, LinuxCNC, GRBL. It also plans turning the part over and clamping it again, and works out how far the part bends under the cutting force. Reads and writes Mazatrol files (.PBQ).
 </td>
 </tr>
 <tr>
-<td valign="top">
-<img src="docs/resimler/torna.png" alt="Turning simulation of a stepped shaft">
-<h3>Manufacturing (CAM)</h3>
-Automatic operation plan, simulation and G-code for milling, turning and multitasking machines: Fanuc, Siemens, Heidenhain, Mazak EIA/ISO, LinuxCNC, GRBL. Also reads and writes Mazatrol files (.PBQ).
+<td width="50%" valign="top">
+<img src="docs/resimler/analiz.png" alt="Stress distribution in a bracket">
+<h3>Strength analysis (CAE)</h3>
+Finite element strength, natural frequency, vibration, buckling, fatigue, heat, drop and impact. Contact, friction, preloaded bolts, beams, rubber and permanent deformation are taken into account.
 </td>
-<td valign="top">
+<td width="50%" valign="top">
+<img src="docs/resimler/akis.png" alt="Streamlines and speed in the channels of a water block">
+<h3>Flow through a part</h3>
+Water, oil or air passing through a block, a valve or a cooling channel: pressure loss, the flow at each opening and the streamlines. The program finds the hollow inside by itself.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/resimler/kalip-dolumu.gif" alt="A plastic box lid filling in the mould">
+<h3>Plastic mould filling</h3>
+Shows how the melt fills the mould, the pressure needed, weld lines and trapped air; works out cooling time, shrinkage and warpage.
+</td>
+<td width="50%" valign="top">
+<img src="docs/resimler/dokum.png" alt="Freezing times and the hot spot of a cast cover">
+<h3>Metal casting</h3>
+Filling and freezing of the metal in sand, permanent mould and die casting: cold areas, hot spots and where shrinkage cavities are to be expected.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/resimler/sac-metal-kalip.png" alt="Progressive die built from the calculation">
+<h3>Sheet metal dies</h3>
+Reads the sheet part from the model, does the calculation and builds the die with all its elements: cutting, fine blanking, compound, bending, hemming, curling, drawing and progressive dies.
+</td>
+<td width="50%" valign="top">
+<img src="docs/resimler/enjeksiyon-kalibi.png" alt="Exploded view of a two-cavity injection mould">
+<h3>Plastic, casting and forging moulds</h3>
+Built the same way: injection moulds (side cores, three-plate, hot runner, up to 16 cavities), compression, blow and vacuum moulds; high and low pressure, gravity and tilt casting; forging, extrusion and powder metal dies.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/resimler/makine-projeleri.png" alt="Ready machine projects: vise, cranes, drives">
+<h3>Machine elements</h3>
+66 calculations for shafts, bearings, gears, bolts, springs, belts and more, and 19 ready projects from a vise to a bridge crane. One button turns a calculation into a 3D model and drawings.
+</td>
+<td width="50%" valign="top">
 <img src="docs/resimler/maliyet.png" alt="Cost and carbon per part">
 <h3>Cost</h3>
 Works out the cost and carbon footprint per part from the material and the times in the operation plan, and shows how it falls with quantity.
 </td>
 </tr>
-<tr>
-<td valign="top">
-<img src="docs/resimler/makine-projeleri.png" alt="Ready machine projects: vise, cranes, drives">
-<h3>Machine elements</h3>
-66 calculations for shafts, bearings, gears, bolts, springs, belts and more, and 19 ready projects from a vise to a bridge crane. One button turns a calculation into a 3D model and drawings.
-</td>
-<td valign="top">
-<img src="docs/resimler/sac-metal-kalip.png" alt="Progressive die built from the calculation">
-<h3>Die and mould design</h3>
-Reads the sheet part from the model, does the calculation and builds the die with all its elements: cutting, compound, bending, hemming, curling, drawing and progressive dies. Two-plate injection moulds for plastic parts are built the same way.
-</td>
-</tr>
 </table>
 
-<img src="docs/resimler/arayuz.png" alt="The CADRUN window: work areas on top, the stress in a bracket in the middle, the results on the right">
+<img src="docs/resimler/arayuz.png" alt="The CADRUN window: work areas on top, the milling tool paths of a flange in the middle, the operation plan on the right">
 
 ## Download
 
@@ -113,10 +137,10 @@ chmod +x CADRUN-Kurulum-*-Linux.AppImage
 
 ### Android
 
-1. On your phone or tablet, get `CADRUN-…-Android.apk` from the [newest release](https://github.com/csknpksy9/CadRun-Pro/releases/latest) and open it. If the file is not on the page, the first signed package is still being prepared.
+1. On your phone or tablet, get `CADRUN-…-Android.apk` from the [newest release](https://github.com/csknpksy9/CadRun-Pro/releases/latest) and open it.
 2. Android asks once for a file from outside its store: allow your browser through "Settings", go back and tap "Install".
 
-It needs Android 8 or later, an up to date "Android System WebView" and at least 4 GB of memory. The 3D engine runs inside the device; the program has no permission to reach the internet. SolidWorks, CATIA and NX files do not open on a phone yet. Details (in Turkish): [phones and tablets](docs/OZELLIKLER.md#telefon-ve-tablet).
+It needs Android 8 or later, an up to date "Android System WebView" and at least 4 GB of memory. The 3D engine runs inside the device; the program has no permission to reach the internet. Files of other CAD programs do not open on a phone yet; bring them over as STEP. Details (in Turkish): [phones and tablets](docs/OZELLIKLER.md#telefon-ve-tablet).
 
 The iPhone and iPad version is built from the same code but has no ready package yet: Apple asks for a paid developer membership to give one out. With a Mac you can [build it yourself](mobile/README.md).
 
@@ -126,10 +150,11 @@ The iPhone and iPad version is built from the same code but has no ready package
 | --- | --- | --- |
 | **2D** | DWG, DXF, PDF, SVG, PLT and pictures | DWG, DXF, PDF, SVG, PLT, PNG |
 | **3D** | STEP, IGES, BREP, FreeCAD | STEP, IGES, BREP |
-| **Other CAD programs** | SolidWorks, CATIA V5, NX, Parasolid (Inventor, Solid Edge, Rhino and ACIS are untested) | |
+| **Other CAD programs** | SolidWorks (parts, assemblies, drawings), CATIA V5, NX, PTC Creo, Parasolid (X_T, X_B) | |
+| **No sample at hand** | Inventor, Solid Edge, Rhino, ACIS, SketchUp and a few more: a reader is there, still untested | |
 | **Meshes** | STL, 3MF, OBJ, PLY, GLB and others | STL, 3MF, OBJ, PLY, GLB, USD |
 
-SolidWorks, CATIA and NX files come in as exact solids without their feature history, and not every file opens.
+Parts from other programs come in as exact solids without their feature history, and not every file opens. A SolidWorks drawing opens as it looked when last saved.
 
 ## Good to know
 
@@ -137,6 +162,7 @@ CADRUN is young and moving fast, which is why its version starts with 0.
 
 - The G-code has not been run on a real machine yet. Make the first run in the air, without a part.
 - Analysis results are checked automatically against examples that can be worked out by hand; three published NAFEMS benchmarks are met within 1.5%. A side by side comparison with a commercial program is still to be done.
+- Flow, mould filling, warpage and metal casting are checked against known formulas and published examples, not yet against measurements from a real mould. Use them to compare designs, and confirm the decision with a trial run.
 - Machine element and die calculations are preliminary designs. A qualified engineer should check them before anything is made.
 
 ## Privacy
