@@ -12423,5 +12423,8 @@
   "Tümünü göster": "Show all",
   "Bırak": "Deselect",
   "Bir parmak döndürür, iki parmak kaydırır ve yakınlaştırır. Seçmek için dokunun, ölçüleri için çift dokunun": "One finger turns the view, two fingers move and zoom it. Tap to select, double tap for the sizes",
-  "Bir ya da iki parmakla kaydırın, iki parmakla yakınlaştırın. Seçmek için dokunun; pencereyle seçmek için basılı tutup sürükleyin": "Move the view with one or two fingers, zoom with two. Tap to select; to select with a window, hold and drag"
+  "Bir ya da iki parmakla kaydırın, iki parmakla yakınlaştırın. Seçmek için dokunun; pencereyle seçmek için basılı tutup sürükleyin": "Move the view with one or two fingers, zoom with two. Tap to select; to select with a window, hold and drag",
+  "Dosya açılamadı": "The file could not be opened",
+  "{0} açılıyor": "Opening {0}",
+  "Büyük dosyalar birkaç dakika sürebilir. CADRUN açık kalsın": "Large files can take a few minutes. Keep CADRUN open"
 }

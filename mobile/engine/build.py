@@ -76,6 +76,11 @@ def main(target):
     table["packages"] = {n: table["packages"][n] for n in names}
     for n in (*CORE, *(p["file_name"] for p in table["packages"].values())):
         shutil.copy(given / n, out / n)
+    reader = HERE / "reader" / "cadmpeg.wasm"
+    if reader.exists():
+        shutil.copy(reader, out / reader.name)
+    else:
+        print("cadmpeg.wasm is missing, files of SolidWorks, CATIA and NX can not be read: bash mobile/engine/reader.sh", flush=True)
     (out / "pyodide-lock.json").write_text(json.dumps(table))
     with tempfile.TemporaryDirectory() as d:
         site, own = Path(d) / "site", Path(d) / "own"

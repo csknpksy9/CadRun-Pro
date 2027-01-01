@@ -91,7 +91,9 @@ export async function pickOpen() {
   const desktop = window.pywebview?.api;
   return desktop ? fetchGiven(await desktop.open_files(IMPORT_ACCEPT.split(",").map((e) => e.slice(1)))) : pickFiles(IMPORT_ACCEPT);
 }
-export const fetchGiven = (list) => Promise.all(list.map(async ({ name, path, url }) => {
+export const fetchGiven = (list) => Promise.all(list.map(async ({ name, path, url, file, error }) => {
+  if (file) return file;
+  if (error) throw new Error(`${name} okunamadı: ${error}`);
   const r = await fetch(url);
   if (!r.ok) throw new Error(`${name} okunamadı`);
   return Object.assign(new File([await r.blob()], name), { path });
@@ -345,9 +347,10 @@ const ownTab = () => { if (!untouched()) newTab(); };
 export async function importFile(file, open = false, beside = []) {
   if (!file) return;
   const ext = extOf(file.name), kind = kindOf(file.name), base = plainName(file.name).replace(/\.[^.]+$/, "");
-  if (!kind) return log(refusal(file.name), "err");
+  const fell = (text) => { log(text, "err"); setState({ opening: { name: file.name, error: text } }); }; // on a phone the log is out of sight
+  if (!kind) return fell(refusal(file.name));
   const { addFeature } = await import("./commands3d"), fit3d = () => setState({ zoomFit3d: Date.now() });
-  setState({ building: true });
+  setState({ building: true, opening: { name: file.name } });
   try {
     if (kind === "brep") {
       log(`${file.name} okunuyor...`);
@@ -403,9 +406,9 @@ export async function importFile(file, open = false, beside = []) {
       log(`${file.name} açıldı`, "result");
     }
   } catch (e) {
-    log(`${file.name} açılamadı: ${detail(e)}`, "err");
+    fell(`${file.name} açılamadı: ${detail(e)}`);
   } finally {
-    setState({ building: false });
+    setState((s) => ({ building: false, opening: s.opening?.error ? s.opening : null }));
   }
 }
 

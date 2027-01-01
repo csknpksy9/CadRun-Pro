@@ -11,7 +11,7 @@ jobs:
   native:
     runs-on: ubuntu-latest
     timeout-minutes: 340
-    outputs: { key: "${{ steps.key.outputs.key }}" }
+    outputs: { key: "${{ steps.key.outputs.key }}", reader: "${{ steps.reader.outputs.cache-primary-key }}" }
     steps:
       - uses: actions/checkout@v7
       - id: key
@@ -28,6 +28,15 @@ jobs:
       - uses: actions/cache/save@v6
         if: steps.kept.outputs.cache-hit != 'true'
         with: { path: mobile/engine/native/out, key: "${{ steps.key.outputs.key }}" }
+      - uses: actions/cache/restore@v6
+        id: reader
+        with: { path: mobile/engine/reader, key: "cadmpeg-wasm-${{ hashFiles('backend/cadmpeg.sh', 'mobile/engine/reader.sh') }}" }
+      - name: Reader for SolidWorks, CATIA and NX files
+        if: steps.reader.outputs.cache-hit != 'true'
+        run: bash mobile/engine/reader.sh
+      - uses: actions/cache/save@v6
+        if: steps.reader.outputs.cache-hit != 'true'
+        with: { path: mobile/engine/reader, key: "${{ steps.reader.outputs.cache-primary-key }}" }
   page:
     needs: native
     runs-on: ubuntu-latest
@@ -38,6 +47,8 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/cache/restore@v6
         with: { path: mobile/engine/native/out, key: "${{ needs.native.outputs.key }}", fail-on-cache-miss: true }
+      - uses: actions/cache/restore@v6
+        with: { path: mobile/engine/reader, key: "${{ needs.native.outputs.reader }}", fail-on-cache-miss: true }
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: yarn, cache-dependency-path: frontend/yarn.lock }
       - uses: actions/setup-python@v7

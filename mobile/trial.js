@@ -9,7 +9,33 @@
   const log = () => document.querySelector("[data-testid=command-history]").innerText;
   window.addEventListener("error", (e) => say("ERROR", e.message));
   window.addEventListener("unhandledrejection", (e) => say("ERROR", e.reason?.message || e.reason));
+  // Files of every way of reading, from the window of the system (trial-android.sh touches their names there), and one that no one reads
+  const opened = (name) => until(`${name} opened`, () => { const e = $("open-note-ok"); if (e) { const t = $("open-note").innerText; e.click(); throw new Error(t); } return !$("open-note") && log().split("\n").some((l) => l.includes(name) && !/okunuyor/.test(l)); }, 240);
+  const open = async () => {
+    for (const name of ["cizim.dwg", "kutu.step", "kutu.igs", "plaka.sldprt", "pim.x_b"]) {
+      const t = performance.now();
+      say("PICK", name);
+      await cmd("OPEN");
+      await opened(name.replace(/\..*/, ""));
+      say("opened", name, `${Math.round(performance.now() - t)} ms`);
+    }
+    // Another program hands a file over; then the system ends the page while its user is choosing
+    say("HAND kutu.step");
+    const n = log().length;
+    await until("the file handed over", () => log().length > n && /kutu/.test(log().slice(n)) && !$("open-note"), 120);
+    localStorage.setItem("trial", "ended");
+    say("END cizim.dwg");
+    await cmd("OPEN");
+    await sleep(120000);
+    throw new Error("the page was not ended");
+  };
   try {
+    if (localStorage.getItem("trial") === "ended") {
+      localStorage.removeItem("trial");
+      await until("the file chosen before the page was ended", () => /cizim\.dwg açıldı/.test(log()), 240);
+      say("opened after the page was ended");
+      return say("PASSED");
+    }
     (await until("the start screen", () => $("start-part"))).click();
     say("page", `${innerWidth}x${innerHeight}`, navigator.userAgent);
     await until("the note about the engine", () => $("engine-note"));
@@ -41,6 +67,7 @@
     await cmd("SIMMESH");
     await until("the mesh of an analysis", () => /[\d.]+ eleman, /.test(log()), 180);
     say("mesh", log().match(/[\d.]+ eleman, .*/)[0]);
+    if (/Android/.test(navigator.userAgent)) await open();
     say("PASSED");
   } catch (e) { say("FAILED", e.message); }
 })();

@@ -12423,5 +12423,8 @@
   "Tümünü göster": "Alles zeigen",
   "Bırak": "Abwählen",
   "Bir parmak döndürür, iki parmak kaydırır ve yakınlaştırır. Seçmek için dokunun, ölçüleri için çift dokunun": "Ein Finger dreht die Ansicht, zwei Finger verschieben und zoomen. Zum Auswählen tippen, für die Maße doppelt tippen",
-  "Bir ya da iki parmakla kaydırın, iki parmakla yakınlaştırın. Seçmek için dokunun; pencereyle seçmek için basılı tutup sürükleyin": "Mit einem oder zwei Fingern verschieben, mit zwei Fingern zoomen. Zum Auswählen tippen; für ein Auswahlfenster halten und ziehen"
+  "Bir ya da iki parmakla kaydırın, iki parmakla yakınlaştırın. Seçmek için dokunun; pencereyle seçmek için basılı tutup sürükleyin": "Mit einem oder zwei Fingern verschieben, mit zwei Fingern zoomen. Zum Auswählen tippen; für ein Auswahlfenster halten und ziehen",
+  "Dosya açılamadı": "Die Datei konnte nicht geöffnet werden",
+  "{0} açılıyor": "{0} wird geöffnet",
+  "Büyük dosyalar birkaç dakika sürebilir. CADRUN açık kalsın": "Große Dateien können einige Minuten dauern. CADRUN bitte offen lassen"
 }
