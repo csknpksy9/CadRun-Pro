@@ -84,6 +84,14 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 - Ara ölçüler zincir olarak yazılınca toplam boy en dışta, yardımcı ölçü olarak parantez içindedir: (140). İzometrik gibi eğik görünüşler ölçülendirilmez.
 - Pahlar yatay ya da dikey bir kenarla ona dik bir kenar arasındaysa tanınır; eğik duran pahlar için **Pah Ölçüsü** (`DIMCHAMFER`) kullanılır.
 
+### Ölçüleri ve çerçeveleri taşıma
+
+- Ölçü, geometrik tolerans çerçevesi, referans, kılavuz çizgili not ve yazı, fareyle basılı tutup sürüklenerek taşınır (tablette parmağı kısa süre basılı tutarak). Gösterdiği yer değişmez, kılavuz çizgisi deliğe bağlı kalır. Birkaçı seçiliyse birlikte gider, Esc vazgeçer.
+- Doğrusal ölçü çizgisine dik sürüklenince ölçü çizgisi, çizgi boyunca sürüklenince yalnız yazısı kayar.
+- Seçili çerçevede iki tutamak vardır: biri gösterdiği noktayı, öteki çerçeveyi taşır.
+- Yeni yer çizimle kaydedilir ve görünüşler yenilenince korunur.
+- Oklar dairenin içine ya da ölçü çizgisine sığmıyorsa dıştan gösterilir.
+
 ### Kesit görünüşleri
 
 Teknik Resim sekmesindeki **Kesit** düğmesinin listesinde yedi tür vardır. Kesit, çizgisinin üzerinde durduğu görünüşe bağlıdır ve modelle birlikte yenilenir.
