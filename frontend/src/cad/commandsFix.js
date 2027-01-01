@@ -3,10 +3,10 @@ import axios from "axios";
 import { register as add, run } from "./engine";
 import { getState, log, setState } from "./store";
 import { API } from "./io";
-import { camOf, mapSetup, newSetup, OPS, otherMaterial } from "./cam";
-import { makePlan, selCam, sent, setCam, setupHere, setupNow, settled, shapes, why } from "./commandsCam";
-import { chain, groupsOf } from "./camleft";
-import { GRIPS, f2, hardest, holding, isJaw } from "./fixture";
+import { camOf, dropSetup, fitsMachine, mapSetup, newSetup, OPS, otherMaterial } from "./cam";
+import { here, makePlan, selCam, sent, setCam, setupHere, setupNow, settled, shapes, why } from "./commandsCam";
+import { chain, followers, groupsOf, turnText } from "./camleft";
+import { GRIPS, f2, hardest, holdName, holding, isJaw, pickOf } from "./fixture";
 import { listOf, openCalc } from "./commandsMach";
 import { partName } from "./partname";
 
@@ -27,9 +27,8 @@ register("CAMSECOND", async () => {
   if (!s) return;
   try {
     if (!chain(cam(), s.id).some((q) => q.ops.length)) await makePlan(mainOf(s.id).id);
-    const c = cam(), L = chain(c, s.id), all = c.setups.filter((q) => !q.on && (q.bodies || []).join() === (L[0].bodies || []).join()), last = all[all.length - 1];
     log("Bağlamalarda işlenemeyen yüzeyler aranıyor...");
-    const r = await post("remain", { groups: groupsOf(c, all, sent), steel: steel(c) });
+    const { last, ...r } = await leftover(s.id);
     if (!r.left.length) return log("Bu bağlamalarla parçanın bütün yüzeylerine ulaşılıyor; başka bağlama gerekmiyor", "result");
     log(`${r.left.length} yüzeye bu bağlamalarla ulaşılamıyor`, "result");
     if (!r.ways.length) return log(r.hidden ? "Kalan yüzeylere hiçbir yönden düz takımla ulaşılamıyor; tel erozyon, dalma erozyon ya da alttan kesen takım gerekir" : "Kalan yüzeyler için uygun bir bağlama yönü bulunamadı", "warn");
@@ -37,16 +36,55 @@ register("CAMSECOND", async () => {
   } catch (e) { log(`İkinci bağlama aranamadı: ${why(e)}`, "err"); }
 }, { alias: ["IKINCIBAGLAMA", "SONRAKIBAGLAMA"], mode: "3d" });
 
+// What all the clampings of a part leave, and the ways to go on
+async function leftover(id) {
+  const c = cam(), me = chain(c, id)[0], all = c.setups.filter((q) => !q.on && (q.bodies || []).join() === (me.bodies || []).join() && fitsMachine(c, q));
+  return { ...(await post("remain", { groups: groupsOf(c, all, sent), steel: steel(c) })), last: all[all.length - 1] };
+}
+const MOST = 4; // clampings of a part that a plan makes by itself
+// After the plan of a clamping: the ones after it are planned again, and where the part is still not finished, the next one is added and
+// planned too. Each step begins with a stop of the program, as the part is turned over by hand.
+export async function further(sid) {
+  const s = cam().setups.find((q) => q.id === sid), at = here(), same = () => { if (at !== here()) throw new Error("Plan hesaplanırken başka bir sekmeye geçildi, bu yüzden durdu. O sekmeye dönüp İşlem Planı'nı yeniden çalıştırın; kaldığı yerden sürer"); };
+  if (!s || s.on || s.sub || cam().single || !s.ops.length) return;
+  for (const q of followers(cam(), sid)) { await makePlan(q.id); same(); }
+  const faces = (q) => `${JSON.stringify(q.dir?.f ? [q.dir.f, q.dir.i || 0] : q.dir || { std: "XY" })}|${q.flip ? 1 : 0}`; // which side of the part looks up
+  let left = Infinity, added = null;
+  for (;;) {
+    const r = await leftover(sid);
+    same();
+    const n = r.left.length, L = chain(cam(), r.last.id), seen = new Set(L.map(faces)), fresh = r.ways.filter((q) => !seen.has(faces(q.setup))), w = fresh.find((q) => q.need > 0 && pickOf(q.holds, 1) >= 0);
+    if (added && n >= left) { setCam((c) => dropSetup(c, added.id)); log(`${n} yüzey ${added.name} ile de işlenemiyor; ${added.name} kaldırıldı`, "warn"); break; }
+    if (!n) { log(r.last.from ? `Parça ${chain(cam(), r.last.id).length} bağlamada bitiyor; her bağlama arasında program durur` : "Parça tek bağlamada bitiyor", "result"); break; }
+    if (!w || L.length >= MOST) {
+      log(r.same.length ? `${n} yüzey için işlem oluşmadı; ${r.same.length} tanesine bu bağlamalarda yandan ya da eğik bir yönden ulaşılabilir: Frezeleme Yönü ya da Eğik Düzlem ekleyin` : r.hidden >= n ? `${n} yüzeye hiçbir yönden düz takımla ulaşılamıyor; tel erozyon, dalma erozyon ya da alttan kesen takım gerekir` : fresh.length && !fresh.some((q) => pickOf(q.holds, 1) >= 0) ? `${n} yüzey işlenmedi: parçayı ikinci bağlamada tutacak yer kalmıyor. Parçada bir tutma payı bırakın` : `${n} yüzey bu bağlamalarla bitmiyor; İkinci Bağlama komutuyla kalan yönlere bakın`, "warn");
+      break;
+    }
+    left = n; added = null;
+    const h = w.holds[pickOf(w.holds, forceOf(r.last.id).F)], next = await clampOn(w, h, r.last.id);
+    same();
+    if (!legsOf(next.id).some((q) => q.ops.length)) { setCam((c) => dropSetup(c, next.id)); log(`${n} yüzeye bu bağlamalarla ulaşılamıyor; ${next.name} için takım yolu bulunamadı, eklenmedi`, "warn"); break; }
+    added = next;
+    log(`DİKKAT: parça tek bağlamada bitmiyor (${n} yüzey kalıyor). ${next.name} eklendi: ${holdName(h)}, ${w.flip ? "parça ters çevrilir" : "parça yan yatırılır"}. ${turnText(cam(), next)}`, "warn");
+    if (h.special) log(`${next.name} parçaya özel aparat ister; Bağlama Kalıbı komutu onu çizer`, "result");
+  }
+  selCam(sid);
+}
+async function clampOn(way, h, from) {
+  const { kind, stock, ...rest } = way.setup, rot = turnedBy(h), s = { ...newSetup(cam(), kind), ...rest, stock, ...(rot ? { rot } : {}), ...(way.walls ? { walls: 1 } : {}), from, hold: kept(h) };
+  setCam((c) => ({ ...c, setups: [...c.setups, s] }));
+  selCam(s.id);
+  await makePlan(s.id);
+  return s;
+}
+
 // Adds the clamping that was chosen in the dialog, with its operations; build: also opens the fixture that is made for the part
 export async function addSecond(way, h, build) {
   const q = getState().camSecond;
   setState({ dialog: null });
   try {
-    const { kind, stock, ...rest } = way.setup, rot = turnedBy(h), s = { ...newSetup(cam(), kind), ...rest, stock, ...(rot ? { rot } : {}), ...(way.walls ? { walls: 1 } : {}), from: q.from, hold: kept(h) };
-    setCam((c) => ({ ...c, setups: [...c.setups, s] }));
-    selCam(s.id);
-    log(`${s.name} eklendi: ${h.name}${way.flip ? ", parça ters çevrilir" : ", parça yan yatırılır"}`, "result");
-    await makePlan(s.id);
+    const s = await clampOn(way, h, q.from);
+    log(`${s.name} eklendi: ${h.name}${way.flip ? ", parça ters çevrilir" : ", parça yan yatırılır"}. ${turnText(cam(), s)}`, "warn");
     await settled();
     const bad = clashes(s.id);
     const blind = unseen(s.id);
