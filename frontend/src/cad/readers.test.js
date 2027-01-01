@@ -4,7 +4,7 @@ import { readPLT, writePLT } from "./plt";
 import { parseOFF } from "./meshfiles";
 import { strokeOf } from "./curvepath";
 import { samplePts } from "./geom";
-import { kindOf, refusal, IMPORT_ACCEPT } from "./formats";
+import { extOf, isNative, kindOf, plainName, refusal, IMPORT_ACCEPT } from "./formats";
 
 const K = 0.5522847498, circle = (x, y, r) => ({ s: [x + r, y], z: true, segs: [[x + r, y + K * r, x + K * r, y + r, x, y + r], [x - K * r, y + r, x - r, y + K * r, x - r, y], [x - r, y - K * r, x - K * r, y - r, x, y - r], [x + K * r, y - r, x + r, y - K * r, x + r, y]] });
 
@@ -62,6 +62,9 @@ test("OFF and names of files", () => {
   expect(parseOFF("OFF\n4 1 0\n0 0 0\n1 0 0\n1 1 0\n0 1 0\n4 0 1 2 3 255 0 0\n")).toHaveLength(18);
   expect(kindOf("a.b.DWT")).toBe("drawing"); expect(kindOf("part.SLDPRT")).toBe("brep"); expect(kindOf("a.CATProduct")).toBe("brep");
   expect(refusal("a.jt")).toMatch("STEP"); expect(refusal("x.CATDrawing")).toMatch("DWG"); expect(IMPORT_ACCEPT).toMatch(".fcstd");
+  // Creo counts its saves at the end of the name
+  expect(extOf("Kapak.PRT.12")).toBe("prt"); expect(kindOf("kapak.asm.3")).toBe("brep"); expect(isNative("kapak.prt.1")).toBe(true); expect(plainName("a.prt.2")).toBe("a.prt");
+  expect(extOf("rapor.2")).toBe("2"); expect(refusal("a.drw.4")).toMatch("DWG"); expect(IMPORT_ACCEPT.split(",")).toContain(".7");
 });
 
 test("a SolidWorks drawing keeps its views, sizes and frame on layers of their own", () => {

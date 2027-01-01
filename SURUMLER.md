@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.78 | 1 Ocak 2027 | PTC Creo parçaları ve montajları açılır (.prt.1, .asm.3 gibi adlarla da). Eski sürümlerin Parasolid (X_T) kalıpları, bozuk bir yüzey grubu yüzünden hiç açılmayan STEP dosyaları, SketchUp, Shapr3D, Alibre, IronCAD ve Creo View dosyaları eklendi; SolidWorks, CATIA ve NX okuyucusu yenilendi |
 | 0.77 | 1 Ocak 2027 | Kalıp dolumu analizinde parçanın çıkarılabilecek kadar soğuduğu an ve yollukta kaybolan basınç; küçük kavisleri çok olan parçalarda analizin "ağ çok büyük" deyip durması düzeltildi; metal dökümde girişin çevresi donunca hesabın kopması giderildi |
 | 0.76 | 1 Ocak 2027 | Enjeksiyon kalıbına gerçek kalıplarda bulunan elemanlar: konik kilit, itici plaka kılavuzu ve durdurma bileziği, taşıma kilidi, taşıma dişi, ayak ve açma cepleri; merkezleme pimleri 30 mm. Yan duvarları çok delikli parçalar okunur, uzun parçalar yan yana yerleşir |
 | 0.75 | 1 Ocak 2027 | Enjeksiyon kalıbında SAN, PE-LD, sert PVC ve %30 cam elyaflı PA 6; parçanın eğimsiz yan yüzleri ve plastiğin aşındıracağı lokma çeliği uyarılır; montaj notlarına makine memesi ve pim delikleri eklendi |
