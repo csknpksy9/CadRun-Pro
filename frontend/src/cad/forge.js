@@ -154,7 +154,7 @@ export const FORGES = {
     group: "kalip",
     title: "Dövme Kalıpları",
     icon: "Boxes",
-    src: "Çapak: Neuberger ve Möckel; dövme kuvveti, bozulma ve tufal: ODTÜ tezi 1060193 (DFRA ve NADF); blok duvarı ve yüksekliği: Uddeholm dövme kılavuzu; çapak odası: IOP MSE 149; akma oranları ve çekme payları yaygın değerler",
+    // Source: Çapak: Neuberger ve Möckel; dövme kuvveti, bozulma ve tufal: ODTÜ tezi 1060193 (DFRA ve NADF); blok duvarı ve yüksekliği: Uddeholm dövme kılavuzu; çapak odası: IOP MSE 149; akma oranları ve çekme payları yaygın değerler
     note: "Sıcak dövme için kapalı kalıp, krank ya da hidrolik preste. Isıtılan takoz iki kalıp lokmasının arasında ezilir; artan metal ince çapak köprüsünden geçip çapak odasına akar, köprü boşluğun dolmasını sağlar. Model, eğimleri ve köşe yarıçaplarıyla dövülmüş parçanın kendisi olmalıdır.",
     inputs: [
       { k: "part", l: "Dövme parça", t: "part", d: HUBSAMPLE },

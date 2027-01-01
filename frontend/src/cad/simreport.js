@@ -1,7 +1,7 @@
 // The report of an analysis as one HTML file that opens anywhere and prints well.
 import { modelName } from "./spaces";
 import { evalFormula, namesOf, refName } from "./solid";
-import { PROPS, RUBBER, material, sourceOf } from "./materials";
+import { PROPS, RUBBER, material, stateOf } from "./materials";
 import { LEVELS, OPTS, boltsFit, PAIR, TYPES, defOf, heldBy, loadFits } from "./studies";
 import { FIELDS, LOW_IS_BAD, at, frameName, ramp, scaleOf, show, shown } from "./results";
 import { locale } from "@/i18n";
@@ -43,7 +43,7 @@ export function headline(r) {
 }
 export function reportHtml({ doc, bodies, study, r, shots, stale }) {
   const s = r.summary, used = [...new Set(bodies.map((b) => b.mat))], size = LEVELS.find(([k]) => k === (study.mesh.level || "medium"))[1];
-  const srcs = used.map((m) => [m, sourceOf(doc, m)]).filter((q) => q[1]).map(([m, t]) => `${m}: ${t}`);
+  const srcs = used.map((m) => [m, stateOf(doc, m)]).filter((q) => q[1]).map(([m, t]) => `${m}: ${t}`);
   const legend = (q) => {
     const sc = scaleOf(r, q.key, q.view.frame, q.view), n = q.view.bands || 12, C = ramp(q.view.ramp, n, LOW_IS_BAD.has(q.key)), [label, unit] = FIELDS[q.key];
     return `<div class="legend"><b>${esc(label)}${unit ? ` (${esc(unit)})` : ""}</b>${C.map((c, i) => `<div><i style="background:rgb(${c.join()})"></i>${esc(shown(q.key, at((i + 1) / n, sc)))}</div>`).reverse().join("")}<div><i></i>${esc(shown(q.key, sc.lo))}</div></div>`;
@@ -71,11 +71,11 @@ ${s.bolts ? `<h2>Cıvatalar</h2>${table(["Cıvata", "Ölçü", "Ön yük (N)", "
 ${!s.members && s.bodies?.length > 1 ? `<h2>Gövdeler</h2>${table(["Gövde", "Gerilme (MPa)", "Yer değiştirme (mm)", "Emniyet"], s.bodies.map((b) => [bodies.find((q) => q.b.id === b.id)?.b.name || b.id, show(b.vm), show(b.disp), b.fos == null ? "-" : shown("fos", b.fos)]))}` : ""}
 ${s.reactions?.length ? `<h2>Mesnet tepkileri (N${turned ? ", N·m" : ""})</h2>${table(["Mesnet", "X", "Y", "Z", "Bileşke", ...(turned ? ["Moment X", "Moment Y", "Moment Z"] : [])], s.reactions.map((q) => [q.name, ...q.f.map((v) => show(v)), show(Math.hypot(...q.f)), ...(turned ? (q.m || [0, 0, 0]).map((v) => show(v / 1000)) : [])]))}` : ""}
 <h2>Malzemeler</h2>${table(["Özellik", ...used], [...PROPS, ...RUBBER.filter(([k]) => !PROPS.some((p) => p[0] === k))].filter(([k]) => used.some((m) => material(doc, m)?.[k])).map(([k, l, u]) => [`${l}${u ? ` (${u})` : ""}`, ...used.map((m) => show(material(doc, m)?.[k] || null))]))}<p>${bodies.map((q) => `${esc(q.b.name)}: ${esc(q.mat)}`).join("; ")}</p>
-${srcs.length ? `<p>Değerlerin kaynağı: ${srcs.map(esc).join("; ")}</p>` : ""}
+${srcs.length ? `<p>Değerler: ${srcs.map(esc).join("; ")}</p>` : ""}
 ${heldBy(study.type) && items("fixtures").length ? `<h2>Mesnetler</h2>${table(["Ad", "Tür", "Ayrıntı"], items("fixtures").map((q) => [q.name, defOf("fixtures", q).label, itemText(doc, "fixtures", q)]))}` : ""}
 ${items("loads").length ? `<h2>Yükler</h2>${table(["Ad", "Tür", "Ayrıntı"], items("loads").map((q) => [q.name, defOf("loads", q).label, itemText(doc, "loads", q)]))}` : ""}
 ${bolts.length ? `<h2>Cıvata bağlantıları</h2>${table(["Ad", "Ayrıntı"], bolts.map((q) => [q.name, itemText(doc, "bolts", q)]))}` : ""}
 ${meet ? `<h2>Parçalar arası</h2>${table(["Ad", "Ayrıntı"], [["Değen yüzler", `${PAIR.params[1].o.find(([k]) => k === study.contact)?.[1]}${touch && study.contact === "contact" ? `, sürtünme katsayısı ${show(evalFormula(study.mu ?? 0, namesOf(doc)))}` : ""}`], ...items("pairs").map((q) => [q.name, itemText(doc, "pairs", q)])])}` : ""}
 <h2>Ağ ve hesap</h2>${table(["", ""], [["Eleman", `${s.elements.toLocaleString(locale())} ${s.beam ? "iki düğümlü kiriş" : s.thick ? "üç düğümlü kabuk üçgeni" : "on düğümlü dörtyüzlü"}`], ["Düğüm", s.nodes.toLocaleString(locale())], ["Sıklık", `${s.beam ? "" : `${size}, `}ortalama boy ${show(s.size, 3)} mm`], ["Hacim / kütle", `${show(s.volume, 5)} mm³ / ${show(s.mass)} kg`], ...(s.error != null && !s.beam ? [["Tahmini gerilme hatası", `%${show(s.error * 100, 2)}`]] : []), ...opts])}
-<p>${how} sonlu eleman hesabı. Hazır malzeme değerleri kaynaklarındaki tipik ya da en az değerlerdir; elinizdeki malzemenin sertifikası varsa onu kullanın. Can güvenliğini ilgilendiren tasarımlarda sonuç, yetkili bir mühendis tarafından ve deneyle doğrulanmalıdır.</p></body></html>`;
+<p>${how} sonlu eleman hesabı. Hazır malzeme değerleri tipik ya da en az değerlerdir; elinizdeki malzemenin sertifikası varsa onu kullanın. Can güvenliğini ilgilendiren tasarımlarda sonuç, yetkili bir mühendis tarafından ve deneyle doğrulanmalıdır.</p></body></html>`;
 }

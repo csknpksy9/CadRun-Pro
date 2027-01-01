@@ -108,7 +108,7 @@ export const GRAVITIES = {
     group: "kalip",
     title: "Metal Döküm Kalıpları",
     icon: "Boxes",
-    src: "Yolluk ağzında en çok 0,5 m/s, kalıp ve döküm sıcaklığı: bruynseels.co.uk; dolum süresi: mm başına 1-2 s (zj-xfmac.com); kalıp duvarı 18-50 mm: MEGEP Kokil Kalıp; en az 3 kat et ve besleyici modülü 1,2 kat: huaxiao-alloy.com; ısı geçişi: IJMSE 413 (A356, basınçsız); kaplama, büzülme, besleyici verimi ve pim basıncı yaygın değerler",
+    // Source: Yolluk ağzında en çok 0,5 m/s, kalıp ve döküm sıcaklığı: bruynseels.co.uk; dolum süresi: mm başına 1-2 s (zj-xfmac.com); kalıp duvarı 18-50 mm: MEGEP Kokil Kalıp; en az 3 kat et ve besleyici modülü 1,2 kat: huaxiao-alloy.com; ısı geçişi: IJMSE 413 (A356, basınçsız); kaplama, büzülme, besleyici verimi ve pim basıncı yaygın değerler
     note: "Erimiş alüminyum ağırlığıyla, ayakta duran iki parçalı kokile dökülür: havşadan aşağı daralan düşey yolluktan iner, yan yolluk ağzından yavaşça girip parçayı alttan yukarı doldurur. Üstteki açık besleyiciler, katılaşırken büzülen metali tamamlar. Kalıp yana açılır, itici pimler dökümü hareketli yarımdan iter.",
     inputs: [
       { k: "part", l: "Döküm parça", t: "part", d: MOULDSAMPLE },
