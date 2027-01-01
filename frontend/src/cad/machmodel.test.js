@@ -57,7 +57,7 @@ test("tolerances of the model go to the matching diameters only", () => {
   const r = carryTolerances(E, [{ k: "dia", v: 30, tol: fit("k6") }, { k: "dia", v: 40, tol: fit("h6") }, { k: "dia", v: 40, tol: fit("r6") }]);
   expect(r.done).toEqual(["d1", "d4"]); expect(r.ents[1]).toMatchObject({ tol: fit("k6"), pre: "Ø" }); expect(r.ents[2].tol).toBeUndefined(); expect(r.ents[5].tol).toEqual(fit("h6")); expect(r.unsure).toEqual([40]);
 });
-test("the report names inputs, results and sources", () => {
+test("the report names inputs and results, not the books and papers behind them", () => {
   const v = ready("shaft", {}, mat), h = reportHtml({ kind: "shaft", name: "A<b", v, r: solve("shaft", {}, mat), drawing: "Deneme" });
-  expect(h).toContain("A&lt;b"); expect(h).toContain("Kritik devir"); expect(h).toContain("Goodman"); expect(h).not.toMatch(/undefined|NaN/);
+  expect(h).toContain("A&lt;b"); expect(h).toContain("Kritik devir"); expect(h).toContain("Tasarım hesabıdır"); expect(h).not.toMatch(/Kaynak:|Goodman/); expect(h).not.toMatch(/undefined|NaN/);
 });

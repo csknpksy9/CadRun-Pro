@@ -71,7 +71,7 @@ export const PIERCES = {
     group: "kalip",
     title: "Dövme Kalıpları",
     icon: "CircleDot",
-    src: "Kesme kuvveti (1,5-1,8·L·t·Rm, kapanmama payı, 900 °C'de 77 MPa): dövme projesi, bibliofond.ru 8376; deliğin ölçüsünü zımbanın vermesi, boşluğun alttaki plakada bırakılması: elib.spbstu.ru s18-266; burkulma: Euler; zımba çeliğinin taşıdığı basınç ve öteki malzemelerin dayanımı yaygın değerler",
+    // Source: Kesme kuvveti (1,5-1,8·L·t·Rm, kapanmama payı, 900 °C'de 77 MPa): dövme projesi, bibliofond.ru 8376; deliğin ölçüsünü zımbanın vermesi, boşluğun alttaki plakada bırakılması: elib.spbstu.ru s18-266; burkulma: Euler; zımba çeliğinin taşıdığı basınç ve öteki malzemelerin dayanımı yaygın değerler
     note: "Dövmede deliklerin içinde kalan ince zarı çıkarır. Çapağı alınmış parça, alt biçimine göre işlenmiş plakaya oturur; zımbalar zarı aşağı iter, geri dönerken parçayı sabit sıyırıcı tutar. Bütün delikler tek vuruşta açılır.",
     inputs: [
       { k: "part", l: "Dövme parça", t: "part", d: RINGSAMPLE },

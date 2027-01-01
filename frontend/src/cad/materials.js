@@ -1,5 +1,5 @@
-// What the analyses know about each material, at room temperature. Where SOURCES names one, strength and elongation (mostly the
-// least that is guaranteed) come from there; the rest are typical values, and so are all fatigue curves. A drawing can hold
+// What the analyses know about each material, at room temperature. Where STATES has a line, strength and elongation (mostly the
+// least that is guaranteed) come from the source beside it; the rest are typical values, and so are all fatigue curves. A drawing can hold
 // its own values (doc.matprops), which win.
 import { MATERIALS } from "./featuredefs";
 
@@ -31,23 +31,23 @@ export const MECH = {
   "EPDM kauçuk (70 Shore A)": R(70, 140),
   "Silikon kauçuk (70 Shore A)": R(70, 232),
 };
-// Where strength, elongation, stiffness or hardness come from
-export const SOURCES = {
-  "Çelik": "S235, EN 10025-2 en az değerleri, 3-16 mm (Salzgitter Flachstahl)",
-  "S355 çelik": "S355J2, EN 10025-2 en az değerleri, 3-16 mm (Salzgitter Flachstahl)",
-  "C45 çelik": "normalize edilmiş, en az değerler, 16 mm'ye kadar (Salzgitter Flachstahl)",
-  "42CrMo4 (ıslah)": "42CrMoS4 +QT, EN 10277 en az değerleri, 16-40 mm (Swiss Steel Group)",
-  "Paslanmaz çelik": "1.4301, çözeltiye alınmış, en az değerler (Swiss Steel Group)",
-  "Dökme demir": "EN-GJL-250 (HEINRICH KIPP WERK), ısıl değerler Matmatch",
-  "Alüminyum": "6061-T6 en az değerleri (Wikipedia, 6061 aluminium alloy)",
-  "Alüminyum 7075-T6": "alt sınır değerleri (Wikipedia, 7075 aluminium alloy)",
-  "Magnezyum AZ91D": "basınçlı döküm (AZoM, AZ91D)",
-  "Zamak (çinko)": "Zamak 3, basınçlı döküm (Wikipedia, Zamak; zinc.org)",
-  "Ti-6Al-4V": "tipik aralığın alt sınırı (Wikipedia, Ti-6Al-4V)",
-  "POM": "TECAFORM AH natural (Ensinger)",
-  "NBR kauçuk (70 Shore A)": "70 NBR 150, en az kopma uzaması (Freudenberg Sealing Technologies)",
-  "EPDM kauçuk (70 Shore A)": "70 EPDM 253815, en az kopma uzaması (Freudenberg Sealing Technologies)",
-  "Silikon kauçuk (70 Shore A)": "70 VMQ SI701807 (Freudenberg Sealing Technologies)",
+// What the values stand for: grade, state and size, shown to the user. Where they come from is only noted here
+export const STATES = {
+  "Çelik": "S235, EN 10025-2 en az değerleri, 3-16 mm", // Salzgitter Flachstahl
+  "S355 çelik": "S355J2, EN 10025-2 en az değerleri, 3-16 mm", // Salzgitter Flachstahl
+  "C45 çelik": "normalize edilmiş, en az değerler, 16 mm'ye kadar", // Salzgitter Flachstahl
+  "42CrMo4 (ıslah)": "42CrMoS4 +QT, EN 10277 en az değerleri, 16-40 mm", // Swiss Steel Group
+  "Paslanmaz çelik": "1.4301, çözeltiye alınmış, en az değerler", // Swiss Steel Group
+  "Dökme demir": "EN-GJL-250", // HEINRICH KIPP WERK, thermal values Matmatch
+  "Alüminyum": "6061-T6 en az değerleri", // Wikipedia, 6061 aluminium alloy
+  "Alüminyum 7075-T6": "alt sınır değerleri", // Wikipedia, 7075 aluminium alloy
+  "Magnezyum AZ91D": "basınçlı döküm", // AZoM, AZ91D
+  "Zamak (çinko)": "Zamak 3, basınçlı döküm", // Wikipedia, Zamak; zinc.org
+  "Ti-6Al-4V": "tipik aralığın alt sınırı", // Wikipedia, Ti-6Al-4V
+  "POM": "POM-C", // TECAFORM AH natural, Ensinger
+  "NBR kauçuk (70 Shore A)": "70 Shore A, en az kopma uzaması", // 70 NBR 150, Freudenberg Sealing Technologies
+  "EPDM kauçuk (70 Shore A)": "70 Shore A, en az kopma uzaması", // 70 EPDM 253815, Freudenberg Sealing Technologies
+  "Silikon kauçuk (70 Shore A)": "70 Shore A", // 70 VMQ SI701807, Freudenberg Sealing Technologies
 };
 export const PROPS = [
   ["rho", "Yoğunluk", "g/cm³"], ["E", "Elastisite modülü", "MPa"], ["nu", "Poisson oranı", ""], ["sy", "Akma dayanımı", "MPa"], ["su", "Çekme dayanımı", "MPa"], ["el", "Kopma uzaması", "%"], ["sc", "Basma dayanımı (gevrek)", "MPa"],
@@ -63,7 +63,7 @@ export function material(doc, name) {
   if (!own && !(name in MATERIALS)) return null;
   return { rho: MATERIALS[name], ...MECH[name], ...own };
 }
-export const sourceOf = (doc, name) => (doc?.matprops?.[name] ? "bu çizimde girilen değerler" : SOURCES[name] || null);
+export const stateOf = (doc, name) => (doc?.matprops?.[name] ? "bu çizimde girilen değerler" : STATES[name] || null);
 export const densityOf = (doc, name) => material(doc, name)?.rho;
 // "1000 324; 1e6 180" ↔ the points of the fatigue curve; null when they can not be read
 export const snText = (sn) => (sn || []).map(([n, s]) => `${n >= 1e5 ? n.toExponential().replace("e+", "e") : n} ${s}`).join("; ");

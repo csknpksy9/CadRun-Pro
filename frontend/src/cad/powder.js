@@ -111,7 +111,7 @@ export const POWDERDIES = {
     group: "kalip",
     title: "Toz Metal Kalıpları",
     icon: "Boxes",
-    src: "Yoğunluk, boşluklar, dolum, nötr bölge, kalıp ölçüsü ve sıyırma kuvveti: Höganäs el kitabı ve AHC100.29 / ASC100.29 bilgi formu; en ince duvar: NPTEL ders notu; bilezik: kalın cidarlı silindir (Lamé); demir dışındaki tozların değerleri yaygın değerler",
+    // Source: Yoğunluk, boşluklar, dolum, nötr bölge, kalıp ölçüsü ve sıyırma kuvveti: Höganäs el kitabı ve AHC100.29 / ASC100.29 bilgi formu; en ince duvar: NPTEL ders notu; bilezik: kalın cidarlı silindir (Lamé); demir dışındaki tozların değerleri yaygın değerler
     note: "Metal tozunu parça biçiminde sıkıştıran kalıp. Toz kalıp boşluğuna dolar, üst ve alt zımbalar iki yandan bastırır; sonra kalıp aşağı iner ve parça alt zımbaların üstünde açıkta kalır. Göbek ve flanş için ayrı alt zımba vardır, çünkü toz yana akmaz: her basamak kendi yüksekliğiyle orantılı dolmalıdır.",
     inputs: [
       { k: "part", l: "Parça", t: "part", d: POWDERSAMPLE },

@@ -14,5 +14,5 @@ ${F.filter((f) => f.t === "rows").map((f) => `<h2>${esc(f.l)}</h2>${table(f.cols
 <h2>Sonuçlar</h2>${table(["", "Sonuç", "", "Denetim"], r.rows.map(([l, x, u, ok]) => [l, say(x), u, ok === true ? "uygun" : ok === false ? "UYGUN DEĞİL" : ""]))}
 ${r.warn.length ? `<h2>Uyarılar</h2>${r.warn.map((w) => `<p>${esc(w)}</p>`).join("")}` : ""}
 <h2>Hesap adımları</h2>${table(["Hesap adımı", "Bağıntı", "Sonuç"], r.steps)}
-<p class="s">Kaynak: ${esc(D.src)}.${D.note ? ` ${esc(D.note)}` : ""} Tasarım hesabıdır; standardın tam denetiminin ve onaylı hesabın yerine geçmez.</p></body></html>`;
+${D.note ? `<p class="s">${esc(D.note)}</p>` : ""}<p class="s">Tasarım hesabıdır; standardın tam denetiminin ve onaylı hesabın yerine geçmez.</p></body></html>`;
 }
