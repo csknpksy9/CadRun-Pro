@@ -238,7 +238,7 @@ Parçanın bantta duruşu kesme, kombine kesme ve hassas kesme kalıplarında se
 - Bükme adası, bükme zımbaları ve arkalarındaki karşı dayamalar, bandı da tutan yaylı sıyırıcı, arama pimleri; bandın istasyonlardaki hali 3B montajda görünür
 - 0,3 ile 3 mm arası sac, tek 90° büküm ya da karşılıklı iki 90° büküm, en çok 70 mm kol
 
-Sınırlar: adımlı kalıp bir büküm ya da bir büküm çifti yapar, bir vuruşta bir parça verir. Bağıntılar yayımlanmış kalıpçılık kaynaklarındandır, sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+Sınırlar: adımlı kalıp bir büküm ya da bir büküm çifti yapar, bir vuruşta bir parça verir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ## Plastik kalıpları
 
