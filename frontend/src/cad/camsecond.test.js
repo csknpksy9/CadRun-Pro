@@ -2,7 +2,7 @@
 import axios from "axios";
 import { run } from "./engine";
 import { setCam } from "./commandsCam";
-import { followers, turnText } from "./camleft";
+import { followers, nearChuck, turnText } from "./camleft";
 import { newSetup, newTilt } from "./cam";
 import { getState, setState } from "./store";
 
@@ -59,4 +59,31 @@ test("clampings are counted without their milling directions", () => {
   expect(followers({ setups: [...c.setups, b] }, a.id)).toEqual([b]);
   expect(turnText({ post: "fanuc", setups: [a, b] }, b)).toMatch(/M00.*G55/);
   expect(turnText({ post: "pbq", setups: [a, b] }, b)).toMatch(/Bağlama 1 programı bitince/);
+});
+test("milling near the chuck is found with what stands beside it, in the half that the chuck holds", () => {
+  const at = [[5, 24], [20, 70], [30, 90], [80, 95], null, [60, 64], [0, 110]], rows = at.map((_, i) => ({ r: i }));
+  expect(nearChuck(rows, at, 110).map((q) => q.r).sort()).toEqual([0, 1]); // 2: its middle lies in the other half; 5 and 6 as well
+  expect(nearChuck(rows.slice(3, 4), [[80, 95]], 110)).toEqual([]);
+});
+test("the milling near the chuck goes to the second clamping", async () => {
+  const P = (f) => ref(`${f}/x`), pocket = (f) => ({ k: "pocket", z: 4, h: 5, room: 14, corner: 4, refs: [P(f)] }), side = { ref: ref("e/side"), refs: [ref("e/side"), P("a"), P("b")], n: [1, 0, 0] }, asked = [];
+  const named = (f) => ({ ref: P(f), area: 5 }), near = ["a", "b", "c"];
+  post.mockImplementation(async (url, b) => {
+    if (url.endsWith("/spans")) return { data: { length: 100, at: b.sets.map(([q]) => (q.f[0] === "z" ? [80, 90] : [5, 20])) } };
+    if (url.endsWith("/remain")) {
+      const off = b.groups[0].setup.later || [], first = b.groups.length === 1, left = first ? off.map((q) => ({ ref: q, area: 5 })) : [];
+      asked.push(off.length);
+      return { data: b.options === false ? { left: off.map((q) => ({ ref: q })) } : { left, same: [], hidden: 0, ways: left.length ? [{ ...way, need: left.length, faces: left, holds: [{ ...PIE, cover: [2] }] }] : [] } };
+    }
+    const tilt = !!b.setup.base;
+    return { data: { features: tilt ? [...near, "z"].map(pocket) : [{ k: "front", l: 1 }, { k: "outside", d: 40, l: 100 }], sides: tilt ? [] : [side], frame: tilt ? { ...frame, n: [1, 0, 0] } : frame } };
+  });
+  start();
+  setState({ bodies: [{ id: "e", solid: true, faces: [{ f: "e/end" }, { f: "e/side" }, ...near.map((f) => ({ f: `${f}/x` })), { f: "z/x" }] }] });
+  await done(/bağlamada bitiyor/);
+  const [a, b] = mains(), made = (id) => L().filter((q) => q.on === id).flatMap((q) => q.ops.flatMap((o) => (o.refs || []).map((r) => r.f[0])));
+  expect(a.later.map((q) => q.f[0])).toEqual(["a", "b"]); // the jaws of the second clamping cover c
+  expect([...new Set(made(a.id))].sort()).toEqual(["c", "z"]);
+  expect([...new Set(made(b.id))].sort()).toEqual(["a", "b"]);
+  expect(said()).toMatch(/Aynaya yakın 2 yüzeyin/);
 });

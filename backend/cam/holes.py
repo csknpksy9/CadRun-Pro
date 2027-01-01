@@ -173,7 +173,7 @@ def features(job):
 
 def sides(job):
     """Other directions from which flat faces and holes of the part look, seen from this clamping:
-    [{ref, n: direction, area, holes, flats}], the largest first. For machines that can turn the part or the tool."""
+    [{ref, refs: of every face that looks there, n: direction, area, holes, flats}], the largest first. For machines that can turn the part or the tool."""
     if job.looks is not None:
         return job.looks
     M, R, out = job.mesh, refs(job), []
@@ -188,10 +188,11 @@ def sides(job):
             if np.dot(q["n"], n) > 1 - 1e-6:
                 break
         else:
-            q = {"n": n.tolist(), "ref": None, "best": 0.0, "area": 0.0, "holes": 0, "flats": 0}
+            q = {"n": n.tolist(), "ref": None, "refs": [], "best": 0.0, "area": 0.0, "holes": 0, "flats": 0}
             out.append(q)
         q["area"] += area
         q[what] += 1
+        q["refs"].append(ref)
         if what == "flats" and area > q["best"] or q["ref"] is None:
             q["ref"], q["best"] = ref, area
     for k in np.unique(M.own):

@@ -1,0 +1,58 @@
+"""The part gives way as much as the formulas of beams and tubes say"""
+import math
+
+import pytest
+
+from cam import flex
+from test_parametric import F, circle, rect, sketch
+
+E, NU = 70000.0, 0.33
+TOOLS = [{"id": "t", "k": "turn", "d": 0, "rc": 0.4, "ins": "C"}, {"id": "e", "k": "end", "d": 8, "l": 20, "z": 3}]
+TURN = {"kind": "turn", "stock": {"k": "cyl", "side": 1, "top": 1, "low": 10}, "org": {"z": "part"}}
+
+
+def bar(d, h, inner=0):
+    s = [sketch("s1", {"std": "XY"}, circle(0, 0, d / 2)), F("e1", "extrude", sketch="s1", h=h, op="new")]
+    return s + ([sketch("s2", {"std": "XY"}, circle(0, 0, inner / 2)), F("e2", "extrude", sketch="s2", h=h, op="cut", flip=1)] if inner else [])
+
+
+def test_a_bar_bends_like_a_beam_held_at_one_end():
+    ops = [{"id": "a", "k": "tfinish", "tool": "t", "f": 0.1, "vc": 100, "F": 200}]
+    r = flex.bending(bar(20, 100), [{"setup": TURN, "ops": ops}], TOOLS, {"kind": "turn"}, E, NU)
+    I = math.pi * 20 ** 4 / 64
+    assert r["ops"]["a"]["u"] == pytest.approx(200 * 100 ** 3 / 3 / E / I, rel=0.06)
+    assert r["ops"]["a"]["at"][2] > -3 and r["squeeze"] is None and r["full"]
+
+
+def test_a_ring_between_flat_jaws_gives_way_like_the_formula_of_rings():
+    vise = {"kind": "mill", "stock": {"k": "box", "side": 1, "top": 1}, "hold": {"k": "vise", "h": 20, "a": 0}}
+    r = flex.bending(bar(60, 20, 54), [{"setup": vise, "ops": []}], TOOLS, {"kind": "m3"}, E, NU, N=1000)
+    I = 20 * 3 ** 3 / 12
+    assert r["squeeze"] == pytest.approx(0.0744 * 1000 * 28.5 ** 3 / E / I, rel=0.15)
+
+
+def test_a_pocket_left_for_later_keeps_the_part_stiff():
+    """Two deep pockets near the chuck: with them cut the front end gives way much more than while they are full"""
+    part = bar(30, 90)
+    for k, d, flip in (("a", 15, 0), ("b", -15, 1)):
+        part += [sketch(f"s{k}", {"std": "XZ", "d": d}, rect(-12, 8, 12, 28, k)), F(k, "extrude", sketch=f"s{k}", h=11, op="cut", flip=flip)]
+    import cam.job as J
+    sides = J.recognise(part, TURN, {"kind": "mt"})["sides"]
+    floors = [r for q in sides if abs(q["n"][1]) > 0.99 for r in q["refs"]]
+    ops = [{"id": "a", "k": "tfinish", "tool": "t", "f": 0.1, "vc": 100, "F": 200}]
+    run = lambda later, feats=part: flex.bending(feats, [{"setup": {**TURN, "later": later}, "ops": ops}], TOOLS, {"kind": "mt"}, E, NU)  # noqa: E731
+    weak, firm, solid = run([]), run(floors), run([], bar(30, 90))
+    assert firm["full"] and firm["ops"]["a"]["u"] == pytest.approx(solid["ops"]["a"]["u"], rel=0.02)
+    assert weak["ops"]["a"]["u"] > 2 * firm["ops"]["a"]["u"]
+
+
+def test_the_wall_of_a_pocket_gives_way_where_the_cutter_touches_it():
+    """A box with a wall of 2 mm beside a slot: its upper edge, not the solid rest"""
+    part = [sketch("s1", {"std": "XY"}, rect(0, 0, 60, 40)), F("e1", "extrude", sketch="s1", h=30, op="new"),
+            sketch("s2", {"f": "e1/end"}, rect(-10, 2, 70, 20, "p")), F("e2", "extrude", sketch="s2", h=20, op="cut")]
+    setup = {"kind": "mill", "stock": {"k": "box", "side": 1, "top": 1}, "hold": {"k": "vise", "h": 6, "a": 90}}
+    ops = [{"id": "a", "k": "contour", "tool": "e", "refs": [{"f": "e2/end"}], "ap": 5, "s": 5000, "f": 500, "F": 50}]
+    r = flex.bending(part, [{"setup": setup, "ops": ops}], TOOLS, {"kind": "m3"}, E, NU)
+    D = E * 2 ** 3 / 12 / (1 - NU ** 2)
+    assert 0.168 * 50 * 20 ** 2 / D < r["ops"]["a"]["u"] < 5 * 0.168 * 50 * 20 ** 2 / D  # an endless wall, and softer at its free end
+    assert r["ops"]["a"]["at"][2] > -1.5
