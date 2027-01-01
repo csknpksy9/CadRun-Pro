@@ -13,7 +13,8 @@ const ring = (D, d) => (PI * (D ** 4 - d ** 4)) / (32 * D); // bending modulus o
 
 export const VISE = {
   vise: {
-    label: "Mengene", group: "proje", icon: "Hammer", src: "Trapez vida, sıkı geçme ve kaynak bağıntıları; toleranslar ISO 286",
+    // Source: Trapez vida, sıkı geçme ve kaynak bağıntıları; toleranslar ISO 286
+    label: "Mengene", group: "proje", icon: "Hammer",
     note: "Vida, somun, somunun gövdeye sıkı geçmesi, vida başı ve kol kaynakları birlikte hesaplanır; model ve teknik resim bu sonuçlardan kurulur.",
     inputs: [num("F", "Sıkıştırma kuvveti", "N", 20000), sel("ms", "Vida malzemesi", "S355", names(SCREWS)), sel("tr", "Trapez vida", "", [["", "En küçük uygun"], ...TR.map((t) => [t.name, t.name])]), num("Sv", "Vida emniyeti", "", 2), num("bt", "Burulma için büyütme", "", 1.4), num("mu", "Dişte sürtünme", "", 0.1), sel("mn", "Somun malzemesi", "brass", names(NUTS)), num("kD", "Somun dış çapı / vida çapı", "", 3.75), sel("mg", "Gövde malzemesi", "gjl", names(BODIES)), num("Dg", "Gövde göbek çapı", "mm", 120), num("mg0", "Somun ile gövde sürtünmesi", "", 0.1), num("Rz", "İki yüzeyin pürüz toplamı", "µm", 12), num("Sg", "Sıkı geçme emniyeti", "", 2), num("k", "Kaymaya karşı tork emniyeti", "", 1.5), num("aw", "Vida başı dikişi a", "mm", 4), num("tw", "Kaynak gerilme sınırı", "MPa", 15), num("Fh", "Kola uygulanan kuvvet", "N", 150), num("hk", "Kol göbeği çapı", "mm", 60), num("sh", "Kol eğilme sınırı", "MPa", 30), num("ah", "Kol dikişi a", "mm", 3), num("wj", "Çene genişliği", "mm", 150), num("op", "Çene açıklığı", "mm", 120)],
     run(v) {

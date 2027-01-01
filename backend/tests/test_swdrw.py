@@ -1,12 +1,15 @@
 """SolidWorks drawings, from a file made up here."""
+import base64
 import math
 import os
 import struct
 import sys
+import zlib
 
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import matdata  # noqa: E402
 import swdrw  # noqa: E402
 from test_matdata import sldprt  # noqa: E402
 from test_swpmi import word  # noqa: E402
@@ -81,3 +84,84 @@ def test_other_files():
     for data in (b"", b"no drawing", sldprt(Contents__DisplayLists=bytes(5000)), sldprt(Contents__VBLists=VIEWS)):
         with pytest.raises(ValueError):
             swdrw.read(data)
+
+
+def old(streams, version=7000):
+    """The container of versions up to 2014: every stream packed in pieces, small ones in small sectors"""
+    names = [(k.replace("__", "/"), b"m" * 16 + b"".join(struct.pack("<2I", len(p), len(z)) + z for i in range(0, len(b), 5000) for p in [b[i:i + 5000]] for z in [zlib.compress(p)]))
+             for k, b in streams.items()] + [(f"_MO_VERSION_{version}/History", b"m" * 16)]
+    FREE, END, none = 0xFFFFFFFF, 0xFFFFFFFE, 0xFFFFFFFF
+    table, body, short, small, entries = [], [], [], b"", []
+
+    def put(b):
+        at = len(table)
+        body.extend(b[i:i + 512].ljust(512, b"\0") for i in range(0, len(b), 512))
+        table.extend([*range(at + 1, len(body)), END])
+        return at
+
+    def entry(name, kind, left=none, right=none, child=none, at=0, size=0):
+        n = name.encode("utf-16-le")
+        entries.append(n.ljust(64, b"\0") + struct.pack("<HBB3I", len(n) + 2, kind, 1, left, right, child) + bytes(36) + struct.pack("<IQ", at, size))
+    folders = {}
+    for name, b in names:
+        folders.setdefault(name.split("/")[0], []).append((name.split("/")[1], b))
+    entry("Root Entry", 5, child=1)
+    spot = 1
+    for i, (f, files) in enumerate(folders.items()):
+        after = spot + 1 + len(files)
+        entry(f, 1, right=after if i + 1 < len(folders) else none, child=spot + 1)
+        for j, (n, b) in enumerate(files):
+            if len(b) < 4096:
+                at, k = len(short), -(-len(b) // 64)
+                short.extend([*range(at + 1, at + k), END])
+                small += b.ljust(64 * k, b"\0")
+            else:
+                at = put(b)
+            entry(n + "__ZLB" * (f[0] != "_"), 2, right=spot + 2 + j if j + 1 < len(files) else none, at=at, size=len(b))
+        spot = after
+    entries[0] = entries[0][:116] + struct.pack("<IQ", put(small), len(small))
+    mini, dirs = put(struct.pack(f"<{len(short)}I", *short)), put(b"".join(entries))
+    k = 1
+    while (len(table) + k) * 4 > 512 * k:
+        k += 1
+    at = len(body)
+    table.extend([0xFFFFFFFD] * k + [FREE] * (128 * k - len(table) - k))
+    head = matdata.OLE + bytes(16) + struct.pack("<5H", 62, 3, 0xFFFE, 9, 6) + bytes(10) + struct.pack("<8I", k, dirs, 0, 4096, mini, 1, END, 0)
+    return head + struct.pack("<109I", *range(at, at + k), *[FREE] * (109 - k)) + b"".join(body) + struct.pack(f"<{128 * k}I", *table)
+
+
+def test_files_up_to_2014():
+    want = swdrw.read(sldprt(Contents__VBLists=VIEWS, Contents__DisplayLists=LIST))["items"]
+    noise = bytes((i * i // 7 + i // 3) % 251 for i in range(40000))  # so long that it stands in large sectors
+    data = old({"Contents__VBLists": VIEWS, "Contents__DisplayLists": LIST, "Contents__Other": noise})
+    assert dict(matdata.streams(data, lambda n: n == "Contents/Other")) == {"Contents/Other": noise}
+    r = swdrw.read(data)
+    assert (r["items"], r["views"], r["year"]) == (want, 2, 2014)
+    for cut in (100, 600, 3000, len(data) // 2):  # broken files end in a message, not in a loop
+        with pytest.raises(ValueError):
+            swdrw.read(data[:cut])
+    assert matdata.saved_with(b"") is None
+
+
+@pytest.mark.parametrize("line,curve,head,back", [(8, -16, 0, 0), (-4, 20, 8, 12), (0, 0, -6, -40)])
+def test_other_versions_with_other_gaps(line, curve, head, back):
+    row = [[(0, 0, k / 100), (0.1, 0, k / 100)] for k in range(1, 6)]
+    front, top = ([*FRONT[0], *row], *FRONT[1:]), ([*TOP[0], *row], *TOP[1:])
+    def edge2(P):
+        e = edge(P)
+        more = curve if len(P) > 2 else line
+        return e + bytes(more) if more >= 0 else e[:more]
+
+    def bucket2(*lists):
+        return bytes(48 + head) + b"".join(I(len(l)) + b"".join(map(edge2, l)) for l in lists) + bytes(56) + word("part")
+    views = I(2) + b"\xff\xff\1\0\x0e\0uiViewBucket_c" + bucket2(*front) + b"\1\x80" + bucket2(*top)
+    shown = b"".join(place(*p)[:104] + bytes(410 - 104 + back) + place(*p)[410:] + bytes(200) for p in (((1, 0, 0, 0, 0, -1, 0, 1, 0), 0.1, 0.2, 0.5), ((1, 0, 0, 0, 1, 0, 0, 0, 1), 0.3, 0.2, 0.5)))
+    want = [e for e in swdrw.read(sldprt(Contents__VBLists=I(2) + b"\xff\xff\1\0\x0e\0uiViewBucket_c" + bucket(*front) + b"\1\x80" + bucket(*top), Contents__DisplayLists=LIST))["items"] if e["l"] in ("view", "hidden")]
+    r = swdrw.read(sldprt(Contents__VBLists=views, Contents__DisplayLists=shown))
+    assert r["views"] == 2 and r["items"] == want
+
+
+def test_the_small_picture_where_nothing_can_be_read():
+    png = b"\x89PNG\r\n\x1a\n" + struct.pack(">I4s2I", 13, b"IHDR", 640, 480) + bytes(20)
+    r = swdrw.read(sldprt(Contents__DisplayLists=bytes(3000), PreviewPNG=png))
+    assert r["items"] == [] and tuple(r["size"]) == (640, 480) and base64.b64decode(r["picture"]) == png

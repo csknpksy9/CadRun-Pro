@@ -60,7 +60,7 @@ export const StartDialog = () => {
   const models = tabs.filter((t) => tabDoc(t.id)?.features.length);
   return (
     <DialogContent className={`${DLG} max-w-[760px]`} data-testid="start-modal">
-      <div className="flex items-end gap-3 text-[#F4F6F8]"><Logo size={34} /><span data-testid="start-version" className="pb-0.5 text-[11px] text-[#8C97A7]">Sürüm {process.env.REACT_APP_VERSION}</span><LangPick className="ml-auto mr-6" /></div>
+      <div className="flex flex-wrap items-end gap-3 text-[#F4F6F8]"><Logo size={34} /><span data-testid="start-version" className="pb-0.5 text-[11px] text-[#8C97A7]">Sürüm {process.env.REACT_APP_VERSION}</span><LangPick className="ml-auto mr-6" /></div>
       <Head title="Ne yapmak istiyorsunuz?">{sheet ? "Teknik resim neden yapılsın?" : "Yeni bir çalışma başlatın ya da kayıtlı bir dosya açın."}</Head>
       {sheet ? (
         <div className="flex flex-col gap-2">
@@ -70,7 +70,7 @@ export const StartDialog = () => {
           <button data-testid="start-back" className="self-start px-1 text-[12px] text-[#8C97A7] hover:text-white" onClick={() => setSheet(false)}>← Geri</button>
         </div>
       ) : <>
-        <div className="grid grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {KINDS.map(([k, l, icon, d]) => (
             <button key={k} data-testid={`start-${k}`} onClick={() => (k === "sheet" ? setSheet(true) : startNew(k))} className="flex flex-col items-center gap-2 rounded border border-[#2F3746] bg-[#151820] px-2 py-5 text-center hover:border-[#00E5FF] hover:bg-[#00E5FF]/5">
               <Icon name={icon} size={34} className="text-[#00E5FF]" /><b className="text-[12.5px] font-semibold text-white">{l}</b><span className="text-[11px] text-[#8C97A7]">{d}</span>

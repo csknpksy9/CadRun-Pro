@@ -45,8 +45,9 @@ export function girder(k, P, stat, L, ss, lim, wheel = 0) {
 
 const REEV = [["21", "2/1: 2 kol, tek halat"], ["41", "4/1: 4 kol, tek halat"], ["42", "4/2: 4 kol, ikiz halat"], ["61", "6/1: 6 kol, tek halat"], ["62", "6/2: 6 kol, ikiz halat"], ["82", "8/2: 8 kol, ikiz halat"], ["122", "12/2: 12 kol, ikiz halat"]];
 const hoist = (mono) => ({
-  label: mono ? "Monoray Vinç" : "Köprülü Vinç", group: "vinc", icon: "Construction", src: "ISO 4308-1, Rudenko; EN 13001 ile ayrıca doğrulanmalı",
-  note: "Halat, tambur, makara, kanca bloğu ve kiriş. Kaldırma makinesi yetkili kuruluş onayı ister; bu ön tasarımdır.",
+  // Source: ISO 4308-1, Rudenko; EN 13001 ile ayrıca doğrulanmalı
+  label: mono ? "Monoray Vinç" : "Köprülü Vinç", group: "vinc", icon: "Construction",
+  note: "Halat, tambur, makara, kanca bloğu ve kiriş. Kaldırma makinesi yetkili kuruluş onayı ister; bu ön tasarımdır, EN 13001 ile ayrıca doğrulanmalıdır.",
   inputs: [...(mono ? LOAD(3200, 40, 1.15) : LOAD(10000, 250, 1.2)), sel("rv", "Halat düzeni", mono ? "41" : "42", REEV), EM, HOOK, ...rope(mono ? 14 : 16), group(mono ? 4 : 5), ...(mono ? DRUM(260, 260, 6, 5) : DRUM(400, 450, 10, 6)), ...WALL(mono ? 10 : 20), num("bm", "İkiz halatta iki sarım arası", "mm", mono ? 80 : 100), ETA, num("mt", "Araba kütlesi", "kg", mono ? 260 : 1800), num("kw", "Ray (başlık) temas genişliği", "mm", mono ? 30 : 45), num("Ls", "Kiriş açıklığı", "mm", mono ? 4000 : 12000), STEEL, num("lim", "Sehim sınırı L /", "", mono ? 500 : 750), num("vt", "Araba hızı", "m/dk", 20), ...(mono ? [] : [num("vk", "Vinç yürüme hızı", "m/dk", 40), num("kr", "Yol rayı başlık genişliği", "mm", 55), num("em2", "Arabanın raya en yakın uzaklığı", "mm", 1000)]), num("ta", "Hızlanma süresi", "s", 5)],
   run(v) {
     const a = +v.rv % 10, n = Math.floor(v.rv / 10), ns = n / a, e = +v.em, es = tackleEff(e, ns), F = (v.m + v.mh) * G * v.phi, S = F / (n * es), C = ropeCheck(v, S, +v.gr), nt = (v.vh * ns * 1000) / (PI * v.Dt), P = motor(F, v.vh, es * v.ed), D = drumOf({ d: C.d, Dt: v.Dt, S, a, len: v.H * ns, gap: v.bm, wall: v.sw, P, n: nt });
@@ -77,7 +78,8 @@ const hoist = (mono) => ({
 
 export const LIFTS = {
   jib: {
-    label: "Kollu Döner Vinç", group: "vinc", icon: "Construction", src: "ISO 4308-1; kolda eğilme ve basma",
+    // Source: ISO 4308-1; kolda eğilme ve basma
+    label: "Kollu Döner Vinç", group: "vinc", icon: "Construction",
     note: "Halat tamburdan direk başındaki makaraya, oradan kol ucundaki makaraya gider. Kaldırma makinesi yetkili kuruluş onayı ister; bu ön tasarımdır.",
     inputs: [num("m", "Yük (kanca bloğuyla)", "kg", 5000), num("phi", "Dinamik katsayı", "", 1.15), num("hd", "Tamburun yerden yüksekliği", "mm", 600), num("hm", "Direk makarasının tamburdan yüksekliği", "mm", 6000), num("dx", "Direk makarasının tamburdan uzaklığı", "mm", 1500), num("Lb", "Kol boyu", "mm", 5000), num("al", "Kol açısı", "°", 40), sel("nf", "Kancadaki makara", "1", same([0, 1, 2, 3])), sel("dead", "Halatın sabit ucu", "tip", [["tip", "Kol ucunda"], ["block", "Kanca bloğunda"]], { when: (v) => v.nf !== "0" }), EM, { ...HOOK, when: (v) => v.nf !== "0" }, ...rope(16), group(5), ...DRUM(320, 320, 8, 8), ...WALL(20), ETA, STEEL, sel("slew", "Döndürme", "1", [["1", "Motorlu, döner tabla yatağıyla"], ["0", "Yok, direk tabana sabit"]]), num("ns", "Döndürme hızı", "dev/dk", 1, { when: (v) => v.slew !== "0" }), num("ta", "Döndürmede hızlanma süresi", "s", 5, { when: (v) => v.slew !== "0" })],
     run(v) {
@@ -100,7 +102,8 @@ export const LIFTS = {
   bridge: hoist(false),
   mono: hoist(true),
   tackle: {
-    label: "Palanga", group: "vinc", icon: "Link2", src: "ISO 4308-1, makara verimleri",
+    // Source: ISO 4308-1, makara verimleri
+    label: "Palanga", group: "vinc", icon: "Link2",
     inputs: [num("m", "Yük (kanca bloğuyla)", "kg", 5000), num("phi", "Dinamik katsayı", "", 1.15), sel("nf", "Kancadaki makara", "2", same([1, 2, 3, 4, 5, 6])), sel("dead", "Halatın sabit ucu", "top", [["top", "Üst blokta"], ["block", "Kanca bloğunda"]]), num("ng", "Tambur yönünde ek makara", "", 1), EM, HOOK, ...rope(14), group(5), ...DRUM(320, 320, 8, 8), ...WALL(14), ETA],
     run(v) {
       const nf = +v.nf, n = v.dead === "top" ? 2 * nf : 2 * nf + 1, e = +v.em, F = v.m * G * v.phi, ep = tackleEff(e, n, v.ng), S = F / (n * ep), C = ropeCheck(v, S, +v.gr), D = drumOf({ d: C.d, Dt: v.Dt, S, a: 1, len: v.H * n, wall: v.sw }), hook = hookFor(v.m, v.hc, +v.gr, F), [B, top] = withTop({ d: C.d, Dm: v.Dm, n, F, hook, v: v.vh }, (q) => headOf({ B: q, S, guides: Math.min(1, Math.max(0, Math.round(v.ng))), F: F + S, v: v.vh }));
@@ -109,7 +112,8 @@ export const LIFTS = {
     },
   },
   tower: {
-    label: "Kule Vinç Kaldırma Halatı", group: "vinc", icon: "TowerControl", src: "ISO 4308-1, yük momenti sınırı",
+    // Source: ISO 4308-1, yük momenti sınırı
+    label: "Kule Vinç Kaldırma Halatı", group: "vinc", icon: "TowerControl",
     inputs: [...LOAD(4000, 150, 1.2), num("R0", "Yükün kule ekseninden uzaklığı", "m", 30), num("Rk", "Kol boyu", "m", 50), num("Mz", "İzin verilen yük momenti", "kN·m", 1600), num("mz", "En büyük yük", "kg", 8000), sel("rv", "Kanca düzeni", "4", [["2", "2 kol"], ["4", "4 kol"]]), sel("ng", "Sapma makarası", "3", same([1, 2, 3, 4, 5, 6])), EM, HOOK, ...rope(14), group(5), ...DRUM(400, 400, 40, 30), ...WALL(16), ETA],
     run(v) {
       need(v.R0 > 0 && v.R0 <= v.Rk, "Yükün uzaklığı kol boyunu aşamaz"); const n = +v.rv, e = +v.em, F = (v.m + v.mh) * G * v.phi, ep = tackleEff(e, n, +v.ng), S = F / (n * ep), C = ropeCheck(v, S, +v.gr), D = drumOf({ d: C.d, Dt: v.Dt, S, a: 1, len: v.H * n, wall: v.sw, P: motor(F, v.vh, ep * v.ed), n: (v.vh * n * 1000) / (PI * v.Dt) }), allow = (r) => Math.min(v.mz, (v.Mz * 1000) / (G * r) - v.mh), M = ((v.m + v.mh) * G * v.R0) / 1000, hook = hookFor(v.m, v.hc, +v.gr, F), [B, U] = withTop({ d: C.d, Dm: v.Dm, n, F, hook, v: v.vh }, (q) => upperOf({ d: C.d, Dm: v.Dm, n, F, P: q.P, v: v.vh })), sk = skidOf({ block: B, drum: D, F, S, ss: 157 }); D.clamps = clampsOf(S, D.clampM).n;
@@ -118,7 +122,8 @@ export const LIFTS = {
     },
   },
   elevator: {
-    label: "Asansör Tahrik Kasnağı", group: "vinc", icon: "ArrowUpDown", src: "EN 81-20 ve EN 81-50 (sadeleştirilmiş)",
+    // Source: EN 81-20 ve EN 81-50 (sadeleştirilmiş)
+    label: "Asansör Tahrik Kasnağı", group: "vinc", icon: "ArrowUpDown",
     note: "Sürtünmeli tahrik, alttan kesik yarım daire kanal. Asansör onaylanmış kuruluş denetimi ister; bu ön tasarımdır.",
     inputs: [num("Pk", "Kabin kütlesi", "kg", 800), num("Q", "Beyan yükü", "kg", 630), num("psi", "Denge oranı", "", 0.5), sel("r", "Askı", "1", [["1", "1:1"], ["2", "2:1"]]), num("nr", "Halat sayısı", "", 4), num("dh", "Halat çapı", "mm", 10), num("Fb", "Bir halatın kopma kuvveti", "kN", 44.1), num("mr", "Halat kütlesi", "kg/m", 0.345), num("Dt", "Kasnak çapı", "mm", 400), num("al", "Sarım açısı", "°", 180), num("mu", "Halat sürtünmesi", "", 0.1), num("be", "Alt kesik açısı", "°", 95), num("v", "Beyan hızı", "m/s", 1), num("ab", "Acil fren ivmesi", "m/s²", 0.5), num("H", "Seyir yüksekliği", "m", 30), num("ed", "Tahrik verimi", "", 0.8), num("B", "Mil çapı", "mm", 80)],
     run(v) {
@@ -129,7 +134,8 @@ export const LIFTS = {
     },
   },
   winch: {
-    label: "Çekme Vinci", group: "vinc", icon: "Anchor", src: "Çok katlı sarım, EN 14492-1'e göre pay",
+    // Source: Çok katlı sarım, EN 14492-1'e göre pay
+    label: "Çekme Vinci", group: "vinc", icon: "Anchor",
     inputs: [num("Fc", "Birinci katta çekme", "kN", 50), ...rope(20, 1960), num("Zp", "İstenen halat emniyeti", "", 5), num("Dt", "Tambur gövde çapı", "mm", 400), num("Lt", "Flanşlar arası", "mm", 500), num("Df", "Flanş çapı", "mm", 720), num("Lg", "Gereken halat boyu", "m", 150), num("Ls", "İlk makaraya uzaklık", "mm", 12000), num("v1", "Birinci katta hız", "m/dk", 20), num("kc", "Kat yükselme katsayısı", "", 0.866), num("sw", "Tambur et kalınlığı", "mm", 25)],
     run(v) {
       const d = +v.dh, D1 = v.Dt + d, M = (v.Fc * D1) / 2000, z = Math.floor(v.Lt / d), Fm = v.Fk > 0 ? v.Fk : (v.K * d * d * v.R) / 1000, Z = Fm / v.Fc, at = (i) => D1 + 2 * i * v.kc * d, one = (i) => (PI * at(i) * (z - (i % 2))) / 1000; need(z >= 3 && v.Fc > 0, "Tambur bu halat için çok kısa");
