@@ -55,7 +55,7 @@ export const defOf = (list, it) => (list === "fixtures" ? FIXES[it.kind] : list 
 const COUNT = (l, d) => ({ k: "modes", l, t: "num", d });
 const HEAT = { k: "heat", l: "Sıcaklıklar", t: "heat" };
 const SOFT = { k: "soft", l: "Serbest kalanı yumuşak yayla tut", t: "bool", d: 0 };
-const ADAPT = { k: "adapt", l: "Ağı kendiliğinden incelt", t: "sel", d: "0", o: [["0", "Kapalı"], ["1", "1 tur"], ["2", "2 tur"], ["3", "3 tur"]] };
+const ADAPT = { k: "adapt", l: "Ağı kendiliğinden incelt", t: "sel", d: "0", o: [["0", "Hayır"], ["1", "1 tur"], ["2", "2 tur"], ["3", "3 tur"]] };
 const REST = { k: "t0", l: "Gerilmesiz sıcaklık (°C)", t: "num", d: 20 };
 // Thin parts as shells; this goes with none of what the shells can not do
 const bends = (p) => !!(p.plastic || p.large), solidOnly = (d) => ({ ...d, when: (p) => !p.shell && !p.beam });
@@ -72,7 +72,7 @@ export const OPTS = {
   harmonic: [{ k: "f0", l: "Başlangıç (Hz)", t: "num", d: 0 }, { k: "f1", l: "Bitiş (Hz, 0: son biçim)", t: "num", d: 0 }, { k: "damping", l: "Sönüm oranı (%)", t: "num", d: 2 }, COUNT("Kullanılan biçim sayısı", 10)],
   thermal: [{ k: "mode", l: "Hesap", t: "sel", d: "steady", o: [["steady", "Sürekli durum"], ["transient", "Zamana göre"]] }, { k: "time", l: "Süre (s)", t: "num", d: 600, when: (p) => p.mode === "transient" }, { k: "steps", l: "Adım sayısı", t: "num", d: 40, when: (p) => p.mode === "transient" }, { k: "t0", l: "Başlangıç sıcaklığı (°C)", t: "num", d: 20 }],
 };
-export const LEVELS = [["coarse", "Kaba (hızlı)"], ["medium", "Orta"], ["fine", "İnce (yavaş)"], ["size", "Boy ver…"]];
+export const LEVELS = [["coarse", "Kaba (hızlı)"], ["medium", "Orta (dengeli)"], ["fine", "İnce (yavaş)"], ["size", "Boy ver…"]];
 
 export const studiesOf = (doc) => (doc.studies || []).filter((s) => (s.part || null) === (doc.part || null));
 export const loadFits = (type, kind) => type !== "drop" && (type === "thermal") === !!LOADS[kind].heat;

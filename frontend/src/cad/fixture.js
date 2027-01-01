@@ -148,4 +148,4 @@ export const FIXTURES = {
 export const holdText = (o) => (o.op ? `${opName(o.op)}, ${say(o.F, 3)} N` : "");
 export const clashText = (c) => `takım bağlamaya çarpıyor (${c.name}, ${f2(c.deep)} mm). Bağlama yüksekliğini azaltın veya başka bağlama şekli seçin`;
 export const HOLD_NAMES = { vise: "Mengene", soft: "Biçimli yumuşak çene", nest: "Yuvalı bağlama plakası", clamp: "Tabla ve pabuç", vblock: "V yatağı ve pabuç", vac: "Vakum tablası", mag: "Mıknatıslı tabla", chuck: "Ayna, yumuşak ayak", pie: "Ayna, biçimli geniş ayak", arbor: "Genişleyen malafa", collet: "Pens" };
-export const holdName = (h) => (h.raw && h.k === "chuck" ? "Ayna" : HOLD_NAMES[h.k]);
+export const holdName = (h) => (h.raw && h.k === "chuck" ? "Torna aynası" : HOLD_NAMES[h.k]);
