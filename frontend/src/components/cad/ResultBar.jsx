@@ -74,7 +74,7 @@ export const ResultBar = () => {
         {r.frames.length > 0 && <select data-testid="result-frame" className={SEL} value={v.frame} onChange={(e) => setView({ frame: +e.target.value, scale: null, anim: follows(r) ? false : v.anim })}>{r.frames.map((f, i) => <option key={i} value={i}>{frameName(r.type, f, i)}</option>)}</select>}
         {u && <span className="flex items-center gap-1" title="Yer değiştirme görünsün diye kaç kat büyütülüyor. 1: gerçek, 0: kapalı"><span className="text-[#8C97A7]">Büyütme</span><span className="w-[58px]"><NumIn testid="result-scale" value={show(v.scale ?? auto, 3)} onChange={(t) => { const x = num(t); if (x == null || x < 0) return false; setView({ scale: x }); return undefined; }} /></span>{v.scale != null && <button title="Kendiliğinden" onClick={() => setView({ scale: null })} className="text-[#8C97A7] hover:text-[#00E5FF]"><Icon name="RotateCcw" size={12} /></button>}</span>}
         {(u || r.frames.length > 1) && <Btn id="result-anim" on={v.anim} icon={v.anim ? "Pause" : "Play"} title="Canlandır" onClick={() => setView({ anim: !v.anim })} />}
-        <Btn id="result-mesh" on={v.mesh} icon="Grid3x3" title="Ağ çizgileri" onClick={() => setView({ mesh: !v.mesh })} />
+        {r.type !== "flow" && <Btn id="result-mesh" on={v.mesh} icon="Grid3x3" title="Ağ çizgileri" onClick={() => setView({ mesh: !v.mesh })} />}
         {v.key && <>
           <Btn id="result-bands" on={v.bands} icon="Rows4" title="Renkleri bantlara ayır / yumuşat" onClick={() => setView({ bands: v.bands ? 0 : 12 })} />
           <Btn id="result-ramp" on={v.ramp === "even"} icon="Contrast" title="Renk körlüğüne ve siyah beyaz baskıya uygun renkler" onClick={() => setView({ ramp: v.ramp === "even" ? "classic" : "even" })} />
@@ -82,7 +82,7 @@ export const ResultBar = () => {
           <Btn id="result-probe" icon="Pipette" title="Tıklanan noktadaki değeri oku" onClick={() => run("SIMPROBE")} />
           {probes > 0 && <Btn id="result-unprobe" icon="Eraser" title="Okunan değerleri temizle" onClick={() => setSim({ probes: [] })} />}
         </>}
-        {r.marks && <Btn id="result-marks" on={v.marks} icon="MapPin" title={r.type === "cast" ? "Sıcak noktalar, son dolan yerler ve girişler" : "Birleşme izleri, hava sıkışan yerler ve girişler"} onClick={() => setView({ marks: !v.marks })} />}
+        {r.marks && <Btn id="result-marks" on={v.marks} icon="MapPin" title={r.type === "flow" ? "Girişler ve çıkışlar" : r.type === "cast" ? "Sıcak noktalar, son dolan yerler ve girişler" : "Birleşme izleri, hava sıkışan yerler ve girişler"} onClick={() => setView({ marks: !v.marks })} />}
         <Btn id="result-section" icon="SquareSplitHorizontal" title="Kesit" onClick={() => run("SECTION3D")} />
         <button data-testid="result-close" onClick={closeResult} className="flex h-[22px] items-center rounded border border-[#2F3746] px-1.5 hover:border-[#00E5FF]">Modele dön</button>
         {old && <span className="rounded bg-[#FFB300]/15 px-1.5 py-0.5 text-[#FFD27A]" data-testid="result-stale">Model sonradan değişti; yeniden çözün</span>}

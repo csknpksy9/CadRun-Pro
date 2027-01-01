@@ -71,11 +71,11 @@ export function resultLayer() {
     const pos = new THREE.BufferAttribute(new Float32Array(r.pos), 3), base = new THREE.BufferAttribute(r.pos, 3), uv = new THREE.BufferAttribute(new Float32Array(2 * n), 2), map = colours(v.ramp, v.bands || 256, LOW_IS_BAD.has(v.key));
     paintUv(uv.array, values, sc, n);
     const geometry = (index) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", pos); g.setAttribute("base", base); g.setIndex(new THREE.BufferAttribute(index, 1)); return g; };
-    const geo = geometry(r.tri); geo.setAttribute("uv", uv);
+    const geo = geometry(r.type === "flow" && values ? r.tri.filter((_, i, T) => { const k = i - (i % 3); return !Number.isNaN(values[T[k]] + values[T[k + 1]] + values[T[k + 2]]); }) : r.tri); geo.setAttribute("uv", uv);
     const mesh = new THREE.Mesh(geo, clipped(skin(map)));
     group.add(mesh);
-    if (v.mesh) group.add(new THREE.LineSegments(geometry(r.rim), clipped(new THREE.LineBasicMaterial({ color: 0x0b0d10, transparent: true, opacity: 0.45 }))));
-    group.add(new THREE.LineSegments(geometry(r.lines), clipped(new THREE.LineBasicMaterial({ color: 0x0b0d10 }))));
+    if (v.mesh && r.type !== "flow") group.add(new THREE.LineSegments(geometry(r.rim), clipped(new THREE.LineBasicMaterial({ color: 0x0b0d10, transparent: true, opacity: 0.45 }))));
+    group.add(new THREE.LineSegments(geometry(r.lines), clipped(new THREE.LineBasicMaterial({ color: r.type === "flow" ? 0x8c97a7 : 0x0b0d10 }))));
     if (u && scale) { const g = new THREE.BufferGeometry(); g.setAttribute("position", base); g.setAttribute("base", base); g.setIndex(new THREE.BufferAttribute(r.lines, 1)); group.add(new THREE.LineSegments(g, clipped(new THREE.LineBasicMaterial({ color: 0x8c97a7, transparent: true, opacity: 0.45 })))); }
     now = { got, r, u, scale, pos, geo, mesh, tags: [], sc, v, k: 1 };
     if (values) {
@@ -93,6 +93,7 @@ export function resultLayer() {
       r.marks.traps.forEach((q) => label(q, r.type === "cast" ? "son dolan" : "hava", "#a80f14dd"));
       r.marks.hot?.forEach((q) => label(q, "sıcak nokta", "#c2410cdd"));
       r.marks.gates.forEach((q) => label(q, "giriş", "#1f6f3add"));
+      r.marks.outs?.forEach((q) => label(q, "çıkış", "#1d4f91dd"));
     }
     capped(sim.cut);
     move(1);
