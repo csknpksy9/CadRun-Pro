@@ -2713,7 +2713,6 @@
   "Eksen düzleme paralel; kesişme noktası yok": "Achse parallel zur Ebene; kein Schnittpunkt",
   "Eksen dışı delikler var; seçili tezgahta canlı takım olmadığı için plana eklenmedi": "Es gibt außermittige Bohrungen; sie fehlen im Plan, weil die gewählte Maschine keine angetriebenen Werkzeuge hat",
   "Eksen dışındaki bir deliğin toleransı baralama ister; torna planı onu yalnızca deler": "Die Toleranz einer außermittigen Bohrung verlangt Ausdrehen; der Drehplan bohrt sie nur",
-  "Eksen dışındaki deliklerin havşası ve dişi torna planında yok; onları freze bağlamasında işleyin": "Senkungen und Gewinde außermittiger Bohrungen fehlen im Drehplan; in einer Fräsaufspannung bearbeiten",
   "Eksen ile düzlemin kesişimi": "Schnittpunkt von Achse und Ebene",
   "Eksen kaçıklığı": "Achsversatz",
   "Eksen merkezi, sıfırdan X / Y / Z": "Achsmitte ab Nullpunkt X / Y / Z",
@@ -11941,5 +11940,11 @@
   "Önceki oturum kapanışını bildirmedi (bilgisayar kapanmış ya da program sonlandırılmış olabilir)": "Die vorige Sitzung hat ihr Ende nicht gemeldet (der Computer wurde vielleicht ausgeschaltet oder das Programm beendet)",
   "Kapandı": "Beendet",
   "düşen iş parçacığı": "abgestürzter Thread",
-  "öteki iş parçacığı": "anderer Thread"
+  "öteki iş parçacığı": "anderer Thread",
+  "Eksen dışındaki deliklerin havşası ve dişi bu planda yok; bunun için canlı takımlı bir tezgah seçin, alında elle eklenmiş Frezeleme Yönü varsa silin ve planı yenileyin": "Senkungen und Gewinde außermittiger Bohrungen fehlen in diesem Plan; wählen Sie eine Maschine mit angetriebenen Werkzeugen, löschen Sie eine von Hand angelegte Fräsrichtung an der Stirnseite und planen Sie neu",
+  "Bu yöndeki silindirik havşalar ve dişler Y ekseni ister; seçili tezgahta Y olmadığı için plana eklenmedi": "Zylindersenkungen und Gewinde in dieser Richtung brauchen eine Y-Achse; sie fehlen im Plan, weil die gewählte Maschine keine hat",
+  "Bir işlem planı zaten hesaplanıyor; bitmesini bekleyin": "Ein Arbeitsplan wird bereits berechnet; warten Sie, bis er fertig ist",
+  "Plan hesaplanırken başka bir sekmeye geçildi, bu yüzden durdu. O sekmeye dönüp İşlem Planı'nı yeniden çalıştırın; kaldığı yerden sürer": "Der Plan wurde angehalten, weil während der Berechnung ein anderer Reiter geöffnet wurde. Kehren Sie zu diesem Reiter zurück und planen Sie neu; es geht dort weiter",
+  "{0}: yönünü veren yüz artık modelde yok. Sağdaki panelden yönünü yeniden seçin ya da silin": "{0}: Die Fläche, die die Richtung vorgibt, ist nicht mehr im Modell. Wählen Sie die Richtung rechts im Bedienfeld neu oder löschen Sie sie",
+  "{0} yönün yüzü artık modelde yok; yönler yeniden aranıyor": "Die Flächen von {0} Richtungen sind nicht mehr im Modell; die Richtungen werden neu gesucht"
 }

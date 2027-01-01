@@ -2713,7 +2713,6 @@
   "Eksen düzleme paralel; kesişme noktası yok": "The axis is parallel to the plane; there is no intersection point",
   "Eksen dışı delikler var; seçili tezgahta canlı takım olmadığı için plana eklenmedi": "There are off-axis holes; they were not added to the plan because the chosen machine has no driven tools",
   "Eksen dışındaki bir deliğin toleransı baralama ister; torna planı onu yalnızca deler": "The tolerance of an off-axis hole calls for boring; the turning plan only drills it",
-  "Eksen dışındaki deliklerin havşası ve dişi torna planında yok; onları freze bağlamasında işleyin": "Countersinks and threads of off-axis holes are not in the turning plan; machine them in a milling setup",
   "Eksen ile düzlemin kesişimi": "Intersection of axis and plane",
   "Eksen kaçıklığı": "Axis offset",
   "Eksen merkezi, sıfırdan X / Y / Z": "Axis centre from zero X / Y / Z",
@@ -11941,5 +11940,11 @@
   "Önceki oturum kapanışını bildirmedi (bilgisayar kapanmış ya da program sonlandırılmış olabilir)": "The previous session did not report its end (the computer may have been switched off or the program ended)",
   "Kapandı": "Closed",
   "düşen iş parçacığı": "thread that fell",
-  "öteki iş parçacığı": "other thread"
+  "öteki iş parçacığı": "other thread",
+  "Eksen dışındaki deliklerin havşası ve dişi bu planda yok; bunun için canlı takımlı bir tezgah seçin, alında elle eklenmiş Frezeleme Yönü varsa silin ve planı yenileyin": "Counterbores, countersinks and threads of off-axis holes are not in this plan; choose a machine with driven tools, delete a milling direction on the face that was added by hand, and plan again",
+  "Bu yöndeki silindirik havşalar ve dişler Y ekseni ister; seçili tezgahta Y olmadığı için plana eklenmedi": "Counterbores and threads in this direction need a Y axis; they are not in the plan because the chosen machine has none",
+  "Bir işlem planı zaten hesaplanıyor; bitmesini bekleyin": "An operation plan is already being calculated; wait until it is done",
+  "Plan hesaplanırken başka bir sekmeye geçildi, bu yüzden durdu. O sekmeye dönüp İşlem Planı'nı yeniden çalıştırın; kaldığı yerden sürer": "The plan stopped because another tab was opened while it was being calculated. Go back to that tab and plan again; it goes on from there",
+  "{0}: yönünü veren yüz artık modelde yok. Sağdaki panelden yönünü yeniden seçin ya da silin": "{0}: the face that gives its direction is no longer in the model. Choose the direction again in the panel on the right, or delete it",
+  "{0} yönün yüzü artık modelde yok; yönler yeniden aranıyor": "The faces of {0} directions are no longer in the model; looking for the directions anew"
 }
