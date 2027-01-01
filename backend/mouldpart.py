@@ -312,7 +312,7 @@ def read(st, p):
             shape = shape.moved(cq.Location(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), turn))
             part, b = Body(shape.wrapped, fid="p"), box_of(shape)
             up, core, side = cut()
-    elif b.xlen > 2 * b.ylen:  # long parts lie side by side, each filled from its long side
+    elif b.xlen > 2 * b.ylen and not (p.get("forge") or p.get("form") or p.get("flange")):  # long parts lie side by side in a mould, each filled from its long side
         tri = evaluate.triangles(part)  # now it lies along X: how far from either long side a runner at its middle meets it
         o = np.array([[1e-3, s * 1e3, z] for s in (1, -1) for z in (0.05, -0.05)])
         far = evaluate.first_hit(o, np.array([[0, -s, 0.0] for s in (1, 1, -1, -1)]), tri)[0] - 1e3 + np.array([b.ymax] * 2 + [-b.ymin] * 2)
