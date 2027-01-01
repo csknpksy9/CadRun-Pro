@@ -59,6 +59,13 @@ def outline(job, h):
     return filled(job.mesh.slab(lo - 1e-3, lo + max(h, 0.05)))
 
 
+def under(M, P, lo):
+    """The lowest place of the part above a region"""
+    T = M.tris[M.n[:, 2] < -1e-3]
+    on = shapely.area(shapely.intersection(shapely.polygons(T[:, :, :2]), P)) > 1e-3
+    return float(T[on][:, :, 2].min()) if on.any() else lo
+
+
 def pocket(g, r=3.0):
     """The opening that takes an outline: with play, and with room at sharp outer corners, which an end mill of radius r can not make"""
     own = grow(g, SPARE)
@@ -125,7 +132,13 @@ def solids(job, hold):
         out = [{"name": "Sabit çene", "P": rect(u, v, w0 - t, w0, lm - L, lm + L), "z0": lo - 30, "z1": z1}, {"name": "Hareketli çene", "P": rect(u, v, w1, w1 + t, lm - L, lm + L), "z0": lo - 30, "z1": z1},
                {"name": "Mengene gövdesi", "P": rect(u, v, w0 - t - 10, w1 + t + 10, lm - L, lm + L), "z0": lo - 60, "z1": lo - 30}]
         p = min(10.0, (w1 - w0) * 0.2)
-        out += [{"name": "Paralel altlık", "P": rect(u, v, *q, lm - L, lm + L), "z0": lo - 30, "z1": lo} for q in ((w0 + 0.5, w0 + 0.5 + p), (w1 - 0.5 - p, w1 - 0.5))]
+        for side in (1, -1):  # as high as the part is there, and no wider than up to an opening that is drilled through
+            q = lambda b: rect(u, v, *sorted((w0 + 0.5, w0 + 0.5 + b) if side > 0 else (w1 - 0.5, w1 - 0.5 - b)), lm - L, lm + L)  # noqa: B023,E731
+            free, b = openings(job).intersection(q(p)), p
+            if not free.is_empty:
+                s = spans(free, u)
+                b = max(3.0, min(p, (s[0] - w0 if side > 0 else w1 - s[1]) - 1.5))
+            out.append({"name": "Paralel altlık", "P": q(b), "z0": lo - 30, "z1": lo if hold.get("raw") else max(lo, under(M, q(b), lo))})
     elif k == "soft":
         L, t, cut = max(D["b"] / 2, (l1 - l0) / 2 + 8), D["t"], D["gap"] / 2
         wm, own, free = (w0 + w1) / 2, pocket(g), openings(job)
@@ -459,9 +472,10 @@ def ways(job, faces, steel=True):
                     pick = (A, z1, z1 - z0, l1 - l0, q[2] + w[2], abs(w[2] - q[2]))
         if pick:
             A, z1, grip, L, w, _ = pick
-            h = min(z1 - lo, max(10.0, 0.5 * H, z1 - lo - 25 if grip > 25 else 0))
+            least = z1 - lo - grip + min(grip, max(8.0, 0.5 * grip))  # the faces may begin above something narrower: the jaws reach up to them
+            h = min(z1 - lo, max(10.0, 0.5 * H, z1 - lo - 25 if grip > 25 else 0, least))
             ok = stands > 0.15 and w <= 200
-            put("vise", 0.6 + 0.2 * min(1, grip / max(8, 0.35 * H)) + 0.1 * min(1, L / w) + 0.1 * stands - (0 if ok else 0.5), h=min(z1 - lo, 45.0) if H > 60 else h, a=a, area=A, w=w, grip=grip, len=L, ok=ok, why="" if ok else "Alt yüz düz değil, parça altlıkta oynar" if stands <= 0.15 else "Mengene bu kadar açılmaz")
+            put("vise", 0.6 + 0.2 * min(1, grip / max(8, 0.35 * H)) + 0.1 * min(1, L / w) + 0.1 * stands - (0 if ok else 0.5), h=min(z1 - lo, max(45.0, least)) if H > 60 else h, a=a, area=A, w=w, grip=grip, len=L, ok=ok, why="" if ok else "Alt yüz düz değil, parça altlıkta oynar" if stands <= 0.15 else "Mengene bu kadar açılmaz")
     # standing round part in a chuck on the table
     for d, o, r, hollow, a, b, part in C:
         if hollow or abs(d[2]) < 1 - 1e-6 or part < 0.7:

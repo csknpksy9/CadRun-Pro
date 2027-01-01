@@ -9629,6 +9629,7 @@
   "{0} taban noktası <0,0,0>": "{0} base point <0,0,0>",
   "{0} takım": "{0} sets",
   "{0} takım yolu hazır{1}": "{0} tool paths ready{1}",
+  "{0} takıma çarpıyordu, {1} seçildi": "a tool was hitting: {0}. {1} chosen instead",
   "{0} taraf": "{0} side",
   "{0} taslak": "{0} sketches",
   "{0} taslağı": "{0} sketch",

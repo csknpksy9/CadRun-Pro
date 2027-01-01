@@ -87,3 +87,18 @@ test("the milling near the chuck goes to the second clamping", async () => {
   expect([...new Set(made(b.id))].sort()).toEqual(["a", "b"]);
   expect(said()).toMatch(/Aynaya yakın 2 yüzeyin/);
 });
+test("a way of holding that a tool runs into is changed for the next one that is free", async () => {
+  const chuck = { ...PIE, k: "chuck", name: "Ayna, yumuşak ayak" };
+  let turned = 0;
+  post.mockImplementation(async (url, b) => {
+    if (url.endsWith("/paths")) return { data: { ops: Object.fromEntries(b.ops.map((o) => [o.id, { moves: [], ...(b.setup.hold?.k === "pie" ? { clash: { name: "Ayak", deep: 1 } } : {}) }])) } };
+    if (url.endsWith("/remain")) { const left = b.groups.length === 1 ? [{ ref: ref("e/start"), area: 5 }] : []; return { data: b.options === false ? { left } : { left, same: [], hidden: 0, ways: left.length ? [{ ...way, need: 1, faces: left, holds: [PIE, chuck] }] : [] } }; }
+    turned++;
+    return { data: { features: [{ k: "front", l: 1 }, { k: "outside", d: 40, l: 100 }], sides: [], frame } };
+  });
+  start();
+  await done(/bağlamada bitiyor/);
+  expect(turned).toBeGreaterThan(2);
+  expect(mains().map((s) => s.hold?.k)).toEqual([undefined, "chuck"]);
+  expect(said()).toMatch(/takıma çarpıyordu, Ayna, yumuşak ayak seçildi/);
+});
