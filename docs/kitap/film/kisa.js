@@ -1,0 +1,20 @@
+// stills that only the short manuals (EN, DE, ES) use
+const { film } = require('./lib');
+film('kisa', async (h) => { const { t, esc, S, p } = h;
+  await h.id('start-part'); await S(900); await h.marks([[204, 15], [640, 75], [571, 417], [1033, 263], [1300, 250], [1048, 675], [362, 795]]); await h.shot('kk-10'); await h.unmark();
+  await h.id('tree-plane-XY'); await S(400); await h.btn('Taslak'); await S(1300); await t('REC', '0,0', '120,80', 'ZE', 'ZOOMOUT'); await S(300); await h.cal();
+  await h.cmd('DIM'); await h.at(60, 0); await h.at(60, -12); await S(300); await p.keyboard.press('Enter'); await S(300); await esc(); await h.cmd('DIM'); await h.at(0, 40); await h.at(-12, 40); await S(300); await p.keyboard.press('Enter'); await S(300); await esc();
+  await t('PARAMETERS'); await S(900); await h.box('kk-17'); await esc();
+  await h.id('ribbon-tab-3b').catch(() => {}); await t('EXTRUDE'); await S(900); { const a = await h.xyz(60, 40, 0), b = await h.xyz(60, 40, 15); await p.mouse.move(a[0], a[1]); await p.mouse.move(b[0], b[1], { steps: 8 }); await S(700); } await h.shot('kk-12'); await t('15'); await h.idle();
+  await t('VIEWTOP').catch(() => {}); await h.cmd('ZE'); await S(900); await h.pick(60, 40, 15); await S(700); await h.shot('kk-13'); await h.btn('Bu yüze çiz'); await S(1200); await t('C', '60,40', '25'); await t('EXTRUDE', '20'); await h.idle(); await h.iso();
+  await h.pick(15, 15, 15); await S(500); await h.btn('Bu yüze çiz'); await S(1200); await t('POINT', '15,15', '105,15', '105,65', '15,65'); await esc(); await h.shot('kk-14');
+});
+film('kisa2', async (h) => { const { t, esc, S, p } = h;
+  await h.load('plaka.cadrun'); await t('ZE'); await S(300); await t('PLOT'); await S(1300); await h.box('kk-09'); await esc(); await S(300); await t('EXPORT'); await S(1000); const d = p.locator('[data-testid=export-modal] >> text=DWG').first(); await d.click(); await S(500); await h.box('kk-38', '[data-testid=export-modal]'); await esc();
+  await h.load('govde-cam.cadrun'); await h.id('area-cam'); await t('CAMTOOLS'); await S(900); await p.locator('[role=dialog] >> text=/^Kitaplık$/').first().click(); await S(900); await h.box('kk-36');
+});
+film('kisa3', async (h) => { const { t, esc, S, p } = h;
+  await h.id('start-part'); await S(700); await h.id('ribbon-tab-sac'); await h.id('tree-plane-XY'); await t('TASLAK'); await S(700); await t('REC', '0,0', '200,120'); await S(400); await t('SHEETBASE'); await h.cmd('2', '2'); await h.idle(); await h.iso(3); await h.id('ribbon-tab-sac');
+  await t('SHEETFLANGE'); await h.pick(100, 0, 2); await h.pick(0, 60, 2); await S(300); await t('', '25', '90'); await h.idle(); await h.iso(3);
+  await t('SHEETBENDTABLE'); await h.pick(150, 90, 2); await h.cmd(''); await h.idle(); await S(2500); console.log(await h.log(6)); await t('ZE'); await S(500); await h.shot('kk-25');
+});
