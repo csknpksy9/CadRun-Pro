@@ -5,7 +5,7 @@ import cadquery as cq
 import numpy as np
 import pytest
 import shapely
-from test_cam import BY, SHAFT, TOOLS, TURNED, op
+from test_cam import BY, CUTTERS, LATHE, MILL, PART, SHAFT, TOOLS, TURNED, TURNING, op, shaft
 from test_parametric import F, circle, rect, sketch
 
 import cad_engine
@@ -202,3 +202,24 @@ def test_a_groove_as_wide_as_its_insert():
     key, job = J.job_of(PIN, TURNED)
     r = J.one(key, job, {"id": "g", "k": "groove", "z0": -8, "z1": -7, "f": 0.05, "vc": 80}, {"id": "x", "k": "groove", "w": 1, "rc": 0.1, "dep": 5}, job.top, None)
     assert "error" not in r and min(m[1] for m in r["moves"] if m[0] in (1, 2, 3)) == pytest.approx(2.2, abs=0.01)
+
+
+def joined(post, kind="mill"):
+    mill = kind == "mill"
+    part, one = (PART, MILL) if mill else (shaft(), LATHE)
+    first = {**one, "id": "s1", "name": "Bağlama 1", "wcs": 54}
+    then = {**one, "id": "s2", "name": "Bağlama 2", "wcs": 55, "flip": 1, "from": "s1", "hold": {"k": "soft" if mill else "pie", "h": 5}}
+    ops = [op("a", "face", "f50", ap=1, ae=30)] if mill else TURNING[:1]
+    return J.program(part, {"tools": TOOLS if mill else CUTTERS, "post": post}, [{**first, "ops": ops}, {**then, "ops": [{**o, "id": o["id"] + "2"} for o in ops]}])
+
+
+@pytest.mark.parametrize("post,kind,stop", [("fanuc", "turn", "M00"), ("mazak", "turn", "M00"), ("siemens", "turn", "M0"), ("linuxcnc", "turn", "M0"), ("fanuc", "mill", "M00"), ("siemens", "mill", "M0"), ("heidenhain", "mill", "M0"), ("linuxcnc", "mill", "M0"), ("grbl", "mill", "M0")])
+def test_the_program_stops_until_the_part_is_turned_over(post, kind, stop):
+    r = joined(post, kind)
+    assert len(r["files"]) == 1 and any("program" in n and "durur" in n for n in r["notes"])
+    L = [q.split(" ", 1)[1] if post == "heidenhain" else q for q in r["files"][0]["text"].strip().split("\n")]
+    at = L.index(stop)
+    assert "M5" in L[:at] and any("DURAK" in q for q in L[:at]) and any("TERS CEVIRIN" in q for q in L[:at])  # the spindle stands still and the operator is told what to do
+    cut = lambda M: [q for q in M if "F" in q and ("X" in q or "Z" in q) and q[0] != "(" and q[0] != ";"]  # noqa: E731
+    assert cut(L[:at]) and cut(L[at:]) and sum(q == "M30" for q in L) == 1 and "M30" in L[at:]
+    assert post == "heidenhain" or not any("G55" in q for q in L[:at] if q[0] not in "(;") and any("G55" in q for q in L[at:] if q[0] not in "(;")
