@@ -6,7 +6,7 @@ import { freedom } from "@/cad/constrain";
 import { areasOf, sketchData } from "@/cad/solid";
 import { sketchOf } from "@/cad/spaces";
 
-const Btn = ({ id, cmd, children, strong }) => <button data-testid={id} onClick={() => run(cmd)} className={`rounded border px-2 ${strong ? "border-[#30D158]/60 text-[#30D158] hover:bg-[#30D158]/15" : "border-[#3E485C] text-[#C9D1D9] hover:border-[#00E5FF] hover:text-[#00E5FF]"}`}>{children}</button>;
+const Btn = ({ id, cmd, children, strong }) => <button data-testid={id} title={cmd} onClick={() => run(cmd)} className={`rounded border px-2 ${strong ? "border-[#30D158]/60 text-[#30D158] hover:bg-[#30D158]/15" : "border-[#3E485C] text-[#C9D1D9] hover:border-[#00E5FF] hover:text-[#00E5FF]"}`}>{children}</button>;
 
 export const SketchBar = () => {
   const doc = useStore((s) => s.doc), ents = doc.entities, cons = doc.cons, params = doc.params;
@@ -24,7 +24,7 @@ export const SketchBar = () => {
       <span className="flex-1" />
       <Btn id="sketch-convert" cmd="CONVERTEDGES">Model kenarını al</Btn>
       <Btn id="sketch-construction" cmd="CONSTRUCTION">Konstrüksiyon</Btn>
-      <Btn id="sketch-extrude" cmd="EXTRUDE">Extrude</Btn>
+      <Btn id="sketch-extrude" cmd="EXTRUDE">Ekstrüzyon</Btn>
       <Btn id="sketch-cut" cmd="EXTRUDECUT">Kes</Btn>
       <Btn id="sketch-close" cmd="SKETCHCLOSE" strong>Taslağı bitir</Btn>
     </div>

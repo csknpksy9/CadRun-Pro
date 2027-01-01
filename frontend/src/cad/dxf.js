@@ -129,7 +129,7 @@ export function toDXF(doc) {
   g(0, "ENDSEC"); g(0, "EOF");
 
   const TEXT = {
-    spline: "spline kırık çizgi olarak yazıldı", ellipse: "elips kırık çizgi olarak yazıldı",
+    spline: "serbest eğri kırık çizgi olarak yazıldı", ellipse: "elips kırık çizgi olarak yazıldı",
     hatch: "dolu taramanın yalnızca sınırı yazıldı", hatchLines: "tarama tek tek çizgiler olarak yazıldı", wipeout: "maskenin yalnızca çerçevesi yazıldı",
     xline: "yapı çizgisi sonlu çizgi olarak yazıldı", ray: "ışın sonlu çizgi olarak yazıldı",
     missingBlock: "tanımı bulunamayan blok yazılamadı", unknown: "bilinmeyen nesne yazılamadı",
