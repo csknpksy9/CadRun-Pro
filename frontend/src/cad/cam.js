@@ -3,6 +3,7 @@
 import { NOBODY } from "./featuredefs";
 import { threadOf as namedThread } from "./threads";
 import { uid } from "./geom";
+import { word } from "@/i18n";
 import { COARSE, LIBRARY, TOOL_FIELDS, TOOL_KINDS, kindOf, mm, newTool, toolName, widest } from "./camtools";
 import { lensOn, sizesOn } from "./tbm";
 import { overhang } from "./turntool";
@@ -238,19 +239,19 @@ export function spindleOf(b) {
 }
 export const camOf = (doc) => doc.cam || newCam();
 export function newSetup(cam, kind, o = {}) {
-  let i = cam.setups.filter((s) => !s.on).length + 1; while (cam.setups.some((s) => s.name === `Bağlama ${i}`)) i++;
+  const own = word("Bağlama"); let i = cam.setups.filter((s) => !s.on).length + 1; while (cam.setups.some((s) => s.name === `${own} ${i}`)) i++;
   const table = kind === "mill" && cam.mach?.kind === "m4"; // the zero lies on the axis of the table
-  return { id: uid("su"), name: `Bağlama ${i}`, kind, dir: { std: "XY" }, stock: kind === "turn" ? { k: "cyl", side: 2, top: 1, low: 10 } : { k: "box", side: 2, top: 1, low: 0 }, org: kind === "turn" ? { z: "part" } : table ? (cam.mach.ax === "B" ? { x: 0, y: -1, z: "mid" } : { x: -1, y: 0, z: "mid" }) : { x: -1, y: -1, z: "part" }, clear: 10, wcs: 53 + Math.min(6, i), ops: [], ...o };
+  return { id: uid("su"), name: `${own} ${i}`, kind, dir: { std: "XY" }, stock: kind === "turn" ? { k: "cyl", side: 2, top: 1, low: 10 } : { k: "box", side: 2, top: 1, low: 0 }, org: kind === "turn" ? { z: "part" } : table ? (cam.mach.ax === "B" ? { x: 0, y: -1, z: "mid" } : { x: -1, y: 0, z: "mid" }) : { x: -1, y: -1, z: "part" }, clear: 10, wcs: 53 + Math.min(6, i), ops: [], ...o };
 }
 // Another direction in the same clamping (3+2 axes): shares the stock, the zero and the program of the setup it hangs on
 export function newTilt(cam, base, dir) {
-  const word = base.kind === "turn" ? "Frezeleme yönü" : "Eğik düzlem"; let i = 1; while (cam.setups.some((s) => s.name === `${word} ${i}`)) i++;
-  return { id: uid("su"), name: `${word} ${i}`, kind: "mill", on: base.id, dir, clear: 10, ops: [] };
+  const own = word(base.kind === "turn" ? "Frezeleme yönü" : "Eğik düzlem"); let i = 1; while (cam.setups.some((s) => s.name === `${own} ${i}`)) i++;
+  return { id: uid("su"), name: `${own} ${i}`, kind: "mill", on: base.id, dir, clear: 10, ops: [] };
 }
 // The second spindle takes the part of a turning setup: seen from the other end, in the same program. top: what parting off leaves there
 export function newSub(cam, main, top = 0.5) {
   const st = main.stock || {};
-  return newSetup(cam, "turn", { name: "İkinci iş mili", dir: main.dir, flip: main.flip ? 0 : 1, sub: main.id, ...(main.bodies ? { bodies: main.bodies } : {}), stock: { k: "cyl", side: st.side ?? 2, ...(st.d ? { d: st.d } : {}), ...(st.hole ? { hole: st.hole } : {}), top, low: 0 }, wcs: Math.min(59, (main.wcs || 54) + 1) });
+  return newSetup(cam, "turn", { name: word("İkinci iş mili"), dir: main.dir, flip: main.flip ? 0 : 1, sub: main.id, ...(main.bodies ? { bodies: main.bodies } : {}), stock: { k: "cyl", side: st.side ?? 2, ...(st.d ? { d: st.d } : {}), ...(st.hole ? { hole: st.hole } : {}), top, low: 0 }, wcs: Math.min(59, (main.wcs || 54) + 1) });
 }
 // How far the first spindle, or the clamping before (from), has made the part that it hands over: 0 nothing sure, 1 its outside, 2 its hole all through as well
 export function handedOver(cam, s) {

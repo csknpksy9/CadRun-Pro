@@ -1,6 +1,7 @@
 // Bending dies ("Kalıp Araçları > Sac Metal"): the calculation; diebendmodel.js builds the die from `out`.
 // V dies, U dies with a pressure pad and one-sided ones for a single square bend (L), after S. Ataşimşek, Sac Kalıpları (1977), chapter 2, which reckons in kilograms;
 // here forces are newtons. The rates of the springs are those of a maker of ISO 10243 springs for light load.
+import { word } from "@/i18n";
 import { need, num, roundUp, say, sel, upTo } from "./machfields";
 import { CAPS, PRESSES, SHANKS, TOOLS, between, plateFor, postFor, row } from "./diecalc";
 import { boxOfPts, circleLoop, moved, plateLoop, points, roundOf, toEdge, turnedOver } from "./dieshape";
@@ -790,7 +791,7 @@ export const BENDDIES = {
           [
             "Kalıp",
             one ? "L bükme, tek yanlı, karşı baskılı" : U ? "U bükme, karşı baskılı" : "V bükme",
-            way.l.split(": ")[1],
+            word(way.l).split(": ")[1],
           ],
           ["Büküm boyu", sumL, "mm (toplam)"],
           ["Bükme kuvveti", Pb / 1000, "kN"],
