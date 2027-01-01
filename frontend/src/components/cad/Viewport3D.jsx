@@ -839,7 +839,7 @@ export const Viewport3D = () => {
       const now = performance.now();
       if (timing) { cost = now - drawn; timing = false; }
       const heavy = cost > 60, wanted = heavy ? due && now > calm : now < awake; // a heavy picture is drawn once for a change, and not for every face the cursor passes
-      if (!flight && !wanted && now - drawn < Math.max(500, 20 * cost) && !motion.on && !results.group.visible && getState().ribbon !== "cam") return;
+      if (!flight && !wanted && now - drawn < Math.max(500, 20 * cost) && !motion.on && !results.group.visible && !cam.moving()) return; // the CAM tab too rests until something changes
       drawn = now; due = false; timing = true;
       paced(now);
       const sight = camera.getWorldDirection(new THREE.Vector3());
