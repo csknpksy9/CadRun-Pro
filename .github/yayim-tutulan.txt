@@ -1,0 +1,6 @@
+# Commits of main that must not come out as a version, one on each line with the reason. The next one with the fix comes out in their place.
+bc73bc9 3B'de kenar, nokta ve düzlemler seçilemiyor
+79524d7 3B'de kenar, nokta ve düzlemler seçilemiyor
+6b447c2 3B'de kenar, nokta ve düzlemler seçilemiyor
+698aa0f kısmi kesitte bazı ölçüler başka çizgiye bağlanıyor
+740134e kısmi kesitte bazı ölçüler başka çizgiye bağlanıyor

@@ -70,4 +70,6 @@ test("a SolidWorks drawing keeps its views, sizes and frame on layers of their o
   expect(r.entities[5]).toMatchObject({ layer: "SW_OLCU_NOT", text: "57", rot: 0.5, wf: 0.5 }); expect(r.entities[2]).toMatchObject({ a0: 0, a1: 1 });
   expect(r.layers.map((l) => l.name)).toEqual(["SW_GORUNUS", "SW_GIZLI", "SW_OLCU_NOT"]); expect(r.layers[1].ltype).toBe("Dashed"); expect(r.notes).toEqual([]);
   expect(fromSLDDRW({ views: 0, left: 3, items: [] }).notes[0]).toMatch("3 görünüş");
+  const small = fromSLDDRW({ views: 0, left: 0, items: [], year: 2014, picture: "AAAA", size: [640, 480] });
+  expect(small.entities[0]).toMatchObject({ type: "image", src: "data:image/png;base64,AAAA", w: 297, h: 222.75 }); expect(small.notes[0]).toMatch("2014");
 });

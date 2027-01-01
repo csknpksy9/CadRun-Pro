@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { DialogContent } from "@/components/ui/dialog";
 import { useStore } from "@/cad/store";
+import { named } from "@/cad/madeby";
 import { isPar, nameOk, valuesOf } from "@/cad/constrain";
 import { setPar } from "@/cad/commandsValue";
 import { dropParam, newParamName, release, setParam } from "@/cad/commandsCon";
@@ -35,7 +36,7 @@ export const ParamDialog = () => {
         <thead><tr className="text-left text-[#8C97A7]"><th className="font-normal">Ad</th><th className="font-normal">Değer veya formül</th><th className="pr-2 text-right font-normal">Sonuç</th><th /></tr></thead>
         <tbody>
           {dims.map(dim)}
-          {others.map((f) => [<tr key={f.id}><td colSpan={4} className="pt-2 text-[10.5px] text-[#5AB0FF]">{f.name}</td></tr>, ...f.params.ents.filter(isPar).map(dim)])}
+          {others.map((f) => [<tr key={f.id}><td colSpan={4} translate={named(doc, f.id)} className="pt-2 text-[10.5px] text-[#5AB0FF]">{f.name}</td></tr>, ...f.params.ents.filter(isPar).map(dim)])}
           {(dims.length > 0 || others.length > 0) && own.length > 0 && <tr><td colSpan={4} className="pt-2 text-[10.5px] text-[#5AB0FF]">Kendi değerleriniz</td></tr>}
           {own.map((p, i) => row(p.name, p.name, p.expr, (n) => rename(n, () => say(setParam(i, n, p.expr))), (x) => say(setParam(i, p.name, x)), () => dropParam(i), "Sil"))}
         </tbody>

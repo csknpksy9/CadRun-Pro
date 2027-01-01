@@ -4,9 +4,11 @@ A drawing keeps what was last on the screen. Contents/VBLists holds the edges of
 (silhouettes, edges and smooth edges, seen and hidden); Contents/DisplayLists holds how each view is turned and where it stands, and everything
 that lies on the sheet itself. Neither form is published; both were worked out from one file, so all is checked as it is read.
 Lengths are in mm on the paper."""
+import base64
 import math
 import re
 import struct
+from collections import Counter
 
 import matdata
 
@@ -35,7 +37,16 @@ def _string(b, i):
 
 # ---------- the views ----------
 
-def _list(b, i, clear):
+def _record(b, i):
+    """Whether an edge can start at i"""
+    if i + 16 > len(b):
+        return False
+    _, _, flags, n = struct.unpack_from("<4I", b, i)
+    P = _numbers(b, i + 16, 6) if flags >> 8 == 3 and 2 <= n <= 100000 else None
+    return P is not None and P[:3] != P[3:]
+
+
+def _list(b, i, clear, gaps):
     """One list of edges, its length first → ([(seen, [points])], where it ends), or None"""
     if i + 4 > len(b):
         return None
@@ -51,16 +62,16 @@ def _list(b, i, clear):
             return None
         i += 16 + 24 * n
         out.append((clear, [P[k:k + 3] for k in range(0, 3 * n, 3)]))
-        i += 240 if b[i + 1:i + 2] == b"\1" else 140  # curves say more of themselves
+        i += gaps[b[i + 1:i + 2] == b"\1"]  # curves say more of themselves
     return out, i
 
 
-def _edges(b, i):
+def _edges(b, i, gaps):
     """The lists of a view that start at i → ([(seen, [points])], where they end), or None. Four always; where edges run smoothly
     from face to face, they stand in one of those behind"""
     out = []
     for part in range(14):
-        got = _list(b, i, part % 2 == 0)
+        got = _list(b, i, part % 2 == 0, gaps)
         if not got:
             if part < 4:
                 return None
@@ -69,14 +80,37 @@ def _edges(b, i):
     return out, i
 
 
+GAPS = {False: 140, True: 240}  # what follows the points of a straight edge and of a curve
+
+
+def _learnt(b):
+    """Another version may say more or less behind the points; the most frequent distance to the next edge tells"""
+    seen, end, i = {False: Counter(), True: Counter()}, None, 0
+    for m in re.finditer(rb"(?=.{9}\x03\0\0)", b, re.S):
+        i = m.start()
+        if (end and i < end[0]) or not _record(b, i):
+            continue
+        if end and 40 <= i - end[0] <= 480:
+            seen[end[1]][i - end[0]] += 1
+        z = i + 16 + 24 * struct.unpack_from("<I", b, i + 12)[0]
+        end = z, b[z + 1:z + 2] == b"\1"
+    return {k: min(c, key=lambda g: (-c[g], g)) if c else GAPS[k] for k, c in seen.items()}
+
+
 def edges(b):
     """The edges of each view that shows any"""
-    out, i = [], b.find(b"uiViewBucket_c")
+    out, i, gaps, head = [], b.find(b"uiViewBucket_c"), GAPS, 48
     if i < 0:
         return out
     i += 14
     while i > 0:
-        got = _edges(b, i + 48)
+        got = _edges(b, i + head, gaps)
+        if not out and not (got and got[0]):
+            learnt = _learnt(b)
+            for h in range(16, 200):
+                if _record(b, i + h + 4) and (got := _edges(b, i + h, learnt)) and got[0]:
+                    head, gaps = h, learnt
+                    break
         if got and got[0]:
             out.append(got[0])
             i = got[1]
@@ -92,11 +126,18 @@ def _turn(v):
 
 def places(b):
     """How each view is turned and where it stands: [(3x3, x, y, scale)]"""
-    out, i, one = [], 0, struct.pack("<9d", 1, 0, 0, 0, 1, 0, 0, 0, 1)
+    out, i, back, one = [], 0, 410, struct.pack("<9d", 1, 0, 0, 0, 1, 0, 0, 0, 1)
     while (i := b.find(one, i)) >= 0:
-        # turn, move and scale of the model stand 410 bytes before the place on the sheet
-        a, s = _numbers(b, i - 410, 13), _numbers(b, i + 80, 4, 1e4)
-        if a and s and _turn(a[:9]) and a[12] > 0 and abs(a[12] - s[3]) < 1e-9:
+        # turn, move and scale of the model stand 410 bytes before the place on the sheet, in another version perhaps elsewhere
+        s = _numbers(b, i + 80, 4, 1e4)
+        for g in (back, *range(104, 700)) if s and s[3] > 0 else ():
+            a = _numbers(b, i - g, 13)
+            if a and abs(a[12] - s[3]) < 1e-9 and _turn(a[:9]):
+                back = g
+                break
+        else:
+            a = None
+        if a:
             out.append((a[:9], s[0] + a[9], s[1] + a[10], a[12], s[:2]))
         i += 72
     return out
@@ -193,10 +234,10 @@ def sheet(b):
 
 def read(data):
     """→ { items: [{ t: line | arc | circle | poly | fill | text, l: view | hidden | note | frame, ... }], views, left }"""
-    got = dict(matdata.streams(data, lambda n: n in WANTED))
-    if WANTED[1] not in got:
-        raise ValueError("bu dosyada SolidWorks çiziminin görüntüsü yok")
-    items, at, E = sheet(got[WANTED[1]]), places(got[WANTED[1]]), edges(got.get(WANTED[0], b""))
+    got = dict(matdata.streams(data, lambda n: n in WANTED or n == "PreviewPNG"))
+    shown = got.get(WANTED[1], b"")
+    items, at, E = sheet(shown), places(shown), edges(got.get(WANTED[0], b""))
+    year = matdata.saved_with(data)
     if len(at) != len(E):  # views kept beside the sheet, without edges
         at = [v for v in at if v[4][0] > 0 and v[4][1] > 0]
     fits = len(at) == len(E)
@@ -208,5 +249,10 @@ def read(data):
                 (seen if clear else hidden).setdefault(_key(e), e)
     items = [{**e, "l": "hidden"} for k, e in hidden.items() if k not in seen] + [{**e, "l": "view"} for e in seen.values()] + items
     if not items:
+        small = got.get("PreviewPNG", b"")
+        if small[:8] == b"\x89PNG\r\n\x1a\n" and len(small) > 33:  # better than nothing: the small picture that Windows shows of the file
+            return {"items": [], "views": 0, "left": 0, "year": year, "picture": base64.b64encode(small).decode(), "size": struct.unpack(">2I", small[16:24])}
+        if WANTED[1] not in got:
+            raise ValueError("bu dosyada SolidWorks çiziminin görüntüsü yok")
         raise ValueError("çizimin görüntüsü boş ya da başka bir düzende yazılmış")
-    return {"items": items[:MOST], "views": len(E) if fits else 0, "left": 0 if fits else max(len(at), len(E))}
+    return {"items": items[:MOST], "views": len(E) if fits else 0, "left": 0 if fits else max(len(at), len(E)), "year": year}

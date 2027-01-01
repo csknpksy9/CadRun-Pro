@@ -179,7 +179,7 @@ export const BLOWS = {
     group: "kalip",
     title: "Plastik Kalıpları",
     icon: "Boxes",
-    src: "Sıkma kuvveti, kesme kenarı, çapak yuvası ve şişirme oranı: Encyclopedia of Polymer Science, LyondellBasell ve Plastics Technology kılavuzları; hortumun şişmesi yaygın değerler",
+    // Source: Sıkma kuvveti, kesme kenarı, çapak yuvası ve şişirme oranı: Encyclopedia of Polymer Science, LyondellBasell ve Plastics Technology kılavuzları; hortumun şişmesi yaygın değerler
     note: "Şişe ve bidon gibi içi boş parçalar için ekstrüzyon şişirme kalıbı. İki yarım kalıp sıcak hortumun üstüne kapanır, dipte hortumu sıkıp kaynatır, hava hortumu kalıba yaslar. Kalıp; dip, gövde ve boyun bloklarından, çakı plakalarından, üfleme piminden ve arka plakalardan kurulur.",
     inputs: [
       { k: "part", l: "İçi boş parça", t: "part", d: BOTTLE },
