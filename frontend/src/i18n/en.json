@@ -11400,7 +11400,7 @@
   "Bazı tabanların dar köşelerine takım girmiyor; oralarda malzeme kalır": "No tool gets into the narrow corners of some floors; material stays there",
   "boyunlu {0} mm": "with {0} mm neck",
   "uzun {0} mm": "long {0} mm",
-  "40'tan çok yön var; kalanları Eğik Düzlem ile kendiniz ekleyin": "There are more than 40 directions; add the others yourself with Tilted Plane",
+  "60'tan çok yön var; kalanları Eğik Düzlem ile kendiniz ekleyin": "There are more than 60 directions; add the others yourself with Tilted Plane",
   "{0} takım parçadan hesaplandı ve kitaplığınıza (Kendi takımlarım) eklendi": "{0} tools were worked out from the part and added to your library (My tools)",
   "Özel takım: boyu çapının {0} katı, kırılma riski yüksek. Üreticiye sorun; kesme değerleri düşürüldü": "Special tool: its length is {0} times its diameter, high risk of breaking. Ask the maker; the cutting values are reduced",
   "Uzun takım: boyu çapının {0} katı. Katalogda uzun boyunlu olarak arayın; kesme değerleri düşürüldü": "Long tool: its length is {0} times its diameter. Look for a long neck version in the catalogue; the cutting values are reduced",

@@ -46,23 +46,25 @@ def joined_walls(P, own, walls):
         return k
     for k in walls:
         V = P[own == k].reshape(-1, 3)
-        for key, z in {tuple(v): None for v in np.round(V[:, :2], 3) + 0.0}.items():
-            z = V[(np.abs(V[:, :2] - key) < 1e-3).all(1)][:, 2]
-            lo, hi = z.min(), z.max()
-            if hi - lo < 1e-3:
-                continue
-            for j, a, b in at.get(key, []):
-                if min(hi, b) - max(lo, a) > 1e-3:
-                    boss[root(int(k))] = root(j)
-            at.setdefault(key, []).append((int(k), lo, hi))
+        for g in range(3):  # three nets, each a third of a mesh further: what lies within 1e-3 shares a mesh of one of them
+            K = np.floor(V[:, :2] / 4e-3 + g / 3).astype(np.int64)
+            i = np.lexsort((K[:, 1], K[:, 0]))
+            first = np.r_[0, np.flatnonzero((np.diff(K[i], axis=0) != 0).any(1)) + 1]
+            lo, hi = np.minimum.reduceat(V[i, 2], first), np.maximum.reduceat(V[i, 2], first)
+            for m in np.flatnonzero(hi - lo > 1e-3):
+                key, a, b = (g, *K[i[first[m]]].tolist()), float(lo[m]), float(hi[m])
+                for j, c, d in at.get(key, []):
+                    if min(b, d) - max(a, c) > 1e-3:
+                        boss[root(int(k))] = root(j)
+                at.setdefault(key, []).append((int(k), a, b))
     out = {}
     for k in boss:
         out.setdefault(root(k), []).append(k)
     return list(out.values())
 
 
-def opening(P, n, own, ks):
-    """The region between walls looked at from above, or None where they do not close around one"""
+def trace(P, n, own, ks):
+    """Upright walls looked at from above, as lines: [((x, y), (x, y))], each once"""
     S = set()
     for k in ks:
         V, u = np.round(P[own == k][:, :, :2], 4) + 0.0, n[own == k]
@@ -73,11 +75,18 @@ def opening(P, n, own, ks):
         else:
             L = [max(((q[i], q[(i + 1) % 3]) for i in range(3)), key=lambda e: math.dist(*e)) for q in V]
         S |= {tuple(sorted((tuple(map(float, a)), tuple(map(float, b))))) for a, b in L if math.dist(a, b) > 1e-4}
-    if not S:
-        return None
-    # as a thin band, which closes where rounded corners and flat walls are cut up differently
-    band = shapely.union_all(shapely.buffer([shapely.LineString(q) for q in S], BAND, cap_style="square"))
-    G = [shapely.Polygon(r) for q in polys(band) for r in q.interiors]
+    return sorted(S)
+
+
+def banded(S):
+    """Lines as a thin band, which closes where rounded corners and flat walls are cut up differently"""
+    return shapely.union_all(shapely.buffer([shapely.LineString(q) for q in S], BAND, cap_style="square"))
+
+
+def opening(P, n, own, ks):
+    """The region between walls looked at from above, or None where they do not close around one"""
+    S = trace(P, n, own, ks)
+    G = [shapely.Polygon(r) for q in polys(banded(S)) for r in q.interiors] if S else []
     return max(G, key=lambda g: g.area).buffer(BAND, join_style="mitre").simplify(1e-4) if G else None
 
 

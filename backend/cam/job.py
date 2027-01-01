@@ -36,7 +36,7 @@ class Job:
         if not self.bodies:
             raise ValueError("Modelde işlenecek gövde yok. Önce bir parça çizin veya açın" if not want else "Seçilen gövde artık modelde yok")
         self.open = [k for k in self.bodies if k not in solid]
-        self.rounds = self.found = self.screwed = self.names = self.windows = self._hollow = self._prof = None
+        self.rounds = self.found = self.screwed = self.names = self.windows = self.looks = self._hollow = self._prof = None
         self.base = Job(st, setup["base"]) if setup.get("base") else None  # a tilted plane of the same clamping
         self.frame = self.axes()
         self.mesh = Mesh(self.bodies, self.matrix(self.frame), loose=self.open)
