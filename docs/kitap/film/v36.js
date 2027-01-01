@@ -1,0 +1,11 @@
+const { film } = require('./lib');
+film('v36', async (h) => { const { t, esc, S, say, p } = h, k = '#';
+  await h.load('govde.cadrun'); await h.iso(3); await h.rec(); const T = 1700;
+  await say('SECTION3D: ortadan kes. Model değişmez, yalnız görüntü'); await h.cmd('SECTION3D', 'Y'); await S(T); await h.shot('37-tam');
+  await say('Sürgü kesiti kaydırır; sayı kutusuna mm de yazılır'); await p.fill('[data-testid=section-d]', '25'); await p.keyboard.press('Enter'); await S(T); await p.fill('[data-testid=section-d]', '0'); await p.keyboard.press('Enter'); await S(700);
+  await say('Yarım: bir çeyrek açılır'); await h.id('section-kind-half'); await S(T); await h.shot('37-half');
+  await say('Kademeli: delikleri sırayla tıkla, Enter'); await h.cmd('SECTION3DSTEP'); await S(400); await h.pick(18.1, 18.1, 13.2); await h.pick(70.6, 50.6, 28); await p.keyboard.press('Enter'); await S(T + 500); await h.shot('37-step');
+  await say('Döndürülmüş: önce ortadaki delik, sonra açılı duran'); await h.cmd('SECTION3DALIGNED'); await S(400); await h.pick(70.6, 50.6, 28); await h.pick(18.1, 18.1, 13.2); await p.keyboard.press('Enter'); await S(300); console.log(await h.log(2)); await S(T + 500); await h.shot('37-aligned');
+  await say('Kısmi: yalnız tıklanan yer açılır'); await h.cmd('SECTION3DLOCAL'); await S(400); await h.pick(15, 6, 15); await S(T); await h.shot('37-local');
+  await say('Profil: yalnız kesilen yerdeki ince dilim'); await h.cmd('SECTION3DSLICE'); await S(T); await h.shot('37-slice');
+});
