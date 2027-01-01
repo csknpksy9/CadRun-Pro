@@ -2,6 +2,7 @@
 
 worker.js calls `answer` for every request of the page. An analysis starts after the answer to its request has gone out
 (`work`), and tells the page how far it is through `tell_page`; meanwhile nothing else is answered."""
+import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -10,6 +11,7 @@ from urllib.parse import unquote
 import absent  # noqa: F401  first: the imports below name what it stands in for
 import anyio.to_thread
 from OCP.TopoDS import TopoDS
+from pyodide.ffi import to_js
 
 for _n in ("Vertex", "Edge", "Wire", "Face", "Shell", "Solid", "CompSolid", "Compound"):  # this build of OCP leaves the "_s" out
     if not hasattr(TopoDS, _n + "_s"):
@@ -29,6 +31,7 @@ from ezdxf.fonts import fonts as _fonts  # noqa: E402
 _fonts.font_manager.build([str(Path(__file__).parents[1] / "fonts")])  # a device shows no fonts of its own: DXF R12 measures texts with ours
 
 import jobs  # noqa: E402
+import native_cad  # noqa: E402
 import server  # noqa: E402
 import simulate  # noqa: E402
 
@@ -50,6 +53,22 @@ class _Threading:
 
 
 jobs.threading = _Threading
+
+reader = run_reader = None  # the program that reads files of SolidWorks, CATIA, NX and others, and how to run it: from worker.js
+
+
+def _read(*args):
+    """In place of native_cad._run, which starts a program of the system"""
+    if reader is None:
+        raise ValueError("bu dosyaları okuyan ek program (cadmpeg) yüklenemedi")
+    path = Path(args[1])
+    code, said, made = run_reader(reader, to_js(args), str(path.parent), path.name, to_js(memoryview(path.read_bytes())))
+    for name, data in made:
+        (path.parent / name).write_bytes(data.to_bytes())
+    return subprocess.CompletedProcess(args, code, "", said)
+
+
+native_cad._run = _read
 _solve = simulate.solve
 tell_page = None
 

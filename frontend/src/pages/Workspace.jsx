@@ -19,7 +19,7 @@ import { activeLayout, activeVp, layoutsOf, layoutSheet, modelName, patchVp } fr
 import { begin, closeDoc } from "@/cad/session";
 import { pinchZoom, pressed } from "@/cad/mac";
 import { TOUCH } from "@/cad/touch";
-import { Aside, PickedBar, TouchHint } from "@/components/cad/TouchExtras";
+import { Aside, OpenNote, PickedBar, TouchHint } from "@/components/cad/TouchExtras";
 import { dropCon } from "@/cad/commandsCon";
 import { PALETTE_MODIFY } from "@/cad/menus";
 import { PAPERS, SCALES, scaleLabel } from "@/cad/sheet";
@@ -205,7 +205,7 @@ export default function Workspace() {
           </div>
           <div className={`absolute inset-0 ${mode === "3d" || turning ? "" : "invisible"}`}><Viewport3D /></div>
           {EngineNote && <Suspense fallback={null}><EngineNote /></Suspense>}
-          {TOUCH && <><Aside /><PickedBar /><TouchHint /></>}
+          {TOUCH && <><Aside /><PickedBar /><TouchHint /><OpenNote /></>}
           {!TOUCH && <div className={`pointer-events-none absolute left-3 top-2 font-mono text-[10.5px] text-[#5E6877] ${mode === "3d" && result ? "invisible" : ""}`} data-testid="viewport-label">
             {`[${tr(mode === "2d" ? "Üst" : "Özel")}][${tr(mode === "2d" ? "2B Tel Kafes" : "3B Model")}]`}
           </div>}

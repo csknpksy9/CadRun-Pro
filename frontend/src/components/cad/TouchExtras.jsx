@@ -50,3 +50,21 @@ export const TouchHint = () => {
     </button>
   );
 };
+
+// A file that is being opened, and why one could not be: on a computer the command line says it
+export const OpenNote = () => {
+  const o = useStore((s) => s.opening);
+  if (!o) return null;
+  return (
+    <div role={o.error ? "alertdialog" : "status"} data-testid="open-note" className="absolute left-1/2 top-1/2 z-40 w-max max-w-[min(420px,92%)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-[#3A4355] bg-[#1E222B] p-4 text-[14px] leading-[20px] text-[#E0E6ED] shadow-2xl">
+      {o.error ? <>
+        <div className="font-semibold text-white">Dosya açılamadı</div>
+        <div className="mt-1.5 max-h-[40vh] overflow-y-auto break-words text-[#FFB4B4]">{o.error}</div>
+        <button data-testid="open-note-ok" onClick={() => setState({ opening: null })} className="mt-3 h-[44px] w-full rounded-lg bg-[#00E5FF] font-semibold text-[#0B0D12]">Tamam</button>
+      </> : <div className="flex items-center gap-3">
+        <span className="h-6 w-6 shrink-0 animate-spin rounded-full border-2 border-[#3A4355] border-t-[#00E5FF]" />
+        <div className="min-w-0"><div className="break-words font-semibold text-white">{o.name} açılıyor</div><div className="text-[12.5px] text-[#9AA5B4]">Büyük dosyalar birkaç dakika sürebilir. CADRUN açık kalsın.</div></div>
+      </div>}
+    </div>
+  );
+};

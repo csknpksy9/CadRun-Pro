@@ -4,7 +4,8 @@
 import { useSyncExternalStore } from "react";
 
 const media = (q) => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia(q) : { matches: false });
-export const TOUCH = media("(pointer: coarse)").matches;
+// The program on a phone or tablet always has it: an Android on a computer (BlueStacks) says that it has a mouse.
+export const TOUCH = media("(pointer: coarse)").matches || (typeof window !== "undefined" && !!window.Capacitor?.isNativePlatform?.());
 const SMALL = "(max-width: 899px), (max-height: 519px)", LOW = "(max-height: 519px)"; // LOW: a phone held sideways
 const asked = {};
 const listen = (q) => (f) => { const m = (asked[q] = asked[q] || media(q)); m.addEventListener?.("change", f); return () => m.removeEventListener?.("change", f); };
