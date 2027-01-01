@@ -64,5 +64,10 @@ jobs:
             echo "TRY quiet=$1 from=$from service: $(sort -u "$RUNNER_TEMP/seen" | tr '\n' ';') packets: $(awk -v f="$from" 'substr($1,1,8) >= f && /proc com.apple.Safar/' "$RUNNER_TEMP/packets" | wc -l) $(grep -ah WARNING "$RUNNER_TEMP/mini.log" 2>/dev/null)"
             pkill -f cadrun-mini; rm -f "$RUNNER_TEMP/mini.log"; sleep 3
           }
-          for k in none 1 2 0 none 1 2 0 none; do try $k; done
-          log show --last 16m --style compact --predicate 'process CONTAINS "SafeBrowsing"' | grep -iE 'client|accept|connection|update|wake|activity' | cut -c1-220 | head -60 || true
+          (while sleep 1; do ps axo pid,comm; done | awk '!s[$0]++ { print; fflush() }' > "$RUNNER_TEMP/all") &
+          for k in 1 0 1 0 1 0; do try $k; done
+          log show --last 14m --style compact --predicate 'process CONTAINS "SafeBrowsing"' > "$RUNNER_TEMP/log"
+          echo "== who started or called it"
+          grep -E 'peer=true|pre-running|launch handler|Registered Back' "$RUNNER_TEMP/log" | cut -c1-260 | head -60
+          echo "== the callers"
+          grep -oE 'peer\[[0-9]+\]' "$RUNNER_TEMP/log" | tr -dc '0-9\n' | sort -u | while read p; do grep -E "^ *$p " "$RUNNER_TEMP/all" | cut -c1-200; done
