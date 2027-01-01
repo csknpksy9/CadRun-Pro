@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.68 | 1 Ocak 2027 | CAM planı hazır takımın yetmediği yerde gereken takımı parçadan hesaplar (çap, boyun, boy, tutucu) ve kitaplığınıza ekler; uzun ve riskli takımları işaretler, hiçbir takımın ulaşamadığı yerleri nedeni ve önerisiyle listeler |
 | 0.67 | 1 Ocak 2027 | 3B modelde kesit türleri: tam, yarım, köşe, kademeli, döndürülmüş, kısmi ve profil kesiti; tıklanan deliklerden geçen kesit, parçaya göre değişen tarama, kesilmeden kalan gövdeler, dosyayla saklanan kesitler ve tek düğmeyle teknik resme aktarma |
 | 0.66 | 1 Ocak 2027 | Teknik Resim'de kesit türleri: yarım, kademeli, döndürülmüş, kısmi, profil ve çeyrek kesit; taşınan kesit çizgisi kesiti yeniler. Hızlı Ölçü kesitlerde delikleri, eksen aralıklarını ve çapları doğru ölçülendirir. Program ölçülerden cıvata yuvası, segman ve O-ring kanalı, kama yuvası, rulman yeri ve dişi tanıyıp önerir, onaylananı yazar |
 | 0.65 | 31 Aralık | Telefon ve tablet sürümü: Android paketi ve aynı yapıdan iOS projesi. 3B motoru, teknik resim, analiz ve CAM cihazın içinde, internetsiz çalışır. Parmakla çizme, seçme, döndürme ve yakınlaştırma; telefona sığan menü, panel ve pencereler. Çok mesnetli analizler daha az bellek kullanır |

@@ -997,3 +997,82 @@ def test_file_names_keep_part_and_clamping():
     a, b = (stem(cam, {"name": f"Bağlama {i}"}) for i in (1, 2))
     assert a != b and a.endswith("_BAGLAMA_1") and len(a) <= 40
     assert stem({"prog": {"name": "Mil 7"}}, {"name": "Bağlama 1"}, 28) == "MIL_7_BAGLAMA_1"
+
+
+# ---------- tools worked out from the part ----------
+def deep():
+    """A block with a wide and a narrow deep pocket, a slit, a thin deep slot, and a hole of 1 mm through 50"""
+    P = [sketch("s1", {"std": "XY"}, rect(0, 0, 80, 60)), F("e1", "extrude", sketch="s1", h=50, op="new")]
+    for i, (x0, x1, h) in enumerate([(6, 34, 30), (44, 50, 30), (60, 60.2, 10), (66, 66.8, 25)]):
+        P += [sketch(f"q{i}", {"f": "e1/end"}, rect(x0, 6, x1, 54, f"p{i}")), F(f"c{i}", "extrude", sketch=f"q{i}", h=h, op="cut")]
+    return P + [F("h1", "hole", face={"f": "e1/end"}, u=72, v=30, d=1)]
+
+
+def fitted(part, setup=MILL):
+    return [r for r in J.recognise(part, {**setup, "reach": 1})["features"] if "fit" in r]
+
+
+def reaching(q, i="t"):
+    """A tool of the server's answer as the screen sends it, with what is above its cutting part"""
+    top = q.get("ln") or q["l"]
+    neck = [[q["dn"] / 2, q["l"], top]] if q.get("ln") else []
+    return {"id": i, "n": 1, "k": "flat", "d": q["d"], "l": q["l"], "rest": [*neck, [q["ds"] / 2, top, q["out"]], [q["hd"] / 2, q["out"], q["out"] + q["hl"]]]}
+
+
+def test_tools_come_from_the_room_that_the_part_leaves():
+    rows = {(r["k"], r.get("room")): r["fit"] for r in fitted(deep())}
+    wide, slot = rows["pocket", 28.0], rows["pocket", 6.0]
+    assert wide["clear"]["d"] == 16 and "ln" not in wide["clear"]
+    assert slot["clear"]["d"] < 6 and slot["clear"]["ln"] > 30 and slot["clear"]["dn"] < slot["clear"]["d"]
+    assert rows["pocket", 0.2]["why"] == "dar"
+    assert rows["pocket", 0.8]["why"] == "derin" and rows["pocket", 0.8]["ld"] > 16
+    assert rows["hole", None]["why"] == "derin"
+
+
+def test_the_tools_reach_the_floor_without_touching_the_part():
+    part = deep()
+    for r in fitted(part):
+        for k in ("clear", "wall"):
+            if k in r["fit"]:
+                t = reaching(r["fit"][k])
+                o = op("a", "pocket" if k == "clear" else "contour", "t", refs=r["refs"], ap=2, ae=t["d"] * 0.4, allow=0.3 if k == "clear" else 0)
+                q = J.compute(part, MILL, [o], [t])["ops"]["a"]
+                assert "error" not in q, q
+                assert not [n for n in q["notes"] if "değiyor" in n], (r["room"], k, q["notes"])
+
+
+def test_small_holes_in_line_are_drilled_from_both_sides():
+    """A square tube with a hole of 2 mm across both of its walls"""
+    part = [sketch("s1", {"std": "XY"}, rect(0, 0, 40, 40)), F("e1", "extrude", sketch="s1", h=30, op="new"),
+            sketch("s2", {"f": "e1/end"}, rect(5, 5, 35, 35, "p")), F("e2", "extrude", sketch="s2", h=30, op="cut"),
+            sketch("s3", {"std": "XZ"}, circle(20, 15, 1)), F("e3", "extrude", sketch="s3", h=60, op="cut", sym=1)]
+    s = J.recognise(part, MILL)["sides"]
+    n = [q["n"] for q in s if q["holes"]]
+    assert sorted(round(q[1]) for q in n) == [-1, 1]
+    q = next(q for q in s if q["holes"])
+    r = next(r for r in fitted(part, {**MILL, "id": "t", "dir": q["ref"], "flip": q["flip"]}) if r["k"] == "hole")
+    assert r["fit"]["near"] and r["fit"]["far"] and 5 < r["fit"]["depth"] < 8
+    assert r["fit"]["drill"]["l"] < 15
+
+
+def test_a_step_level_with_what_is_known_stays_in_the_shadow():
+    part = [sketch("s1", {"std": "XY"}, rect(0, 0, 60, 60)), F("e1", "extrude", sketch="s1", h=10, op="new"),
+            sketch("s2", {"f": "e1/end"}, rect(20, 20, 40, 40, "q")), F("e2", "extrude", sketch="s2", h=10, op="add")]
+    M = J.job_of(part, MILL)[1].mesh
+    top = float(M.hi[2])
+    for z in (top - 5, top - 10, top - 12):  # a level exactly on the step, then one below it
+        M.shadow(z)
+    assert M.shadow(top - 12).area == pytest.approx(3600, abs=0.1)
+
+
+def test_tools_of_holes_keep_the_holder_away_down_to_the_bottom():
+    """A hole close to a high wall: the holder follows the tip below the face"""
+    part = [sketch("s1", {"std": "XY"}, rect(0, 0, 60, 40)), F("e1", "extrude", sketch="s1", h=20, op="new"),
+            sketch("s2", {"f": "e1/end"}, rect(0, 0, 30, 40, "q")), F("e2", "extrude", sketch="s2", h=60, op="add"), F("h1", "hole", face={"f": "e1/end"}, u=38, v=20, d=6)]
+    r = next(r for r in fitted(part) if r["k"] == "hole")
+    for kind, t in (("drill", r["fit"]["drill"]), ("spot", r["fit"]["spot"])):
+        top = t["l"]
+        rest = [[t.get("ds", t["d"]) / 2, top, t["out"]], [t["hd"] / 2, t["out"], t["out"] + t["hl"]]]
+        tool = {"id": "t", "n": 1, "k": kind, "d": t["d"], "l": t["l"], "a": 90 if kind == "spot" else 118, "rest": rest}
+        q = J.compute(part, MILL, [op("a", "drill", "t", refs=r["refs"], cycle="spot" if kind == "spot" else "drill")], [tool])["ops"]["a"]
+        assert not q.get("error") and not [n for n in q["notes"] if "değiyor" in n], (kind, t, q)

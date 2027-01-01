@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-concurrency: { group: "mobile-${{ github.ref }}", cancel-in-progress: false }
 permissions:
   contents: read
 jobs:
@@ -77,6 +76,7 @@ jobs:
         working-directory: mobile/android
         run: |
           (cd ../../frontend && npm version "$VERSION" --no-git-tag-version --allow-same-version)
+          [ -n "$KEYSTORE" ] && [ -n "$CADRUN_KEYSTORE_PASSWORD" ] || echo "::warning::ANDROID_KEYSTORE ya da ANDROID_KEYSTORE_PASSWORD yok; paket deneme anahtarıyla imzalanıyor ve sürüme eklenmeyecek"
           if [ -n "$KEYSTORE" ]; then echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/own.jks"; export CADRUN_KEYSTORE="$RUNNER_TEMP/own.jks"; fi
           ./gradlew --no-daemon -q assembleRelease
           mkdir -p ../../paket && mv app/build/outputs/apk/release/app-release.apk "../../paket/CADRUN-$VERSION-Android.apk"
