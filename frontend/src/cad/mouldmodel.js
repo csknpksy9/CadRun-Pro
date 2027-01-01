@@ -1237,6 +1237,12 @@ export function mould(o) {
             `Sıcak yolluk: basınç pulları soğukta ${f3(o.hot.cold)} mm boşlukla taşlanır; kalıp ${f3(o.hot.power)} kW dağıtıcı ısıtıcısıyla ısıl çiftle denetlenir`,
           ]
         : []),
+      ...(!o.set && !cast && !hot
+        ? [
+            `Makine memesinin deliği yolluğun ağzından (Ø${f3(o.d0)}) küçük, ucunun küre yarıçapı burcunkinden küçük olacak; yoksa yolluk burçta kalır`,
+          ]
+        : []),
+      "Pim delikleri plakalar bir arada bağlıyken delinip raybalanacak",
       "Bir sütun 2 mm kaçıktır; yarımlar ters takılamaz",
       ...GENERAL.slice(0, 1),
     ],
