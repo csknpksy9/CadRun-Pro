@@ -240,7 +240,7 @@ export const DRAWDIES = {
     label: "Çekme Kalıbı",
     group: "kalip",
     icon: "Cylinder",
-    src: "S. Ataşimşek, Sac Kalıpları (1977), 6. bölüm: çekme kalıpları; ağzı kıstırarak kesme: thefabricator.com, Die Basics 101; kesen köşelerin boşluğu ve 1 mm dalma yaygın tasarım değerleri",
+    // Source: S. Ataşimşek, Sac Kalıpları (1977), 6. bölüm: çekme kalıpları; ağzı kıstırarak kesme: thefabricator.com, Die Basics 101; kesen köşelerin boşluğu ve 1 mm dalma yaygın tasarım değerleri
     note: "Silindirik kabın açınımını, kaç çekmede yapılacağını ve seçilen çekmenin kalıbını hesaplar. Ters kalıptır: zımba altta, pot çemberi pres yastığının pimleri üstünde, çekme halkası üst kalıptadır.",
     inputs: [
       { k: "part", l: "Kap", t: "part", d: { name: "Örnek kap", cup: true } },
