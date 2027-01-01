@@ -28,6 +28,20 @@ jobs:
                   self.send_response(200); self.send_header("Content-Type", "text/html"); self.end_headers(); self.wfile.write(b"<title>x</title>CADRUN")
           s = ThreadingHTTPServer(("127.0.0.1", 48217), H); threading.Thread(target=s.serve_forever, daemon=True).start()
           w = webview.create_window("x", "http://127.0.0.1:48217/")
+          if os.environ["QUIET"] == "2":  # said before the view is made
+              from webview.platforms import cocoa
+              real = cocoa.WebKit
+              class Conf:
+                  @staticmethod
+                  def alloc():
+                      class A:
+                          def init(self):
+                              c = real.WKWebViewConfiguration.alloc().init(); c.preferences().setFraudulentWebsiteWarningEnabled_(False); return c
+                      return A()
+              class Kit:
+                  WKWebViewConfiguration = Conf
+                  def __getattr__(self, n): return getattr(real, n)
+              cocoa.WebKit = Kit()
           if os.environ["QUIET"] == "1":
               import mac
               mac.prepare(None, w, [], False)
@@ -39,7 +53,16 @@ jobs:
           webview.start(private_mode=False, storage_path=os.environ["RUNNER_TEMP"] + "/web")
           EOF
           printf '#!/bin/sh\nexec python "%s" "$0"\n' "$RUNNER_TEMP/mini.py" > "$RUNNER_TEMP/cadrun-mini"; chmod +x "$RUNNER_TEMP/cadrun-mini"
-      - run: |
-          measure() { date; echo "######## $1"; QUIET=$2 DESKTOP="$PWD/desktop" bash desktop/net_audit_unix.sh "$RUNNER_TEMP/cadrun-mini" $3 $4 || true; }
-          if [ ${{ matrix.order }} = control-first ]; then measure nothing-open 1 control 330; measure with-mac.py 1 idle 240
-          else measure with-mac.py 1 idle 240; measure nothing-open 1 control 330; fi
+      - name: Who wakes the Safe Browsing service
+        run: |
+          export DESKTOP="$PWD/desktop"
+          sudo tcpdump -i pktap,all -k NP -n -l > "$RUNNER_TEMP/packets" 2>/dev/null &
+          try() { # the service is ended, then it is seen whether it comes back
+            sudo pkill -9 -f SafeBrowsing.Service; sleep 2; from=$(date +%H:%M:%S); : > "$RUNNER_TEMP/seen"
+            [ $1 = none ] || QUIET=$1 "$RUNNER_TEMP/cadrun-mini" > "$RUNNER_TEMP/mini.log" 2>&1 &
+            for i in $(seq 45); do sleep 2; ps axo pid,lstart,command | grep 'SafeBrowsing.Servic[e]' | awk '{print $1, $5}' >> "$RUNNER_TEMP/seen"; done
+            echo "TRY quiet=$1 from=$from service: $(sort -u "$RUNNER_TEMP/seen" | tr '\n' ';') packets: $(awk -v f="$from" 'substr($1,1,8) >= f && /proc com.apple.Safar/' "$RUNNER_TEMP/packets" | wc -l) $(grep -ah WARNING "$RUNNER_TEMP/mini.log" 2>/dev/null)"
+            pkill -f cadrun-mini; rm -f "$RUNNER_TEMP/mini.log"; sleep 3
+          }
+          for k in none 1 2 0 none 1 2 0 none; do try $k; done
+          log show --last 16m --style compact --predicate 'process CONTAINS "SafeBrowsing"' | grep -iE 'client|accept|connection|update|wake|activity' | cut -c1-220 | head -60 || true
