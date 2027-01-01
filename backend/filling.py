@@ -79,11 +79,56 @@ def thickness(X, tri, V, A, most=300000):
     return 2 * out
 
 
+class Runner:
+    """A round channel in front of the gates, full of melt: how much pressure it takes while its skin freezes and fresh melt comes through.
+    L, d: mm; many: channels side by side, each to one gate. Cells along it and rings of equal area across, the wall ring the outermost."""
+    ALONG, RINGS = 10, 20
+
+    def __init__(self, L, d, many, mat, melt, wall):
+        self.L, self.R, self.many, self.mat, self.melt, self.wall = L, d / 2, many, mat, melt, wall
+        self.edge = self.R * np.sqrt(np.linspace(0, 1, self.RINGS + 1))
+        self.mid = (self.edge[1:] + self.edge[:-1]) / 2
+        self.area = math.pi * np.diff(self.edge ** 2)
+        self.temp = np.full((self.ALONG, self.RINGS), float(melt))
+        self.rate = np.zeros_like(self.temp)
+
+    def flow(self, Q):
+        """→ pressure (MPa) at the rate Q (mm³/s, all channels); sets the speed in every ring"""
+        q, r = Q / self.many, self.mid
+        g = np.where(self.rate > 0, self.rate, 4 * q / math.pi / self.R ** 3 * r / self.R)
+        for _ in range(60):  # the slope of the pressure that carries q, by its viscosity: u(r) = ∫ G r / 2η dr
+            eta = viscosity(self.mat, self.temp, g)
+            part = r / (2 * eta) * np.diff(self.edge) * 1e6  # by G (MPa/mm): mm/s
+            u = np.cumsum(part[:, ::-1], 1)[:, ::-1] - part / 2
+            G = q / np.maximum((u * self.area).sum(1), 1e-30)
+            new = G[:, None] * r / (2 * eta) * 1e6
+            if np.abs(new - g).max() < 1e-3 * new.max():
+                break
+            g = np.sqrt(np.maximum(new, 1e-9) * np.maximum(g, 1e-9))
+        self.rate, self.speed, self.heat = g, G[:, None] * u, (G[:, None] * r / 2) ** 2 / eta * 1e6  # W/cm³ · 1 = MPa/s
+        return float(G.sum() * self.L / self.ALONG)
+
+    def step(self, dt):
+        m, dx = self.mat, self.L / self.ALONG
+        k, cap = m["k"] * 1e-3, m["rho"] * m["cp"] * 1e-6  # W/mmK, J/mm³K
+        ring, n = self.area / (2 * math.pi), self.RINGS
+        a = np.zeros(n + 1)  # conductance between rings, by 2π and length
+        a[1:-1] = k * self.edge[1:-1] / np.diff(self.mid)
+        a[-1] = self.R / ((self.R - self.mid[-1]) / k + 1e6 / WALL)
+        before = np.full(n, self.melt)
+        for i in range(self.ALONG):  # each place gets what the one before it gives
+            C, come = cap * ring / dt, cap * ring * self.speed[i] / dx
+            M = np.diag(C + come + a[1:] + a[:-1]) - np.diag(a[1:-1], 1) - np.diag(a[1:-1], -1)
+            rhs = C * self.temp[i] + come * before + self.heat[i] * 1e-3 * ring
+            rhs[-1] += a[-1] * self.wall
+            before = self.temp[i] = np.linalg.solve(M, rhs)
+
+
 class Flow:
     """X (mm), T: elements of four nodes, h: gap at the nodes, gates: lists of nodes, mat: see viscosity(), further k (W/mK), cp (J/kgK),
     rho (g/cm³); melt, wall: °C; Q: mm³/s; most: the highest pressure at the gate (MPa)"""
 
-    def __init__(self, X, T, h, gates, mat, melt, wall, Q, most=150.0, warm=True):
+    def __init__(self, X, T, h, gates, mat, melt, wall, Q, most=150.0, warm=True, runner=None):
         self.X, self.h, self.mat, self.melt, self.wall, self.Q, self.most, self.warm = X, h, mat, float(melt), float(wall), float(Q), float(most), warm
         P = X[T]
         J = P[:, 1:] - P[:, :1]
@@ -118,6 +163,7 @@ class Flow:
         self.held = False  # whether the highest pressure has been reached
         self.log = []
         self.ml = None
+        self.runner, self.lost = runner, runner.flow(self.Q) if runner else 0.0
 
     def conduct(self):
         self.eta = viscosity(self.mat, self.temp if self.warm else np.full_like(self.temp, self.melt), self.rate, self.p[:, None])
@@ -200,10 +246,14 @@ class Flow:
         old, act = self.share.copy(), self.full.copy()
         left = np.where(self.full, 0, (1 - old) * self.V)
         zero = np.zeros(len(self.X))
-        press = self.most if self.held else None
+        most = self.most
+        if self.runner:  # what the channel takes at the present rate is missing at the gate
+            self.lost = 0.5 * (self.lost + self.runner.flow(self.now))
+            most = max(self.most - self.lost, 0.02 * self.most)
+        press = most if self.held else None
         p = self.solve(K, act, zero, press)
-        if press is None and p[self.gate] > self.most:
-            self.held, press = True, self.most
+        if press is None and p[self.gate] > most:
+            self.held, press = True, most
             p = self.solve(K, act, zero, press)
         into = -(K @ p)
         inflow = -into[act].sum()  # what the filled part gives off, that is what comes in
@@ -246,8 +296,10 @@ class Flow:
         self.time[new] = self.t + np.minimum(seen[new], dt)
         self.p = np.maximum(p, 0)
         self.now = inflow if press is not None else self.Q
+        if self.runner:
+            self.runner.step(dt)
         self.t += dt
-        self.log.append((self.t, float(self.p[self.gate]), float((self.share * self.V).sum() / self.V.sum()), self.now))
+        self.log.append((self.t, float(self.p[self.gate]) + self.lost, float((self.share * self.V).sum() / self.V.sum()), self.now))
         self.top = np.maximum(self.top, self.p)
         self.carry(K, new, dt)
         return True
@@ -274,7 +326,7 @@ class Flow:
             way = np.stack([mix(np.nan_to_num(self.way[:, i])) for i in range(3)], 1)
             size = np.linalg.norm(way, axis=1)
             self.front[at], self.temp[at], self.way[at] = front, np.stack(layers, 1), np.where(size > 1e-6, 1, np.nan)[:, None] * way / np.maximum(size, 1e-6)[:, None]
-        self.log.append((self.t, float(self.p[self.gate]), 1.0, self.now))
+        self.log.append((self.t, float(self.p[self.gate]) + self.lost, 1.0, self.now))
 
     def carry(self, K, new, dt):
         """Shear rates and temperatures after a step."""
@@ -361,6 +413,30 @@ class Flow:
         return ((self.temp < self.mat["Tn"]) * self.w).sum(1)
 
 
+    def rest(self, eject, tell=lambda f: None):
+        """The melt stands still and cools on. → s from the start until the middle of the wall is as cool as the part must be to come out"""
+        out = np.where(self.used & (self.temp[:, 0] <= eject), self.t, np.nan)
+        still, self.rate = self.temp.copy(), np.zeros_like(self.temp)
+        t, a = self.t, self.mat["k"] / (self.mat["rho"] * self.mat["cp"]) * 1e3  # mm²/s
+        at = np.flatnonzero(self.used & np.isnan(out))
+        whole, dt = len(at), 0.002 * float(np.percentile(self.h[at], 5)) ** 2 / a if len(at) else 1
+        self.eta, quiet = np.ones_like(self.temp), np.zeros_like(self.temp)
+        for _ in range(900):
+            if not len(at):
+                break
+            was = self.temp[at, 0].copy()
+            self.cool(at, dt, quiet)
+            now = self.temp[at, 0]
+            hit = now <= eject
+            out[at[hit]] = t + dt * ((was - eject) / np.maximum(was - now, 1e-9))[hit]
+            t += dt
+            at = at[~hit]
+            dt *= 1.02
+            tell(1 - len(at) / whole)
+        self.temp = still
+        return out
+
+
 # ---------- what the way of the front tells ----------
 
 def links(T):
@@ -435,6 +511,7 @@ def traps(f, most=12, least=0.03):
 # ---------- as a study ----------
 
 COUNT = {"coarse": 3500, "medium": 9000, "fine": 24000}  # elements aimed at; each becomes eight small ones
+LARGE = 30000  # above this many elements (parts full of detail) each stays one
 SHOWN = 30  # pictures of the way of the front
 MAT = {"n": "akma üssü n", "tau": "geçiş gerilmesi τ*", "D1": "D1", "D2": "D2", "A1": "A1", "A2": "A2", "k": "ısı iletkenliği", "cp": "özgül ısı", "rho": "erime yoğunluğu"}
 
@@ -448,6 +525,7 @@ def sizes(case, want):
     import meshing
     if not (isinstance(want.get("size"), (int, float)) and want["size"] > 0):
         want["size"] = meshing.size_for(case.model, COUNT.get(want.get("level"), COUNT["medium"]))
+    want["ease"] = True  # a part full of small roundings
     h = want["size"]
     near = [{"size": max(float(g["d"]) / 2, h / 6), "at": [float(g[k]) for k in "xyz"], "reach": float(g["d"])} for g in gates_of(case) if float(g.get("d") or 0) > 0]
     want["refine"] = [*(want.get("refine") or []), *[q for q in near if q["size"] < h]]
@@ -501,8 +579,18 @@ def run(case):
         raise ValueError(f"Kalıp sıcaklığı, plastiğin akmaz olduğu {mat['Tn']:.0f} °C'nin altında olmalı")
     if not most > 0:
         raise ValueError("En yüksek basınç sıfırdan büyük olmalı")
-    X, T = m.X, m.T[:, SMALL].reshape(-1, 4)
-    skin = outside(m.tri)
+    full, X, T, skin = len(m.X), m.X, m.T[:, SMALL].reshape(-1, 4), outside(m.tri)
+    ids = up = None
+    if len(m.T) > LARGE:  # the corners only; the nodes between them get the mean
+        ids = np.unique(m.T[:, :4])
+        at = np.full(full, -1)
+        at[ids] = np.arange(len(ids))
+        X, T, skin = X[ids], at[m.T[:, :4]], at[m.tri[:, :3]]
+        ends = np.zeros((full, 2), int)
+        for k, (a, b) in enumerate([(0, 1), (1, 2), (0, 2), (0, 3), (2, 3), (1, 3)]):
+            ends[m.T[:, 4 + k]] = at[m.T[:, [a, b]]]
+        ends[ids] = np.arange(len(ids))[:, None]
+        up = lambda v: (v[ends[:, 0]] + v[ends[:, 1]]) / 2  # noqa: E731
     on = np.unique(skin)
     case.tell(0.12, "Et kalınlıkları okunuyor")
     P = X[skin]
@@ -514,7 +602,13 @@ def run(case):
     thick = float(np.median(h[on]))
     if not want > 0:
         want = 0.02 * thick ** 2 / (mat["k"] / (mat["rho"] * mat["cp"]) * 1e3)  # a small share of the time the wall needs to cool
-    f = Flow(X, T, h, gates, mat, melt, wall, V / want, most)
+    eject = num(o, "eject", 0) or (mat["Tn"] + wall) / 2
+    if not wall < eject < melt:
+        raise ValueError("Kalıptan çıkarma sıcaklığı, kalıp ile eriyik sıcaklığı arasında olmalı")
+    long, wide = num(o, "rlen", 0), num(o, "rdia", 0)
+    if long < 0 or long > 0 and not wide > 0:
+        raise ValueError("Yolluğun boyu ve çapı sıfırdan büyük olmalı")
+    f = Flow(X, T, h, gates, mat, melt, wall, V / want, most, runner=Runner(long, wide, len(gates), mat, melt, wall) if long else None)
     story = []
 
     def each(f):
@@ -524,6 +618,9 @@ def run(case):
     done = share > 0.9999
     if story and story[-1][0] < f.t:  # the last drop
         each(f)
+    cool = None
+    if done:
+        cool = f.rest(eject, lambda q: case.tell(0.9 + 0.02 * q, "Parça soğuyor"))
     case.tell(0.92, "Birleşme izleri ve hava sıkışan yerler aranıyor")
     seams, stuck = welds(f), traps(f) if done else []
     # the force that drives the halves of the mould apart
@@ -531,27 +628,33 @@ def run(case):
     a = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])[:, way] / 2
     push = last[skin].mean(1) * np.abs(a) / 2  # both halves are pushed alike; the mean of the two sides
     force = float(push.sum())
-    table = np.unique(m.body[:, None].astype(np.int64) * n + m.T)
-    node = table % n
+    table = np.unique(m.body[:, None].astype(np.int64) * full + m.T)
+    node = table % full
     reached = np.isfinite(f.time)
     bare = lambda v: np.where(reached, v, np.nan)  # noqa: E731
     w = f.w / f.w.sum()
     fields = {"fill": bare(f.time), "pin": bare(last), "front": bare(f.front), "bulk": bare(f.temp @ w), "skin": bare(100 * f.frozen()), "shear": bare(f.shear), "wallh": h}
+    if done:
+        fields["cool"] = cool
+    if up:
+        fields = {k: up(v) for k, v in fields.items()}
     out = case.picture(table, None, {k: v[node] for k, v in fields.items()})
     place = {int(v): i for i, v in enumerate(case.node.tolist())}
-    tree = cKDTree(X[case.node])
-    spot = lambda k: place[k] if k in place else int(tree.query(X[k])[1])  # noqa: E731
+    tree, real = cKDTree(m.X[case.node]), lambda k: int(k if ids is None else ids[k])
+    spot = lambda k: place[real(k)] if real(k) in place else int(tree.query(X[k])[1])  # noqa: E731
     end = f.t
     pick = sorted({int(np.argmin([abs(q[0] - end * i / SHOWN) for q in story])) for i in range(1, SHOWN + 1)}) if story else []
     frames, keep = [], []
     for i in pick:
         t, p, _ = story[i]
         v = {"fill": np.where(f.time <= t, f.time, np.nan), "pin": np.where(f.time <= t, p, np.nan)}
+        if up:
+            v = {k: up(q) for k, q in v.items()}
         frames.append({"value": float(t), "fields": {k: pack(q[case.node]) for k, q in v.items()}})
         keep.append({"fields": {k: q[node] for k, q in v.items()}})
     out["frames"], case.keep["frames"] = frames, keep
     out["curve"] = {"x": [float(q[0]) for q in f.log], "y": [float(q[1]) for q in f.log]}
-    out["marks"] = {"welds": sorted({place[int(k)] for q in seams for k in q["nodes"] if int(k) in place}), "traps": [spot(k) for k in stuck], "gates": [spot(int(g[np.argmin(np.linalg.norm(X[g] - X[g].mean(0), axis=1))])) for g in gates]}
+    out["marks"] = {"welds": sorted({place[real(k)] for q in seams for k in q["nodes"] if real(k) in place}), "traps": [spot(k) for k in stuck], "gates": [spot(int(g[np.argmin(np.linalg.norm(X[g] - X[g].mean(0), axis=1))])) for g in gates]}
     cold = float(np.nanmin(f.front[on])) if reached.any() else melt
     top = float(max((q[1] for q in f.log), default=0))
     if not done:
@@ -563,8 +666,11 @@ def run(case):
         case.notes.append(f"Eriyik en son dolan yerlere {melt - cold:.0f} °C soğuyarak varıyor. Daha hızlı dolum veya daha yakın bir giriş birleşme izlerini güçlendirir")
     if float(np.percentile(h[on], 95)) > 3 * float(np.percentile(h[on], 5)):
         case.notes.append("Et kalınlığı yer yer çok farklı. Kalın yerler en son donar; çökme ve çarpılma burada hesaplanmaz")
-    case.notes.append("Basınç, parçanın girişindeki basınçtır; yolluk, dağıtıcı ve memedeki kayıplar buna eklenir. Kalıp imalatından önce deneme basımıyla doğrulayın")
+    lost = None if not f.runner else f.lost
+    if lost and top and lost > 0.5 * top:
+        case.notes.append("Basıncın yarısından çoğu yollukta kayboluyor. Yolluğu kısaltın veya kalınlaştırın")
+    case.notes.append("Girişteki daralma ve memedeki kayıplar basınca eklenir. Kalıp imalatından önce deneme basımıyla doğrulayın" if f.runner else "Basınç, parçanın girişindeki basınçtır; yolluk, dağıtıcı ve memedeki kayıplar buna eklenir. Kalıp imalatından önce deneme basımıyla doğrulayın")
     out["summary"] = {**m.info, "volume": V, "mass": V * mat["rho"] / 1e6, "time": end, "want": want, "share": share, "done": bool(done), "pmax": top, "most": most, "clamp": force, "rate": V / want / 1000,
-                      "cold": cold, "melt": melt, "walls": [float(np.percentile(h[on], q)) for q in (5, 50, 95)], "welds": [{"length": q["length"], "angle": 180 - q["turn"], "temp": q["temp"]} for q in seams[:20]],
+                      "cold": cold, "melt": melt, "eject": eject, "cool": float(np.nanmax(cool[on])) if done else None, "lost": lost, "runner": len(gates) * math.pi * wide ** 2 / 4 * long if f.runner else None, "walls": [float(np.percentile(h[on], q)) for q in (5, 50, 95)], "welds": [{"length": q["length"], "angle": 180 - q["turn"], "temp": q["temp"]} for q in seams[:20]],
                       "traps": [{"at": X[k].round(2).tolist(), "time": float(f.time[k])} for k in stuck]}
     return out

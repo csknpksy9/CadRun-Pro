@@ -154,7 +154,9 @@ test("filling of a mould: gates only, the plastic in one piece, no material of t
   expect(error).toBeUndefined();
   expect(study.loads).toEqual([gate]);
   expect(study.fixtures).toEqual([]);
-  expect(study.opts).toMatchObject({ melt: 240, wall: 60, most: 120, time: 0, way: "z", mat: { n: 0.23, Tn: 130 } });
+  expect(study.opts).toMatchObject({ melt: 240, wall: 60, most: 120, time: 0, way: "z", rlen: 0, eject: 89, mat: { n: 0.23, Tn: 130 } });
+  expect(study.opts.rdia).toBeUndefined();
+  expect(send({ ...d, studies: [{ ...d.studies[0], opts: { rlen: 80 } }] }).study.opts).toMatchObject({ rlen: 80, rdia: 6 });
   expect(study.opts.n).toBeUndefined();
   expect(send({ ...d, studies: [{ ...d.studies[0], opts: { plastic: "own", n: 0.5, melt: "=P" } }] }).study.opts).toMatchObject({ melt: 250, mat: { n: 0.5, tau: 99253 } });
   expect(missing(d, BODIES, d.studies[0])).toEqual([]);
