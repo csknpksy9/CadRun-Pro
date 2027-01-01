@@ -1,0 +1,79 @@
+// A plan that grows direction by direction: what stops it, what it cleans up first, and the holes in the face of a turned part
+import axios from "axios";
+import { makePlan, setCam } from "./commandsCam";
+import { newSetup, newTilt, plan, newCam } from "./cam";
+import { getState, newTab, setState } from "./store";
+
+const ref = (f) => ({ f, i: 0, n: 1, p: [0, 0, 0] }), FRONT = { ref: ref("e/end"), n: [0, 0, 1], holes: 1 }, FLAT = { ref: ref("c/end"), n: [1, 0, 0], holes: 1 }, frame = { o: [0, 0, 0], n: [0, 0, 1], x: [1, 0, 0] };
+const hole = (id, o) => ({ k: "hole", d: 9, depth: 14, through: true, x: 19, y: 0, refs: [ref(`${id}/s/0`)], sink: null, bore: null, off: true, ...o });
+const H = [hole("plain"), hole("sunk", { sink: { d: 17, a: 90 } }), hole("bored", { bore: { d: 15, depth: 6, refs: [ref("bored/cb")] } })];
+const lost = () => Object.assign(new Error("400"), { response: { data: { detail: "Seçilen yüz artık modelde yok" } } });
+const server = (asked, during) => async (url, { setup }) => {
+  asked.push(setup.dir?.f || setup.id);
+  if (setup.dir?.f === "jaw/end") throw lost();
+  during?.(setup);
+  if (!setup.base && setup.kind === "turn") return { data: { features: [{ k: "outside", d: 70, l: 22 }, ...structuredClone(H)], sides: [FRONT, FLAT], frame } };
+  return { data: { features: structuredClone(setup.dir.f === "e/end" ? H : [hole("cross", { off: undefined, d: 5 })]), sides: [], frame: { ...frame, n: setup.dir.f === "e/end" ? [0, 0, 1] : [1, 0, 0] } } };
+};
+const L = () => getState().doc.cam.setups;
+const start = (kind) => {
+  let s;
+  setState({ doc: { ...getState().doc, cam: undefined, features: [{ id: "e", type: "extrude", name: "e", params: {} }] }, bodies: [{ id: "e", solid: true, faces: [{ f: "e/end" }, { f: "c/end" }] }] });
+  setCam((c) => { s = newSetup(c, "turn"); return { ...c, mach: { kind }, setups: [s] }; });
+  return s;
+};
+let asked, post;
+beforeEach(() => { asked = []; post = vi.spyOn(axios, "post").mockImplementation(server(asked)); });
+afterEach(() => post.mockRestore());
+
+test.each([["mt", "tap"], ["ty", "tap"], ["tc", "tap"]])("holes beside the axis get their countersink and counterbore in the same clamping (%s)", async (kind) => {
+  const s = start(kind);
+  await makePlan(s.id);
+  const t = L().find((q) => q.dir?.f === "e/end"), of = (id) => t.ops.filter((o) => (o.refs || []).some((r) => r.f.startsWith(id)));
+  expect(t.on).toBe(s.id);
+  expect(of("sunk").some((o) => o.cycle === "sink" || o.k === "chamfer" || o.cycle === "spot")).toBe(true);
+  expect(t.ops.some((o) => o.k === "drill" && o.cycle === "drill")).toBe(true);
+  expect(of("plain")).toEqual([]); // the lathe drills it
+  expect(L()[0].ops.some((o) => o.k === "drill" && o.refs.some((r) => r.f.startsWith("plain")))).toBe(true);
+  expect(L()[0].ops.some((o) => o.k === "drill" && o.refs.some((r) => !r.f.startsWith("plain")))).toBe(false);
+  await makePlan(s.id); // again: nothing is lost or doubled
+  expect(L().filter((q) => q.dir?.f === "e/end")).toHaveLength(1);
+  expect(L().find((q) => q.dir?.f === "e/end").ops).toHaveLength(t.ops.length);
+});
+
+test("a lathe without driven tools drills them and says what is missing", () => {
+  const c = newCam("Çelik"), r = plan([{ k: "outside", d: 70, l: 22 }, ...H], newSetup(c, "turn"), c);
+  expect(r.notes.some((n) => /canlı takımlı bir tezgah/.test(n))).toBe(true);
+});
+
+test("a thread is milled where the machine can not tap", () => {
+  const c = newCam("Çelik"), features = [{ id: "m", type: "hole", params: { size: "M10", kind: "tap" } }], h = [hole("m", { d: 8.5 })], kinds = (o) => plan(h, newSetup(c, "mill"), c, { features, ...o }).ops.map((q) => q.cycle || q.k);
+  expect(kinds({})).toContain("tap");
+  expect(kinds({ tap: false })).toContain("threadmill"); expect(kinds({ tap: false })).not.toContain("tap");
+  expect(kinds({ noY: true, tap: false })).not.toContain("threadmill");
+});
+
+test("directions on a face that is gone do not stop the plan: they are looked for anew", async () => {
+  const s = start("mt");
+  setCam((c) => ({ ...c, setups: [...c.setups, { ...newTilt(c, s, ref("jaw/end")), auto: 1 }] }));
+  await makePlan(s.id);
+  expect(L().map((q) => q.dir?.f).filter(Boolean).sort()).toEqual(["c/end", "e/end"]);
+  setCam((c) => ({ ...c, setups: [...c.setups, { ...newTilt(c, s, ref("jaw/end")), name: "Benim yönüm" }] }));
+  await expect(makePlan(s.id)).rejects.toThrow(/Benim yönüm.*yeniden seçin/); // one of the user's own stays and is named
+  expect(L().some((q) => q.name === "Benim yönüm")).toBe(true);
+});
+
+test("a clamping that the machine can not take goes before the plan", async () => {
+  const s = start("mt");
+  setCam((c) => ({ ...c, setups: [{ ...newSetup(c, "mill"), id: "old" }, { ...c.setups[0], from: "old" }] }));
+  await makePlan(s.id);
+  expect(L().some((q) => q.id === "old")).toBe(false); expect(L()[0].from).toBeUndefined();
+});
+
+test("a plan stops when another tab is opened, and writes nothing there", async () => {
+  const s = start("mt"); let n = 0;
+  post.mockImplementation(server(asked, () => { if (++n === 2) newTab(); }));
+  await expect(makePlan(s.id)).rejects.toThrow(/başka bir sekmeye/);
+  expect(getState().doc.cam?.setups?.length || 0).toBe(0);
+  await expect(makePlan(s.id)).rejects.not.toThrow(/zaten hesaplanıyor/);
+});
