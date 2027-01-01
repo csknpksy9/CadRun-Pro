@@ -28,8 +28,9 @@ def viscosity(m, T, g, p=0.0):
     return np.where(T < m["Tn"], STIFF, np.clip(e, 1e-3, STIFF))
 
 
-def thickness(X, tri, V, A, most=300000):
-    """The wall thickness at each node: the widest ball inside the part that covers it. tri: outside, flat triangles seen from outside."""
+def thickness(X, tri, V, A, most=300000, shape=False):
+    """The wall thickness at each node: the widest ball inside the part that covers it. tri: outside, flat triangles seen from outside.
+    shape: also how round the place is, 0 for a wall with two sides, 1 for a channel with skin all around"""
     P = X[tri]
     n = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
     size = np.linalg.norm(n, axis=1)
@@ -65,18 +66,28 @@ def thickness(X, tri, V, A, most=300000):
     order = np.lexsort((-r, cell[:, 2], cell[:, 1], cell[:, 0]))
     first = np.r_[True, (np.diff(cell[order], axis=0) != 0).any(1)]
     c, r = c[order[first]], r[order[first]]
-    out, nodes = np.zeros(len(X)), cKDTree(X)
+    kind = np.zeros(len(c))
+    if shape:  # which ways the skin that the ball touches looks: to and fro, or all around
+        for i, q in enumerate(tree.query_ball_point(c, 1.15 * r)):
+            if len(q) > 3:
+                kind[i] = min(2 * np.linalg.eigvalsh(N[q].T @ N[q] / len(q))[1], 1)
+    up = np.lexsort((-kind, np.floor(np.log(r) / 0.06)))  # the widest has the last word, among those alike the flattest: a wall is no channel at its rim
+    c, r, kind = c[up], r[up], kind[up]
+    out, own, nodes = np.zeros(len(X)), np.zeros(len(X)), cKDTree(X)
     for a in range(0, len(c), 4000):
         L = nodes.query_ball_point(c[a:a + 4000], 1.5 * r[a:a + 4000])  # far enough for the sharp edges beside it
         k = np.array([len(q) for q in L])
         if k.sum():
-            np.maximum.at(out, np.concatenate([np.asarray(q, int) for q in L if q]), np.repeat(r[a:a + 4000], k))
+            at = np.concatenate([np.asarray(q, int) for q in L if q])
+            np.maximum.at(out, at, np.repeat(r[a:a + 4000], k))
+            own[at] = np.repeat(kind[a:a + 4000], k)
     bare = np.flatnonzero(out == 0)  # sharp corners lie outside every ball
     if len(bare):
         d, q = cKDTree(c).query(X[bare], k=min(12, len(c)))
         d, q = d.reshape(len(bare), -1), q.reshape(len(bare), -1)
-        out[bare] = r[q[np.arange(len(bare)), np.argmin(d - r[q], 1)]]
-    return 2 * out
+        q = q[np.arange(len(bare)), np.argmin(d - r[q], 1)]
+        out[bare], own[bare] = r[q], kind[q]
+    return (2 * out, own) if shape else 2 * out
 
 
 class Runner:
@@ -128,8 +139,12 @@ class Flow:
     """X (mm), T: elements of four nodes, h: gap at the nodes, gates: lists of nodes, mat: see viscosity(), further k (W/mK), cp (J/kgK),
     rho (g/cm³); melt, wall: °C; Q: mm³/s; most: the highest pressure at the gate (MPa)"""
 
-    def __init__(self, X, T, h, gates, mat, melt, wall, Q, most=150.0, warm=True, runner=None):
+    def __init__(self, X, T, h, gates, mat, melt, wall, Q, most=150.0, warm=True, runner=None, round=0.0):
         self.X, self.h, self.mat, self.melt, self.wall, self.Q, self.most, self.warm = X, h, mat, float(melt), float(wall), float(Q), float(most), warm
+        # a round channel is reckoned as a gap with the same share of wall, and carries more than that gap by the law of pipes
+        self.b = h / 2 * (1 - 0.5 * np.asarray(round))
+        self.ease = 1 + np.asarray(round) * (2 * (2 * mat["n"] + 1) / (3 * mat["n"] + 1) - 1)
+        self.slow = 1 + 0.306 * np.asarray(round)  # and its middle cools more slowly than that of the gap
         P = X[T]
         J = P[:, 1:] - P[:, :1]
         vol = np.linalg.det(J)
@@ -151,7 +166,7 @@ class Flow:
         e = 1 - (1 - np.linspace(0, 1, LAYERS + 1)) ** 1.6
         self.z, self.w = (e[1:] + e[:-1]) / 2, np.diff(e)
         self.temp = np.full((n, LAYERS), self.melt)
-        self.rate = float(Q) / max(len(gates), 1) / np.maximum(h, 1e-6)[:, None] ** 3 * self.z  # as it is beside a gate
+        self.rate = float(Q) / max(len(gates), 1) / np.maximum(2 * self.b, 1e-6)[:, None] ** 3 * self.z  # as it is beside a gate
         self.share = np.zeros(n)  # of each node's volume that is filled
         self.full = np.zeros(n, bool)
         for q in gates:
@@ -170,7 +185,7 @@ class Flow:
         self.S = (self.z ** 2 * self.w / self.eta).sum(1) * 1e6  # 1/(MPa s); by b² it is the conductance
 
     def matrix(self):
-        b2, n = (self.h / 2) ** 2, len(self.X)
+        b2, n = self.b ** 2 * self.ease, len(self.X)
         S, on = np.where(self.full, self.S, 0), self.full.copy()
         for _ in range(3):  # nodes ahead of the front know nothing of their own yet: they flow like those next to them
             have = on[self.T]
@@ -294,6 +309,8 @@ class Flow:
         self.share = np.where(act, 1.0, np.clip(old + np.where(ahead & ~act, into, 0) * dt / np.maximum(self.V, 1e-300), old, 1.0))
         self.full = act
         self.time[new] = self.t + np.minimum(seen[new], dt)
+        if p[self.gate] > most:  # passed within the step; the next one begins at the limit
+            p = p * most / p[self.gate]
         self.p = np.maximum(p, 0)
         self.now = inflow if press is not None else self.Q
         if self.runner:
@@ -330,7 +347,7 @@ class Flow:
 
     def carry(self, K, new, dt):
         """Shear rates and temperatures after a step."""
-        n, b = len(self.X), self.h / 2
+        n, b = len(self.X), self.b
         k = K.tocoo()
         ok = (k.row != k.col) & self.full[k.row] & self.full[k.col] & (self.dof[k.row] != self.dof[k.col])
         i, j, F = k.row[ok], k.col[ok], -k.data[ok] * (self.p[k.row[ok]] - self.p[k.col[ok]])  # from i to j
@@ -374,7 +391,7 @@ class Flow:
 
     def cool(self, at, dt, stress):
         """Heat goes to the mould across the gap, shear adds some: implicit, for all nodes at once."""
-        m, b = self.mat, self.h[at, None] / 2
+        m, b = self.mat, self.b[at, None]
         k, cap = m["k"] * 1e-3, m["rho"] * m["cp"] * 1e-6  # W/mmK, J/mm³K
         z, w = self.z, self.w
         d = np.diff(z)
@@ -416,10 +433,11 @@ class Flow:
     def rest(self, eject, tell=lambda f: None):
         """The melt stands still and cools on. → s from the start until the middle of the wall is as cool as the part must be to come out"""
         out = np.where(self.used & (self.temp[:, 0] <= eject), self.t, np.nan)
-        still, self.rate = self.temp.copy(), np.zeros_like(self.temp)
+        still, self.rate, own = self.temp.copy(), np.zeros_like(self.temp), self.b
+        self.b = own * self.slow
         t, a = self.t, self.mat["k"] / (self.mat["rho"] * self.mat["cp"]) * 1e3  # mm²/s
         at = np.flatnonzero(self.used & np.isnan(out))
-        whole, dt = len(at), 0.002 * float(np.percentile(self.h[at], 5)) ** 2 / a if len(at) else 1
+        whole, dt = len(at), 0.002 * float(np.percentile(2 * self.b[at], 5)) ** 2 / a if len(at) else 1
         self.eta, quiet = np.ones_like(self.temp), np.zeros_like(self.temp)
         for _ in range(900):
             if not len(at):
@@ -433,7 +451,7 @@ class Flow:
             at = at[~hit]
             dt *= 1.02
             tell(1 - len(at) / whole)
-        self.temp = still
+        self.temp, self.b = still, own
         return out
 
 
@@ -596,7 +614,7 @@ def run(case):
     P = X[skin]
     area = float(np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1).sum() / 2)
     V = float(case.vol.sum())
-    h = thickness(X, skin, V, area)
+    h, kind = thickness(X, skin, V, area, shape=True)
     gates = entries(case, X, T, on)
     n = len(X)
     thick = float(np.median(h[on]))
@@ -608,7 +626,7 @@ def run(case):
     long, wide = num(o, "rlen", 0), num(o, "rdia", 0)
     if long < 0 or long > 0 and not wide > 0:
         raise ValueError("Yolluğun boyu ve çapı sıfırdan büyük olmalı")
-    f = Flow(X, T, h, gates, mat, melt, wall, V / want, most, runner=Runner(long, wide, len(gates), mat, melt, wall) if long else None)
+    f = Flow(X, T, h, gates, mat, melt, wall, V / want, most, runner=Runner(long, wide, len(gates), mat, melt, wall) if long else None, round=kind)
     story = []
 
     def each(f):
