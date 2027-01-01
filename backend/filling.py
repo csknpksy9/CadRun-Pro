@@ -454,6 +454,32 @@ def sizes(case, want):
     return want
 
 
+def entries(case, X, T, on):
+    """The nodes of each gate, one list a gate; on: nodes of the outside. Every body needs one."""
+    from simulate import num
+    m = case.mesh
+    gates = []
+    for g in gates_of(case):
+        at, d = np.array([num(g, k) for k in "xyz"]), num(g, "d", 2)
+        name = g.get("name", "Yolluk girişi")
+        if not d > 0:
+            raise ValueError(f"{name}: çap sıfırdan büyük olmalı")
+        far = np.linalg.norm(X[on] - at, axis=1)
+        k = int(np.argmin(far))
+        if far[k] > m.info["size"] + d:
+            raise ValueError(f"{name} parçanın üzerinde değil. Yerini modelden yeniden seçin")
+        near = np.linalg.norm(X[on] - X[on[k]], axis=1)
+        gates.append(on[near <= max(d / 2, np.sort(near)[min(3, len(near) - 1)]) * 1.001])
+    if not gates:
+        raise ValueError("Yolluk girişi yok: eriyiğin parçaya girdiği yeri seçin")
+    n = len(X)
+    _, part = connected_components(coo_matrix((np.ones(3 * len(T)), (np.repeat(T[:, 0], 3), T[:, 1:].ravel())), (n, n)), directed=False)
+    fed = np.isin(part, [part[g[0]] for g in gates])
+    if not fed[np.unique(T)].all():
+        raise ValueError("Yolluk girişi olmayan gövde var. Her gövdeye en az bir giriş verin veya gövdeyi analizden çıkarın")
+    return gates
+
+
 def outside(tri):
     return tri[:, [0, 3, 5, 3, 1, 4, 5, 4, 2, 3, 4, 5]].reshape(-1, 3)
 
@@ -483,25 +509,8 @@ def run(case):
     area = float(np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1).sum() / 2)
     V = float(case.vol.sum())
     h = thickness(X, skin, V, area)
-    gates = []
-    for g in gates_of(case):
-        at, d = np.array([num(g, k) for k in "xyz"]), num(g, "d", 2)
-        name = g.get("name", "Yolluk girişi")
-        if not d > 0:
-            raise ValueError(f"{name}: çap sıfırdan büyük olmalı")
-        far = np.linalg.norm(X[on] - at, axis=1)
-        k = int(np.argmin(far))
-        if far[k] > m.info["size"] + d:
-            raise ValueError(f"{name} parçanın üzerinde değil. Yerini modelden yeniden seçin")
-        near = np.linalg.norm(X[on] - X[on[k]], axis=1)
-        gates.append(on[near <= max(d / 2, np.sort(near)[min(3, len(near) - 1)]) * 1.001])
-    if not gates:
-        raise ValueError("Yolluk girişi yok: eriyiğin parçaya girdiği yeri seçin")
+    gates = entries(case, X, T, on)
     n = len(X)
-    _, part = connected_components(coo_matrix((np.ones(3 * len(T)), (np.repeat(T[:, 0], 3), T[:, 1:].ravel())), (n, n)), directed=False)
-    fed = np.isin(part, [part[g[0]] for g in gates])
-    if not fed[np.unique(T)].all():
-        raise ValueError("Yolluk girişi olmayan gövde var. Her gövdeye en az bir giriş verin veya gövdeyi analizden çıkarın")
     thick = float(np.median(h[on]))
     if not want > 0:
         want = 0.02 * thick ** 2 / (mat["k"] / (mat["rho"] * mat["cp"]) * 1e3)  # a small share of the time the wall needs to cool
