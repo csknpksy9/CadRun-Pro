@@ -319,6 +319,10 @@ def build(model, mesh, tell=lambda m: None, sizes=None):
                     if fail is not None:
                         gmsh.model.mesh.clear()
                     gmsh.model.mesh.generate(3)
+                    if mesh.get("ease") and gmsh.model.mesh.getElementsByType(4)[0].size > MOST:
+                        opt("Mesh.MeshSizeFromCurvature", 0)
+                        gmsh.model.mesh.clear()
+                        gmsh.model.mesh.generate(3)
                     if gmsh.model.mesh.getElementsByType(4)[0].size:
                         fail = None
                         break

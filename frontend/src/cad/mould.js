@@ -6,6 +6,7 @@ import { HOT, hotRunner, manifoldLine, manifoldOf, nozzleFor } from "./mouldhot"
 import { PLATE3, edges, threePlates } from "./mould3";
 import { need, num, roundUp, say, sel, upTo } from "./machfields";
 import { points } from "./dieshape";
+import { kitOf, kitRows } from "./mouldkit";
 import { STRIP, strips } from "./mouldstrip";
 import {
   ARM,
@@ -876,6 +877,48 @@ export const MOULDS = {
       const need1 = ((10000 * PI * d * nu) / 4 / 1000 / 1000) * 60;
       const each = Math.max(need1, water / tubes);
       const tall = T1 + Ts + T2 + H + 2 * Tc + (potted?.T || 0);
+      const discs = lift ? liftDiscs(lift, { cav, T: T2, D: depth(unit, T2) }) : [];
+      const pinned = cav.flatMap(([cx, cy, t]) => pins.C.map((c) => [cx + t * c[0], cy + t * c[1], pins.head / 2]));
+      const kit = set
+        ? null
+        : kitOf({
+            W,
+            L,
+            E,
+            T1,
+            T2,
+            Ts,
+            H,
+            e1,
+            e2,
+            rest,
+            travel,
+            Xi,
+            Yi,
+            d,
+            db,
+            tall: tall + (three ? PLATE3.T : hot ? hot.Tf : 0),
+            channels: (n === 1 ? [0] : [Xc, -Xc]).flatMap((c) => [...cool, ...coolLow].map((x) => c + x)),
+            slides: (slide?.faces || []).map((f) => [f.y, Math.max(slide.half, slide.hyd?.half || 0) + 2]),
+            upright: [
+              ...bolts.map((c) => [...c, M / 2 + 1]),
+              ...dowels.map((c) => [...c, 5]),
+              ...posts.map((c) => [...c, db / 2 + 1]),
+              ...back.map((c) => [...c, rp / 2]),
+              ...(edge
+                ? [...edge.cols.map((c) => [...c, db / 2 + 2]), ...edge.stops.map((c) => [...c, PLATE3.head / 2 + 1])]
+                : []),
+            ],
+            under: [
+              ...pinned,
+              ...discs,
+              [0, 0, 18],
+              ...back.map((c) => [...c, rp / 2 + 3]),
+              ...tie.map((c) => [...c, 7]),
+              ...sup.map((c) => [...c, dsup / 2 + 1]),
+              ...cav.flatMap(([cx, cy, t]) => hold.map((c) => [cx + t * c[0], cy + t * c[1], HEADS[inM][0] / 2 + 1])),
+            ],
+          });
       const warmth = set
         ? heaters({
             kg: W * L * tall * 7.85e-6,
@@ -1079,6 +1122,7 @@ export const MOULDS = {
           nu,
           strip,
           Ts,
+          kit,
           slide: slide && { ...slide, slot, wins },
         },
         rows: [
@@ -1215,6 +1259,7 @@ export const MOULDS = {
               (three ? PLATE3.T : hot ? hot.Tf : 0),
             "mm",
           ],
+          ...(kit ? kitRows(kit) : []),
           ...(three
             ? [
                 [

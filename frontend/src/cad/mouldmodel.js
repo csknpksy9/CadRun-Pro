@@ -13,6 +13,7 @@ import { INLET, hotModel } from "./mouldhotmodel";
 import { threeModel } from "./mould3model";
 import { slideModel } from "./mouldslidemodel";
 import { liftModel } from "./mouldliftmodel";
+import { kitModel } from "./mouldkitmodel";
 import { castModel } from "./castmodel";
 
 const STEEL = "Çelik";
@@ -230,6 +231,7 @@ export function mould(o) {
   const lifts = o.lift && liftModel(o, z, { drawn, pocket });
   const strip = o.strip ? stripModel(o, z, { drawn, across, along, pocket, corners }) : null;
   const three = o.three ? threeModel(o, z) : null;
+  const kit = o.kit ? kitModel(o, z, { along, across, pocket }) : null;
   const turnedPosts = strip || three; // the columns stand on the moving side
   const hot = o.hot ? hotModel(o, z) : null;
   const load = o.load ? loadModel(o, z, { pocket }) : null; // moulds for thermosets
@@ -263,6 +265,8 @@ export function mould(o) {
   const area = cav.map(([cx, cy]) => [cx - a / 2, cy - b / 2, cx + a / 2, cy + b / 2, RC]);
   const fine = { loc: "±0,01", pos: "0,02" };
   const dw = 10;
+  const DOWEL = 30; // at least three times its diameter
+  const DEEP = DOWEL / 2 + 1;
   const dn = DN;
   const corner = [-X, -Y];
   const tapped = (C, dia, name, deep) =>
@@ -562,7 +566,8 @@ export function mould(o) {
         ...(slides?.notesUp || []),
         ...(strip?.notesUp || []),
         ...((three || hot || load || pot)?.notesUp || []),
-        ...(three ? [] : [`Üstte 2 merkezleme pimi deliği Ø${dw} H7, derinlik 13`]),
+        ...(kit?.notesUp || []),
+        ...(three ? [] : [`Üstte 2 merkezleme pimi deliği Ø${dw} H7, derinlik ${DEEP}`]),
       ],
       extra: (m, body) => {
         pocket(m, body, "nest", "Lokma yuvaları", area, 0, hu);
@@ -596,12 +601,13 @@ export function mould(o) {
             neat(T1 - into),
             into,
           );
-          sinkRound(m, body, "dowels", "Pim delikleri", dowel(dowels), T1 - 13, 13);
+          sinkRound(m, body, "dowels", "Pim delikleri", dowel(dowels), T1 - DEEP, DEEP);
         }
         channels(m, body, zu, linesUp);
         runner(m, body, 0);
         (hot || load || pot)?.upper(m, body);
         slides?.upper(m, body, pocket);
+        kit?.upper(m, body);
       },
     }),
     place([0, 0, z.zp]),
@@ -642,7 +648,8 @@ export function mould(o) {
         ...(slides?.notesLow || []),
         ...(lifts?.notesLow || []),
         ...((three || cast)?.notesLow || []),
-        `Altta 2 merkezleme pimi deliği Ø${dw} H7, derinlik 13`,
+        ...(kit?.notesLow || []),
+        `Altta 2 merkezleme pimi deliği Ø${dw} H7, derinlik ${DEEP}`,
       ],
       extra: (m, body) => {
         if (turnedPosts) turnedPosts.lower(m, body);
@@ -685,12 +692,13 @@ export function mould(o) {
           0,
           into,
         );
-        sinkRound(m, body, "dowels", "Pim delikleri", dowel(dowels), 0, 13);
+        sinkRound(m, body, "dowels", "Pim delikleri", dowel(dowels), 0, DEEP);
         channels(m, body, neat(T2 + Ts + zl));
         if (!strip) runner(m, body, T2);
         slides?.lower(m, body, pocket);
         lifts?.lower(m, body);
         cast?.lower?.(m, body, dn);
+        kit?.lower(m, body);
       },
     }),
     place([0, 0, z.core]),
@@ -706,14 +714,16 @@ export function mould(o) {
       P: box4(-R / 2, -Y, R / 2, Y),
       holes: [...[...new Set(bolts.map((c) => c.y))].map((y) => ({ x: 0, y, d: M + 1 }))],
       notes: [
-        `İki uçta merkezleme pimi delikleri Ø${dw} H7, derinlik 13; komşu plakalarla birlikte delinecek`,
+        `İki uçta merkezleme pimi delikleri Ø${dw} H7, derinlik ${DEEP}; komşu plakalarla birlikte delinecek`,
         "İki ayak birlikte taşlanacak",
       ],
       extra: (m, body) => {
         [
           [0, "dowl"],
-          [H - 13, "dowu"],
-        ].forEach(([at0, key]) => sinkRound(m, body, key, "Pim delikleri", [{ x: 0, y: dowels[0].y, d: dw }], at0, 13));
+          [H - DEEP, "dowu"],
+        ].forEach(([at0, key]) =>
+          sinkRound(m, body, key, "Pim delikleri", [{ x: 0, y: dowels[0].y, d: dw }], at0, DEEP),
+        );
         three?.riser(m, body);
       },
     }),
@@ -745,6 +755,7 @@ export function mould(o) {
         })),
         ...tie.map((c) => ({ ...c, d: eM * 0.85, text: `M${eM}` })),
         ...stand,
+        ...(kit?.bushes || []),
       ],
       extra: (m, body) => {
         [3, 5].forEach((h) =>
@@ -776,6 +787,7 @@ export function mould(o) {
         ...tie.map((c) => ({ ...c, d: eM + 1, text: `Ø${eM + 1}, alttan havşa Ø12 derinlik 7` })),
         { x: 0, y: 0, d: 13.6, text: "M16, makinenin itici çubuğu" },
         ...stand,
+        ...(kit?.bushes || []),
       ],
       extra: (m, body) =>
         sinkRound(
@@ -820,12 +832,14 @@ export function mould(o) {
               : [{ x: 0, y: 0, d: 36 }, ...sup.map((c) => ({ ...c, d: 9, text: "Ø9, alttan havşa Ø15 derinlik 9" }))]),
       ],
       notes: [
-        `İki merkezleme pimi deliği Ø${dw} H7, derinlik 13`,
+        `İki merkezleme pimi deliği Ø${dw} H7, derinlik ${DEEP}`,
         ...(up && !load && !cast
           ? [`Merkezleme bileziği yuvası Ø${ring} H7; dibinde 2×M6, derinlik 10, eksenden ${ring / 2 - 10} mm`]
           : []),
+        ...((!up && kit?.notesClamp) || []),
       ],
       extra: (m, body) => {
+        if (!up) kit?.clamp(m, body);
         sinkRound(
           m,
           body,
@@ -835,7 +849,7 @@ export function mould(o) {
           up ? Tc - sunk : 0,
           sunk,
         );
-        sinkRound(m, body, "dowels", "Pim delikleri", dowel(dowels), up ? 0 : Tc - 13, 13);
+        sinkRound(m, body, "dowels", "Pim delikleri", dowel(dowels), up ? 0 : Tc - DEEP, DEEP);
         if (closed(up)) return;
         if (up && cast) cast.seat(m, body);
         else if (up) {
@@ -1143,6 +1157,7 @@ export function mould(o) {
     HEADS[6],
     tie.map((c) => upwards([c.x, c.y, z.base + 7])),
   );
+  kit?.add(q);
   if (!o.set && !cast)
     screw(
       "boltr",
@@ -1152,10 +1167,10 @@ export function mould(o) {
       [-1, 1].map((i) => downwards([0, i * (ring / 2 - 10), z.end + 3])),
     );
   q.add(
-    pin("dowel", dw, 24),
+    pin("dowel", dw, DOWEL),
     ...dowels.flatMap((c) =>
       [z.riser, z.core, ...(three ? [] : [z.top]), ...(hot ? [z.end - Tc] : [])].map((h) =>
-        upwards([c.x, c.y, h - 12]),
+        upwards([c.x, c.y, h - DOWEL / 2]),
       ),
     ),
   );
@@ -1192,6 +1207,7 @@ export function mould(o) {
     ...(hot?.whole || []),
     ...((load || pot)?.whole || []),
     ...(cast?.whole || []),
+    ...(kit?.whole || []),
     ...(o.set ? ["heater"] : []),
     ...q.parts.map((x) => x.key).filter((x) => /^pin\d/.test(x)),
   ];
@@ -1243,6 +1259,7 @@ export function mould(o) {
           ]
         : []),
       "Pim delikleri plakalar bir arada bağlıyken delinip raybalanacak",
+      ...(kit?.says || []),
       "Bir sütun 2 mm kaçıktır; yarımlar ters takılamaz",
       ...GENERAL.slice(0, 1),
     ],

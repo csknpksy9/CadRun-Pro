@@ -10,7 +10,8 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
-| 0.76 | 1 Ocak 2027 | Kalıp dolumu analizinde parçanın çıkarılabilecek kadar soğuduğu an ve yollukta kaybolan basınç; küçük kavisleri çok olan parçalarda analizin "ağ çok büyük" deyip durması düzeltildi |
+| 0.77 | 1 Ocak 2027 | Kalıp dolumu analizinde parçanın çıkarılabilecek kadar soğuduğu an ve yollukta kaybolan basınç; küçük kavisleri çok olan parçalarda analizin "ağ çok büyük" deyip durması düzeltildi; metal dökümde girişin çevresi donunca hesabın kopması giderildi |
+| 0.76 | 1 Ocak 2027 | Enjeksiyon kalıbına gerçek kalıplarda bulunan elemanlar: konik kilit, itici plaka kılavuzu ve durdurma bileziği, taşıma kilidi, taşıma dişi, ayak ve açma cepleri; merkezleme pimleri 30 mm. Yan duvarları çok delikli parçalar okunur, uzun parçalar yan yana yerleşir |
 | 0.75 | 1 Ocak 2027 | Enjeksiyon kalıbında SAN, PE-LD, sert PVC ve %30 cam elyaflı PA 6; parçanın eğimsiz yan yüzleri ve plastiğin aşındıracağı lokma çeliği uyarılır; montaj notlarına makine memesi ve pim delikleri eklendi |
 | 0.74 | 1 Ocak 2027 | Devirmeli Döküm Kalıbı: alüminyum parça okunur; yatarken potasına metal dökülen, sonra yavaşça dikilirken geniş ağzından sakin dolan kalıp kurulur. Ağız, pota, adım adım devirme süresi, hız ve devirme momenti hesaplanır |
 | 0.73 | 1 Ocak 2027 | Metal döküm analizi: kum kalıp, kokil ve basınçlı dökümde metalin kalıba akışı ve katılaşması; hız, soğuk birleşme, kapanan hava, sıcak nokta ve çekinti boşluğu; yolluk yüksekliğinden debi ve dolum süresi; 12 hazır alaşım |

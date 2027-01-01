@@ -490,3 +490,22 @@ test("steels that the plastic wears and walls without draft are told", () => {
   for (const plastic of ["SAN", "LDPE", "PVC", "PA6GF"])
     expect(solve("mould", { ...fresh("mould"), plastic }).rows.length).toBeGreaterThan(20);
 });
+
+test("the mould set has its locks, guides, lifting threads and bars, clear of everything else", () => {
+  for (const v of [{}, { n: "1" }, { n: "4" }, { runner: "hot" }]) {
+    const o = solve("mould", { ...fresh("mould"), ...v }).out;
+    const k = o.kit;
+    expect(k.guide && k.bar && k.foot && k.eye).toBeTruthy();
+    expect(k.eye.load).toBeGreaterThanOrEqual(k.mass);
+    // the plates stop exactly after the way that was reckoned
+    expect(o.H - o.e1 - o.e2 - o.rest - k.guide.stop).toBeGreaterThanOrEqual(o.travel - 1e-9);
+    if (k.guide.stop) expect(o.H - o.e1 - o.e2 - o.rest - k.guide.stop).toBeCloseTo(o.travel, 6);
+    const far = (A, r, B, q) => A.every((a) => B.every((b) => Math.hypot(a[0] - b[0], a[1] - b[1]) >= r + q));
+    if (k.lock) {
+      expect(far(k.lock.at, k.lock.D / 2, o.bolts, o.M / 2)).toBe(true);
+      expect(far(k.lock.at, k.lock.D / 2, o.posts, o.db / 2)).toBe(true);
+    }
+    expect(far(k.guide.at, k.guide.D / 2, o.sup, o.dsup / 2)).toBe(true);
+    expect(far(k.guide.at, k.guide.D / 2, o.back, o.rp / 2)).toBe(true);
+  }
+});
