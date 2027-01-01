@@ -176,7 +176,7 @@ function jib(v, o) {
   if (!slew) stay(o.bolt, tb, spots);
   // sheave on the mast: its frame is turned so that the plates point to the boom; the end sheaves the same way along the boom
   const turn = ([x, z], up) => place([x, 0, z], [0, -1, 0], [up[1], 0, -up[0]], [up[0], 0, up[1]]), TM = turn([0, zp], nrm), EM = turn(tip, u), wt = Math.round(width(off - boom.h / 2)), bt = +(off - boom.h / 2).toFixed(2), upT = Math.round(Math.max(1.4 * T.pin, T.lock.z + T.lock.a / 2 + 10));
-  sheaveSet(q, T, TM, "t"); const tc = (key, taps) => platePart({ key, name: `Direk makarası yan sacı${taps.length ? ", dişli" : ""}`, t: T.t, P: [[6 - wt, -bt], [wt - 6, -bt], [wt, 6 - bt], [wt, upT, 10], [-wt, upT, 10], [-wt, 6 - bt]], holes: [{ x: 0, y: 0, d: T.pin, fit: "H7", main: 1 }], taps, notes: ["Alt kenarı kolun üst başlığına iki yandan köşe kaynak a8"] });
+  sheaveSet(q, T, TM, "t"); const tc = (key, taps) => platePart({ key, name: `Direk makarası yan sacı${taps.length ? ", dişli" : ""}`, t: T.t, P: [[10 - wt, -bt], [wt - 10, -bt], [wt, 10 - bt], [wt, upT, 10], [-wt, upT, 10], [-wt, 10 - bt]], holes: [{ x: 0, y: 0, d: T.pin, fit: "H7", main: 1 }], taps, notes: ["Alt kenarı kolun üst başlığına iki yandan köşe kaynak a8"] });
   put(q, tc("tcheek", []), TM, onto([T.faces[0] - T.t, 0, 0])); put(q, tc("tcheekt", lockTaps(T.lock)), TM, onto([T.faces[1], 0, 0]));
   const mid = -(E.faces[0] + E.faces[1]) / 2, ME = under(EM, place([mid, 0, 0])), te = dead ? Math.min(E.t, sock.plate) : E.t, we = Math.round(Math.max(width(arm), E.lock.L / 2 + 14)), up = Math.round(Math.max(1.4 * E.pin, E.lock.z + E.lock.a / 2 + 10));
   // the dead end hangs at the plate of the threads, below the sheaves: its hole in the frame of the plate

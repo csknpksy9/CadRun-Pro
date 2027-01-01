@@ -135,7 +135,7 @@ export const taperPart = (key, b) => ({ key, name: `Konik makaralı rulman ${b.n
 } });
 
 // ---------- screw plugs and breathers: DIN 910, with a sealing ring ----------
-export const plugPart = (key, name, M, l = 14) => ({ key, name: `${name} M${M}`, mat: "Çelik", text: "Çelik 5.8", std: `DIN 910 M${M}, bakır pul DIN 7603`, build: (m) => { const d = parseFloat(M), b = disc(m, "body", name, 0, d, l, "new"); m.add("collar", "extrude", "Flanş", { sketch: m.sketch("csk", "Flanş taslağı", YZ(0), [circle("c", [0, 0], 0.7 * d)]), op: "add", h: 4, flip: 1, target: b }); m.add("head", "extrude", "Altı köşe", { sketch: m.sketch("hsk", "Altı köşe taslağı", YZ(-4), hex(d + 1)), op: "add", h: 8, flip: 1, target: b }); } });
+export const plugPart = (key, name, M, l = 14) => ({ key, name: `${name} M${M}`, mat: "Çelik", text: "Çelik 5.8", std: "DIN 910 / DIN 7603", build: (m) => { const d = parseFloat(M), b = disc(m, "body", name, 0, d, l, "new"); m.add("collar", "extrude", "Flanş", { sketch: m.sketch("csk", "Flanş taslağı", YZ(0), [circle("c", [0, 0], 0.7 * d)]), op: "add", h: 4, flip: 1, target: b }); m.add("head", "extrude", "Altı köşe", { sketch: m.sketch("hsk", "Altı köşe taslağı", YZ(-4), hex(d + 1)), op: "add", h: 8, flip: 1, target: b }); } });
 
 // A nut with its washer, from x = 0 on
 export const nutOn = (key, M) => { const [s, , n, D, h, dh] = SCREWS[M]; return { key, name: `Somun M${M} ve pul`, mat: "Çelik", text: "Çelik 8", std: "ISO 4032 / ISO 7089", build: (m) => { disc(m, "w", "Pul", 0, D, h, "new", null, dh); m.add("nut", "extrude", `Somun M${M}`, { sketch: m.sketch("nsk", "Somun taslağı", YZ(h), [...hex(s), circle("c", [0, 0], M / 2 + 0.01)]), op: "new", h: n }); } }; };
