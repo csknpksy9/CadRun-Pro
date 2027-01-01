@@ -12,6 +12,8 @@ import { CAPS } from "./diecalc";
 const PI = Math.PI, neat = (v) => +v.toFixed(4), f3 = (v) => String(+v.toFixed(3)).replace(".", ",");
 const DEEP = 6; // room under the openings of the part
 const NUT = { 8: [13, 6.8], 10: [16, 8.4], 12: [18, 10.8], 16: [24, 14.8], 20: [30, 18] };
+const BASE = 26; // height of the jaws of the chuck itself
+const ring = (P, id) => P.map((p, i) => ({ id: `${id}${i}`, t: "line", type: "line", p1: p, p2: P[(i + 1) % P.length] })), spun = (P, a) => P.map(([x, y]) => { const t = (a * PI) / 180; return [neat(x * Math.cos(t) - y * Math.sin(t)), neat(x * Math.sin(t) + y * Math.cos(t))]; });
 const meets = (L, P) => { const a = boxOfPts(points(L, 5)), b = boxOfPts(P); return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; };
 
 export function fixture(o) {
@@ -88,7 +90,17 @@ export function fixture(o) {
     const spin = (i) => { const a = ((120 * i + 90) * PI) / 180, u = [Math.cos(a), Math.sin(a), 0]; return [u, [-u[1], u[0], 0]]; };
     if (pie) [0, 1, 2].forEach((i) => one(`jaw${i + 1}`, `Geniş ayak ${i + 1}`, i, place([0, 0, 0], ...spin(i)))); else one("jaw", "Yumuşak ayak", 0, ...[0, 1, 2].map((i) => place([0, 0, 0], ...spin(i))));
     q.add(capScrew("bolt", ds, 30, cap), ...[0, 1, 2].flatMap((i) => screws.map((x) => { const [u] = spin(i); return downwards([neat(u[0] * x), neat(u[1] * x), under]); })));
-    whole.push("bolt"); wide = [-R1, R1]; tall = R1;
+    // what the jaws are screwed to: the chuck that is there already, with its own jaws in their slots
+    const r0 = +Math.max(screws[0] - 16, 11.5).toFixed(3), R0 = +Math.max((p.dc || 200) / 2, screws[1] + 16).toFixed(3), bore = +Math.min(0.26 * R0, r0 + 4).toFixed(3), slot = (x0, x1, w, i, id) => ring(spun([[x0, -w], [x1, -w], [x1, w], [x0, w]], 120 * i + 90), id);
+    q.add({ key: "base", name: "Ayna ayağı (tezgahın)", mat: "Çelik", text: "Tezgahın aynası", std: "Eldeki", build: (m) => {
+      const b = m.add("body", "extrude", "Ayna ayağı", { sketch: m.sketch("sk", "Ayak taslağı", { std: "XY", d: -BASE }, ring([[r0, -17], [R0 - 1, -17], [R0 - 1, 17], [r0, 17]], "b")), op: "new", h: BASE });
+      sinkRound(m, b, "taps", "Cıvata dişleri", screws.map((x) => ({ x, y: 0, d: ds })), -20, 20);
+    } }, ...[0, 1, 2].map((i) => place([0, 0, 0], ...spin(i))));
+    q.add({ key: "chuck", name: `Torna aynası Ø${f3(2 * R0)} (tezgahın)`, mat: "Çelik", text: "Tezgahın aynası", std: "Eldeki", build: (m) => {
+      const b = m.add("body", "extrude", "Ayna gövdesi", { sketch: m.sketch("sk", "Gövde taslağı", { std: "XY", d: -70 }, [circle("o", [0, 0], R0), circle("i", [0, 0], bore)]), op: "new", h: 68 });
+      [0, 1, 2].forEach((i) => m.add(`slot${i}`, "extrude", "Ayak kanalı", { sketch: m.sketch(`slotsk${i}`, "Kanal taslağı", { std: "XY", d: -BASE }, slot(bore / 2, R0 + 5, 17.1, i, `s${i}`)), op: "cut", h: BASE, flip: 1, target: b }));
+    } }, place([0, 0, 0]));
+    whole.push("bolt", "base", "chuck"); wide = [-R1, R1]; tall = R1;
   }
   q.add({ key: "part", name: p.name || "Parça", mat: o.mat || "Çelik", text: "İşlenecek parça", std: "Ürün", build: (m) => drawn(m, p) }, place([0, 0, foot]));
   const top = foot + o.H;
