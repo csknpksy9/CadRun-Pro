@@ -126,7 +126,7 @@ const SpaceTabs = () => {
   if (sp?.kind === "block") {
     return (
       <div className="flex h-[24px] items-center gap-2 border-t border-[#2B3240] bg-[#1d2a22] px-2 text-[11px]" data-testid="block-bar">
-        <span className="text-[#30D158]">Blok düzenleniyor: {sp.name}</span>
+        <span className="text-[#30D158]">Blok düzenleniyor: <span translate="no">{sp.name}</span></span>
         <button data-testid="block-param" onClick={() => run("BPARAMETER")} className="rounded border border-[#00B8D9]/50 px-2 text-[#5CD8EE] hover:bg-[#00B8D9]/15">Parametre ekle</button>
         <button data-testid="block-close" onClick={() => run("BCLOSE")} className="rounded border border-[#30D158]/50 px-2 text-[#30D158] hover:bg-[#30D158]/15">Kaydet ve kapat</button>
       </div>
@@ -140,7 +140,7 @@ const SpaceTabs = () => {
   return (
     <div className="flex h-[22px] items-start gap-0.5 overflow-x-auto border-t border-[#2B3240] bg-[#161A21] px-2" data-testid="space-tabs">
       {tab("model", "Model", !sp, () => goSpace(null))}
-      {layoutsOf(doc).map((l, i) => tab(i ? `layout-${i + 1}` : "layout", l.name, layout?.id === l.id, () => goSpace({ kind: "layout", id: l.id }), { title: "Adını değiştirmek için çift tıklayın", onDoubleClick: () => run("LAYOUTRENAME") }))}
+      {layoutsOf(doc).map((l, i) => tab(i ? `layout-${i + 1}` : "layout", <span translate="no">{l.name}</span>, layout?.id === l.id, () => goSpace({ kind: "layout", id: l.id }), { title: "Adını değiştirmek için çift tıklayın", onDoubleClick: () => run("LAYOUTRENAME") }))}
       <button data-testid="space-tab-new" onClick={() => run("LAYOUTNEW")} title="Yeni pafta" className="px-2 text-[14px] leading-[18px] text-[#8C97A7] hover:text-[#00E5FF]">+</button>
       {layout && (
         <span className="ml-2 flex shrink-0 items-center gap-2 text-[10.5px] text-[#8C97A7]">

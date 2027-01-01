@@ -35,7 +35,12 @@ export function fromPDF({ pages, more }, width) {
 
 // A SolidWorks drawing: { items, views, left } from the server, in mm on the paper
 const SW = { view: ["SW_GORUNUS", "#ffffff"], hidden: ["SW_GIZLI", "#a0a0a0", "Dashed"], note: ["SW_OLCU_NOT", "#00c853"], frame: ["SW_CERCEVE", "#8a8a8a"] };
-export function fromSLDDRW({ items, views, left }, width) {
+export function fromSLDDRW({ items, views, left, year, picture, size }, width) {
+  if (picture) {
+    const [w, h] = size, W = 297;
+    return { entities: [{ id: uid(), type: "image", layer: "0", color: "BYLAYER", src: `data:image/png;base64,${picture}`, file: "slddrw.png", px: [w, h], p: [0, 0], w: W, h: (W * h) / w, rot: 0 }], layers: [],
+      notes: [year ? `SolidWorks ${year} çiziminin çizgileri (yerine dosyanın içindeki küçük resim kondu)` : "çizimin çizgileri (yerine dosyanın içindeki küçük resim kondu)"] };
+  }
   const used = new Set(), entities = items.map((q) => {
     used.add(q.l);
     const E = (type, o) => ({ id: uid(), type, layer: SW[q.l][0], color: "BYLAYER", ...o });

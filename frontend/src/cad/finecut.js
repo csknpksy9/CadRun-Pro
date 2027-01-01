@@ -71,7 +71,7 @@ export const FINEDIES = {
     label: "Hassas Kesme Kalıbı",
     group: "kalip",
     icon: "Stamp",
-    src: "Ringzacke ölçüleri, kesme ve baskı kuvveti: Machinery's Handbook 31, s. 1415-1416; kesme boşluğu ve ikinci ringzacke sınırı: Int. J. Adv. Manuf. Technol. (2022), s00170-022-10345-6; karşı kuvvet, sıyırma, köprü payı ve en az et yaygın tasarım değerleridir",
+    // Source: Ringzacke ölçüleri, kesme ve baskı kuvveti: Machinery's Handbook 31, s. 1415-1416; kesme boşluğu ve ikinci ringzacke sınırı: Int. J. Adv. Manuf. Technol. (2022), s00170-022-10345-6; karşı kuvvet, sıyırma, köprü payı ve en az et yaygın tasarım değerleridir
     note: "Kenarı bütün kalınlıkta düz ve parlak çıkan parçalar için. Ringzacke (V dişi) sacı kesme çizgisinin dışından, karşı zımba içeriden sıkar; boşluk çok küçüktür. Delikler ve çevre aynı vuruşta kesilir. Üç etkili hassas kesme presi ister: baskı pistonu alttan, karşı piston üstten çalışır.",
     inputs: [
       { k: "part", l: "Kesilecek parça", t: "part", d: SAMPLE },
@@ -264,7 +264,7 @@ export const FINEDIES = {
         );
       if (Rm > 779)
         warn.push(
-          `Çekme dayanımı ${say(Rm)} MPa. Kaynaktaki değerler 779 MPa'da biter; malzemeyi yumuşatma tavından geçirin`,
+          `Çekme dayanımı ${say(Rm)} MPa. Hesap 779 MPa'ya kadar geçerlidir; malzemeyi yumuşatma tavından geçirin`,
         );
       if (small.length) warn.push(`Kalınlığın 0,7 katından dar ${small.length} delik var; zımba kırılabilir`);
       if (wall != null && wall < least)
