@@ -245,8 +245,12 @@ function reshape(comp, d, value, others, bodies = []) {
       else rel.push(q);
     }
   }
+  // a sloped side measured across or upright: its end goes in that direction only, unless another dimension asks for more
+  const slope = d.kind === "linear" && !d.ref.n && lines.find((q) => [[q.s.p1, q.s.p2], [q.s.p2, q.s.p1]].some(([a, b]) => near(a, d.p1, 1e-5) && near(b, d.p2, 1e-5)) && [0, 1].every((i) => Math.abs(q.s.p2[i] - q.s.p1[i]) > 1e-6));
+  const sized = slope && others.some((o) => o.p1 && o.kind !== "angular" && o.r == null && [[o.p1, o.p2], [o.p2, o.p1]].some(([a, b]) => near(a, d.p1, 1e-5) && near(b, d.p2, 1e-5)));
+  if (slope && !sized) { const n = perp(linearDir(d)), h = dot(vec(slope, x), n); cons.push({ w: 0.02, d: D(slope), f: (X) => dot(vec(slope, X), n) - h, side: true }); }
   // sides prefer to stay on their own line
-  for (const q of lines) if (!free.has(q) && !centre.has(q.e.id) && !cut.has(q)) { const n = perp(norm(vec(q, x))), h = at(q.a, x); for (const i of [q.a, q.b]) cons.push({ w: 0.01, d: [i, i + 1], f: (X) => dot(sub(at(i, X), h), n), side: true }); }
+  for (const q of lines) if (q !== slope && !free.has(q) && !centre.has(q.e.id) && !cut.has(q)) { const n = perp(norm(vec(q, x))), h = at(q.a, x); for (const i of [q.a, q.b]) cons.push({ w: 0.01, d: [i, i + 1], f: (X) => dot(sub(at(i, X), h), n), side: true }); }
   // ends and corners lying on a side; circles and arcs touching sides
   for (const v of P) for (const q of lines) if (within(v.p, q.s.p1, q.s.p2)) hard([v.i, v.i + 1, ...D(q)], (X) => cross(norm(vec(q, X)), sub(at(v.i, X), at(q.a, X))), { rule: 2 });
   for (const v of P) for (const q of S) if (q.t === "arc" && v.i !== q.a && v.i !== q.b && Math.abs(dist(v.p, q.s.c) - q.s.r) < T && v.p !== q.s.c) hard([v.i, v.i + 1, ...q.d], (X) => { const a = arcOf(q, X); return dist(at(v.i, X), a.c) - a.r; }, { rule: 1 });

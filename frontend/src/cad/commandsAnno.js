@@ -5,6 +5,7 @@ import { register } from "./engine";
 import { pieceAt } from "./paths";
 import { getState, setState, setEntities, log } from "./store";
 import { uid, add, sub, mul, dist, ang, polar, norm, perp, dot, fmt, deg, rad, segInter, dimGeom, entBox, span, gctx } from "./geom";
+import { wayOf } from "./dims";
 import { openValue } from "./commandsValue";
 import { pairDim } from "./pairdim";
 import { chamferDim, chamferNear, quickDims } from "./quickdim";
@@ -30,14 +31,25 @@ function* sel(msg = "Nesneleri seçin", o = {}) { const r = yield { kind: "selec
 function* num(msg, def) { const r = yield { kind: "number", msg: def != null ? `${msg} <${fmt(def)}>` : msg }; return r.type === "number" ? r.v : r.type === "enter" ? def ?? null : null; }
 function* txt(msg, def) { const r = yield { kind: "text", msg: def != null && def !== "" ? `${msg} <${def}>` : msg }; return r.type === "text" ? (r.s.trim() ? r.s : def ?? "") : null; }
 
+// Places the size between two points. The place of the cursor says whether it is measured across, upright or along the line; a letter fixes it.
+const WAYS = { O: null, H: { kind: "linear", rotated: "h" }, V: { kind: "linear", rotated: "v" }, A: { kind: "aligned" } };
+function* placeSize(p1, p2, msg, more = {}, other = () => null) {
+  const sloped = wayOf(p1, p2, [Infinity, p1[1]]).kind !== "aligned"; let way = null;
+  const make = (c) => mkDim({ ...(way || wayOf(p1, p2, c, 4 * th() * gctx.anno)), p1, p2, off: c });
+  for (;;) {
+    const q = yield { kind: "point", msg, ...more, ...(sloped ? { options: opts("O:Otomatik H:Yatay V:Dikey A:Paralel") } : {}), preview: (c, hit) => [(other(hit) || make)(c)] };
+    if (q.type === "keyword") { way = WAYS[q.key]; continue; }
+    return q.type === "point" ? { q, make } : null;
+  }
+}
 register("DIM", function* () {
   for (;;) {
     const r = yield { kind: "entity", msg: "Ölçülecek kenarı veya nesneyi seçin (Enter = bitir)", options: opts("P:Noktalar") };
     if (r.type === "keyword") {
       const p1 = yield* pt("İlk uzatma çizgisi başlangıcı"); if (!p1) return;
       const p2 = yield* pt("İkinci uzatma çizgisi başlangıcı", { base: p1 }); if (!p2) return;
-      const off = yield* pt("Ölçü çizgisi konumu", { preview: (c) => [mkDim({ kind: "linear", p1, p2, off: c })] }); if (!off) return;
-      addEnts(mkDim({ kind: "linear", p1, p2, off })); askValue();
+      const at = yield* placeSize(p1, p2, "Ölçü çizgisi konumu"); if (!at) return;
+      addEnts(at.make(at.q.p)); askValue();
       continue;
     }
     if (r.type !== "entity") return;
@@ -49,7 +61,9 @@ register("DIM", function* () {
     if (!make) { log("Bu nesne için ölçü desteklenmiyor", "err"); continue; }
     // a second side or circle turns the size of the first into the distance or angle between the two
     const pair = (hit) => { const q = hit && pairDim({ e: byId(r.id), p: r.p }, { e: byId(hit.id), p: hit.p }); return q ? (c) => mkDim({ ...q, off: c }) : null; };
-    const q = yield { kind: "point", msg: "Ölçü konumu ya da arası ölçülecek ikinci kenar", hits: true, preview: (c, hit) => [(pair(hit) || make)(c)] };
+    const msg = "Ölçü konumu ya da arası ölçülecek ikinci kenar"; let q;
+    if (e.type === "line") { const at = yield* placeSize(e.p1, e.p2, msg, { hits: true }, pair); if (!at) continue; ({ q, make } = at); }
+    else q = yield { kind: "point", msg, hits: true, preview: (c, hit) => [(pair(hit) || make)(c)] };
     if (q.type !== "point") continue;
     const two = pair(q.hit), off = two ? yield* pt("Ölçü konumu", { preview: (c) => [two(c)] }) : q.p;
     if (off) { addEnts((two || make)(off)); askValue(); }
