@@ -412,7 +412,8 @@ function turning(rows, crib, add, notes, o, setup) {
       add("tdrill", crib.drill(d), { bot: z, ...(hole.through ? { through: 1 } : {}), name: `Delme Ø${mm(d)}` });
       const bar = !whole && (crib.most("tid", (t) => t.ang < 60 && bore(t) <= d) || crib.most("tid", (t) => bore(t) <= d) || (d >= 5 ? crib.put({ k: "tid", ins: "D", ang: 55, lead: 3, rc: 0.2, d: Math.floor((d - 0.6) / 1.2), out: 4 * Math.floor((d - 0.6) / 1.2), mat: "carb" }) : null));
       if (!whole && !bar) notes.push(`İç kater Ø${mm(d)} ön deliğe girmiyor; daha ince bir bara tanımlayın`);
-      if (bar) { add("bore", bar, { pilot: d, bot: z, allow: 0.3 }); add("borefin", bar, { pilot: d, bot: z, ...(o.bore || {}) }); }
+      const end = hole.tip ? R2(z + (hole.tip * d) / hole.d, 3) : z; // down the cone to where the drill was
+      if (bar) { add("bore", bar, { pilot: d, bot: end, allow: 0.3 }); add("borefin", bar, { pilot: d, bot: end, ...(o.bore || {}) }); }
     }
   }
   // shoulders that look towards the chuck: the turning inserts lean over them and would leave a cone
@@ -425,7 +426,7 @@ function turning(rows, crib, add, notes, o, setup) {
   if (of("outside")[0]) add("tfinish", fine, { ...(o.turned || {}) });
   for (const g of of("groove")) {
     const t = crib.all.filter((q) => q.k === "groove" && q.w <= g.w + 1e-6).sort((a, b) => b.w - a.w)[0];
-    add("groove", crib.put(t || { k: "groove", w: Math.max(0.5, Math.floor(g.w * 2) / 2), rc: 0, mat: "carb" }), { z0: shifted(g.z0, g.z0), z1: shifted(g.z1, g.z1), name: `Kanal ${mm(g.w)} mm`, ...lensOn(o.lens || {}, sizesOn((o.grooves || []).filter((s) => Math.abs(s.d - g.d) < 1e-3))) });
+    add("groove", crib.put(t || { k: "groove", w: g.w >= 0.5 ? Math.floor(g.w * 2) / 2 : Math.max(0.2, Math.floor(g.w * 20 + 1e-6) / 20), rc: 0, mat: "carb" }), { z0: shifted(g.z0, g.z0), z1: shifted(g.z1, g.z1), name: `Kanal ${mm(g.w)} mm`, ...lensOn(o.lens || {}, sizesOn((o.grooves || []).filter((s) => Math.abs(s.d - g.d) < 1e-3))) });
   }
   // threads on the axis, each with an insert of its own angle
   for (const q of of("thread")) {

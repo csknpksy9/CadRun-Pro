@@ -99,8 +99,11 @@ def features(job, g):
         z = open_[0].bounds[0]
         thru = z < job.part_bottom - 0.5
         z = max(z, job.part_bottom)
-        r = min(lower(g, t) for t in np.linspace(z + 0.05, job.part_top - 0.05, 200))
-        out.append({"k": "inside", "d": round(2 * r, 4), "big": round(2 * max(lower(g, t) for t in np.linspace(z + 0.05, job.part_top - 0.05, 200)), 4), "z": round(z, 4), "l": round(job.part_top - z, 4), "through": thru, **({} if any(q["hollow"] for q in S) or not rounds(job) else {"milled": True}), "rounds": [names[q["k"]] for q in S if q["hollow"] and names[q["k"]]]})
+        # the cone that the point of a drill leaves is no narrower hole: what counts starts above it
+        cone = next((q for q in rounds(job) if q["hollow"] and math.hypot(q["x"], q["y"]) < 1e-3 and q["r0"] < 0.02 < q["r1"] and abs(q["z0"] - z) < 0.05 and q["z1"] < job.part_top - 0.05), None) if not thru else None
+        tip = cone["z1"] - z if cone else 0.0
+        rr = [lower(g, t) for t in np.linspace(z + tip + 0.05, job.part_top - 0.05, 200)] if z + tip < job.part_top - 0.1 else [cone["r1"]]
+        out.append({"k": "inside", "d": round(2 * min(rr), 4), "big": round(2 * max(rr), 4), "z": round(z, 4), "l": round(job.part_top - z - tip, 4), **({"tip": round(tip, 4)} if tip else {}), "through": thru, **({} if any(q["hollow"] for q in S) or not rounds(job) else {"milled": True}), "rounds": [names[q["k"]] for q in S if q["hollow"] and names[q["k"]]]})
     for q in screwed(job):
         if math.hypot(q["x"], q["y"]) < 1e-3:
             ends = [(z + s * (0.05 + 0.1 * k), s) for z, s in ((q["z1"], 1), (q["z0"], -1)) for k in range(31)]

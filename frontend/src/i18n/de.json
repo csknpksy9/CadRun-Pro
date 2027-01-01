@@ -9905,7 +9905,6 @@
   "{0}: takım merkezinin yolu yazıldı, kumandada yarıçap telafisi (G41/G42) kullanılmadı": "{0}: Mittelpunktsbahn geschrieben, Radiuskorrektur der Steuerung (G41/G42) nicht verwendet",
   "{0}: takım yolları bağlamaya değmiyor": "{0}: Die Werkzeugwege berühren die Spannung nicht",
   "{0}: takım yolu hesaplanamadı, süresi maliyete girmedi": "{0}: Werkzeugweg nicht berechenbar, Zeit fehlt in den Kosten",
-  "{0}: takım yolu yok": "{0}: kein Werkzeugweg",
   "{0}: tek 90° büküm ya da karşılıklı iki 90° büküm bulunamadı. {1} komutunu kullanın": "{0}: Keine einzelne 90°-Biegung und keine zwei gegenüberliegenden 90°-Biegungen gefunden. Befehl {1} verwenden",
   "{0}: tekerlek tutunması": "{0}: Haftung der Räder",
   "{0}: tekerlek çapı": "{0}: Raddurchmesser",
@@ -11471,5 +11470,6 @@
   "Parçayı başka yönden bağlayın, erozyonla işleyin veya tasarımda burayı açın": "Das Teil anders aufspannen, erodieren oder die Stelle in der Konstruktion öffnen",
   "Ø{0} delik: karşı duvardaki devamına bu yönden uzanılamıyor. İkinci bağlamada karşı yönden delin": "Bohrung Ø{0}: die Fortsetzung in der gegenüberliegenden Wand ist von hier nicht erreichbar. In der zweiten Aufspannung von der Gegenseite bohren",
   "Takımın ulaşamadığı yer: {0}": "Für Werkzeuge unerreichbar: {0}",
-  "{0} tabanın duvarına bu takımla ulaşılamadı; daha küçük çaplı bir takım seçin": "Die Wand von {0} Boden/Böden war mit diesem Werkzeug nicht erreichbar; wählen Sie ein Werkzeug mit kleinerem Durchmesser"
+  "{0} tabanın duvarına bu takımla ulaşılamadı; daha küçük çaplı bir takım seçin": "Die Wand von {0} Boden/Böden war mit diesem Werkzeug nicht erreichbar; wählen Sie ein Werkzeug mit kleinerem Durchmesser",
+  "takım yolu yok": "kein Werkzeugweg"
 }
