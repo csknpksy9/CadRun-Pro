@@ -47,7 +47,7 @@ export function camScene(scene) {
     const path = (Path, c) => { const p = new Path(); for (let i = 0; i + 1 < c.length; i += 2) p[i ? "lineTo" : "moveTo"](c[i], c[i + 1]); return p; };
     for (const q of own.fix) {
       const sh = path(THREE.Shape, q.P[0]); sh.holes = q.P.slice(1).map((c) => path(THREE.Path, c));
-      const geo = new THREE.ExtrudeGeometry(sh, { depth: q.z1 - q.z0, bevelEnabled: false }), m = new THREE.Mesh(geo, q.up ? strap : ["Ayna", "Mengene gövdesi", "Pens başlığı", "Malafa flanşı"].includes(q.name) ? far : jaw), l = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), edge);
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: q.z1 - q.z0, bevelEnabled: false }), m = new THREE.Mesh(geo, q.up ? strap : ["Torna aynası", "Mengene gövdesi", "Pens başlığı", "Malafa flanşı"].includes(q.name) ? far : jaw), l = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), edge);
       m.position.z = l.position.z = q.z0; m.name = "hold"; m.renderOrder = 5; G.add(m, l);
     }
     if (setup.on) G.applyMatrix4(across(own.frame, r.frame));

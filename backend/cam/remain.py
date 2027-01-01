@@ -455,7 +455,7 @@ def raw(job):
         if low - BEHIND >= h:
             h = min(low - BEHIND, max(h, 2 * r))
         one = {"raw": 1, "h": round(h, 3), "low": max(low, math.ceil(h + BEHIND)), "d": round(2 * r, 3), "w": 2 * r, "grip": round(h, 3), "ok": True, "why": "", "special": False, "H": round(float(job.top - job.part_bottom) + BEHIND + h, 3)}
-        L = [{**one, "k": k, "name": "Ayna" if k == "chuck" else hold.NAMES[k], "area": round(2 * math.pi * r * h * part, 1), "score": s} for k, part, s in (("chuck", 0.35, 1), ("collet", 0.8, 1.1 if r <= 13 else 0.9)) if k == "chuck" or r <= hold.COLLET]
+        L = [{**one, "k": k, "name": "Torna aynası" if k == "chuck" else hold.NAMES[k], "area": round(2 * math.pi * r * h * part, 1), "score": s} for k, part, s in (("chuck", 0.35, 1), ("collet", 0.8, 1.1 if r <= 13 else 0.9)) if k == "chuck" or r <= hold.COLLET]
         return sorted(L, key=lambda q: -q["score"])
     if low < hold.LEAST + 1:
         return []

@@ -56,6 +56,15 @@ def decide(states, released, by_hand=False, now=False, ahead=True, changed=True)
     return "publish", "all passed"
 
 
+def held(sha, text):
+    """Why a commit must not come out (yayim-tutulan.txt), None when it may."""
+    for line in text.splitlines():
+        start, _, why = line.partition(" ")
+        if re.fullmatch(r"[0-9a-f]{7,40}", start) and sha.startswith(start):
+            return why or "tutuluyor"
+    return None
+
+
 def notes(v, files, news, repo):
     """The text of the release, only with the systems that it has."""
     at = f"https://github.com/{repo}"
@@ -107,6 +116,9 @@ def main():
         if r["name"] != "windows" or r["head_branch"] != "main" or r["event"] != "push":
             sys.exit("::error::Bu, main dalındaki bir windows çalışması değil")
         sha = r["head_sha"]
+    if why := held(sha, Path(__file__).with_name("yayim-tutulan.txt").read_text(encoding="utf-8")):
+        print(f"::warning::{sha[:7]} yayımlanmaz: {why}")
+        return
     states = newest(api(f"actions/runs?head_sha={sha}&per_page=100")["workflow_runs"])
     releases = [r for r in api("releases?per_page=100") if not r["draft"]]
     mine = next((r for r in releases if r["target_commitish"] == sha), None)
