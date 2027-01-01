@@ -5,6 +5,7 @@ import { setPredict } from "@/cad/predict";
 import { areaBy } from "@/cad/areas";
 import { openTab, setAllTabs, setTab, shownTabs, tabOn, tabsOf } from "@/cad/tabs";
 import { onMenu } from "@/cad/theme";
+import { ltypeLabel } from "@/cad/render2d";
 import { useLow, useSmall } from "@/cad/touch";
 import { run, submitText } from "@/cad/engine";
 import { useStore, setState, getState, setEntities } from "@/cad/store";
@@ -47,7 +48,7 @@ const PropSelects = () => {
         {!COLORS.some((x) => x[0] === c) && <option value="custom">{c}</option>}
       </select>
       <select data-testid="ribbon-ltype-select" className={SEL} value={val("ltype", "curLtype")} onChange={(e) => apply("ltype", "curLtype", e.target.value)}>
-        {LTYPES.map((v) => <option key={v} value={v}>{v === "BYLAYER" ? "KatmanaGöre" : v}</option>)}
+        {LTYPES.map((v) => <option key={v} value={v}>{ltypeLabel(v)}</option>)}
       </select>
       <select data-testid="ribbon-lw-select" className={SEL} value={first ? first.lw ?? 0 : doc.curLw ?? 0} onChange={(e) => apply("lw", "curLw", +e.target.value)}>
         {LWS.map((v) => <option key={v} value={v}>{v ? `${v.toFixed(2)} mm` : "KatmanaGöre"}</option>)}
@@ -74,7 +75,7 @@ const Drop = ({ at, items, close }) => {
     <div data-testid="ribbon-drop" role="menu" className="fixed z-50 w-max min-w-[170px] overflow-y-auto rounded-md border border-[#2F3746] bg-[#1E222B] py-1 text-[12px] text-[#D1D7E0] shadow-2xl shadow-black/60"
       style={{ left: Math.max(4, Math.min(at.left, window.innerWidth - 260)), top: at.bottom + 2, maxHeight: window.innerHeight - at.bottom - 10 }}>
       {items.map((t, i) => (t === "-" ? <div key={i} className="my-1 border-t border-[#2F3746]" /> : (
-        <button key={t[0]} role="menuitem" data-testid={`ribbon-item-${slug(t[0])}`} title={t[0]} onClick={() => { close(); start(t[0]); }}
+        <button key={t[0]} role="menuitem" data-testid={`ribbon-item-${slug(t[0])}`} title={`${t[1]} (${t[0]})`} onClick={() => { close(); start(t[0]); }}
           className={`flex w-full items-center gap-2 whitespace-nowrap px-3 py-[5px] text-left hover:bg-[#00E5FF]/15 hover:text-white ${now === t[0] ? "text-[#00E5FF]" : ""}`}>
           <Icon name={t[2]} size={15} />{t[1]}
         </button>
@@ -91,7 +92,7 @@ const Tool = ({ t }) => {
   const arrow = <Icon name="ChevronDown" size={11} className="shrink-0 opacity-70" />;
   return (
     <div ref={box} data-drop={at ? "open" : undefined} className={`flex rounded ${big ? "h-[66px]" : "h-[22px]"} ${look}`}>
-      <button data-testid={cmd ? `ribbon-${id}` : `ribbon-menu-${id}`} onClick={() => (cmd ? (close(), start(cmd)) : flip())} title={cmd || label} aria-haspopup={cmd ? undefined : "menu"}
+      <button data-testid={cmd ? `ribbon-${id}` : `ribbon-menu-${id}`} onClick={() => (cmd ? (close(), start(cmd)) : flip())} title={cmd ? `${label} (${cmd})` : label} aria-haspopup={cmd ? undefined : "menu"}
         className={`flex items-center gap-1 rounded px-1.5 text-[10.5px] ${big ? "min-w-[52px] justify-center py-1 leading-tight" : "whitespace-nowrap"} ${hover}`}>
         <span className={`flex items-center ${big ? "max-w-[76px] flex-col gap-1 text-center" : "gap-1.5"}`}><Icon name={icon} size={big ? 22 : 14} className="shrink-0" />{label}</span>
         {!cmd && arrow}

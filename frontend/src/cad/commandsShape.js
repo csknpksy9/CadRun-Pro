@@ -63,7 +63,7 @@ register("SPLITLINE", function* () {
 register("FLEX", function* () {
   const target = yield* oneBody("Esnetilecek gövdeyi seçin");
   if (!target) return;
-  const kind = yield* choose("Esnetme türü", [["B", "Bük", "bend"], ["K", "Burk", "twist"], ["S", "Sivrilt", "taper"], ["U", "Uzat", "stretch"]]);
+  const kind = yield* choose("Esnetme türü", [["B", "Bük", "bend"], ["K", "Burk", "twist"], ["S", "Sivrilt", "taper"], ["U", "Boyunu Uzat", "stretch"]]);
   if (!kind) return;
   const b = yield* pick("Boyun dik olduğu düzlemi veya yüzü seçin", ["plane"], { fresh: true });
   if (!b) return;

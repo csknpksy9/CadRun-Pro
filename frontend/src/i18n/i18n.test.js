@@ -63,8 +63,24 @@ test("answers in the language of the interface reach the command in its own", ()
 
 test("words with two meanings have the one of their place", () => {
   speak("en", D.en);
-  expect(["Dil", "Çöz", "Özellikler", "Orta (dengeli)", "Kesme", "Kama", "Başlık", "Çember yayı", "Yay", "Yüzeyleri Dik"].map(tr)).toEqual(["Language", "Solve", "Properties", "Medium", "Cut", "Key", "Title", "Arc", "Spring", "Knit Surfaces"]);
+  expect(["Dil", "Çöz", "Özellikler", "Orta (dengeli)", "Kesme", "Kama", "Başlık", "Çember yayı", "Yay", "Sarmal Yay", "Yüzeyleri Dik"].map(tr)).toEqual(["Language", "Solve", "Properties", "Medium", "Cut", "Key", "Title", "Arc", "Arc", "Spring", "Knit Surfaces"]);
   speak("de", D.de);
   expect(["Dil", "Çöz", "Kesme", "Kama"].map(tr)).toEqual(["Sprache", "Berechnen", "Schnitt", "Passfeder"]);
   speak("tr", null);
+});
+
+// Commands are typed in English, the buttons of the Turkish program are in Turkish
+test("the buttons of the ribbon and the palettes are in Turkish", async () => {
+  const { RIBBON } = await import("@/cad/ribbon"), ENGLISH = /\b(Line|Polyline|Circle|Arc|Rectang(le)?|Ellipse|Hatch|Spline|Point|Move|Copy|Stretch|Erase|Rotate|Mirror|Scale|Offset|Trim|Extend|Fillet|Chamfer|Array|Break|Join|Explode|Text|Dimension|Multileader|Table|Insert|Block|Measure|Group|Extrude|Revolve|Sweep|Layer|Zoom|View|Style|Edit|Create|Layout\d?)\b/;
+  const menus = await import("@/cad/menus"), said = [];
+  const walk = (x) => { if (Array.isArray(x) && typeof x[0] === "string" && typeof x[1] === "string") { said.push(x[1]); x.slice(3).forEach(walk); } else if (x && typeof x === "object") Object.entries(x).forEach(([k, v]) => { said.push(k); if (typeof v === "string") said.push(v); else walk(v); }); };
+  [RIBBON, menus.MENUS, menus.PALETTE_2D, menus.PALETTE_MODIFY, menus.PALETTE_3D].forEach(walk);
+  expect(said.length).toBeGreaterThan(300);
+  expect(said.filter((s) => ENGLISH.test(s))).toEqual([]);
+});
+
+test("the English commands, their short forms and the Turkish words all go on working", async () => {
+  await import("@/cad/commands2d"); await import("@/cad/commandsDraft");
+  const { resolveName } = await import("@/cad/engine");
+  expect(["L", "C", "REC", "TR", "LINE", "pl", "çizgi", "ÇİZGİ", "çoklucizgi", "radyus", "aynala", "ML"].map(resolveName)).toEqual(["LINE", "CIRCLE", "RECTANG", "TRIM", "LINE", "PLINE", "LINE", "LINE", "PLINE", "FILLET", "MIRROR", "MLINE"]);
 });

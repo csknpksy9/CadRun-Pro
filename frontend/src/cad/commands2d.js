@@ -87,7 +87,7 @@ register("PLINE", function* () {
     else if (r.key === "C") { bulges.push(bulgeTo(p0)); wd.push(w); addEnts(ent(true)); return; }
   }
   if (pts.length > 1) addEnts(ent(false));
-}, { alias: ["PL", "POLYLINE"] });
+}, { alias: ["PL", "POLYLINE", "COKLUCIZGI"] });
 
 // Circle touching three lines or circles, found by Newton's method from the picked sides
 export function tangentCircle(picks) {
@@ -293,7 +293,7 @@ register("SPLINE", function* () {
     else if (r.type === "keyword" && r.key === "U") pts.pop();
     else { const e = pts.length > 1 && ent(pts, r.type === "keyword"); if (e) addEnts(e); return; }
   }
-}, { alias: ["SPL"] });
+}, { alias: ["SERBESTEGRI", "SPL"] });
 
 register("POINT", function* () {
   for (;;) { const p = yield* pickPoint("Nokta belirtin"); if (!Array.isArray(p)) return; addEnts({ type: "point", p }); }
@@ -326,7 +326,7 @@ register("XLINE", function* () {
     if (!Array.isArray(q)) return;
     addEnts(X(p, sub(q, p)));
   }
-}, { alias: ["XL"] });
+}, { alias: ["SONSUZCIZGI", "XL"] });
 
 const styled = (e) => (doc().curStyle && doc().styles?.[doc().curStyle] ? { ...e, st: doc().curStyle } : e);
 const ALIGN = { L: "left", C: "center", R: "right" };
@@ -357,7 +357,7 @@ register("MTEXT", function* () {
   if (!Array.isArray(q)) return;
   const h = doc().styles?.[doc().curStyle]?.h || doc().settings.textH;
   setState({ dialog: "text", editId: null, textDraft: styled({ type: "text", anno: true, p: [Math.min(p[0], q[0]), Math.max(p[1], q[1]) - h * gctx.anno], h, rot: 0, text: "", wrap: Math.abs(p[0] - q[0]) / gctx.anno }) });
-}, { alias: ["MT", "T"] });
+}, { alias: ["YAZI", "MT", "T"] });
 
 register("HATCH", function* () {
   const S = doc().settings;
@@ -461,8 +461,8 @@ function* transformCmd(kind, copy) {
 register("MOVE", () => transformCmd("move", false), { alias: ["M", "TASI"] });
 register("COPY", () => transformCmd("move", true), { alias: ["CO", "CP", "KOPYALA"] });
 register("ROTATE", () => transformCmd("rotate", false), { alias: ["RO", "DONDUR"] });
-register("SCALE", () => transformCmd("scale", false), { alias: ["SC", "OLCEK"] });
-register("MIRROR", () => transformCmd("mirror", false), { alias: ["MI", "AYNA"] });
+register("SCALE", () => transformCmd("scale", false), { alias: ["OLCEKLE", "SC", "OLCEK"] });
+register("MIRROR", () => transformCmd("mirror", false), { alias: ["AYNALA", "MI", "AYNA"] });
 
 register("ERASE", function* () {
   const sel = yield* selectIds();
@@ -590,7 +590,7 @@ function* filletCmd(isChamfer) {
     else setEntities((l) => [...l.filter((x) => !idSet(old).has(x.id)), ...rest([e1.id, e2.id]), ...res]);
   }
 }
-register("FILLET", () => filletCmd(false), { alias: ["F", "KAVIS"] });
+register("FILLET", () => filletCmd(false), { alias: ["F", "KAVIS", "RADYUS"] });
 register("CHAMFER", () => filletCmd(true), { alias: ["CHA", "PAH"] });
 
 // Point and direction at a distance along a line, arc or curve
