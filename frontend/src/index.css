@@ -94,23 +94,32 @@ code {
 [data-touch] [role="dialog"] { width: calc(100vw - 12px); max-height: calc(100dvh - var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) - 12px); overflow: auto; grid-template-columns: minmax(0, 1fr); }
 [data-touch] [role="dialog"] > * { min-width: 0; }
 [data-touch] [role="dialog"] button { min-height: 32px; }
-[data-touch] [data-testid="ribbon"] > div:first-child { height: 36px; }
-[data-touch] [data-testid="ribbon"] > div:first-child button { height: 32px; font-size: 13px; padding: 0 12px; margin-bottom: 0; }
-[data-touch] :is([data-testid="ribbon-drop"], [data-testid="tab-menu"]) button { min-height: 40px; font-size: 14px; }
+[data-touch] [data-testid="ribbon"] > div:first-child { height: 40px; }
+[data-touch] [data-testid="ribbon"] > div:first-child button { height: 38px; font-size: 14px; padding: 0 14px; margin-bottom: 0; }
+[data-touch] :is([data-testid="ribbon-drop"], [data-testid="tab-menu"]) button { min-height: 46px; font-size: 15px; }
 [data-touch] [data-testid="doc-tabs"] { height: 32px; }
 [data-touch] [data-testid="doc-tabs"] > * { height: 29px; font-size: 13px; }
 [data-touch] [data-testid="doc-tabs"] button { min-width: 26px; font-size: 18px; }
-[data-touch] :is([data-testid="space-tabs"], [data-testid="sketch-bar"], [data-testid="block-bar"], [data-testid="predict-bar"], [data-testid="status-bar"]) { height: 34px; scrollbar-width: none; }
-[data-touch] :is([data-testid="space-tabs"], [data-testid="sketch-bar"], [data-testid="block-bar"], [data-testid="predict-bar"], [data-testid="status-bar"]) button { min-height: 28px; flex-shrink: 0; font-size: 12.5px; }
+[data-touch] :is([data-testid="space-tabs"], [data-testid="sketch-bar"], [data-testid="block-bar"], [data-testid="predict-bar"]) { height: 40px; scrollbar-width: none; }
+[data-touch] :is([data-testid="space-tabs"], [data-testid="sketch-bar"], [data-testid="block-bar"], [data-testid="predict-bar"]) button { min-height: 34px; flex-shrink: 0; font-size: 13.5px; }
 /* On a phone what stands side by side in a dialog comes one under the other, and wide tables move sideways. */
 @media (max-width: 639px) {
   [data-touch] [role="dialog"] :is([class*="grid-cols-[1fr_380px]"], [class*="grid-cols-[1fr_430px]"], [class*="grid-cols-[190px_"], [class*="grid-cols-[230px_"], [class*="grid-cols-[320px_"]) { grid-template-columns: minmax(0, 1fr); }
   [data-touch] [role="dialog"] .max-h-\[380px\] { max-height: 34dvh; }
   [data-touch] [role="dialog"] .overflow-hidden:has(> table) { overflow-x: auto; }
 }
-@media (max-height: 519px) { [data-touch] :is([data-testid="status-bar"], [data-testid="viewport-hint"]) { display: none; } }
-[data-touch] [data-testid="menubar"] { height: 32px; }
-[data-touch] [data-testid="menubar"] button { min-height: 30px; padding-left: 9px; padding-right: 9px; font-size: 13px; }
-[data-touch] .option-row button { min-height: 32px; padding: 0 9px; }
-[data-touch] :is([data-testid="tool-palette"], [data-testid="tool-palette-right"]) button { height: 34px; width: 34px; flex-shrink: 0; }
 [data-touch] [data-testid="right-panel"] :is(input:not([type="checkbox"]), select) { min-height: 30px; }
+[data-touch] .touch-field { height: 42px; width: 138px; font-size: 13px; flex-shrink: 0; }
+/* The aids for drawing and the state of the document, opened from the bottom row */
+[data-touch] [data-testid="status-bar"] { display: none; }
+[data-touch] [data-testid="status-bar"][data-open="true"] { display: block; position: absolute; right: calc(8px + var(--safe-area-inset-right, env(safe-area-inset-right, 0px))); bottom: calc(60px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); z-index: 40; width: min(400px, calc(100vw - 16px)); height: auto; max-height: 70dvh; overflow-y: auto; white-space: normal; border: 1px solid #3A4355; border-radius: 10px; padding: 10px; font-size: 13px; box-shadow: 0 12px 40px #000c; }
+[data-touch] [data-testid="status-bar"] > div { flex-wrap: wrap; gap: 8px 12px; }
+[data-touch] [data-testid="status-bar"] > div:nth-child(2) { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0; }
+[data-touch] [data-testid="status-bar"] > div:nth-child(2) button { min-height: 50px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; border-color: #2F3746; border-radius: 8px; font-size: 13px; font-family: inherit; text-align: left; }
+[data-touch] [data-testid="status-bar"] > div:last-child button { min-height: 40px; min-width: 44px; border: 1px solid #2F3746; border-radius: 6px; display: inline-grid; place-items: center; }
+[data-touch] [data-testid="right-panel"] { font-size: 14px; }
+[data-touch] [data-testid="right-panel"] button { min-height: 38px; min-width: 34px; }
+[data-touch] [data-testid="right-panel"] button svg { width: 19px; height: 19px; margin-inline: auto; }
+[data-touch] [data-testid="right-panel"] [data-testid="layers-quick"] { font-size: 14px; }
+[data-touch] [data-testid="right-panel"] [data-testid="layers-quick"] > div { font-size: 14px; padding-block: 2px; }
+[data-touch] [data-testid="right-panel"] :is([class*="text-[10"], [class*="text-[11"], [class*="text-[12"]) { font-size: 13px; }
