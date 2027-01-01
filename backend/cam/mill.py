@@ -911,6 +911,9 @@ class Mill:
                 raise ValueError(f"Ø{2 * self.r:g} diş frezesi Ø{h['d']:g} deliğe sığmıyor")
             top = self.ztop(h)
             z0 = h["bot"] + (0.0 if h["through"] else pitch) if self.op.get("depth") in (None, "") else top - num(self.op, "depth")
+            if self.op.get("t") or num(self.op, "passes", 1) > 1:
+                self.screwmill(h, D / 2, pitch, top, z0)
+                continue
             p, x, y, z = self.path, h["x"], h["y"], z0
             left = self.op.get("left")
             turn = 1
@@ -930,6 +933,30 @@ class Mill:
             if teeth == 1:
                 self.half(x, y, R, z, -1)
             p.up()
+
+    def screwmill(self, h, wall, pitch, top, z0):
+        """A tapered or a deep thread with a single row of teeth, in passes: half circles whose middle moves a little, so that the radius grows with the height."""
+        if num(self.tool, "rows", 1) > 1:
+            raise ValueError("Konik ve derin dişler tek sıra dişli diş frezesi ister")
+        p, x, y, up = self.path, h["x"], h["y"], -1 if self.op.get("left") else 1
+        slope, passes = num(self.op, "t") / 2, max(1, int(num(self.op, "passes", 1)))
+        n = 2 * max(1, math.ceil((top + pitch - z0) / pitch))
+        Z = [z0 + i * pitch / 2 for i in range(n + 1)][::up]
+        bore = h["d"] / 2 - self.r
+        for k in range(1, passes + 1):
+            at = lambda z: max(0.05, bore + (wall + slope * (min(z, top) - top) - self.r - bore) * k / passes)  # noqa: E731, B023
+            p.over(x, y, Z[0])
+            self.half(x, y, at(Z[0]), Z[0], 1)
+            s = 1
+            for a, b in zip(Z, Z[1:]):
+                p.arc(1, x - s * at(b), y, b, x + s * (at(a) - at(b)) / 2, y, self.f)
+                s = -s
+            self.half(x, y, at(Z[-1]), Z[-1], -1)
+            p.up()
+        if slope:
+            p.note("Konik dişin ölçüsünü diş mastarıyla denetleyin")
+        if num(self.op, "a") and num(self.op, "a") < 40:
+            p.note("Trapez dişi dönen freze dipte biraz genişletir; ilk parçada diş mastarıyla veya karşı parçayla deneyin")
 
     KINDS = {"face": face, "probe": probe.run, "pocket": pocket, "slot": slot, "rough": rough, "contour": contour, "engrave": engrave, "chamfer": chamfer, "parallel": parallel, "waterline": waterline, "drill": drill, "helix": helix, "threadmill": threadmill, "under": undercut}
 

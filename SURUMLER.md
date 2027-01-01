@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.82 | 1 Ocak 2027 | Konik boru dişleri (Rc, R, NPT) modelde gerçek konik diş olarak açılır, paftada eğik çizgiyle çizilir, tornada konisiyle birlikte işlenir ve Mazatrol listesine yazılır. Kılavuza sığmayan büyük konik ve trapez iç dişler diş frezesiyle planlanır |
 | 0.81 | 1 Ocak 2027 | Plastik enjeksiyon kalıbında geri itme yayı, iki eksende yan maça, 8 ve 16 göz, bütün gözlere tek lokma, basamaklı ayırma yüzeyi. Dövmede bitirme kalıbından önceki ön şekil ve ön dövme kalıpları. Basınçlı dökümde 4 ve 6 göz. Kulplu bidon için şişirme kalıbı |
 | 0.80 | 1 Ocak 2027 | İşlem Planı, iki bağlama isteyen parçada aynaya yakın frezelemeleri ikinci bağlamaya bırakır: takım ayaklara yaklaşmaz, parça ilk bağlamada aynanın önünde dolu kalır. Plan, parçanın kesme ve sıkma kuvvetinde ne kadar esnediğini hesaplar; fazla esneyen işlemde pasoyu azaltır |
 | 0.79 | 1 Ocak 2027 | Paftada ölçüler, geometrik tolerans çerçeveleri, referanslar ve notlar sürüklenerek taşınır, gösterdikleri yere bağlı kalır. Küçük dairelere sığmayan ölçü okları dıştan gösterilir |

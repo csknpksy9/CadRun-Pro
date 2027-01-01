@@ -228,7 +228,7 @@ SETUP = ("kind", "bodies", "dir", "flip", "rot", "stock", "org", "clear", "avoid
 
 def job_of(feats, setup):
     key = text([[f["id"], f["type"], f.get("params", {}), bool(f.get("suppressed"))] for f in feats], {k: setup.get(k) for k in SETUP})
-    return key, keep(_jobs, key, lambda: Job(cad_engine.build_state(threads.plain(feats), "solid"), setup), 6)
+    return key, keep(_jobs, key, lambda: Job(cad_engine.build_state(threads.plain(feats, "outer"), "solid"), setup), 6)
 
 
 def one(key, job, op, tool, top, before, cleared=(), after=""):
