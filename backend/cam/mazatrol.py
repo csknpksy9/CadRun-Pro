@@ -231,12 +231,16 @@ def write(cam, setup, r, job, milled=False):
                 raise ValueError(f"{o.get('name')}: iç kanal Mazatrol listesine yazılamıyor; işlemi kapatın ve kumandada T.KNL IC olarak girin")
             groove(o, 2 * min(lin(z0 - 0.3), lin(zz + 0.3)), 2 * lin(mid), z1 - zz, zz - z0)
         elif k == "thread":
-            if float(o.get("t") or 0):
-                raise ValueError(f"{o.get('name')}: konik diş Mazatrol listesine yazılamıyor; işlemi kapatın ve kumandada elle ekleyin")
             t0, t1, d, h, _ = threaded(job, o, sized(job, o.get("sizes"), o.get("lens"))[0])
-            part = "IC" if o.get("inside") else "DIS"
+            part, t = "IC" if o.get("inside") else "DIS", float(o.get("t") or 0)
+            # a tapered one has its nominal diameter at the gauge plane; it starts and ends at different diameters
+            wide = lambda z: d  # noqa: E731, B023
+            if t:
+                zg = t0 if part == "IC" else t0 - float(o.get("g") or 0)
+                wide = lambda z: d + t * (zg - z) * (-1 if part == "IC" else 1)  # noqa: E731, B023
+                notes.append(f"UNo. {S.no + 1}: konik diş, BNT-X ve SNT-X farklıdır. Kumandada takım yolunu çizdirip eğimi doğrulayın, ölçüyü diş mastarıyla denetleyin")
             S.unit("DIS ACMA", part, ["ADIM", "ACI", "AGIZ", "YUKSEKLIK"], [val(o, "pitch"), int(float(tools[o["tool"]].get("ang") or 60)), int(o.get("starts") or 1), num(h)],
-                   ["BNT-X", "BNT-Z", "SNT-X", "SNT-Z"], [[num(d), depth(t0), num(d), depth(t1)]],
+                   ["BNT-X", "BNT-Z", "SNT-X", "SNT-Z"], [[num(wide(t0)), depth(t0), num(wide(t1)), depth(t1)]],
                    [[*tool(o, "DIS", part, deps=(val(o, "ap"), "♦", "♦"), f="")[:10], str(int(math.pi * d * float(o.get("s") or 0) / 1000)), "", "8"]])
         elif k == "tdrill":
             deep = z1 - float(o["bot"]) if o.get("bot") not in (None, "") else total

@@ -47,7 +47,7 @@ register("THREAD3D", function* () {
   const want = inner ? th.drill : th.d; if (inner ? dia >= th.d || dia < th.d - 3.2 * th.hi : dia > th.d + 0.1 || dia < th.d - th.ho) return log(`${th.n} dişi bu yüze uymuyor: çap Ø${+dia.toFixed(3)}, olması gereken Ø${want}`, "err");
   const len = yield* number("Diş boyu (0: bütün yüz)", 0);
   if (len == null) return;
-  const real = th.t ? 0 : yield* choose("Görünüş", [["S", "Sade (hızlı; teknik resimde diş olarak çizilir)", 0], ["G", "Gerçek diş yüzeyi", 1]]);
+  const real = yield* choose("Görünüş", [["S", "Sade (hızlı; teknik resimde diş olarak çizilir)", 0], ["G", "Gerçek diş yüzeyi", 1]]);
   if (real != null) addFeature("thread", { face: f.ref, size: th.n, pitch: 0, len: Math.abs(len), flip: len < 0 ? 1 : 0, left: 0, real }, freeName("Diş"));
 }, { alias: ["DISAC", "VIDADISI"], mode: "3d" });
 register("SPLITLINE", function* () {
