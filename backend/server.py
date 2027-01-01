@@ -253,6 +253,7 @@ class ClampIn(FeaturesIn):
     groups: List[dict] = []
     setup: Optional[dict] = None
     faces: Optional[List[dict]] = None
+    sets: List[List[dict]] = []
     mach: Optional[dict] = None
     steel: bool = True
     options: bool = True
@@ -262,6 +263,12 @@ class ClampIn(FeaturesIn):
 async def cam_remain(body: ClampIn):
     """What the clampings leave uncut, and from which side another one would reach it"""
     return await cam_answer(remain.remaining, body.features, body.groups, body.mach, body.options, body.steel, body.setup)
+
+
+@api_router.post("/cam/spans")
+async def cam_spans(body: ClampIn):
+    """How near to the chuck features lie"""
+    return await cam_answer(remain.spans, body.features, body.setup, body.sets)
 
 
 @api_router.post("/cam/holds")
