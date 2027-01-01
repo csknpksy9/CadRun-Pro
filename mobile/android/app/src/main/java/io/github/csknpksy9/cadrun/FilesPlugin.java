@@ -36,6 +36,7 @@ public class FilesPlugin extends Plugin {
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
     private static boolean cleared = false;
     private static int count = 0;
+    private PluginCall asked; // by the page that is there now
 
     @Override
     public void load() {
@@ -48,6 +49,7 @@ public class FilesPlugin extends Plugin {
 
     @PluginMethod
     public void pick(PluginCall call) {
+        asked = call;
         boolean pictures = Boolean.TRUE.equals(call.getBoolean("pictures", false));
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
@@ -70,8 +72,8 @@ public class FilesPlugin extends Plugin {
         WORK.execute(() -> {
             JSArray files = new JSArray();
             for (Uri uri : chosen) files.put(copied(uri));
-            if (call != null && "pick".equals(call.getMethodName())) call.resolve(new JSObject().put("files", files));
-            else tell(files); // the page that asked is gone
+            if (call != null && call == asked) call.resolve(new JSObject().put("files", files));
+            else tell(files); // the page that asked is gone, and the call is one that Capacitor made up for it
         });
     }
 
