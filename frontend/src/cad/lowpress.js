@@ -42,7 +42,7 @@ export const LOWPRESSURES = {
     group: "kalip",
     title: "Metal Döküm Kalıpları",
     icon: "Boxes",
-    src: "Yükselme hızı 10-40 mm/s, sıkıştırma basıncı 50-80 kPa ve 10-20 s, üst kalıp 320 °C, alt 350 °C, metal 710-720 °C: Yuan (Atlantis Press 25837962); kalıp 330-350 °C, metal 720 °C: Monteiro ve ark. (A356 parça); yolluk ağzında 0,5 m/s: bruynseels.co.uk; ısı geçişi: IJMSE 413; basınç payı 1,2, yolluk modülü 1,2 kat, 5° koni ve kaplama yaygın değerler",
+    // Source: Yükselme hızı 10-40 mm/s, sıkıştırma basıncı 50-80 kPa ve 10-20 s, üst kalıp 320 °C, alt 350 °C, metal 710-720 °C: Yuan (Atlantis Press 25837962); kalıp 330-350 °C, metal 720 °C: Monteiro ve ark. (A356 parça); yolluk ağzında 0,5 m/s: bruynseels.co.uk; ısı geçişi: IJMSE 413; basınç payı 1,2, yolluk modülü 1,2 kat, 5° koni ve kaplama yaygın değerler
     note: "Kapalı fırındaki metalin üstüne az basınçlı hava verilir; metal borudan yavaşça yükselir ve kalıbı alttan doldurur. Yolluk en son donar ve o ana kadar parçayı basınçla besler, bu yüzden besleyici gerekmez. Üst yarım dökümle birlikte kalkar, itici pimler onu yukarıda iter.",
     inputs: [
       { k: "part", l: "Döküm parça", t: "part", d: MOULDSAMPLE },

@@ -1,0 +1,12 @@
+{
+  "appId": "io.github.csknpksy9.cadrun",
+  "appName": "CADRUN",
+  "webDir": "../frontend/build-device",
+  "backgroundColor": "#0B0D10",
+  "loggingBehavior": "debug",
+  "zoomEnabled": false,
+  "android": { "minWebViewVersion": 114 },
+  "server": { "androidScheme": "https" },
+  "ios": { "contentInset": "never" },
+  "plugins": { "SystemBars": { "insetsHandling": "css", "style": "DARK" } }
+}

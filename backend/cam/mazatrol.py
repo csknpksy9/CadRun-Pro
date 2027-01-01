@@ -148,7 +148,7 @@ def number_of(c):
 
 def write(cam, setup, r, job, milled=False):
     """→ (text, notes). milled: something is milled after this, so the part is not cut off here"""
-    from .turn import lower, sized
+    from .turn import lower, sized, threaded
     tools, S, notes = {t["id"]: t for t in cam["tools"]}, Sheet(), []
     ops = [(o, r["ops"][o["id"]]) for o in setup["ops"] if not o.get("off")]
     if setup.get("kind") != "turn":
@@ -233,11 +233,10 @@ def write(cam, setup, r, job, milled=False):
         elif k == "thread":
             if float(o.get("t") or 0):
                 raise ValueError(f"{o.get('name')}: konik diş Mazatrol listesine yazılamıyor; işlemi kapatın ve kumandada elle ekleyin")
-            d = float(o.get("d") or 2 * bx[3])
-            h = float(o.get("h") or 0) or (0.5413 if o.get("inside") else 0.6134) * float(o.get("pitch") or 1.5)
+            t0, t1, d, h, _ = threaded(job, o, sized(job, o.get("sizes"), o.get("lens"))[0])
             part = "IC" if o.get("inside") else "DIS"
             S.unit("DIS ACMA", part, ["ADIM", "ACI", "AGIZ", "YUKSEKLIK"], [val(o, "pitch"), int(float(tools[o["tool"]].get("ang") or 60)), int(o.get("starts") or 1), num(h)],
-                   ["BNT-X", "BNT-Z", "SNT-X", "SNT-Z"], [[num(d), depth(o["z1"]) if o.get("z1") not in (None, "") else "0.", num(d), depth(o["z0"]) if o.get("z0") not in (None, "") else num(total)]],
+                   ["BNT-X", "BNT-Z", "SNT-X", "SNT-Z"], [[num(d), depth(t0), num(d), depth(t1)]],
                    [[*tool(o, "DIS", part, deps=(val(o, "ap"), "♦", "♦"), f="")[:10], str(int(math.pi * d * float(o.get("s") or 0) / 1000)), "", "8"]])
         elif k == "tdrill":
             deep = z1 - float(o["bot"]) if o.get("bot") not in (None, "") else total

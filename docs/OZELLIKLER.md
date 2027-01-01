@@ -3,6 +3,7 @@
 Bu sayfa her bölümün ne yaptığını, neyle denendiğini ve neyi yapmadığını ayrıntılı anlatır. Kısa tanıtım için [ana sayfaya](../README.md), adım adım kullanım için [eğitim kitabına](../frontend/public/manual/cadrun-tr.pdf) bakın.
 
 - [Arayüz dili](#arayüz-dili)
+- [Telefon ve tablet](#telefon-ve-tablet)
 - [Dosya türleri](#dosya-türleri)
 - [Ölçülendirme](#ölçülendirme)
 - [Analiz](#analiz)
@@ -15,6 +16,14 @@ Bu sayfa her bölümün ne yaptığını, neyle denendiğini ve neyi yapmadığ�
 - Menüler, komut soruları, iletiler, hesap ve analiz raporları seçilen dildedir. Yeni kurulan otomatik teknik resimlerin yazıları ve parça listeleri de o dilde yazılır; önceden kurulmuş resimlerin yazıları olduğu gibi kalır, antet etiketleri dile uyar
 - Komutların Türkçe ve İngilizce adları her dilde çalışır. İngilizcede sayılar ekranda noktayla gösterilir, kutulara nokta ya da virgülle yazılabilir
 - Hazır metinli G-kodu açıklamaları, hesaptan kurulan gövdelerin STEP dosyasına yazılan adları, kurulum programının ve masaüstü pencerelerinin birkaç iletisi Türkçedir
+
+## Telefon ve tablet
+
+- Android ve iOS sürümleri tek bir ortak yapıdan çıkar: masaüstündeki arayüz ve aynı 3B motoru, cihazın içinde. Bilgisayar ya da internet gerekmez; Android paketinin internet izni yoktur
+- Bir parmak çizer, seçer ve 3B'de döndürür; iki parmak kaydırır ve yakınlaştırır. Komut satırında klavye yerine Tamam ve Vazgeç düğmeleri vardır. Tablette masaüstü yerleşimi, telefonda tek satırlık üst çubuk ve açılır panel görünür
+- Projeler cihazın Belgeler > CADRUN klasörüne kaydedilir; PDF, STEP gibi çıktılar paylaşma penceresiyle istenen yere gönderilir
+- **Denenen:** paket, sanal bir telefonda (Android 16), iOS programı sanal bir iPhone ve iPad'de açılıp parça çizme, kaydetme ve 11.898 elemanlık analiz ağıyla denenir. Motorun testleri cihazdaki derlemesiyle de çalıştırıldı. Gerçek telefon ve tabletlerde henüz denenmedi
+- **Sınırlar:** SolidWorks, CATIA ve NX dosyaları açılmaz. Motor yaklaşık 1 GB bellek kullanır; açılışta hazır olması cihaza göre 10 saniye ile bir dakika sürer. Analiz sürerken 3B motoru başka işe bakmaz; büyük montaj ve ince ağlar bilgisayarın işidir
 
 ## Dosya türleri
 
@@ -34,8 +43,28 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 - CATIA montajının (CATProduct) düzeni dört örnekten çözüldü; başka sürümlerin montajları açılmayabilir. O zaman STEP olarak alınmalıdır.
 - Montajın parçaları ayrı dosyalardaysa montajla birlikte seçilmeli ya da hepsi bir ZIP'e konmalıdır.
 - SolidWorks parçasına yazılmış ölçü, tolerans, referans ve geometrik toleranslar (`backend/swpmi.py`) ait oldukları yüzeylere bağlanır, modelin üzerinde görünür ve teknik resme gelir. Yüzeyi bulunamayanlar Parça Bilgileri'nde yazı olarak durur. Bir gerçek parçayla denendi.
-- SolidWorks çizimi (`backend/swdrw.py`), SolidWorks'te son kaydedildiği andaki görüntüsüyle açılır: görünüşlerin görünen ve gizli çizgileri, ölçüler, notlar, kaynak işaretleri ve antet ayrı katmanlara gelir. Kâğıt ölçüsündedir; ölçüler çizgi ve yazıdır, modele bağlı değildir. Düzeni tek bir örnekten çözüldü, başka sürümlerin çizimleri eksik açılabilir.
+- SolidWorks çizimi (`backend/swdrw.py`), SolidWorks'te son kaydedildiği andaki görüntüsüyle açılır: görünüşlerin görünen ve gizli çizgileri, ölçüler, notlar, kaynak işaretleri ve antet ayrı katmanlara gelir. Kâğıt ölçüsündedir; ölçüler çizgi ve yazıdır, modele bağlı değildir. Düzeni 2024 sürümünden tek bir örnekten çözüldü; 2014 ve öncesinin farklı dosya kabı da okunur, ama o sürümlerden gerçek bir çizimle denenmedi. Çizgileri okunamayan çizimin yerine dosyadaki küçük resim gelir.
+- SolidWorks parçaları 2011, 2016, 2024 ve 2026 sürümlerinden gerçek dosyalarla denendi. Okuyucunun tanımadığı bir sürümde katı, dosyanın içindeki Parasolid verisinden alınır ve program bunu söyler.
 - Açılmayanlar: CATIA çizimleri (CATDrawing), eski NX biçimleri. Bunlar STEP, DWG ya da DXF olarak alınmalıdır.
+
+## 3B modelde kesit
+
+3B sekmelerindeki **Kesit** düğmesi (`SECTION3D`) modelin görüntüsünü açar; modelin kendisi değişmez. Türü soldaki panelden değiştirilir:
+
+| Tür | Komut | Ne yapar |
+| --- | --- | --- |
+| Tam | `SECTION3DFULL` | Bir düzlemle boydan boya keser |
+| Yarım | `SECTION3DHALF` | Bir çeyreği açar, öbür yan dışarıdan görünür |
+| Köşe | `SECTION3DCORNER` | Üç düzlemle bir köşeyi çıkarır (yalnız 3B) |
+| Kademeli | `SECTION3DSTEP` | Tıklanan deliklerin hepsinden basamaklı geçer |
+| Döndürülmüş | `SECTION3DALIGNED` | Ortadaki eksenden ve açılı duran bir delikten geçer |
+| Kısmi | `SECTION3DLOCAL` | Dikdörtgen veya daire biçimli bir bölgeyi istenen derinliğe kadar açar |
+| Profil | `SECTION3DSLICE` | Yalnız kesilen yerdeki ince dilimi gösterir |
+
+- Düzlem Sağ, Ön, Üst, herhangi bir referans düzlemi veya düz yüz olabilir; kaydırılır, iki yönde eğilir, ters çevrilir. **Delikten geçir** (`SECTIONPASS`) kesiti tıklanan deliğin veya milin ekseninden geçirir.
+- Kesilen yüzler taranır, komşu parçaların taraması farklıdır. **Kesilmeyecekler** (`SECTIONWHOLE`) mil ve cıvata gibi gövdeleri bütün bırakır.
+- **Kaydet** (`SECTIONSAVE`) kesiti dosyayla birlikte saklar. **Teknik Resme Aktar** (`SECTIONTODRAWING`) aynı kesiti paftaya görünüş olarak koyar.
+- Sınırlar: analiz sonuçlarında yalnız tam kesit vardır. 40'tan çok gövdede tarama ortaktır ve kısmi kesitin yan duvarları doldurulmaz.
 
 ## Ölçülendirme
 
@@ -43,7 +72,27 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 
 - Eşit pahlar ve kavisler tek ölçüyle, sayılarıyla yazılır: 2× 1×45°, 3× R1. Düz 2B çizimde bu ölçünün değeri değişince eşit olanların hepsi değişir.
 - Milde eksene dik ölçülünce çaplar gelir. Kama yuvasının boyu, en yakın kademeye uzaklığı, genişliği ve tabanından karşı yüze ölçüsü de yazılır. Uçları açık kama yuvaları tanınmaz.
+- Kesit görünüşünde deliklerin eksen aralıkları, çapları ve havşa derinlikleri gelir. Eşit delikler modelden sayılarak tek ölçüyle yazılır: 4× Ø9. Döner parçada iç ve dış çaplar, karşılıklı deliklerde delik çemberi yazılır; yarım kesitte iç çapın ölçü çizgisi ekseni biraz geçer ve tek okludur.
+- Ara ölçüler zincir olarak yazılınca toplam boy en dışta, yardımcı ölçü olarak parantez içindedir: (140). İzometrik gibi eğik görünüşler ölçülendirilmez.
 - Pahlar yatay ya da dikey bir kenarla ona dik bir kenar arasındaysa tanınır; eğik duran pahlar için **Pah Ölçüsü** (`DIMCHAMFER`) kullanılır.
+
+### Kesit görünüşleri
+
+Teknik Resim sekmesindeki **Kesit** düğmesinin listesinde yedi tür vardır. Kesit, çizgisinin üzerinde durduğu görünüşe bağlıdır ve modelle birlikte yenilenir.
+
+| Tür | Komut | Nasıl seçilir |
+| --- | --- | --- |
+| Tam Kesit | `SECTIONVIEW` | Kesit çizgisinin iki ucu, kesitin yeri |
+| Yarım Kesit | `SECTIONHALF` | Simetri ekseninde bir nokta, açılacak yarı, kesitin yeri |
+| Kademeli Kesit | `SECTIONSTEP` | Geçeceği noktalar (örneğin delik merkezleri), Enter, kesitin yeri |
+| Döndürülmüş Kesit | `SECTIONALIGNED` | Köşe (parçanın ekseni), duran kolun ucu, döndürülen kolun ucu, kesitin yeri |
+| Kısmi Kesit | `SECTIONLOCAL` | Görünüşün üzerinde sınır noktaları, Enter, başka bir görünüşte derinlik |
+| Profil Kesiti | `SECTIONSLICE` | Çizginin iki ucu, kesitin yeri; yalnız kesilen yüzey çizilir |
+| Çeyrek Kesit | `SECTIONQUARTER` | İzometrik görünüşün yeri |
+
+- Kesit çizgisi tutamaçlarından taşınınca **Güncelle** (`VIEWUPDATE`) kesiti yeni yerinden alır.
+- **Kesit Ayarları** (`SECTIONEDIT`): görünüşün adı, yalnız kesilen yüzey, 180° çevirme ve montajda kesilmeden bırakılacak parçalar (cıvata, mil, pim). Kısmi kesit buradan kaldırılır.
+- Sınırlar: bir görünüşte tek kısmi kesit olur. Döndürülmüş kesitte kolların arası en az 90° olmalıdır. Tek gövdenin içindeki kaburga kesilmeden bırakılamaz.
 
 ### 3B modelin ölçü ve toleransları teknik resimde
 
@@ -55,6 +104,15 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 - **Yere Göre Tolerans** seçilen yüze uyan geometrik toleransları referanslarıyla önerir: 3B'de `PMIGTOLAUTO`, modelden yapılmış paftada ve düz 2B çizimde `TOLERANCEAUTO`. Düz 2B çizimde parça çizgilerden okunur: boydan boya eksen çizgisi olan görünüş mil sayılır, daireler delik, çizgiler kenar sayılır. Değerler ölçünün tolerans derecesinden hesaplanan öneridir, işe göre denetlenmelidir.
 - **Yüzeye Not** (`PMINOTE`) ve **Kaynak** (`PMIWELD`) modele işaret koyar, **Parça Notu** (`PARTNOTE`) genel not ekler.
 - Hiçbir görünüşte görünmeyen ölçüler sayılarıyla bildirilir; uygun görünüş ya da kesit eklenince gelirler. İzometrik ve detay görünüşlere ölçü gelmez.
+
+### Ölçüden standart özellik tanıma
+
+Dışarıdan açılan bir parçada yalnız şekil vardır, neyin ne için yapıldığı yazmaz. **Standartları Bul** (`STANDARDS`, 3B Ölçü menüsü) ölçüleri standart tablolarla karşılaştırır ve uyan yerleri liste halinde önerir. Katı dosya açılınca kaç yer bulunduğu komut satırında, teknik resim penceresinde de yazar.
+
+- Tanınanlar: silindir başlı (ISO 4762) ve havşa başlı (ISO 10642) cıvata yuvaları, geçiş delikleri (ISO 273), segman kanalları (DIN 471 ve DIN 472), O-ring kanalları, kama yuvaları (DIN 6885), rulman oturan mil ve yuva yüzeyleri.
+- Adına tıklanan önerinin yeri modelde renklenir. Birden çok olasılık varsa listeden seçilir. Az kesin olanlar ayrı ve işaretsiz durur.
+- Hiçbir şey onaysız yazılmaz. **Seçilenleri ekle** denince ölçüsü, toleransı ve notu modele, oradan teknik resme gelir ve geri alınabilir. Çarpıyla kapatılan öneri o dosyada bir daha çıkmaz.
+- Öneriler yalnız ölçüye bakar, parçanın görevini bilmez; tolerans yaygın değerdir, tasarımcı denetlemelidir. O-ring kesiti kanalın derinliğinden yaklaşık bulunur. Sırt boşlukları (DIN 509), punta delikleri ve eğik delikteki yuvalar tanınmaz. Montajda her parça kendi dosyasında incelenir.
 
 ## Analiz
 
@@ -181,7 +239,7 @@ Parçanın bantta duruşu kesme, kombine kesme ve hassas kesme kalıplarında se
 - Bükme adası, bükme zımbaları ve arkalarındaki karşı dayamalar, bandı da tutan yaylı sıyırıcı, arama pimleri; bandın istasyonlardaki hali 3B montajda görünür
 - 0,3 ile 3 mm arası sac, tek 90° büküm ya da karşılıklı iki 90° büküm, en çok 70 mm kol
 
-Sınırlar: adımlı kalıp bir büküm ya da bir büküm çifti yapar, bir vuruşta bir parça verir. Bağıntılar yayımlanmış kalıpçılık kaynaklarındandır, sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
+Sınırlar: adımlı kalıp bir büküm ya da bir büküm çifti yapar, bir vuruşta bir parça verir. Sonuç ön tasarımdır; imalattan önce bir kalıpçı denetlemelidir.
 
 ## Plastik kalıpları
 

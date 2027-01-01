@@ -310,8 +310,8 @@ const READ = {
   slddrw: async (file) => {
     const { fromSLDDRW } = await import("./readers"), { textWidth } = await import("./font"), fd = new FormData();
     fd.append("file", file, "a.slddrw");
-    const r = fromSLDDRW((await axios.post(`${API}/slddrw/import`, fd)).data, (t, h) => textWidth(t, h));
-    log("Çizim, SolidWorks'te son kaydedildiği andaki görüntüsüyle açılır: ölçüler kâğıt üzerindeki yerlerinde çizgi ve yazıdır, modele bağlı değildir.");
+    const got = (await axios.post(`${API}/slddrw/import`, fd)).data, r = fromSLDDRW(got, (t, h) => textWidth(t, h));
+    if (!got.picture) log("Çizim, SolidWorks'te son kaydedildiği andaki görüntüsüyle açılır: ölçüler kâğıt üzerindeki yerlerinde çizgi ve yazıdır, modele bağlı değildir.");
     return r;
   },
   svg: async (file) => (await import("./readers")).fromSVG(await file.text()),
@@ -353,7 +353,7 @@ export async function importFile(file, open = false, beside = []) {
       const parts = isNative(file.name) ? beside.filter((f) => isNative(f.name)) : [];
       const got = await readSolid(file, parts);
       if (open) { ownTab(); if (untouched()) setState((s) => ({ doc: { ...s.doc, name: got.name || base, startAs: undefined }, dirty: false })); }
-      if (got.one) { addFeature("imported", got.one, got.name || base); bringOwn(got.own); }
+      if (got.one) { runtime.askStandards = true; addFeature("imported", got.one, got.name || base); bringOwn(got.own); }
       else { const { addAssembly } = await import("./commandsAsm"); addAssembly(got, got.name || base); }
       if (got.notes.length) log(got.notes.join(", "), "warn");
       fit3d();

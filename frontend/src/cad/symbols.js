@@ -8,7 +8,7 @@ import { dimGeom, leaderGeom } from "./dims";
 export const GEO = [["⏤", "Doğrusallık"], ["⏥", "Düzlemsellik"], ["○", "Dairesellik"], ["⌭", "Silindiriklik"], ["⌒", "Çizgi profili"], ["⌓", "Yüzey profili"], ["∥", "Paralellik"], ["⊥", "Diklik"], ["∠", "Açısallık"], ["⌖", "Konum"], ["◎", "Eş merkezlilik"], ["⌯", "Simetri"], ["↗", "Dairesel salgı"], ["⌰", "Toplam salgı"]];
 export const NEEDS_NO_DATUM = new Set(["⏤", "⏥", "○", "⌭"]);
 export const NEEDS_DATUM = new Set(["∥", "⊥", "∠", "◎", "⌯", "↗", "⌰"]);
-export const WELDS = [["fillet", "Köşe"], ["square", "Küt (I)"], ["V", "V"], ["bevel", "Yarım V"], ["Y", "Y"], ["U", "U"], ["J", "J (yarım U)"], ["plug", "Tapa"], ["spot", "Nokta"], ["seam", "Dikiş"], ["surf", "Dolgu"]];
+export const WELDS = [["fillet", "Köşe kaynağı"], ["square", "Küt (I)"], ["V", "V"], ["bevel", "Yarım V"], ["Y", "Y"], ["U", "U"], ["J", "J (yarım U)"], ["plug", "Tapa"], ["spot", "Nokta"], ["seam", "Dikiş kaynağı"], ["surf", "Dolgu"]];
 
 const empty = () => ({ lines: [], arcs: [], arrows: [], fills: [], texts: [], wide: [], center: [] });
 
@@ -134,13 +134,16 @@ function edge(o, e, h) {
 }
 
 // Cutting plane from p to q: long-dashed dotted line, wide ends, viewing arrows on the given side and the section letter.
+// pts: a line with corners (half, stepped, aligned sections); its corners are wide too, and a leg that runs towards the viewer has no arrow.
 function cut(o, e, h) {
-  const u = norm(sub(e.q, e.p)), n = mul(perp(u), e.flip ? -1 : 1), H = h * 1.4, w = h * 2.4;
-  o.center.push([e.p, e.q]);
-  for (const [a, d] of [[e.p, u], [e.q, mul(u, -1)]]) {
+  const P = e.pts || [e.p, e.q], H = h * 1.4, w = h * 2.4, last = P.length - 1, leg = (i) => norm(sub(P[i + 1], P[i])), side = e.flip ? -1 : 1, look = mul(perp(leg(0)), side);
+  o.center.push(P);
+  for (let i = 1; i < last; i++) for (const [d, L] of [[mul(leg(i - 1), -1), dist(P[i - 1], P[i])], [leg(i), dist(P[i], P[i + 1])]]) o.wide.push([P[i], add(P[i], mul(d, Math.min(w * 0.6, L / 2)))]);
+  for (const [a, d, v] of [[P[0], leg(0), leg(0)], [P[last], mul(leg(last - 1), -1), leg(last - 1)]]) {
+    const n = mul(perp(v), side), t = add(a, mul(d, w * 0.35));
     o.wide.push([a, add(a, mul(d, w))]);
-    const t = add(a, mul(d, w * 0.35)), tail = sub(t, mul(n, h * 4));
-    o.lines.push([tail, t]); o.arrows.push({ p: t, dir: n });
+    if (e.half && a === P[last] && last > 1) { const c = add(a, mul(look, -h * 1.6)); o.texts.push({ p: [c[0] - textWidth(e.letter, H) / 2, c[1] - H / 2], s: e.letter, h: H, rot: 0 }); continue; }
+    o.lines.push([sub(t, mul(n, h * 4)), t]); o.arrows.push({ p: t, dir: n });
     const c = add(sub(t, mul(n, h * 2.2)), mul(d, -h * 1.4));
     o.texts.push({ p: [c[0] - textWidth(e.letter, H) / 2, c[1] - H / 2], s: e.letter, h: H, rot: 0 });
   }
@@ -185,7 +188,7 @@ export const FORMS = {
   fcf: { title: "Geometrik tolerans (ISO 1101)", cols: 5, init: { c1: "⌖", v1: "0,1" }, fields: [...row(1), ...row(2), ...row(3), ["note", "Üst not (örn. 4×)", "text"], ["around", "Tüm çevre", "check"]] },
   datum: { title: "Referans (ISO 5459)", cols: 1, init: { letter: "A" }, fields: [["letter", "Referans harfi", "text"]] },
   surface: { title: "Yüzey dokusu (ISO 21920-1)", cols: 2, init: { base: "mrr", a: "Ra 3,2" }, fields: [["base", "İşlem", "select", [["any", "Herhangi bir yöntem"], ["mrr", "Talaş kaldırılmalı"], ["nmr", "Talaş kaldırılmamalı"]]], ["a", "Parametre (örn. Ra 3,2)", "text"], ["a2", "İkinci parametre", "text"], ["c", "İmalat yöntemi", "text"], ["lay", "İz yönü", "select", [["", "yok"], ["=", "= paralel"], ["⊥", "⊥ dik"], ["X", "X çapraz"], ["M", "M çok yönlü"], ["C", "C dairesel"], ["R", "R radyal"]]], ["allow", "İşleme payı (mm)", "text"], ["around", "Tüm çevre", "check"]] },
-  weld: { title: "Kaynak (ISO 2553, sistem A)", cols: 2, init: { weld: "fillet", side: "arrow", size: "a4" }, fields: [["weld", "Dikiş", "select", WELDS], ["side", "Taraf", "select", [["arrow", "Ok tarafı"], ["other", "Diğer taraf"], ["both", "İki taraf"]]], ["size", "Ölçü (örn. a4, z6, s8)", "text"], ["len", "Boy (örn. 3×50(100))", "text"], ["process", "Kuyruk (örn. 135)", "text"], ["around", "Çepeçevre", "check"], ["site", "Şantiyede", "check"]] },
+  weld: { title: "Kaynak (ISO 2553, sistem A)", cols: 2, init: { weld: "fillet", side: "arrow", size: "a4" }, fields: [["weld", "Dikiş türü", "select", WELDS], ["side", "Taraf", "select", [["arrow", "Ok tarafı"], ["other", "Diğer taraf"], ["both", "İki taraf"]]], ["size", "Ölçü (örn. a4, z6, s8)", "text"], ["len", "Boy (örn. 3×50(100))", "text"], ["process", "Kuyruk (örn. 135)", "text"], ["around", "Çepeçevre", "check"], ["site", "Şantiyede", "check"]] },
   edge: { title: "Kenar durumu (ISO 13715)", cols: 1, init: { text: "-0,3" }, fields: [["text", "Değer (- pah/kırma, + çapak)", "text"], ["around", "Tüm çevre", "check"]] },
   balloon: { title: "Parça numarası (ISO 6433)", cols: 2, init: { text: "1", qty: "1" }, fields: [["text", "Poz no", "text"], ["qty", "Adet", "text"], ["name", "Tanım", "text"], ["ref", "Parça / standart no", "text"], ["material", "Malzeme", "text"], ["end", "Kılavuz ucu", "select", [["", "Nokta (yüzeyde)"], ["arrow", "Ok (kenarda)"]]]] },
   cut: { title: "Kesit çizgisi (ISO 128-3)", cols: 1, init: { letter: "A" }, fields: [["letter", "Kesit harfi", "text"]] },

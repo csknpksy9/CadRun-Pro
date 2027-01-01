@@ -14,7 +14,7 @@ import { RICH_COLORS, escapeRich, plainRich } from "@/cad/richtext";
 export const DLG = "border border-[#2F3746] bg-[#1A1E27] text-[#D1D7E0] sm:rounded-md max-h-[92vh] overflow-y-auto";
 export const inputCls = "h-7 w-full rounded border border-[#2F3746] bg-[#0F1217] px-2 text-[11.5px] text-[#E6EDF3] outline-none focus:border-[#00E5FF]";
 export const MAIN = "h-8 rounded bg-[#00E5FF] px-4 text-[12px] font-semibold text-[#0B0D10] hover:bg-[#5cefff] disabled:opacity-40";
-const PLAIN = "h-7 rounded border border-[#3E485C] px-3 text-[11.5px] hover:border-[#00E5FF]";
+export const PLAIN = "h-7 rounded border border-[#3E485C] px-3 text-[11.5px] hover:border-[#00E5FF]";
 const close = () => setState({ dialog: null, editId: null, textDraft: null });
 const L = ({ label, children, className = "" }) => <label className={`flex flex-col gap-1 text-[11px] text-[#8C97A7] ${className}`}>{label}{children}</label>;
 const Pick = ({ id, value, options, onChange }) => <select data-testid={id} value={value} onChange={(e) => onChange(e.target.value)} className={inputCls}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>;
@@ -221,7 +221,7 @@ export const SettingsDialog = () => {
   );
 };
 
-const TYPES = [["", "Tüm türler"], ["line", "Çizgi"], ["polyline", "Çoklu çizgi"], ["circle", "Daire"], ["arc", "Yay"], ["ellipse", "Elips"], ["spline", "Spline"], ["text", "Metin"], ["dim", "Ölçü"], ["leader", "Kılavuz"], ["hatch", "Tarama"], ["insert", "Blok"], ["table", "Tablo"], ["point", "Nokta"], ["sym", "Teknik resim sembolü"], ["image", "Resim"]];
+const TYPES = [["", "Tüm türler"], ["line", "Çizgi"], ["polyline", "Çoklu çizgi"], ["circle", "Daire"], ["arc", "Çember yayı"], ["ellipse", "Elips"], ["spline", "Spline"], ["text", "Metin"], ["dim", "Ölçü"], ["leader", "Kılavuz çizgisi"], ["hatch", "Tarama"], ["insert", "Blok"], ["table", "Tablo"], ["point", "Nokta"], ["sym", "Teknik resim sembolü"], ["image", "Resim"]];
 export const QSelectDialog = () => {
   const doc = useStore((s) => s.doc), [f, setF] = useState({ type: "", prop: "layer", op: "=", v: doc.currentLayer, add: false }), set = (p) => setF((x) => ({ ...x, ...p }));
   const color = (e) => (e.color && e.color !== "BYLAYER" ? e.color : "BYLAYER");

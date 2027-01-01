@@ -1,6 +1,7 @@
 // What floats over the 3D view: the sizes of the feature that is being edited, and the buttons beside a clicked face.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore, getState, setState, runtime } from "@/cad/store";
+import { named } from "@/cad/madeby";
 import { fits, run } from "@/cad/engine";
 import { editFeature, editItems, editLines, endEdit, pullOf, sketchesOf } from "@/cad/editmodel";
 import { openSketch } from "@/cad/commandsSketch";
@@ -79,7 +80,7 @@ const Edit3D = ({ id, light }) => {
       <svg ref={svg} className="absolute inset-0 h-full w-full"><path fill="none" stroke="#00E5FF" strokeWidth="2" /><path fill="none" stroke="#FFB300" strokeWidth="1" /></svg>
       {items.map((q) => <Size key={q.key} q={q} open={open === q.key} onOpen={setOpen} set={(el) => (el ? boxes.current.set(q.key, el) : boxes.current.delete(q.key))} />)}
       {!light && <div className="pointer-events-auto absolute left-1/2 top-3 z-20 flex w-max max-w-[92%] -translate-x-1/2 flex-col gap-2 rounded border border-[#2F3746] bg-[#1B1F28]/95 px-3 py-1.5 text-[12px] text-[#C9D1D9] shadow-lg">
-        <div className="flex items-center gap-2"><span><b className="text-white">{f.name}</b> düzenleniyor. Bir ölçüye tıklayın.</span>
+        <div className="flex items-center gap-2"><span><b translate={named(doc, f.id)} className="text-white">{f.name}</b> düzenleniyor. Bir ölçüye tıklayın.</span>
         {sk && <button data-testid="edit3d-sketch" onClick={() => openSketch(sk)} className="rounded border border-[#5AB0FF]/50 px-2 py-0.5 text-[#5AB0FF] hover:bg-[#5AB0FF]/15">Taslağı aç</button>}
         <button data-testid="edit3d-done" onClick={endEdit} className="rounded bg-[#0A84FF] px-2 py-0.5 text-white hover:bg-[#2B95FF]">Bitti</button></div>
         {mill && <ShaftLength doc={doc} e={mill} />}
@@ -141,7 +142,7 @@ const FaceBar = ({ q }) => {
 };
 
 export const OnModel = () => {
-  const edit = useStore((s) => s.edit3d), picks = useStore((s) => s.pick3d), free = useStore((s) => s.mode === "3d" && !s.prompt && !s.markup && !s.lookPanel && !s.sim.view && !["cam", "sim", "hazirlik"].includes(s.ribbon));
+  const edit = useStore((s) => s.edit3d), picks = useStore((s) => s.pick3d), free = useStore((s) => s.mode === "3d" && !s.prompt && !s.markup && !s.lookPanel && !s.stdPanel && !s.sim.view && !["cam", "sim", "hazirlik"].includes(s.ribbon));
   const instant = useStore((s) => s.instant), feats = useStore((s) => s.doc.features);
   if (!free) return null;
   if (edit) return <Edit3D id={edit} />;
