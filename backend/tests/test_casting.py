@@ -107,10 +107,11 @@ def test_plate_with_bosses():
     assert simulate.cut(keep, [40, 0, 0], [1, 0, 0], "metal", 3)["nodes"] > 0
 
 
-def test_thin_plate_freezes_on_the_way():
-    out = pour(plate(h=2), gate(0, 20, 1, 4), flow="time", time=25)[0]
+@pytest.mark.parametrize("y", [20, 20 + 1e-7])  # with the second the metal round the gate froze first and the pressure behind it grew without end
+def test_thin_plate_freezes_on_the_way(y):
+    out = pour(plate(h=2), gate(0, y, 1, 4), flow="time", time=25)[0]
     s = out["summary"]
-    assert not s["done"] and 0.05 < s["share"] < 0.9
+    assert not s["done"] and 0.3 < s["share"] < 0.6
     assert any("tam dolmuyor" in q for q in out["notes"])
 
 

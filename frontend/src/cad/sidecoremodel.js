@@ -12,7 +12,7 @@ const STEEL = "Çelik";
 const neat = (x) => +x.toFixed(4) + 0;
 const f2 = (v) => String(+(+v).toFixed(2)).replace(".", ",");
 
-const slab = (m, body, key, name, [x0, y0, x1, y1], z, h, op) =>
+export const slab = (m, body, key, name, [x0, y0, x1, y1], z, h, op) =>
   m.add(key, "extrude", name, {
     sketch: m.sketch(`${key}sk`, `${name} taslağı`, { std: "XY", d: neat(z) }, outline(corners(box4(x0, y0, x1, y1)))),
     op,

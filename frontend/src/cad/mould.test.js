@@ -479,3 +479,14 @@ test("the mould is complete and has no broken number", () => {
       expect([k, what, names.includes(what)]).toEqual([k, what, true]);
   }
 });
+
+test("steels that the plastic wears and walls without draft are told", () => {
+  const warn = (v) => solve("mould", { ...fresh("mould"), ...v }).warn.join();
+  expect(warn({ plastic: "PVC" })).toMatch(/1\.2083/);
+  expect(warn({ plastic: "PVC", steel: "2083" })).not.toMatch(/1\.2083/);
+  expect(warn({ plastic: "PA6GF", steel: "2311" })).toMatch(/Cam elyafı/);
+  expect(warn({})).not.toMatch(/eğim/);
+  expect(warn({ part: { ...MOULDSAMPLE, steep: 6000 } })).toMatch(/60 cm².*eğim yok/);
+  for (const plastic of ["SAN", "LDPE", "PVC", "PA6GF"])
+    expect(solve("mould", { ...fresh("mould"), plastic }).rows.length).toBeGreaterThan(20);
+});
