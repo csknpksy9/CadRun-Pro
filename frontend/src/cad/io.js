@@ -9,7 +9,7 @@ import { payload } from "./solid";
 import { inWords } from "./madeby";
 import { sceneExtras, stepExtras } from "./stepfile";
 import { uid } from "./geom";
-import { IMPORT_ACCEPT, extOf, isNative, isPicture, kindOf, mayHoldParts, refusal } from "./formats";
+import { IMPORT_ACCEPT, plainName, extOf, isNative, isPicture, kindOf, mayHoldParts, refusal } from "./formats";
 import { loadMesh } from "./meshfiles";
 import { countOf, merged } from "./partinfo";
 import { withFileMaterials } from "./matfile";
@@ -344,7 +344,7 @@ const ownTab = () => { if (!untouched()) newTab(); };
 
 export async function importFile(file, open = false, beside = []) {
   if (!file) return;
-  const ext = extOf(file.name), kind = kindOf(file.name), base = file.name.replace(/\.[^.]+$/, "");
+  const ext = extOf(file.name), kind = kindOf(file.name), base = plainName(file.name).replace(/\.[^.]+$/, "");
   if (!kind) return log(refusal(file.name), "err");
   const { addFeature } = await import("./commands3d"), fit3d = () => setState({ zoomFit3d: Date.now() });
   setState({ building: true });
@@ -428,6 +428,12 @@ export async function openFiles(files, open) {
   if (whole && empty.length && rest.filter((f) => isNative(f.name)).length === empty.length) {
     log(`${empty.map((f) => f.name).join(", ")} parça dosyaları olmadan gelmiş, ZIP'teki ${whole.name} açılıyor`, "warn");
     rest = rest.filter((f) => !empty.includes(f));
+  }
+  // Creo parts come only in pieces; where the same model is packed as STEP too, that one is whole
+  const creo = whole ? rest.filter((f) => packed.has(f) && plainName(f.name) !== f.name) : [];
+  if (creo.length) {
+    log(`ZIP'teki ${creo.length} Creo dosyası yerine yanlarındaki STEP dosyaları açılıyor: Creo dosyaları henüz eksik okunuyor`, "warn");
+    rest = rest.filter((f) => !creo.includes(f));
   }
   const native = rest.filter((f) => isNative(f.name)), main = native.find((f) => mayHoldParts(f.name) && extOf(f.name) !== "prt") || native.find((f) => mayHoldParts(f.name));
   if (main && native.length > 1) {
