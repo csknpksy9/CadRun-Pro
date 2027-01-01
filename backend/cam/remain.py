@@ -441,16 +441,26 @@ def fixture(feats, setup, hold_=None):
         q["brep"] = cad_engine._brep_text(s)
         return q
 
+BEHIND = 5.0  # mm between the part and what holds its bar: the cutting-off tool and the run-out of the finish
+
 
 def raw(job):
     """Holding the raw stock by what it has below the part"""
     low = float(job.part_bottom - job.bottom)
     x0, y0, x1, y1 = (float(v) for v in job.stock.bounds)
     round_ = abs(job.stock.area - math.pi * ((x1 - x0) / 2) ** 2) < 0.02 * job.stock.area
+    if job.kind == "turn":  # a bar: as much as is needed stands behind the part, with room for the tool that cuts off
+        r = (x1 - x0) / 2
+        h = min(40.0, max(15.0, 1.5 * r))
+        if low - BEHIND >= h:
+            h = min(low - BEHIND, max(h, 2 * r))
+        one = {"raw": 1, "h": round(h, 3), "low": max(low, math.ceil(h + BEHIND)), "d": round(2 * r, 3), "w": 2 * r, "grip": round(h, 3), "ok": True, "why": "", "special": False, "H": round(float(job.top - job.part_bottom) + BEHIND + h, 3)}
+        L = [{**one, "k": k, "name": "Torna aynası" if k == "chuck" else hold.NAMES[k], "area": round(2 * math.pi * r * h * part, 1), "score": s} for k, part, s in (("chuck", 0.35, 1), ("collet", 0.8, 1.1 if r <= 13 else 0.9)) if k == "chuck" or r <= hold.COLLET]
+        return sorted(L, key=lambda q: -q["score"])
     if low < hold.LEAST + 1:
         return []
     h = low - 1
-    if job.kind == "turn" or round_:
+    if round_:
         r = (x1 - x0) / 2
         return [{"k": "chuck", "name": hold.NAMES["chuck"], "raw": 1, "h": round(h, 3), "d": 2 * r, "w": 2 * r, "grip": h, "area": round(2 * math.pi * r * h * 0.35, 1), "ok": True, "why": "", "special": False, "score": 1, "H": round(float(job.top - job.bottom), 3)}]
     w, a, L = min((y1 - y0, 90.0, x1 - x0), (x1 - x0, 0.0, y1 - y0))

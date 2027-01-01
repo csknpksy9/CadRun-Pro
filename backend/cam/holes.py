@@ -10,6 +10,8 @@ from kernel import mesh as picture
 
 from .geom import Point, grow, polys, union
 
+INLINE = 10  # longer than this many diameters, holes in line are drilled each from its own side
+
 
 def rounds(job):
     """Round faces along the tool axis: [{k, x, y, z0, z1, r0, r1, hollow, whole}] (r0 at the lower end)"""
@@ -84,7 +86,7 @@ def find(job):
             continue  # covered: from another side
         tip = max((s["z1"] - s["z0"] for s in L if s["r0"] < 1e-3 and s["z1"] < low["z0"] + 1e-3), default=0.0)
         faces = [k for s in runs for k in s["ks"]] + [k for s in L if s not in cyl for k in s["ks"]]
-        h = {"x": x, "y": y, "d": round(2 * low["r0"], 4), "top": max(s["z1"] for s in L), "bot": low["z0"], "through": through, "tip": tip, "faces": faces, "steps": [{"d": round(2 * s["r0"], 4), "top": s["z1"], "bot": s["z0"]} for s in runs]}
+        h = {"x": x, "y": y, "d": round(2 * low["r0"], 4), "top": max(s["z1"] for s in L), "bot": low["z0"], "through": through, "tip": tip, "faces": faces, "steps": [{"d": round(2 * s["r0"], 4), "top": s["z1"], "bot": s["z0"], "faces": s["ks"]} for s in runs]}
         sink = [s for s in L if s not in cyl and s["r1"] > s["r0"] + 1e-3 and s["r0"] > 1e-3]
         if sink:
             s = sink[0]
@@ -170,6 +172,7 @@ def sides(job):
     [{ref, n: direction, area, holes, flats}], the largest first. For machines that can turn the part or the tool."""
     M, R, out = job.mesh, refs(job), []
     round_ = job.kind == "turn"
+    spans = drilled(job)
 
     def put(n, k, area, what):
         n = np.array(n, float) + 0.0
@@ -208,7 +211,7 @@ def sides(job):
             # a hole: from the side on which it is open
             P = V.reshape(-1, 3) @ d
             mid, tris = o - d * (o @ d), M.tris
-            for q in (1.0, -1.0):
+            for q in (1.0, -1.0) if not far_wall(spans, int(k)) else (-1.0, 1.0):
                 if not struck(tris, mid + d * ((P.max() + P.min()) / 2), d * q):
                     put(d * q, k, 0.0, "holes")
                     break
@@ -220,6 +223,33 @@ def sides(job):
             n = job.st.axis(e["ref"])[1]
         e["flip"] = int(np.dot(M.T[:, :3] @ np.array(n.toTuple()), e["n"]) < 0)
     return sorted(out, key=lambda e: (-e["holes"], -e["area"]))
+
+
+def drilled(job):
+    """The hollow cylinders of the part: face → (point nearest to the origin, direction, radius, from, to) along their axes"""
+    M, out = job.mesh, {}
+    for k in np.unique(M.own):
+        s = BRepAdaptor_Surface(M.faces[int(k)][1])
+        if s.GetType() == GeomAbs_Cylinder:
+            m, a = M.own == k, s.Cylinder().Axis()
+            d = M.T[:, :3] @ np.array([a.Direction().X(), a.Direction().Y(), a.Direction().Z()])
+            o = M.T[:, :3] @ np.array([a.Location().X(), a.Location().Y(), a.Location().Z()]) + M.T[:, 3]
+            c = M.tris[m].mean(1) - o
+            if ((c - np.outer(c @ d, d)) * M.n[m]).sum() < 0:
+                t = M.tris[m].reshape(-1, 3) @ d
+                out[int(k)] = (o - d * (o @ d), d, s.Cylinder().Radius(), float(t.min()), float(t.max()))
+    return out
+
+
+def far_wall(spans, k):
+    """Whether this is the far one of two walls that one small hole goes through: that one is drilled from its own side"""
+    o, d, r, a, b = spans[k]
+    for p, e, q, u, v in spans.values():
+        if abs(q - r) < 1e-3 and np.linalg.norm(p - o) < 1e-2 and abs(abs(d @ e) - 1) < 1e-9:
+            u = u if d @ e > 0 else -v
+            if u > b + 0.5 and u - a > INLINE * 2 * r:
+                return True
+    return False
 
 
 def rings(job):

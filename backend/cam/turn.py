@@ -99,8 +99,11 @@ def features(job, g):
         z = open_[0].bounds[0]
         thru = z < job.part_bottom - 0.5
         z = max(z, job.part_bottom)
-        r = min(lower(g, t) for t in np.linspace(z + 0.05, job.part_top - 0.05, 200))
-        out.append({"k": "inside", "d": round(2 * r, 4), "big": round(2 * max(lower(g, t) for t in np.linspace(z + 0.05, job.part_top - 0.05, 200)), 4), "z": round(z, 4), "l": round(job.part_top - z, 4), "through": thru, **({} if any(q["hollow"] for q in S) or not rounds(job) else {"milled": True}), "rounds": [names[q["k"]] for q in S if q["hollow"] and names[q["k"]]]})
+        # the cone that the point of a drill leaves is no narrower hole: what counts starts above it
+        cone = next((q for q in rounds(job) if q["hollow"] and math.hypot(q["x"], q["y"]) < 1e-3 and q["r0"] < 0.02 < q["r1"] and abs(q["z0"] - z) < 0.05 and q["z1"] < job.part_top - 0.05), None) if not thru else None
+        tip = cone["z1"] - z if cone else 0.0
+        rr = [lower(g, t) for t in np.linspace(z + tip + 0.05, job.part_top - 0.05, 200)] if z + tip < job.part_top - 0.1 else [cone["r1"]]
+        out.append({"k": "inside", "d": round(2 * min(rr), 4), "big": round(2 * max(rr), 4), "z": round(z, 4), "l": round(job.part_top - z - tip, 4), **({"tip": round(tip, 4)} if tip else {}), "through": thru, **({} if any(q["hollow"] for q in S) or not rounds(job) else {"milled": True}), "rounds": [names[q["k"]] for q in S if q["hollow"] and names[q["k"]]]})
     for q in screwed(job):
         if math.hypot(q["x"], q["y"]) < 1e-3:
             ends = [(z + s * (0.05 + 0.1 * k), s) for z, s in ((q["z1"], 1), (q["z0"], -1)) for k in range(31)]
@@ -721,8 +724,11 @@ class Turn:
         z0, z1 = fnum(self.op, "z0"), fnum(self.op, "z1")
         if z1 - z0 < w - 1e-4:
             raise ValueError(f"Kanal {z1 - z0:g} mm, takım {w:g} mm: takım kanala sığmıyor")
+        tight = z1 - z0 < w + 0.01
+        if tight:  # as wide as the groove: a hair of play, else there is no place left for it between the walls
+            shape[:, 0] = np.clip(shape[:, 0], 0.005, w - 0.005)
         bad = self.grown(shape, 0)
-        rough = self.grown(shape, self.allow) if self.allow else bad
+        rough = self.grown(shape, self.allow) if self.allow and z1 - z0 > w + 2 * self.allow else bad
         g, s = self.part, self.s
         if s < 0 and self.pilot <= 0:
             raise ValueError("İç kanal için ön delik çapını girin")
@@ -730,13 +736,14 @@ class Turn:
         top = min(self.reach(g, z0 - 0.3), self.reach(g, z1 + 0.3))
         if top < -FAR + 1:
             raise ValueError("Kanalın iki yanında duvar yok; sınırlarını denetleyin")
-        if self.reach(bad, (z0 + z1 - w) / 2) > top - 1e-3:
+        mid = (z0 + z1 - w) / 2 + (0.0025 if tight else 0)
+        if self.reach(bad, mid) > top - 1e-3:
             raise ValueError(f"Z {z0:g} ile {z1:g} arasında, iki yanından derin bir kanal yok; sınırlarını denetleyin")
         # the groove with its walls and their roundings
-        lo, hi = z0, z1 - w
-        while lo > min(L) and self.reach(bad, lo - 0.02) < top - 1e-3 and z0 - lo < 20:
+        lo, hi = (mid, mid) if tight else (z0, z1 - w)
+        while not tight and lo > min(L) and self.reach(bad, lo - 0.02) < top - 1e-3 and z0 - lo < 20:
             lo -= 0.02
-        while hi < max(L) - w and self.reach(bad, hi + 0.02) < top - 1e-3 and hi - z1 + w < 20:
+        while not tight and hi < max(L) - w and self.reach(bad, hi + 0.02) < top - 1e-3 and hi - z1 + w < 20:
             hi += 0.02
         n = max(1, math.ceil((hi - lo) / (0.8 * w)))
         Z = [lo + (hi - lo) * (i + 0.5) / n for i in range(n)] if n > 1 else [(lo + hi) / 2]
@@ -755,7 +762,7 @@ class Turn:
                 self.rapid(r=h + 0.3)
             self.feed(z, r)
             self.rapid(r=over)
-        if self.op.get("fin", 1):
+        if self.op.get("fin", 1) and not tight:  # a tight one is finished by going straight in
             e = max(lines(shapely.boundary(bad)), key=lambda q: q.length)
             mid = Z[len(Z) // 2]
             for a, b in ((lo, mid), (hi, mid)):
