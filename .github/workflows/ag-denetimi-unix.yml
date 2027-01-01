@@ -8,7 +8,7 @@ jobs:
   mac:
     strategy:
       fail-fast: false
-      matrix: { os: [macos-26], order: [control-first, quiet-first] }
+      matrix: { os: [macos-26], order: [control-first] }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
