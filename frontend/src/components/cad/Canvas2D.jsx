@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { ghostPicture } from "@/cad/ghost3d";
 import { getState, setState, setEntities, subscribe, setCursor, layerOf, layerShown, runtime, expandGroups, goSpace } from "@/cad/store";
 import { gripsOf } from "@/cad/grips";
+import { carried, loose } from "@/cad/carry";
 import { zoomStep } from "@/cad/mac";
 import { reach, touchCanvas } from "@/cad/touch";
 import { startGrip } from "@/cad/commands2dx";
@@ -238,6 +239,7 @@ export const Canvas2D = () => {
         ctx.strokeStyle = T(col); ctx.lineWidth = 2.5; ctx.beginPath(); g.pts.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).apply(ctx, v.toS(p))); ctx.stroke();
       }
       if (S.ink) { ctx.strokeStyle = T("#FF9F0A"); ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.beginPath(); S.ink.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).apply(ctx, v.toS(p))); ctx.stroke(); }
+      if (S.carry?.to) for (const q of S.carry.to) drawEntity(ctx, v, doc, q, { color: ink });
       if (pr?.preview && S.mouse) {
         try { const scaled = doc.entities.some((e) => e.vs); const L = pr.preview(S.world, pr.hits ? S.hit : null) || [], step = Math.ceil(L.length / 4000); for (let i = 0; i < L.length; i += step) { const q = L[i];  const e = scaled && q.type === "dim" ? previewDim(q, doc.entities) : q; drawEntity(ctx, v, doc, { layer: doc.currentLayer, ...e }, { color: ink, dash: e.ltype ? [6, 4] : [] }); } } catch (err) { /* preview of incomplete geometry */ }
       }
@@ -388,6 +390,10 @@ export const Canvas2D = () => {
       if (S.ink) { const p = view().toW(...m), l = S.ink[S.ink.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) * view().scale > 2) S.ink.push(p); }
       if (S.pan) { const k = view().scale, d = [(m[0] - S.pan[0]) / k, -(m[1] - S.pan[1]) / k]; S.pan = m; if (d[0] || d[1]) pan(d); }
       S.mouse = m;
+      if (S.carry) { // an annotation held with the button down goes along
+        const c = S.carry, d = sub(view().toW(...m), c.w);
+        if (!(ev.buttons & 1)) S.carry = null; else if (c.to || Math.hypot(m[0] - c.m[0], m[1] - c.m[1]) > reach(5)) c.to = c.ids.map((id) => entById(getState().doc.entities, id)).filter(Boolean).map((e) => carried(e, d));
+      }
       const s = getState(), raw = view().toW(...m), pr = s.prompt;
       const wantsPoint = pr && ["point", "dist", "point3d"].includes(pr.kind);
       const r = wantsPoint ? computeSnap(s.doc, raw, view(), pr, s, S) : { p: raw };
@@ -449,12 +455,17 @@ export const Canvas2D = () => {
       if (e && (ev.ctrlKey || ev.metaKey)) { const L = under(w), i = L.findIndex((x) => s.selection.includes(x.id)); e = L[(i + 1) % L.length]; return setState({ selection: expandGroups([e.id]), selWin: null }); }
       if (e) {
         const sel = s.selection, grp = expandGroups([e.id]);
+        if (!pr && !ev.shiftKey && loose(e)) { const L = sel.includes(e.id) ? sel.map((id) => entById(s.doc.entities, id)).filter(Boolean) : []; S.carry = { m, w, ids: L.length && L.every((x) => loose(x) && !layerOf(s.doc, x.layer).locked) ? L.map((x) => x.id) : [e.id] }; }
         setState({ selection: ev.shiftKey || s.removing ? sel.filter((i) => !grp.includes(i)) : [...new Set([...sel, ...grp])], selWin: null });
       } else { S.win = w; S.downAt = m; }
       redraw();
     };
     const onUp = (ev) => {
       if (ev.button === 1) S.pan = null;
+      if (ev.button === 0 && S.carry) {
+        const c = S.carry; S.carry = null;
+        if (c.to) { const by = new Map(c.to.map((e) => [e.id, e])); setEntities((l) => l.map((e) => by.get(e.id) || e)); setState({ selection: c.ids }); return redraw(); }
+      }
       if (ev.button === 0 && S.ink) { const pts = S.ink; S.ink = null; if (getState().prompt?.kind === "ink") respond({ type: "ink", pts, px: 1 / view().scale }); redraw(); return; }
       // a rectangle or circle may also be drawn by holding the button down
       const pr = getState().prompt, p = S.press;
@@ -504,6 +515,8 @@ export const Canvas2D = () => {
 
     canvas.addEventListener("mousemove", onMove);
     canvas.addEventListener("mousedown", onDown);
+    const onKey = (ev) => { if (ev.key === "Escape" && S.carry) { S.carry = null; redraw(); } };
+    window.addEventListener("keydown", onKey, true);
     window.addEventListener("mouseup", onUp);
     canvas.addEventListener("wheel", onWheel, { passive: false });
     canvas.addEventListener("contextmenu", onCtx);
@@ -513,7 +526,7 @@ export const Canvas2D = () => {
       aims: () => { const k = getState().prompt?.kind; return ["point", "dist", "point3d"].includes(k) ? "point" : k === "ink" ? "ink" : null; },
       pan: (d) => { const k = view().scale; pan([d[0] / k, -d[1] / k]); },
       zoom: (k, p) => zoomAt(k, view().toW(...p)),
-      drop: () => { S.win = S.downAt = S.ink = S.press = null; onLeave(); },
+      drop: () => { S.win = S.downAt = S.ink = S.press = S.carry = null; onLeave(); },
       after: () => { if (!getState().prompt) onLeave(); }, // the cross stays only while a command asks for something
     });
     const ro = new ResizeObserver(redraw); ro.observe(canvas);
@@ -533,7 +546,7 @@ export const Canvas2D = () => {
     return () => {
       unsub(); noTouch(); clearTimeout(S.rest); ro.disconnect();
       canvas.removeEventListener("mousemove", onMove); canvas.removeEventListener("mousedown", onDown);
-      window.removeEventListener("mouseup", onUp); canvas.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onKey, true); window.removeEventListener("mouseup", onUp); canvas.removeEventListener("wheel", onWheel);
       canvas.removeEventListener("contextmenu", onCtx); canvas.removeEventListener("mouseleave", onLeave);
       canvas.removeEventListener("auxclick", onDbl);
     };
