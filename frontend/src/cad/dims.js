@@ -75,6 +75,19 @@ export function linearDir(e) {
   return horiz ? [1, 0] : [0, 1];
 }
 
+// How the distance p1-p2 is measured when its dimension is placed at c: beside a sloped line, and off its two open corners, along the line;
+// above or below it across, left or right of it upright. near: so close to the line it always goes along with it
+export function wayOf(p1, p2, c, near = 0) {
+  const d = sub(p2, p1), L = len(d), along = { kind: "aligned" };
+  if (L < EPS || Math.min(Math.abs(d[0]), Math.abs(d[1])) < 1e-4 * L) return along;
+  const t = dot(sub(c, p1), d) / L, out = (k) => Math.max(Math.min(p1[k], p2[k]) - c[k], c[k] - Math.max(p1[k], p2[k]), 0), ox = out(0), oy = out(1);
+  if (!ox && !oy) return along;
+  if (t > 0 && t < L && Math.abs(dot(sub(c, p1), perp(mul(d, 1 / L)))) < near) return along;
+  const m = mid(p1, p2);
+  if (ox && oy && (c[0] - m[0]) * (c[1] - m[1]) * d[0] * d[1] < 0) return along;
+  return { kind: "linear", rotated: oy >= ox ? "h" : "v" };
+}
+
 // A straight piece without the stretch of half-length g around p (dimension break)
 function gapAt([a, b], p, g) {
   const L = dist(a, b), u = norm(sub(b, a)), t = dot(sub(p, a), u);
