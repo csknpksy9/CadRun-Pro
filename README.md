@@ -41,7 +41,7 @@ Modelden görünüş ve kesitler, ISO toleransları, yüzey işaretleri, firma l
 <td valign="top">
 <img src="docs/resimler/analiz.png" alt="Bir braketin gerilme dağılımı">
 <h3>Analiz (CAE)</h3>
-Sonlu elemanlarla dayanım, doğal frekans, burkulma, yorulma, ısı, düşürme ve çarpma. Temas, sürtünme, ön yüklü cıvata, kiriş, kauçuk ve kalıcı şekil değiştirme hesaba girer.
+Sonlu elemanlarla dayanım, doğal frekans, burkulma, yorulma, ısı, düşürme ve çarpma; plastik enjeksiyonda kalıp dolumu. Temas, sürtünme, ön yüklü cıvata, kiriş, kauçuk ve kalıcı şekil değiştirme hesaba girer.
 </td>
 </tr>
 <tr>

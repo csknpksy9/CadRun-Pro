@@ -60,3 +60,11 @@ test("answers in the language of the interface reach the command in its own", ()
   expect(got).toEqual(["H", "Evet"]); expect(getState().prompt).toBeNull();
   speak("de", D.de); expect(answerOf(Q, "ja")).toBe("Evet"); expect(optionOf(O, "j").key).toBe("E");
 });
+
+test("words with two meanings have the one of their place", () => {
+  speak("en", D.en);
+  expect(["Dil", "Çöz", "Özellikler", "Orta (dengeli)", "Kesme", "Kama", "Başlık", "Çember yayı", "Yay", "Yüzeyleri Dik"].map(tr)).toEqual(["Language", "Solve", "Properties", "Medium", "Cut", "Key", "Title", "Arc", "Spring", "Knit Surfaces"]);
+  speak("de", D.de);
+  expect(["Dil", "Çöz", "Kesme", "Kama"].map(tr)).toEqual(["Sprache", "Berechnen", "Schnitt", "Passfeder"]);
+  speak("tr", null);
+});

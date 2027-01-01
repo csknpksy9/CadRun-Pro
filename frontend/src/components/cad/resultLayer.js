@@ -85,6 +85,12 @@ export function resultLayer() {
       }
       for (const node of sim.probes) add(node, `${shown(v.key, values[node])} ${FIELDS[v.key][1]}`.trim(), "#0b0d10", "#ffd60aee");
     }
+    if (v.marks && r.marks) { // what the filling of a mould leaves: weld lines, trapped air, the gates
+      if (r.marks.welds.length) { const g = geometry(new Uint32Array(r.marks.welds)); group.add(new THREE.Points(g, clipped(new THREE.PointsMaterial({ color: 0xff1fd1, size: 6, sizeAttenuation: false })))); }
+      const label = (node, text, back) => { const t = tag(text, "#ffffff", back); t.userData.node = node; now.tags.push(t); group.add(t); };
+      r.marks.traps.forEach((q) => label(q, "hava", "#a80f14dd"));
+      r.marks.gates.forEach((q) => label(q, "giriş", "#1f6f3add"));
+    }
     capped(sim.cut);
     move(1);
   };
@@ -172,6 +178,7 @@ export function drawSigns(group, s, study, size) {
     const on = s.sim.item?.id === it.id, hot = ["tfix", "conv", "glow", "flux", "power"].includes(it.kind), mat = new THREE.MeshBasicMaterial({ color: hot ? SIGN.heat : SIGN[list], transparent: true, opacity: on ? 1 : 0.8 }), line = new THREE.LineBasicMaterial({ color: mat.color });
     const cone = (p, d, h, w = 0.32) => { const m = new THREE.Mesh(new THREE.ConeGeometry(h * w, h, 12), mat); m.quaternion.setFromUnitVectors(up, d); m.position.copy(p).addScaledVector(d, -h / 2); group.add(m); }; // its tip at p, pointing along d
     const arrow = (p, d, l) => { cone(p, d, l * 0.32, 0.3); group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([p.clone().addScaledVector(d, -l), p.clone().addScaledVector(d, -l * 0.3)]), line)); };
+    if (it.kind === "gate") { const m = new THREE.Mesh(new THREE.SphereGeometry(size * 0.16, 16, 12), mat); m.position.set(+it.x || 0, +it.y || 0, +it.z || 0); group.add(m); continue; }
     const refs = it.refs || [], per = Math.max(1, Math.min(9, Math.ceil(24 / Math.max(1, refs.length)))), P = refs.slice(0, 40).flatMap((r) => spots(r, s.bodies, per)), k = it.flip ? -1 : 1, D = dirOf(it.dir || it.axis, s), d = D && V(D).multiplyScalar(k);
     if (list === "loads" && ["gravity", "spin"].includes(it.kind)) { const B = s.bodies.map((b) => b.cog).filter(Boolean), c = B.length ? V([0, 1, 2].map((i) => B.reduce((q, b) => q + b[i], 0) / B.length)) : V([0, 0, 0]); if (d) arrow(c, d, size * 2.2); continue; }
     if (it.kind === "remote") { const p = V(["px", "py", "pz"].map((q) => +it[q] || 0)), f = V(["fx", "fy", "fz"].map((q) => +it[q] || 0)); for (const q of P.slice(0, 8)) group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, V(q.p)]), line)); if (f.length()) arrow(p.clone().addScaledVector(f.normalize(), size * 1.5), f, size * 1.5); continue; }

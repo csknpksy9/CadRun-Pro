@@ -17,6 +17,11 @@ const FRAMES = [[0.18, 63, 126, 190], [0.37, 71, 142, 215], [0.75, 80, 158, 240]
 // P: kW needed, n: speed of the output shaft. size: height of the housing, estimated from the torque
 export function gearmotor(P, n) { const p = upTo(P, POWERS), [, frame, D, L] = FRAMES.find((f) => p <= f[0]) || FRAMES.at(-1), T = (9549.3 * P) / n; return { P: p, need: P, n, i: 1450 / n, T, frame, D, L, size: Math.max(roundUp(25 * Math.cbrt(T), 10), roundUp(1.1 * D, 10)) }; }
 
+// Its outer sizes on a hollow shaft of this bore: s height, w length of the hollow shaft, low / high from the shaft down and up
+export function motorSize(g, bore) { const s = Math.max(g.size, roundUp(2.6 * bore, 10)), w = roundUp(Math.max(0.55 * s, 1.5 * bore), 5); return { s, w, low: 0.45 * s, high: Math.max(0.95 * s, 0.5 * s + g.D / 2), side: Math.max(0.4 * s, g.D / 2), end: w + g.L, bore }; }
+// Estimated mass of a geared motor in kg
+export const motorMass = (g) => 0.3 * g.T ** 0.75 + 9 * g.P ** 0.9;
+
 // ---------- travelling on rails ----------
 // f 0.5 mm lever of the rolling friction, 0.02 of the bearings, twice that for the flanges (Rudenko); 15% grip on the rail
 export function travel({ m, v, ta, D, d, wheels, driven, motors, eta = 0.85 }) {
@@ -29,15 +34,15 @@ export function rollerFor(d, R, n, h = 6300) { const life = (b) => ((b.C * 1000)
 
 // ---------- end carriage of a bridge crane: two channels with two wheels between them ----------
 // R: force of one girder on the carriage, gauge: distance of the girders, wide: flange of a girder, k: head of the rail
-export function carriage({ R, gauge, wide, Ls, k, ss, m, v, ta }) {
-  const w = k + 40, gap = w + 28;
+export function carriage({ R, gauge, wide, Ls, k, ss, m, v, ta, least = 140, buffer = 80 }) {
+  const w = k + 40, gap = w + 44; // inside the channels: the wheel, 22 mm on each side for the nuts of the housings
   for (const size of sizesOf("UPN")) {
-    const [h, b, tw, tf, r] = measuresOf("UPN", size); if (h < 140) continue;
+    const [h, b, tw, tf, r] = measuresOf("UPN", size); if (h < least) continue;
     const Rw = R + 1500, D = upTo(Math.max(Rw / (5.6 * k), h + 40), WHEELS), wb = roundUp(Math.max(Ls / 6, gauge + wide + D + 60), 100), A = 2 * b * tf + (h - 2 * tf) * tw, I = (b * h ** 3 - (b - tw) * (h - 2 * tf) ** 3) / 12, M = (Rw * (wb - gauge)) / 2, sg = M / ((4 * I) / h), n = (v * 1000) / (PI * D);
-    const pre = travel({ m, v, ta, D, d: 60, wheels: 4, driven: 2, motors: 2 }), dmin = shaftFor((Rw * (gap + 30)) / 4, pre.T, 90) - 10, br = rollerFor(dmin, Rw / 2, n), house = br.D + 24, flange = house + 62;
-    if (sg > 0.7 * ss || flange > h - 2 * tf - 2 * r + 4 || D < Rw / (5.6 * k)) continue;
+    const pre = travel({ m, v, ta, D, d: 60, wheels: 4, driven: 2, motors: 2 }), dmin = shaftFor((Rw * (gap + 30)) / 4, pre.T, 90) - 10, br = rollerFor(dmin, Rw / 2, n), house = br.D + 24, flange = house + 60, root = tf + (h > 300 ? 0.05 * ((b - tw) / 2) : 0.08 * (b / 2 - tw));
+    if (sg > 0.7 * ss || flange > h - 2 * root - 2 * r + 2 || D < Rw / (5.6 * k)) continue;
     const t = travel({ m, v, ta, D, d: br.d, wheels: 4, driven: 2, motors: 2 });
-    return { s: { k: "UPN", s: size, h, b, tw, tf, r, A }, w, gap, k, D, wb, gauge, Rw, sg, M, br, house, flange, L: wb + D + 160, t, ds: roundUp(br.d + 8, 5) };
+    return { s: { k: "UPN", s: size, h, b, tw, tf, r, A }, w, gap, k, D, wb, gauge, Rw, sg, M, br, house, flange, L: wb + D + 160, t, buffer, ds: roundUp(br.d + 8, 5) };
   }
   throw new Error("Tekerlek yükü baş kiriş için çok büyük; ray başlığını genişletin veya açıklığı küçültün");
 }
@@ -55,7 +60,7 @@ export function slewing({ M, V, J, n, ta }) {
       const H = roundUp(2.4 * Dw + 10, 5), Mr = (0.006 / 2) * (4.4 * M + V * D), Ma = ((J * ((2 * PI * n) / 60)) / ta) * 1000, T = Mr + Ma, z1 = 17, Y = toothForm(z1, 0), b = H - 6;
       for (const m of [5, 6, 8, 10, 12]) {
         const z2 = Math.ceil((2 * (D / 2 + wall) + 2.5 * m) / m), d2 = m * z2, Ft = (2 * T) / d2, sF = ((1.5 * Ft) / (b * m)) * Y.YF * Y.YS; if (sF > 300) continue;
-        const n1 = (n * z2) / z1, T1 = (T * z1) / z2, a = (m * (z1 + z2)) / 2 + 0.05 * m, d1 = m * z1, dp = Math.min(shaftFor(1.07 * Ft * (b / 2 + 45), T1, 90), Math.floor((0.55 * d1) / 5) * 5), bp = rollerFor(dp, 2.4 * Ft, n1);
+        const n1 = (n * z2) / z1, T1 = (T * z1) / z2, a = (m * (z1 + z2)) / 2 + 0.05 * m, d1 = m * z1, dp = Math.min(shaftFor(1.07 * Ft * (b / 2 + 45), T1, 90), Math.floor((0.55 * d1) / 5) * 5), bp = rollerFor(dp + 5, 2.4 * Ft, n1);
         return { D, Dw, Z, Q, safe: C / Q, wall, pcd, nb, db, sb, H, Mr, Ma, T, m, z: [z1, z2], b, sF, a, Ft, T1, n1, d: [d1, d2], dp, bp, gm: gearmotor((T1 * n1) / 9549300 / 0.8, n1), n };
       }
     }

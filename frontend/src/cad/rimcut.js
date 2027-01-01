@@ -92,7 +92,7 @@ export const RIMDIES = {
     label: "Flanş Kesme Kalıbı",
     group: "kalip",
     icon: "Scissors",
-    src: "Kesme kuvveti, boşluğu ve sıyırma: S. Ataşimşek, Sac Kalıpları (1977), 1. ve 7. bölüm; flanştaki kesme payı aynı kaynağın çekme bölümü; lastik yay kuvveti Gent bağıntısı, boyutları ISO 10069-1; çakıda en az et, itici kuvveti ve pay halkasının en az eni yaygın tasarım değerleri",
+    // Source: Kesme kuvveti, boşluğu ve sıyırma: S. Ataşimşek, Sac Kalıpları (1977), 1. ve 7. bölüm; flanştaki kesme payı aynı kaynağın çekme bölümü; lastik yay kuvveti Gent bağıntısı, boyutları ISO 10069-1; çakıda en az et, itici kuvveti ve pay halkasının en az eni yaygın tasarım değerleri
     note: "Çekilen parçanın flanşında kalan düzensiz kenarı ölçüsüne keser. Parça gövdesiyle alt çakının yuvasına oturur; üstten inen dişi halka payı keser, halkanın içindeki itici flanşı önce bastırır, sonra parçayı halkadan çıkarır. Pay halkasını lastik yaylı sıyırıcı yukarı kaldırır.",
     inputs: [
       { k: "part", l: "Flanşı kesilecek parça", t: "part", d: BOWLSAMPLE },

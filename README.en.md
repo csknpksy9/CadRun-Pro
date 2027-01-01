@@ -43,7 +43,7 @@ Views and sections from the model, ISO tolerances, surface symbols, a title bloc
 <td valign="top">
 <img src="docs/resimler/analiz.png" alt="Stress distribution in a bracket">
 <h3>Analysis (CAE)</h3>
-Finite element strength, natural frequency, buckling, fatigue, heat, drop and impact. Contact, friction, preloaded bolts, beams, rubber and permanent deformation are taken into account.
+Finite element strength, natural frequency, buckling, fatigue, heat, drop and impact; filling of plastic injection moulds. Contact, friction, preloaded bolts, beams, rubber and permanent deformation are taken into account.
 </td>
 </tr>
 <tr>

@@ -65,7 +65,7 @@ export const HEMDIES = {
     label: "Kenar Kıvırma Kalıbı",
     group: "kalip",
     icon: "FoldVertical",
-    src: "S. Ataşimşek, Sac Kalıpları (1977), 2. bölüm: bükme kuvveti ve Şekil 370; ezme kuvveti için yayımlanmış tablo (toolnddye.blogspot.com, birimi ton/m kabul edildi)",
+    // Source: S. Ataşimşek, Sac Kalıpları (1977), 2. bölüm: bükme kuvveti ve Şekil 370; ezme kuvveti için yayımlanmış tablo (toolnddye.blogspot.com, birimi ton/m kabul edildi)
     note: "Kenarı üst üste katlanan parça üç adımda yapılır: 90° büküm tek yanlı L kalıbında, 135°'ye yatırma ve ezme bu kalıbın yan yana iki istasyonunda. Her vuruşta iki istasyon birlikte çalışır; parça birinciden ikinciye elle alınır.",
     inputs: [
       { k: "part", l: "Kenarı kıvrılacak parça", t: "part", d: HEMSAMPLE },

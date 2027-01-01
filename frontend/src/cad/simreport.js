@@ -1,8 +1,9 @@
 // The report of an analysis as one HTML file that opens anywhere and prints well.
 import { modelName } from "./spaces";
 import { evalFormula, namesOf, refName } from "./solid";
-import { PROPS, RUBBER, material, sourceOf } from "./materials";
+import { PROPS, RUBBER, material, stateOf } from "./materials";
 import { LEVELS, OPTS, boltsFit, PAIR, TYPES, defOf, heldBy, loadFits } from "./studies";
+import { MELT, meltOf } from "./melts";
 import { FIELDS, LOW_IS_BAD, at, frameName, ramp, scaleOf, show, shown } from "./results";
 import { locale } from "@/i18n";
 
@@ -18,7 +19,7 @@ export function itemText(doc, list, it) {
     if (d.t === "refs") out.push(it.refs?.length ? `${it.refs.length} ${it.refs.every((r) => r.f) ? "yüz" : it.refs.every((r) => r.e) ? "kenar" : "yer"}` : d.none || "yer seçilmemiş");
     else if (d.t === "dir") out.push(v ? `${d.l.toLowerCase()}: ${refName(v, doc)}` : d.none || "");
     else if (d.t === "sel") out.push(d.o.find(([k]) => k === v)?.[1] || v);
-    else if (d.t === "bool") { if (v) out.push(d.l.toLowerCase()); } else if (v !== "" && v != null && !(d.t === "num" && v === 0)) out.push(`${d.l}: ${typeof v === "number" ? show(v, 6) : v}`);
+    else if (d.t === "bool") { if (v) out.push(d.l.toLowerCase()); } else if (v !== "" && v != null && !(d.t === "num" && v === 0 && it.kind !== "gate")) out.push(`${d.l}: ${typeof v === "number" ? show(v, 6) : v}`);
   }
   return out.filter(Boolean).join(", ");
 }
@@ -31,6 +32,7 @@ export function headline(r) {
   if (s.peeq != null) L.push(["En büyük kalıcı uzama", `%${show(s.peeq * 100, 3)}`, ""], ["Akan hacim", `%${show(s.yielded * 100, 3)}`, ""]);
   if (s.left != null) L.push(["Yük kalkınca kalan yer değiştirme", show(s.left), "mm"]);
   if (s.rubbed != null && s.rubbed > 0) L.push(["Sürtünmeyle taşınan kuvvet", show(s.rubbed), "N"]);
+  if (r.type === "fill") L.push(["Dolum süresi", show(s.time, 3), "s"], ["Dolan hacim", `%${show(s.share * 100, 4)}`, ""], ["Girişte gereken basınç", show(s.pmax, 3), "MPa"], ["Dolum sonunda kalıbı açan kuvvet", show(s.clamp / 1000, 3), "kN"], ["Debi", show(s.rate, 3), "cm³/s"], ["Parçanın kütlesi", show(s.mass * 1000, 3), "g"], ["Et kalınlığı (en çok görülen)", show(s.walls[1], 3), "mm"], ["Cephenin en düşük sıcaklığı", show(s.cold, 3), "°C"], ["Birleşme izi", String(s.welds.length), ""], ...(s.done ? [["Hava sıkışabilecek yer", String(s.traps.length), ""]] : []));
   if (r.type === "drop") L.push(["Çarpma hızı", show(s.speed), "m/s"], ["En büyük çarpma kuvveti", show(s.force), "N"], ["Yerde kalma süresi", show(s.touch), "ms"], ["Geri sıçrama hızı", show(Math.max(0, s.back)), "m/s"]);
   if (s.fos != null) L.push([s.peeq != null ? "Kopmaya göre en düşük emniyet" : "En düşük emniyet katsayısı", shown("fos", s.fos), ""]);
   if (s.stretch != null) L.push(["Kauçuğun en büyük uzaması", `%${show(s.stretch, 3)}`, ""]);
@@ -43,17 +45,19 @@ export function headline(r) {
 }
 export function reportHtml({ doc, bodies, study, r, shots, stale }) {
   const s = r.summary, used = [...new Set(bodies.map((b) => b.mat))], size = LEVELS.find(([k]) => k === (study.mesh.level || "medium"))[1];
-  const srcs = used.map((m) => [m, sourceOf(doc, m)]).filter((q) => q[1]).map(([m, t]) => `${m}: ${t}`);
+  const srcs = used.map((m) => [m, stateOf(doc, m)]).filter((q) => q[1]).map(([m, t]) => `${m}: ${t}`);
   const legend = (q) => {
     const sc = scaleOf(r, q.key, q.view.frame, q.view), n = q.view.bands || 12, C = ramp(q.view.ramp, n, LOW_IS_BAD.has(q.key)), [label, unit] = FIELDS[q.key];
     return `<div class="legend"><b>${esc(label)}${unit ? ` (${esc(unit)})` : ""}</b>${C.map((c, i) => `<div><i style="background:rgb(${c.join()})"></i>${esc(shown(q.key, at((i + 1) / n, sc)))}</div>`).reverse().join("")}<div><i></i>${esc(shown(q.key, sc.lo))}</div></div>`;
   };
   const items = (list) => (study[list] || []).filter((q) => !q.skip && (list !== "loads" || loadFits(study.type, q.kind)));
-  const opts = OPTS[study.type].filter((d) => !d.when || d.when(study.opts)).map((d) => { const v = study.opts[d.k] ?? d.d; if (d.k === "large" && s.stretch != null) return [d.l, "Evet (kauçuk)"]; return [d.l, d.t === "sel" ? d.o.find(([k]) => k === String(v))?.[1] ?? v : d.t === "bool" ? (v ? "Evet" : "Hayır") : d.t === "heat" ? doc.studies.find((q) => q.id === v)?.name || "Yok" : show(+v, 6)]; });
+  const opts = OPTS[study.type].filter((d) => !d.when || d.when(study.opts)).map((d) => { const v = study.opts[d.k] ?? d.d; if (d.of) return [d.l, show(+(v == null || v === "" ? d.of(study.opts)[d.k] : v), 6)]; if (d.k === "large" && s.stretch != null) return [d.l, "Evet (kauçuk)"]; return [d.l, d.t === "sel" ? d.o.find(([k]) => k === String(v))?.[1] ?? v : d.t === "bool" ? (v ? "Evet" : "Hayır") : d.t === "heat" ? doc.studies.find((q) => q.id === v)?.name || "Yok" : show(+v, 6)]; });
   const o = study.opts, bend = o.large && !o.shell && !o.beam && study.type === "static", yields = o.plastic && !o.shell && !o.beam && ["static", "drop"].includes(study.type);
-  const meet = bodies.length > 1 && !o.shell && !o.beam && study.type !== "drop", touch = study.type === "static" && meet && (study.contact === "contact" || items("pairs").some((q) => q.kind === "contact"));
+  const meet = bodies.length > 1 && !o.shell && !o.beam && !["drop", "fill"].includes(study.type), touch = study.type === "static" && meet && (study.contact === "contact" || items("pairs").some((q) => q.kind === "contact"));
   const turned = s.reactions?.some((q) => q.m);
   const bolts = boltsFit(study) ? items("bolts") : [];
+  const plastic = () => { const m = meltOf(o); return `<h2>Plastik</h2>${table(["Özellik", m.label], MELT.map(([k, l]) => [l, show(+evalFormula(m[k], namesOf(doc)), 5)]))}`; };
+  const where = (L) => L.map((v) => show(v, 4)).join(" / ");
   const how = o.beam ? "Doğrusal, küçük yer değiştirmeli kiriş (Timoshenko)" : `${study.type === "drop" ? "Zamana göre adım adım" : bend || yields || s.stretch != null || bolts.length ? "Yükü adım adım artıran" : touch ? "Temaslı" : "Doğrusal"}, ${yields ? "kalıcı şekil değiştirmeli, " : ""}${bend || s.stretch != null ? "büyük" : "küçük"} yer değiştirmeli`;
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>${esc(modelName(doc))}: ${esc(study.name)}</title><style>
 body{font:14px/1.5 system-ui,"Segoe UI",sans-serif;color:#1b2230;max-width:960px;margin:32px auto;padding:0 20px}h1{font-size:24px;margin:0}h2{font-size:17px;margin:28px 0 8px;border-bottom:1px solid #d5dae2;padding-bottom:4px}
@@ -66,16 +70,18 @@ ${(r.notes || []).map((n) => `<p class="note">${esc(n)}</p>`).join("")}
 <h2>Sonuç görüntüleri</h2>${shots.map((q) => `<figure><figcaption>${esc(FIELDS[q.key][0])}${q.frame ? `, ${esc(q.frame)}` : ""}</figcaption><img src="${q.src}" alt="">${r.type === "modal" || r.type === "buckling" ? "" : legend(q)}</figure>`).join("")}
 ${r.type === "modal" ? `<h2>Titreşim biçimleri</h2>${table(["Biçim", "Frekans (Hz)", "Kütle payı X", "Kütle payı Y", "Kütle payı Z"], r.frames.map((f, i) => [i + 1, show(f.value, 5), ...f.part.map((p) => `%${show(+(p * 100).toFixed(1))}`)]))}` : ""}
 ${r.type === "buckling" ? `<h2>Burkulma katsayıları</h2>${table(["Biçim", "Yük katsayısı"], r.frames.map((f, i) => [i + 1, show(f.value, 5)]))}<p>Katsayı, uygulanan yükün kaç katında burkulmanın başlayacağını söyler. Kusursuz geometri varsayıldığı için gerçek parça daha erken burkulur.</p>` : ""}
+${s.welds?.length ? `<h2>Birleşme izleri</h2>${table(["İz", "Uzunluk (mm)", "Karşılaşma açısı (°)", "Sıcaklık (°C)"], s.welds.map((w, i) => [i + 1, show(w.length, 3), show(w.angle, 3), show(w.temp, 3)]))}<p>İki akışın karşılaştığı yerlerdir. Açı küçüldükçe ve sıcaklık düştükçe iz belirginleşir ve zayıflar; yük taşıyan veya görünen yüzeylere düşmesin.</p>` : ""}
+${s.traps?.length ? `<h2>Hava sıkışabilecek yerler</h2>${table(["Yer", "X / Y / Z (mm)", "Dolma anı (s)"], s.traps.map((w, i) => [i + 1, where(w.at), show(w.time, 3)]))}<p>Çevresinden sonra dolan yerlerdir; hava tahliyesi buralara konur. Ayırma yüzeyindeyse açıklık çoğu zaman yeter.</p>` : ""}
 ${s.members ? `<h2>Kirişler</h2>${table(["Eleman", "Profil", "Boy (mm)", "Eksenel (N)", "Kesme (N)", "Eğilme (N·m)", "Burulma (N·m)", "Gerilme (MPa)", "Emniyet"], s.members.map((b) => [bodies.find((q) => q.b.id === b.id)?.b.name || b.name, b.sec, show(b.l), show(b.n), show(b.v), show(b.m), show(b.t), show(b.vm), b.fos == null ? "-" : shown("fos", b.fos)]))}<p>Her sütun, o elemandaki en büyük değerdir.</p>` : ""}
 ${s.bolts ? `<h2>Cıvatalar</h2>${table(["Cıvata", "Ölçü", "Ön yük (N)", "Yük altında (N)", "Kesme (N)", "Eğilme (N·m)", "Gerilme (MPa)", "Emniyet"], s.bolts.map((b) => [b.name, `M${b.d}${b.tap ? ", dişli deliğe" : ", somunlu"}`, show(b.pre), show(b.n), show(b.v), show(b.m / 1000), show(b.vm), shown("fos", b.fos)]))}<p>Emniyet akma sınırına göredir; diş kökündeki yorulma ve dişlerin sıyrılması ayrıca denetlenmelidir.</p>` : ""}
 ${!s.members && s.bodies?.length > 1 ? `<h2>Gövdeler</h2>${table(["Gövde", "Gerilme (MPa)", "Yer değiştirme (mm)", "Emniyet"], s.bodies.map((b) => [bodies.find((q) => q.b.id === b.id)?.b.name || b.id, show(b.vm), show(b.disp), b.fos == null ? "-" : shown("fos", b.fos)]))}` : ""}
 ${s.reactions?.length ? `<h2>Mesnet tepkileri (N${turned ? ", N·m" : ""})</h2>${table(["Mesnet", "X", "Y", "Z", "Bileşke", ...(turned ? ["Moment X", "Moment Y", "Moment Z"] : [])], s.reactions.map((q) => [q.name, ...q.f.map((v) => show(v)), show(Math.hypot(...q.f)), ...(turned ? (q.m || [0, 0, 0]).map((v) => show(v / 1000)) : [])]))}` : ""}
-<h2>Malzemeler</h2>${table(["Özellik", ...used], [...PROPS, ...RUBBER.filter(([k]) => !PROPS.some((p) => p[0] === k))].filter(([k]) => used.some((m) => material(doc, m)?.[k])).map(([k, l, u]) => [`${l}${u ? ` (${u})` : ""}`, ...used.map((m) => show(material(doc, m)?.[k] || null))]))}<p>${bodies.map((q) => `${esc(q.b.name)}: ${esc(q.mat)}`).join("; ")}</p>
-${srcs.length ? `<p>Değerlerin kaynağı: ${srcs.map(esc).join("; ")}</p>` : ""}
+${study.type === "fill" ? plastic() : `<h2>Malzemeler</h2>${table(["Özellik", ...used], [...PROPS, ...RUBBER.filter(([k]) => !PROPS.some((p) => p[0] === k))].filter(([k]) => used.some((m) => material(doc, m)?.[k])).map(([k, l, u]) => [`${l}${u ? ` (${u})` : ""}`, ...used.map((m) => show(material(doc, m)?.[k] || null))]))}<p>${bodies.map((q) => `${esc(q.b.name)}: ${esc(q.mat)}`).join("; ")}</p>`}
+${srcs.length ? `<p>Değerler: ${srcs.map(esc).join("; ")}</p>` : ""}
 ${heldBy(study.type) && items("fixtures").length ? `<h2>Mesnetler</h2>${table(["Ad", "Tür", "Ayrıntı"], items("fixtures").map((q) => [q.name, defOf("fixtures", q).label, itemText(doc, "fixtures", q)]))}` : ""}
-${items("loads").length ? `<h2>Yükler</h2>${table(["Ad", "Tür", "Ayrıntı"], items("loads").map((q) => [q.name, defOf("loads", q).label, itemText(doc, "loads", q)]))}` : ""}
+${items("loads").length ? `<h2>${study.type === "fill" ? "Yolluk girişleri" : "Yükler"}</h2>${table(["Ad", "Tür", "Ayrıntı"], items("loads").map((q) => [q.name, defOf("loads", q).label, itemText(doc, "loads", q)]))}` : ""}
 ${bolts.length ? `<h2>Cıvata bağlantıları</h2>${table(["Ad", "Ayrıntı"], bolts.map((q) => [q.name, itemText(doc, "bolts", q)]))}` : ""}
 ${meet ? `<h2>Parçalar arası</h2>${table(["Ad", "Ayrıntı"], [["Değen yüzler", `${PAIR.params[1].o.find(([k]) => k === study.contact)?.[1]}${touch && study.contact === "contact" ? `, sürtünme katsayısı ${show(evalFormula(study.mu ?? 0, namesOf(doc)))}` : ""}`], ...items("pairs").map((q) => [q.name, itemText(doc, "pairs", q)])])}` : ""}
 <h2>Ağ ve hesap</h2>${table(["", ""], [["Eleman", `${s.elements.toLocaleString(locale())} ${s.beam ? "iki düğümlü kiriş" : s.thick ? "üç düğümlü kabuk üçgeni" : "on düğümlü dörtyüzlü"}`], ["Düğüm", s.nodes.toLocaleString(locale())], ["Sıklık", `${s.beam ? "" : `${size}, `}ortalama boy ${show(s.size, 3)} mm`], ["Hacim / kütle", `${show(s.volume, 5)} mm³ / ${show(s.mass)} kg`], ...(s.error != null && !s.beam ? [["Tahmini gerilme hatası", `%${show(s.error * 100, 2)}`]] : []), ...opts])}
-<p>${how} sonlu eleman hesabı. Hazır malzeme değerleri kaynaklarındaki tipik ya da en az değerlerdir; elinizdeki malzemenin sertifikası varsa onu kullanın. Can güvenliğini ilgilendiren tasarımlarda sonuç, yetkili bir mühendis tarafından ve deneyle doğrulanmalıdır.</p></body></html>`;
+<p>${study.type === "fill" ? "Dolum, ince duvarlar boyunca akan eriyik için çözülmüştür: kalınlık boyunca sıcaklık, donma ve kaymayla ısınma hesaba katılır; ütüleme, çekme, çarpılma ve yolluktaki kayıplar katılmaz. Hazır plastik değerleri örnek türlere aittir; elinizdeki türün değerlerini üreticisinden alıp girin. Kalıp imalatından önce deneme basımıyla doğrulayın." : `${how} sonlu eleman hesabı. Hazır malzeme değerleri tipik ya da en az değerlerdir; elinizdeki malzemenin sertifikası varsa onu kullanın. Can güvenliğini ilgilendiren tasarımlarda sonuç, yetkili bir mühendis tarafından ve deneyle doğrulanmalıdır.`}</p></body></html>`;
 }

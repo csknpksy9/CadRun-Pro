@@ -10,6 +10,9 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.70 | 1 Ocak 2027 | Kalıp dolumu analizi: plastik enjeksiyonda eriyiğin adım adım ilerleyişi, dolum süresi, gereken basınç, kalıbı açan kuvvet, birleşme izleri, hava sıkışan ve eksik kalan yerler; yolluk girişi modelde tıklanarak seçilir |
+| 0.69 | 1 Ocak 2027 | Makine projeleri imalata hazır: rulman, keçe, kama, cıvata, kaynak ve ölçüleriyle eksiksiz parçalar. Mengene döküm gövdeli gerçek bir tezgâh mengenesi; konik dişli ve sonsuz vida kapalı redüktör; vinçlerde kalın tambur mili, tork bağlantısı ve halat açısı denetimi. 300'den büyük UPN profillerinin eğimi düzeltildi |
+| 0.68 | 1 Ocak 2027 | CAM planı hazır takımın yetmediği yerde gereken takımı parçadan hesaplar (çap, boyun, boy, tutucu) ve kitaplığınıza ekler; uzun ve riskli takımları işaretler, hiçbir takımın ulaşamadığı yerleri nedeni ve önerisiyle listeler |
 | 0.67 | 1 Ocak 2027 | 3B modelde kesit türleri: tam, yarım, köşe, kademeli, döndürülmüş, kısmi ve profil kesiti; tıklanan deliklerden geçen kesit, parçaya göre değişen tarama, kesilmeden kalan gövdeler, dosyayla saklanan kesitler ve tek düğmeyle teknik resme aktarma |
 | 0.66 | 1 Ocak 2027 | Teknik Resim'de kesit türleri: yarım, kademeli, döndürülmüş, kısmi, profil ve çeyrek kesit; taşınan kesit çizgisi kesiti yeniler. Hızlı Ölçü kesitlerde delikleri, eksen aralıklarını ve çapları doğru ölçülendirir. Program ölçülerden cıvata yuvası, segman ve O-ring kanalı, kama yuvası, rulman yeri ve dişi tanıyıp önerir, onaylananı yazar |
 | 0.65 | 31 Aralık | Telefon ve tablet sürümü: Android paketi ve aynı yapıdan iOS projesi. 3B motoru, teknik resim, analiz ve CAM cihazın içinde, internetsiz çalışır. Parmakla çizme, seçme, döndürme ve yakınlaştırma; telefona sığan menü, panel ve pencereler. Çok mesnetli analizler daha az bellek kullanır |
