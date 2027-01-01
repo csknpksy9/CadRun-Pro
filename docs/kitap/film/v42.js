@@ -1,0 +1,13 @@
+const { film } = require('./lib');
+film('v42', async (h) => { const { t, S, say, p } = h;
+  await h.load('govde2.cadrun'); await h.id('area-cam'); await h.iso(3); await h.rec();
+  await say('Altında da yuva olan gövde. Tezgah: 3 eksen freze'); await t('CAMMACHINE'); await S(700); await h.on('[data-testid=cammachine-modal] >> text=3 eksen freze'); await h.on('[data-testid=cammachine-modal] >> text=Tamam'); await h.turn(0, -300); await S(800); await h.iso(3);
+  await say('Bağlama kur, sonra İşlem Planı'); await t('CAMSETUP', ''); await h.idle(); await t('CAMPLAN'); await S(3000); await h.idle(); await h.wait(async () => !await p.$('[data-testid=cam-busy]'), 150000); await S(1500); console.log(await h.log(14)); await h.shot('42-plan');
+  await say('Program ulaşamadığı yüzeyler için ikinci bağlamayı kendisi ekler'); await S(1500); console.log((await p.locator('[data-testid=cam-panel]').innerText()).replace(/\n+/g, ' / ').slice(0, 1800)); await h.shot('42-panel');
+  await h.wait(async () => /Bağlama 2: esneme/.test(await p.locator('[data-testid=command-line]').innerText()), 90000); await say('Esneme: her işlemde parça ne kadar eğilir, sınır kaç?'); const r = p.locator('[data-testid=cam-op-flex]'); for (let i = 1; i < 7; i++) { await h.id('cam-op-row-' + i).catch(() => {}); await S(500); if (await r.count()) { console.log(i, await r.innerText()); break; } } await S(900); await h.shot('42-esneme');
+  const code = async () => p.evaluate(() => { const d = document.querySelector('[role=dialog]'); return d.innerText + [...d.querySelectorAll('textarea,pre')].map((e) => e.value || e.innerText).join('\n'); });
+  await say('G-kodunda iki bağlama arasında M00 duruşu vardır'); await t('CAMPOST'); await S(3000); const g = await code(); require('fs').writeFileSync('/tmp/v42.nc', g); console.log(g.match(/.*\n.*\n.*\n.*\n.*M0?0\b.*\n.*\n.*\n.*/)?.[0] || 'M00 yok');
+  await p.evaluate(() => { for (const e of document.querySelectorAll('[role=dialog] textarea,[role=dialog] pre')) { const L = (e.value || e.innerText).split('\n'), n = L.findIndex((x) => /\bM0?0\b/.test(x)); if (n > 0) e.scrollTop = (n - 6) * e.scrollHeight / L.length; } }); await S(1500); await h.box('42-gkod'); await S(900);
+  await h.esc(); await S(400);
+  await say('CAMHOLD: parçanın neyle tutulduğunu değiştirebilirsin'); await h.on('[data-testid=cam-panel] >> text=/^Bağlama 2$/'); await S(600); await t('CAMHOLD'); await p.waitForSelector('[data-testid=camhold-modal]', { timeout: 60000 }); await S(900); await h.box('42-cene'); await S(1500); await h.esc();
+});

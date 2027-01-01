@@ -1,0 +1,11 @@
+const { film } = require('./lib');
+film('v37', async (h) => { const { t, esc, S, say, p } = h;
+  await h.load('govde.cadrun'); await h.iso(2); await h.id('area-resim'); await S(800); if (!await p.$('[role=dialog]')) await t('VIEWBASE'); await p.waitForSelector('[data-testid=drawing-create]:not([disabled])'); await S(900); await h.id('drawing-create'); await S(3000); await h.idle(); await t('ZE'); await S(800); await h.zoom(5, 560, 330); await h.shot('37-once');
+  await h.rec();
+  await say('Paftadaki ölçüler kendiliğinden gelir. Yerini beğenmediğini taşı'); await S(1500);
+  await say('Ø50: ölçüyü basılı tut, yukarı sürükle. Uzatma çizgileri kendisi uzar'); await h.drag(310, 310, 310, 245); await S(600); await esc(); await h.shot('37-tasi'); await S(500);
+  await say('(35): sağa sürükle, 20 ve 15 ölçülerinden uzaklaşsın'); await h.drag(609, 372, 655, 372); await S(600); await esc(); await S(500);
+  await say('Çizgi boyunca sürüklersen yalnız yazı kayar'); await h.drag(310, 245, 375, 245); await S(600); await esc(); await S(500);
+  await say('Ø30: notu taşı, kılavuz çizgisi deliğe bağlı kalır'); await h.drag(425, 469, 500, 425); await S(600); await esc(); await h.shot('37-son');
+  await say('Modeli değiştirip Güncelle dersen ölçüler yeni yerinde kalır'); await S(1500);
+});

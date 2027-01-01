@@ -1,0 +1,11 @@
+const { film } = require('./lib'), { die } = require('./die');
+film('v44', async (h) => { const { t, S, say, p } = h, pick = async (re) => { const L = p.locator('[data-testid=machine-modal] select'); for (let i = 0; i < await L.count(); i++) { const o = (await L.nth(i).locator('option').allInnerTexts()).find((x) => re.test(x)); if (o) { await L.nth(i).selectOption({ label: o }); await S(1500); return console.log('sec', o); } } console.log('SECENEK YOK', String(re)); }, txt = async (n) => require('fs').writeFileSync(`/tmp/${n}.txt`, await p.locator('[data-testid=machine-modal]').innerText());
+  await h.load('kutukapak.cadrun'); await h.iso(3); await h.id('ribbon-tab-kalip'); await h.rec();
+  await die(h, null, 'MOULD', 'km', 'Kapak için 8 göz: dağıtıcı her göze aynı uzunlukta gider', { film: 1, set: async () => { await pick(/^8\b/); await txt('km'); } });
+  await say('Sıradaki parça: dört yanında delik olan kutu'); await h.load('dortyan.cadrun'); await h.iso(3); await h.shot('44-dortyan');
+  await die(h, null, 'MOULD', 'kn', 'Dört yanında delik olan kutu: tek göz, dört kızak', { film: 1, set: async () => { await pick(/^1\b/); await txt('kn'); } });
+  await say('Sıradaki parça: dövülecek bir kol'); await h.load('kolt.cadrun'); await h.iso(3);
+  await die(h, null, 'DIEFORGE', 'ko', 'Dövme: bitirme kalıbından önceki ön dövme kalıbı', { film: 1, set: async () => { await pick(/[Öö]n dövme/); await txt('ko'); } });
+  await say('Sıradaki parça: kulplu bidon'); await h.load('bidon.cadrun'); await h.iso(3); await h.shot('44-bidon');
+  await die(h, null, 'MOULDBLOW', 'kp', 'Kulplu bidon: hortum kulpu örtecek genişlikte seçilir', { film: 1, set: async () => { await txt('kp'); } });
+});
