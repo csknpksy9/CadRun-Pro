@@ -227,12 +227,12 @@ const extrude = (op) => function* () {
   if (r.type === "number") h = r.v;
   else if (r.type === "keyword") { end = "sym"; h = (yield* number("Toplam boy", 20)) ?? 20; } else if (op === "cut") end = "all";
   if (!h) return log("Boy sıfır olamaz", "err");
-  addFeature("extrude", { sketch: s, op, end, h: Math.abs(h), flip: h < 0 ? 1 : 0, ...more }, name(op === "cut" ? "Kesme" : "Extrude"));
+  addFeature("extrude", { sketch: s, op, end, h: Math.abs(h), flip: h < 0 ? 1 : 0, ...more }, name(op === "cut" ? "Kesme" : "Ekstrüzyon"));
 };
 // Name with the next free number
 export const freeName = (base) => name(base);
 const name = (own) => { const base = word(own); let n = 1; while (doc().features.some((f) => f.name === `${base}${n}`)) n++; return `${base}${n}`; };
-register("EXTRUDE", extrude("add"), { alias: ["EXT", "UZATMA", "PRESSPULL", "BOSS"] });
+register("EXTRUDE", extrude("add"), { alias: ["EXT", "EKSTRUZYON", "UZATMA", "PRESSPULL", "BOSS"] });
 register("EXTRUDECUT", extrude("cut"), { alias: ["CUT3D", "KES3B", "POCKET"] });
 // What to turn around: undefined when the sketch has one axis line of its own, null when nothing was picked
 export function* pickAxis(s) {
@@ -248,9 +248,9 @@ const revolve = (op) => function* () {
   if (axis === null) return;
   const angle = yield* number("Dönme açısı°", 360);
   if (angle == null) return;
-  addFeature("revolve", { sketch: s, op, angle: Math.abs(angle) || 360, flip: angle < 0 ? 1 : 0, ...(axis ? { axis } : {}) }, name(op === "cut" ? "DönelKesme" : "Revolve"));
+  addFeature("revolve", { sketch: s, op, angle: Math.abs(angle) || 360, flip: angle < 0 ? 1 : 0, ...(axis ? { axis } : {}) }, name(op === "cut" ? "DönelKesme" : "Döndürme"));
 };
-register("REVOLVE", revolve("add"), { alias: ["REV", "DONEL"] });
+register("REVOLVE", revolve("add"), { alias: ["REV", "DONEL", "DONDURME"] });
 register("REVOLVECUT", revolve("cut"), { alias: ["DONELKES"] });
 const sweep = (op) => function* () {
   closeSketch();
@@ -317,7 +317,7 @@ register("SPRING", function* () {
   if (!(d > 0)) return;
   if (d >= p.pitch) return log("Tel çapı hatveden küçük olmalı; yoksa sarımlar iç içe girer", "err");
   const h = addFeature("helix", p);
-  addFeature("sweep", { round: 1, d, wall: 0, op: "new", path: h.id }, name("Yay"));
+  addFeature("sweep", { round: 1, d, wall: 0, op: "new", path: h.id }, name("Sarmalyay"));
 }, { alias: ["SPIRALYAY"], mode: "3d" });
 
 // ---------- features on the body ----------

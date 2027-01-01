@@ -62,7 +62,7 @@ register("MLINE", function* () {
     if (pts.length > 1) { const group = uid("g"); addEnts(...build(pts, r === "C").map((e) => ({ ...e, group }))); }
     return;
   }
-}, { alias: ["ML", "COKLUCIZGI"] });
+}, { alias: ["ML", "PARALELCIZGI"] });
 
 register("SOLID", function* () {
   const a = yield* pt("İlk nokta"), b = a && (yield* pt("İkinci nokta", { base: a })), c = b && (yield* pt("Üçüncü nokta (ilkinin karşısı)", { base: a, preview: (q) => [poly([a, b, q], true)] }));
@@ -141,9 +141,9 @@ register("REGIONPROPS", function* () {
 
 // ---------- editing ----------
 register("SPLINEDIT", function* () {
-  const r = yield* ent("Spline seçin");
+  const r = yield* ent("Serbest eğri seçin");
   let e = r?.e;
-  if (e?.type !== "spline") return log("Bir spline seçin", "err");
+  if (e?.type !== "spline") return log("Bir serbest eğri seçin", "err");
   for (;;) {
     const o = yield* pick("Seçenek", `${e.pts ? `${e.closed ? "O:Aç" : "C:Kapat"} A:Nokta_ekle D:Nokta_sil V:Kontrol_noktalarına_çevir ` : ""}P:Çoklu_çizgiye_çevir R:Ters_çevir`);
     if (!o) return;

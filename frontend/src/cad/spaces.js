@@ -6,10 +6,11 @@
 //   { kind: "sketch", id }       the sketch of a 3D feature, on its own plane
 import { sheetGeom, placement, fitScale, sheetFrom } from "./sheet";
 import { uid } from "./geom";
+import { word } from "@/i18n";
 import { closeParts, isComponent, mapFeatures, openPart, swap, usedParts } from "./parts";
 import { valuesOf } from "./constrain";
 
-export const FIRST = { id: "L1", name: "Layout1" };
+export const FIRST = { id: "L1", get name() { return word("Pafta1"); } };
 export const layoutsOf = (doc) => (doc.layouts?.length ? doc.layouts : [FIRST]);
 export const modelEnts = (doc) => doc.model || doc.entities;
 export const activeLayout = (doc) => (doc.space && !["block", "sketch"].includes(doc.space.kind) ? layoutsOf(doc).find((l) => l.id === doc.space.id) : null);
