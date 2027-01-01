@@ -16,12 +16,14 @@ const kept = () => { try { return localStorage.getItem(KEY); } catch (e) { retur
 export const startLang = () => (LOAD[kept()] ? kept() : "tr");
 
 const cut = (k) => k.split(/\{\d+\}/);
+// The texts with gaps, those that say most first
+export const patternsOf = (entries) => entries.filter(([k]) => /\{\d+\}/.test(k)).map(([k, v]) => {
+  const lit = cut(k), size = lit.reduce((n, l) => n + l.trim().length, 0);
+  return { lit, v, size, probe: lit.reduce((a, b) => (b.length > a.length ? b : a)) };
+}).sort((a, b) => b.size - a.size);
 export function speak(code, dict) {
   now = code; words = dict ? new Map(Object.entries(dict)) : null; seen = new Map();
-  patterns = [...(words || [])].filter(([k]) => /\{\d+\}/.test(k)).map(([k, v]) => {
-    const lit = cut(k), size = lit.reduce((n, l) => n + l.trim().length, 0);
-    return { lit, v, size, probe: lit.reduce((a, b) => (b.length > a.length ? b : a)) };
-  }).sort((a, b) => b.size - a.size);
+  patterns = patternsOf([...(words || [])]);
   if (typeof document !== "undefined") document.documentElement.lang = code;
   heard.forEach((f) => f());
 }
@@ -33,7 +35,7 @@ export async function setLang(code) {
 export const useLang = () => useSyncExternalStore((f) => { heard.add(f); return () => heard.delete(f); }, lang);
 
 // The texts that stand in the gaps of a pattern, or null
-function gaps(lit, s) {
+export function gaps(lit, s) {
   const n = lit.length - 1, out = [];
   if (!s.startsWith(lit[0]) || !s.endsWith(lit[n])) return null;
   const end = s.length - lit[n].length;

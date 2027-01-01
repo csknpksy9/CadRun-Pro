@@ -47,6 +47,10 @@ def webview2():
                 sender.CoreWebView2.Settings.IsReputationCheckingRequired = False  # SmartScreen
             except Exception:  # a WebView2 too old to have it
                 logging.exception("SmartScreen")
+            try:  # the part that shows the page fell, the program did not: the window stays empty
+                sender.CoreWebView2.ProcessFailed += lambda _, a: logging.error("webview", extra={"what": str(a.ProcessFailedKind)})
+            except Exception:
+                logging.exception("ProcessFailed")
         ready(self, sender, args)
 
     edge.WebView2, edge.EdgeChrome.on_webview_ready = quiet_view, on_webview_ready

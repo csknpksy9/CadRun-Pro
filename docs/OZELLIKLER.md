@@ -17,6 +17,14 @@ Bu sayfa her bölümün ne yaptığını, neyle denendiğini ve neyi yapmadığ�
 - Komutların Türkçe ve İngilizce adları her dilde çalışır. İngilizcede sayılar ekranda noktayla gösterilir, kutulara nokta ya da virgülle yazılabilir
 - Hazır metinli G-kodu açıklamaları, hesaptan kurulan gövdelerin STEP dosyasına yazılan adları, kurulum programının ve masaüstü pencerelerinin birkaç iletisi Türkçedir
 
+## Hata günlüğü
+
+- Masaüstü programı komutları, hata iletilerini ve motorun hatalarını `cadrun-gunluk.txt` dosyasına yazar. Yeri: Windows'ta `%LOCALAPPDATA%\CADRUN\gunluk`, Mac'te `~/Library/Application Support/CADRUN/gunluk`, Linux'ta `~/.local/share/CADRUN/gunluk`. Dosya 1 MB'ı geçince bir öncekiyle birlikte en çok iki dosya tutulur. Telefonda ve tarayıcıda günlük programın kendi deposundadır.
+- Program bir hata yüzünden aniden kapanırsa motorun o anda nerede olduğu sonraki açılışta günlüğe eklenir.
+- **Yardım > Sorun Bildir** (`REPORT`, `SORUNBILDIR`) günlüğün tamamını gösterir, dosya olarak kaydeder ya da kopyalar. Program günlüğü kendiliğinden hiçbir yere göndermez.
+- Dosya, parça, katman ve kullanıcı adları, klasörler, ölçüler ve çizimin içeriği günlüğe yazılmaz; yerlerinde `…` durur. Açık çizimdeki nesne, model adımı, gövde ve sekme sayıları yazılır.
+- Kod: `desktop/journal.py`, `frontend/src/cad/journal.js`, `frontend/src/i18n/hide.js`.
+
 ## Telefon ve tablet
 
 - Android ve iOS sürümleri tek bir ortak yapıdan çıkar: masaüstündeki arayüz ve aynı 3B motoru, cihazın içinde. Bilgisayar ya da internet gerekmez; Android paketinin internet izni yoktur
