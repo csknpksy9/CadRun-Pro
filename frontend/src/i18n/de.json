@@ -6069,7 +6069,6 @@
   "Parçanın iki ucu da açık; şişirme kalıbında dip kapalı olmalı": "Beide Enden sind offen; bei Blasformen muss der Boden geschlossen sein",
   "Parçanın içi boş değil": "Teil ist nicht hohl",
   "Parçanın kabı": "Schale des Teils",
-  "Parçanın karşılıklı iki yanında maça var; tek gözlü kalıp seçin": "Das Teil hat Kerne auf zwei gegenüberliegenden Seiten; Einfachform wählen",
   "Parçanın kenarı ayırma düzleminde bitmiyor; sıyırıcı plaka onu itemez, itici pim seçin": "Der Teilrand endet nicht in der Trennebene; die Abstreifplatte kann es nicht entformen, Auswerferstifte wählen",
   "Parçanın kenarı ayırma düzleminin altına iniyor; zımba toz boşluğuna giremez, transfer kalıbını seçin": "Der Teilrand liegt unter der Trennebene; der Stempel kann nicht in den Füllraum, Spritzpressform wählen",
   "Parçanın kenarını bu zımba verir": "Dieser Stempel erzeugt die Teilkante",
@@ -12213,5 +12212,9 @@
   "Yayın en çok sıkışması": "Größte Einfederung",
   "İtme sonunda yay kuvveti": "Federkraft am Ende des Auswerfens",
   "N, makinenin iticisi bunu da yener": "N, der Maschinenauswerfer überwindet auch diese",
-  "F0 = 1,5·m·g ; x0 = F0/(4·R) ; F = 4·R·(x0 + yol)": "F0 = 1,5·m·g ; x0 = F0/(4·R) ; F = 4·R·(x0 + Weg)"
+  "F0 = 1,5·m·g ; x0 = F0/(4·R) ; F = 4·R·(x0 + yol)": "F0 = 1,5·m·g ; x0 = F0/(4·R) ; F = 4·R·(x0 + Weg)",
+  "Parçanın birden çok yanında maça var; tek gözlü kalıp seçin": "Seitenschieber an mehr als einer Seite des Teils; Form mit einer Kavität wählen",
+  "Y yönündeki kızakların eğik pimleri yanında soğutma kanalına yer kalmıyor; eğik pim açısını küçültün": "Neben den Schrägbolzen der Schieber in Y-Richtung bleibt kein Platz für Kühlkanäle; kleineren Winkel wählen",
+  "İki eksende yan maçada kızakları yalnız eğik pim çeker; Yan maçayı çeken seçeneğini değiştirin": "Bei Schiebern in zwei Achsen ziehen nur Schrägbolzen; die Einstellung für den Schieberantrieb ändern",
+  "Yan maçalar iki eksende: kızak yolu {0} mm, eğik pim {1}°, takoz {2}°; üstte kalan kızağın ağırlığını bilyalı pimler taşır, açık kalıpta yerinden düşmediği denenecek": "Schieber in zwei Achsen: Weg {0} mm, Schrägbolzen {1}°, Verriegelung {2}°; die Kugelrasten tragen das Gewicht des oberen Schiebers, prüfen, dass er bei offener Form nicht herabfällt"
 }

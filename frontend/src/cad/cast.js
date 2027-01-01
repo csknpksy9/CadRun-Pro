@@ -3,7 +3,17 @@
 // z = 0. One insert holds all cavities and the runner. In the machine +X looks up: the shot sleeve, or the sprue of a hot
 // chamber die, lies below the castings.
 import { HEADS, LONG, MOULDSAMPLE, PLATES, RISERS, SAG, UNITS, farthest, stiffen } from "./mould";
-import { HEEL, cylinderRows, cylinderSteps, placeSlides, slideInputs, slideSizes, windows } from "./mouldslide";
+import {
+  HEEL,
+  cylinderRows,
+  cylinderSteps,
+  facesOf,
+  placeSlides,
+  seen,
+  slideInputs,
+  slideSizes,
+  windows,
+} from "./mouldslide";
 import { need, num, roundUp, say, sel, upTo } from "./machfields";
 import { points } from "./dieshape";
 
@@ -503,7 +513,7 @@ export const CASTS = {
         const tie = [-rx, rx].flatMap((x) => [-1, 1].map((j) => [x, j * (L / 2 - 46)]));
         return { E, db, posts, bolts, dowels, back, tie };
       };
-      const inserts = wins.map((w) => ({ x: (w.way * a) / 2, y: w.y, u: w.way }));
+      const inserts = facesOf(wins, [[0, 0, 1]], a, b);
       const slidesIn = (u, c) => {
         const f = stand(u, c);
         const [, , dp, M, rp] = u;
@@ -519,7 +529,7 @@ export const CASTS = {
             [Xs, Ys, Ds / 2 + 2],
           ],
           through: [...f.posts.map((e) => [...e, f.db / 2]), ...f.back.map((e) => [...e, rp / 2])],
-          own: (t) => hold.map((e) => [e[0] * t.u - a / 2, (e[1] - t.y) * t.u, HEADS[inM][0] / 2 + 1]),
+          own: (t) => hold.map((e) => [...seen(t, e), HEADS[inM][0] / 2 + 1]),
         });
       };
       // The water of the spreader runs along X between slides: past the screws, pins and columns

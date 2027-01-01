@@ -154,8 +154,13 @@ def free_ways(side, others, ways):
     return out
 
 
-def drawn(side, part, core, b):
-    """Which way the pieces that the part holds can be drawn out: ({way: pieces}, pieces that cannot leave). As few ways as will do."""
+PAIRS = (["+x"], ["-x"], ["+y"], ["-y"], ["+x", "-x"], ["+y", "-y"])
+CROSS = (["+x", "+y"], ["+x", "-y"], ["-x", "+y"], ["-x", "-y"], ["+x", "-x", "+y"], ["+x", "-x", "-y"], ["+x", "+y", "-y"], ["-x", "+y", "-y"], ["+x", "-x", "+y", "-y"])
+
+
+def drawn(side, part, core, b, cross=False):
+    """Which way the pieces that the part holds can be drawn out: ({way: pieces}, pieces that cannot leave). As few ways as will do;
+    cross: ways along both axes will do too."""
     ways = {"+x": (1, 0, 0), "-x": (-1, 0, 0), "+y": (0, 1, 0), "-y": (0, -1, 0)}
     far = max(b.xlen, b.ylen)
     if len(side) > MANY:  # slides_of tries the slide itself as a solid
@@ -164,34 +169,35 @@ def drawn(side, part, core, b):
         can = [{k for k, v in ways.items() if molds.leaves(q, (part, core), cq.Vector(*v), far)} for q in side]
     stay = [q for q, c in zip(side, can) if not c]
     free = [(q, c) for q, c in zip(side, can) if c]
-    for use in (["+x"], ["-x"], ["+y"], ["-y"], ["+x", "-x"], ["+y", "-y"]):
+    for use in (*PAIRS, *(CROSS if cross else ())):
         if free and all(set(use) & c for _, c in free):
             out = {k: [] for k in use}
-            for q, c in free:  # a piece that can leave both ways goes to the side it is nearer to
-                mid = q.cq().BoundingBox().center.dot(cq.Vector(*ways[use[0]]))
-                out[use[0] if len(use) == 1 or (use[0] in c and (use[1] not in c or mid >= 0)) else use[1]].append(q)
+            for q, c in free:  # a piece that can leave several ways goes to the side it is nearest to
+                mid = q.cq().BoundingBox().center
+                out[max((k for k in use if k in c), key=lambda k: mid.dot(cq.Vector(*ways[k])) + 1e-9 * (k == use[0]))].append(q)
             return {k: L for k, L in out.items() if L}, stay
     return {}, side
 
 
-def slides_of(part, up, core, side, b):
+def slides_of(part, up, core, side, b, cross=False):
     """The slides along X that free the part: ([{way, y0, y1, top, in, out}], how many pieces are left). `in` and `out`: how deep the
-    piece reaches and where the part ends, both along the way out."""
-    found, stay = drawn(side, part, core, b)
+    piece reaches and where the part ends, both along the way out. cross: also along Y, they carry ax = 1 and y0, y1 are measured along X."""
+    found, stay = drawn(side, part, core, b, cross)
     slides = []
     for k, L in found.items():
-        q = [molds.bounds(s) for s in L]
-        if k[1] != "x" or min(c[2] for c in q) < -1e-3:  # it has to stand on the plane where the halves meet
+        q, u = [molds.bounds(s) for s in L], "xy".index(k[1])
+        v = 1 - u
+        if (u and not cross) or min(c[2] for c in q) < -1e-3:  # it has to stand on the plane where the halves meet
             return [], len(side)
-        way, y0, y1 = (1 if k[0] == "+" else -1), min(c[1] for c in q) - ROOM, max(c[4] for c in q) + ROOM
-        top = min(max(c[5] for c in q) + ROOM, b.zmax)
-        slides.append({"way": way, "y0": round(y0, 4), "y1": round(y1, 4), "top": round(top, 4), "in": round(min(c[0] if way > 0 else -c[3] for c in q), 4), "out": round(b.xmax if way > 0 else -b.xmin, 4)})
+        way, y0, y1 = (1 if k[0] == "+" else -1), min(c[v] for c in q) - ROOM, max(c[v + 3] for c in q) + ROOM
+        top, end = min(max(c[5] for c in q) + ROOM, b.zmax), ((b.xmax, b.ymax) if way > 0 else (-b.xmin, -b.ymin))[u]
+        slides.append({"way": way, "y0": round(y0, 4), "y1": round(y1, 4), "top": round(top, 4), "in": round(min(c[u] if way > 0 else -c[u + 3] for c in q), 4), "out": round(end, 4), **({"ax": 1} if u else {})})
     if slides:
         try:
-            _, noses, left = molds.with_slides(part, up, side, [[s["way"], s["y0"], s["y1"], s["top"]] for s in slides], "p")
+            _, noses, left = molds.with_slides(part, up, side, [[s["way"], s["y0"], s["y1"], s["top"], s.get("ax", 0)] for s in slides], "p")
         except ValueError:
             return [], len(side)
-        if not all(molds.leaves(q, (part, core), cq.Vector(s["way"], 0, 0), b.xlen) for q, s in zip(noses, slides)):
+        if not all(molds.leaves(q, (part, core), cq.Vector(0, s["way"], 0) if s.get("ax") else cq.Vector(s["way"], 0, 0), b.ylen if s.get("ax") else b.xlen) for q, s in zip(noses, slides)):
             return [], len(side)
         stay = left
     return slides, len(stay)
@@ -306,7 +312,7 @@ def read(st, p):
 
     up, core, side = cut()
     if side:  # slides move along X, and a single one away from the sprue: the part is turned until that fits
-        ways = set(drawn(side, part, core, b)[0]) or set(hooked(side, part))
+        ways = set(drawn(side, part, core, b, p.get("cross"))[0]) or set(hooked(side, part))
         turn = 180 if ways == {"-x"} else -90 if ways and ways <= {"+y", "-y"} and ways != {"-y"} else 90 if ways == {"-y"} else 0
         if turn:
             shape = shape.moved(cq.Location(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), turn))
@@ -319,7 +325,7 @@ def read(st, p):
         shape = shape.moved(cq.Location(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), 90 if far[:2].min() <= far[2:].min() + 1e-3 else -90))
         part, b = Body(shape.wrapped, fid="p"), box_of(shape)
         up, core, side = cut()
-    slides, stuck_left = slides_of(part, up, core, side, b) if side else ([], 0)
+    slides, stuck_left = slides_of(part, up, core, side, b, p.get("cross")) if side else ([], 0)
     lifts = lifts_of(part, core, side, b) if side and not slides else []  # `side` still counts these places: only an injection mould has lifters
     slab = cq.Solid.makeBox(b.xlen + 4 * m, b.ylen + 4 * m, b.zlen + 2 * m, cq.Vector(b.xmin - 2 * m, b.ymin - 2 * m, 1e-3))
     heights = [round(box_of(s).zmax, 3) for s in core.cq().intersect(slab).Solids()]

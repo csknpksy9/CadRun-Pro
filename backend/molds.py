@@ -347,13 +347,16 @@ def leaves(piece, others, move, far):
 def with_slides(part, up, side, slides, fid):
     """The upper half without what moves sideways, and the noses of the slides.
 
-    slides: [way, v0, v1, top] each; way 1 or -1: it is drawn out along +X or -X. The nose is what the upper half has beside the part
+    slides: [way, v0, v1, top] each; way 1 or -1: it is drawn out along +X or -X, or along +Y or -Y with a fifth value 1. The nose is what the upper half has beside the part
     from the parting plane z = 0 up to `top` and between v0 and v1, together with the pieces that the part holds there."""
     a, noses, left = bounds(up), [], list(side)
-    for i, (way, v0, v1, top) in enumerate(slides):
+    for i, (way, v0, v1, top, *along) in enumerate(slides):
         fr, name = Frame((0, 0, 0), (0, 0, 1), (1, 0, 0)), f"{fid}/s{i}"
-        window = box(fr, *((0, a[3] + 1) if way > 0 else (a[0] - 1, 0)), v0, v1, 0, top, name)
-        own = [q for q in left if (lambda b: b[1] > v0 - 1e-3 and b[4] < v1 + 1e-3 and b[5] < top + 1e-3 and (b[0] + b[3]) * way > 0)(bounds(q))]
+        u = 1 if along and along[0] else 0  # the axis it moves along, and the other one
+        v = 1 - u
+        out = (0, a[u + 3] + 1) if way > 0 else (a[u] - 1, 0)
+        window = box(fr, *((v0, v1, *out) if u else (*out, v0, v1)), 0, top, name)
+        own = [q for q in left if (lambda b: b[v] > v0 - 1e-3 and b[v + 3] < v1 + 1e-3 and b[5] < top + 1e-3 and (b[u] + b[u + 3]) * way > 0)(bounds(q))]
         body = boolean("common", up, [window], name)
         if body is None or not own:
             raise ValueError("Yan maçanın yeri parçada bulunamadı; parçayı modelden yeniden okuyun")
@@ -480,6 +483,8 @@ def make_mold(st, fid, p):
     if keep.startswith("lift") and int(keep[4:]) >= len(bars):
         raise ValueError("Eğik itici bulunamadı")
     made = [bars[int(keep[4:])]] if keep.startswith("lift") else [noses[int(keep[5:])]] if keep.startswith("slide") else [part] if keep == "part" else [ring] if keep == "strip" and ring else [up] if p.get("keep") == "up" else [low] if p.get("keep") == "low" else [up, low, *noses, *bars, *side]
+    if keep.startswith("slide") and len(p["slides"][int(keep[5:])]) > 4 and p["slides"][int(keep[5:])][4]:  # alone it is given as if it moved along X
+        made = [Body(q.cq().moved(cq.Location(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), -90)).wrapped, fid=fid) for q in made]
     for i, b in enumerate(made):
         st.bodies[fid if i == 0 else f"{fid}.{i}"] = b
     st.tools[fid] = (made, "new", None)

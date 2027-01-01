@@ -15,7 +15,12 @@ import {
   STOP,
   cylinderRows,
   cylinderSteps,
+  channelsPast,
+  facesOf,
+  lowest,
+  on,
   placeSlides,
+  seen,
   slideInputs,
   slideSizes,
   windows,
@@ -442,7 +447,7 @@ export const MOULDS = {
         !p.side || hooks,
         `Parçada tek eksende çalışan yan maça ve eğik iticilerle çıkmayan ${p.side} yer var (iç kaburgada delik, iki eksende yan delik ya da tırnak gibi); o yerleri değiştirin ya da açılma yönünü elle seçin`,
       );
-      need(n === 1 || !(p.slides?.length > 1), "Parçanın karşılıklı iki yanında maça var; tek gözlü kalıp seçin");
+      need(n === 1 || !(p.slides?.length > 1), "Parçanın birden çok yanında maça var; tek gözlü kalıp seçin");
       need(v.sh >= 0 && v.sh <= 5, "Çekme payı % 0 ile 5 arasında olmalı");
       need(v.P1 >= 50 && v.P1 <= 1500, "Göz basıncı 50 ile 1500 bar arasında olmalı");
       need(v.SF >= 1, "Kapama emniyeti 1 ya da daha büyük olmalı");
@@ -490,18 +495,29 @@ export const MOULDS = {
       const aloof = (rp) => Math.max(rp / 2 + 5, 11, sprung ? round(rp) + 1 : 0); // from that axis to the edge of the ejector plates
       const way0 = roundUp(Math.max(...p.cores.map((h) => h * k), z1 > 0 ? 5 : 0, 5) + 8, 1); // of the ejector plate
       if (hooks) liftsAsked(p, { plated: v.eject === "plate", set, n, above });
-      const lift = hooks ? liftSizes(p.lifts, { k, shift, travel: way0 }) : null;
       const under = roundUp(roundUp(Math.max(-z0, 0) + near, 0.5) + 1.5 * d, 1); // height of the core insert below the parting plane
+      const lift = hooks ? liftSizes(p.lifts, { k, shift, travel: way0 }) : null;
       const lean = (lift?.L || []).map((c) => plan(lift, c, -under, c.top)).flatMap((c) => [-c[0], c[2]]);
       const inM0 = 8;
-      const a = 2 * roundUp(Math.max(half[0] + m, beside, ...lean.map((x) => x + 4)), 1);
       const wins = windows(p.slides || [], k, shift);
+      const crossing = wins.filter((c) => c.ax);
+      const a =
+        2 *
+        roundUp(
+          Math.max(
+            half[0] + m,
+            beside,
+            ...lean.map((x) => x + 4),
+            ...crossing.map((c) => Math.abs(c.y) + c.win / 2 + 20),
+          ),
+          1,
+        );
       const b =
         2 *
         roundUp(
           Math.max(
             half[1] + m,
-            ...wins.map((c) => Math.abs(c.y) + c.win / 2 + 20),
+            ...wins.filter((c) => !c.ax).map((c) => Math.abs(c.y) + c.win / 2 + 20),
             ...(lift?.L || []).map((c) => Math.abs(c.y) + c.w / 2 + GUIDE.side + 2 + HEADS[inM0][0] / 2 + 1.5 * inM0),
           ),
           1,
@@ -523,10 +539,14 @@ export const MOULDS = {
         need(!plated, `${kind} kalıpta sıyırıcı plaka kurulmaz; itici pim ya da yandan yolluk seçin`);
         need(!wins.length, `${kind} kalıpta yan maça kurulmaz; yandan yolluk seçin`);
       }
-      const zu = +roundUp(Math.max(z1, 0) + near, 0.5).toFixed(2);
       const Pc = pressed ? deepPressure(v.P1, deep) : moved ? v.P2 / 10 : (v.P1 * q.K) / 10;
       const holds = (h) => pushOff(v.mu, q.E, sh / 100, Math.min(s, p.sm * k * 1.2), Math.max(h, 1));
       const gear = wins.length ? slideSizes(wins, { al: v.al, pull: holds, Pc, drive: v.drive, ph: v.ph }) : null;
+      // where slides cross the water, it passes above their room
+      const zu = +roundUp(
+        Math.max(Math.max(z1, 0) + near, crossing.length ? gear.hb + HEEL.gap + d / 2 + 5 : 0),
+        0.5,
+      ).toFixed(2);
       const hu = roundUp(Math.max(zu + 1.5 * d, gear ? gear.hb + HEEL.gap : 0), 1);
       // channels three diameters apart, so that pins fit between them; the outer ones keep clear of the screws of the insert
       const inM = Math.min(a, b) >= 70 ? 8 : 6;
@@ -574,6 +594,12 @@ export const MOULDS = {
               [-Xc, y, -1],
             ]);
       const Xi = Xc + a / 2;
+      const faces = facesOf(wins, cav, a, b);
+      const coolUp = crossing.length ? channelsPast(gear, faces, { cool, d, least: side[0], last }) : cool;
+      need(
+        coolUp.length > 1,
+        "Y yönündeki kızakların eğik pimleri yanında soğutma kanalına yer kalmıyor; eğik pim açısını küçültün",
+      );
       const Dr = n === 1 ? 0 : Math.min(10, Math.max(3, roundUp(s + 1.5, 0.5)));
       const Dm = n === 4 ? Math.min(12, roundUp(Dr * 2 ** (1 / 3), 0.5)) : Dr;
       const landG = 1;
@@ -588,10 +614,7 @@ export const MOULDS = {
       const form = heated ? manifoldOf(nozzle, over3, cav) : null;
       const Yi = Yc + b / 2;
       const hold = [-1, 1].flatMap((i) => [-1, 1].map((j) => [i * (a / 2 - 1.5 * inM), j * (b / 2 - 1.5 * inM)]));
-      const faces = cav.flatMap(([cx, cy, t]) =>
-        wins.map((c) => ({ x: cx + t * c.way * (a / 2), y: cy + t * c.y, u: t * c.way, way: c.way, y0: c.y })),
-      );
-      const reach = Math.max(Yi, ...faces.map((f) => Math.abs(f.y) + gear.half));
+      const reach = Math.max(Yi, ...faces.map((f) => (f.ax ? 0 : Math.abs(f.y) + gear.half)));
       const units = UNITS.filter(([W, R, dp, M, rp]) => {
         const E = W - 2 * R - 4;
         return (
@@ -643,7 +666,7 @@ export const MOULDS = {
             [0, 0, (n === 1 ? 12 : 16) / 2 + 2],
           ],
           through: [...f.posts.map((c) => [...c, f.db / 2]), ...f.back.map((c) => [...c, round(rp)])],
-          own: (t) => hold.map((c) => [c[0] * t.way - a / 2, (c[1] - t.y0) * t.way, HEADS[inM][0] / 2 + 1]),
+          own: (t) => hold.map((c) => [...seen(t, c), HEADS[inM][0] / 2 + 1]),
         });
       };
       const fits = ([W, , dp, M], q2) =>
@@ -710,7 +733,9 @@ export const MOULDS = {
         ? strips({ F: n * Fe, one: Fe, rim: p.rim, k, s, span: 2 * Math.abs(back[0][0]), L, rp, plates: PLATES })
         : null;
       const Ts = strip ? strip.T : load ? load.T : 0; // stripper or loading plate between the halves; the core stands below it
-      const zl = -+roundUp(Math.max(-z0, 0) + near + Ts, 0.5).toFixed(2);
+      const zl = -+roundUp(Math.max(Math.max(-z0, 0) + near + Ts, crossing.length ? lowest(gear, d) : 0), 0.5).toFixed(
+        2,
+      );
       const hl = roundUp(-zl + 1.5 * d, 1);
       const three = third
         ? {
@@ -811,7 +836,10 @@ export const MOULDS = {
       // ---------- ejector pins: clear of the channels, away from the screws of the insert ----------
       const all = p.pins.map((c) => [c[0] * k - shift[0], c[1] * k - shift[1], c[2] * k, c[3] * k]);
       const underNose = (c, r) =>
-        wins.some((h) => h.way * (c[0] + shift[0]) > h.in - r && Math.abs(c[1] - h.y) < h.win / 2 + r);
+        wins.some((h) => {
+          const [out, aside] = h.ax ? [c[1] + shift[1], -c[0]] : [c[0] + shift[0], c[1]];
+          return h.way * out > h.in - r && Math.abs(aside - h.y) < h.win / 2 + r;
+        });
       const clearOf = (dpin, T) =>
         all.filter(
           (c) =>
@@ -907,7 +935,7 @@ export const MOULDS = {
       const heat = (mass / 1000) * q.cp * (q.Tm - q.Te);
       const power = heat / cycle;
       const water = (power / (4.186 * v.dT)) * 60;
-      const tubes = (cool.length + coolLow.length) * (n === 1 ? 1 : 2);
+      const tubes = (coolUp.length + coolLow.length) * (n === 1 ? 1 : 2);
       const nu = 0.8;
       const need1 = ((10000 * PI * d * nu) / 4 / 1000 / 1000) * 60;
       const each = Math.max(need1, water / tubes);
@@ -933,8 +961,11 @@ export const MOULDS = {
             d,
             db,
             tall: tall + (three ? PLATE3.T : hot ? hot.Tf : 0),
-            channels: (n === 1 ? [0] : [Xc, -Xc]).flatMap((c) => [...cool, ...coolLow].map((x) => c + x)),
-            slides: (slide?.faces || []).map((f) => [f.y, Math.max(slide.half, slide.hyd?.half || 0) + 2]),
+            channels: (n === 1 ? [0] : [Xc, -Xc]).flatMap((c) => [...coolUp, ...cool, ...coolLow].map((x) => c + x)),
+            slides: (slide?.faces || [])
+              .filter((f) => !f.ax)
+              .map((f) => [f.y, Math.max(slide.half, slide.hyd?.half || 0) + 2]),
+            ends: (slide?.faces || []).filter((f) => f.ax).map((f) => [f.x, slide.half + 2]),
             upright: [
               ...bolts.map((c) => [...c, M / 2 + 1]),
               ...dowels.map((c) => [...c, 5]),
@@ -1047,16 +1078,16 @@ export const MOULDS = {
                 )
               : []),
             ...(slide?.faces || []).flatMap((f) => {
-              const box = (x0, x1, y0, y1) => [
-                bar(f.x + f.u * x0, f.y + f.u * y0, f.x + f.u * x1, f.y + f.u * y1),
-                "m",
-              ];
+              const box = (x0, x1, y0, y1) => {
+                const [q0, q1] = [on(f, x0, y0), on(f, x1, y1)];
+                return [bar(q0.x, q0.y, q1.x, q1.y), "m"];
+              };
               return [
                 box(0, slide.xb, -slide.sw / 2, slide.sw / 2),
                 ...[-1, 1].map((i) => box(0.5, slide.gl, (i * slide.sw) / 2, i * slide.half)),
                 slide.hyd
                   ? box(slide.wall, slide.wall + slide.hyd.t, -slide.hyd.half, slide.hyd.half)
-                  : [dot([f.x + f.u * slide.stop, f.y], STOP / 2), "m"],
+                  : [dot(Object.values(on(f, slide.stop, 0)), STOP / 2), "m"],
               ];
             }),
           ],
@@ -1092,7 +1123,7 @@ export const MOULDS = {
           T1,
           T2,
           cool: coolLow,
-          coolUp: lift ? cool : undefined,
+          coolUp: lift ? cool : crossing.length ? coolUp : undefined,
           lift,
           Xc,
           Yc,

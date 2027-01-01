@@ -6069,7 +6069,6 @@
   "Parçanın iki ucu da açık; şişirme kalıbında dip kapalı olmalı": "Both ends of the part are open; for a blow mould the bottom must be closed",
   "Parçanın içi boş değil": "The part is not hollow",
   "Parçanın kabı": "Cup of the part",
-  "Parçanın karşılıklı iki yanında maça var; tek gözlü kalıp seçin": "The part has cores on two opposite sides; choose a single-cavity mould",
   "Parçanın kenarı ayırma düzleminde bitmiyor; sıyırıcı plaka onu itemez, itici pim seçin": "The edge of the part does not end at the parting plane; the stripper plate cannot push it, choose ejector pins",
   "Parçanın kenarı ayırma düzleminin altına iniyor; zımba toz boşluğuna giremez, transfer kalıbını seçin": "The edge of the part goes below the parting plane; the punch cannot enter the powder chamber, choose the transfer mould",
   "Parçanın kenarını bu zımba verir": "This punch gives the edge of the part",
@@ -12213,5 +12212,9 @@
   "Yayın en çok sıkışması": "Largest compression of the spring",
   "İtme sonunda yay kuvveti": "Spring force at the end of ejection",
   "N, makinenin iticisi bunu da yener": "N, the ejector of the machine overcomes this too",
-  "F0 = 1,5·m·g ; x0 = F0/(4·R) ; F = 4·R·(x0 + yol)": "F0 = 1.5·m·g ; x0 = F0/(4·R) ; F = 4·R·(x0 + travel)"
+  "F0 = 1,5·m·g ; x0 = F0/(4·R) ; F = 4·R·(x0 + yol)": "F0 = 1.5·m·g ; x0 = F0/(4·R) ; F = 4·R·(x0 + travel)",
+  "Parçanın birden çok yanında maça var; tek gözlü kalıp seçin": "Side cores stand at more than one side of the part; choose a mould with one cavity",
+  "Y yönündeki kızakların eğik pimleri yanında soğutma kanalına yer kalmıyor; eğik pim açısını küçültün": "No room for cooling channels beside the angle pins of the slides along Y; choose a smaller pin angle",
+  "İki eksende yan maçada kızakları yalnız eğik pim çeker; Yan maçayı çeken seçeneğini değiştirin": "With slides along two axes only angle pins draw them; change the setting for what draws the side core",
+  "Yan maçalar iki eksende: kızak yolu {0} mm, eğik pim {1}°, takoz {2}°; üstte kalan kızağın ağırlığını bilyalı pimler taşır, açık kalıpta yerinden düşmediği denenecek": "Slides along two axes: travel {0} mm, angle pin {1}°, heel block {2}°; the ball catches carry the weight of the slide at the top, check that it does not drop while the mould is open"
 }

@@ -4,7 +4,7 @@ import { LOAD, RESINS, chamber, deepPressure, heaters, pot, potSize } from "./mo
 import { PLATE3, pointGate } from "./mould3";
 import { fresh, passes, solve } from "./machcalc";
 import { MOULDSAMPLE, PLASTICS, coolingTime, farthest, pushOff } from "./mould";
-import { angleD } from "./mouldslide";
+import { angleD, on } from "./mouldslide";
 import { faces, plan } from "./mouldlift";
 import { projectFor, withProject } from "./machproj";
 import { material } from "./materials";
@@ -524,4 +524,31 @@ test("return springs push the plates home, are not overpressed and fit round the
     for (const [x] of o.back) expect(Math.abs(x) + q.D / 2).toBeLessThanOrEqual(o.E / 2);
   }
   expect(() => solve("mould", { ...fresh("mould"), eject: "plate", home: "spring" })).not.toThrow();
+});
+
+test("slides along both axes stay apart, and the water passes beside their pins", () => {
+  const y1 = MOULDSAMPLE.box[4];
+  const along = (way) => ({ ...HOLE, way, ax: 1, in: y1 - 2, out: y1 });
+  for (const slides of [
+    [HOLE, along(1)],
+    [HOLE, { ...HOLE, way: -1 }, along(1), along(-1)],
+  ]) {
+    const o = run({ part: { ...MOULDSAMPLE, slides }, n: "1" }).out;
+    const g = o.slide;
+    const R = g.faces.map((f) => {
+      const c = [on(f, 0, -g.half), on(f, g.gl, g.half)];
+      return [0, 1].map((i) => c.map((q) => Object.values(q)[i]).sort((p, q) => p - q));
+    });
+    R.forEach(([X, Y], i) => {
+      expect(X[0] > -o.W / 2 && X[1] < o.W / 2 && Y[0] > -o.L / 2 && Y[1] < o.L / 2).toBe(true);
+      for (const [P, Q] of R.slice(0, i)) expect(X[0] > P[1] || X[1] < P[0] || Y[0] > Q[1] || Y[1] < Q[0]).toBe(true);
+      for (const [x, y] of o.posts)
+        expect(Math.hypot(Math.max(X[0] - x, x - X[1], 0), Math.max(Y[0] - y, y - Y[1], 0))).toBeGreaterThan(o.db / 2);
+    });
+    expect(o.zu - o.d / 2).toBeGreaterThan(g.hb + 2);
+    for (const f of g.faces.filter((c) => c.ax))
+      for (const x of o.coolUp)
+        for (const e of g.eta) expect(Math.abs(x - on(f, 0, e).x)).toBeGreaterThan((g.d + o.d) / 2 + 1);
+  }
+  expect(() => run({ part: { ...MOULDSAMPLE, slides: [HOLE, along(1)] }, n: "1", drive: "hyd" })).toThrow(/eğik pim/);
 });
