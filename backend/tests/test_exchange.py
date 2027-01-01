@@ -131,3 +131,14 @@ def test_endpoints(assembly):
     assert requests.post(f"{API}/cad/assembly", files={"file": ("a.step", b"bozuk")}, timeout=60).status_code == 400
     assert requests.post(f"{API}/pdf/import", files={"file": ("a.pdf", pdf("0 0 m 9 9 l S"))}, timeout=60).json()["pages"][0]["items"]
     assert requests.post(f"{API}/pdf/import", files={"file": ("a.pdf", b"bozuk")}, timeout=60).status_code == 400
+
+
+def test_surface_models_are_parted(tmp_path):
+    """One faulty shell makes OpenCASCADE drop its whole surface model, so every shell gets a model of its own then"""
+    path = tmp_path / "a.stp"
+    path.write_bytes(b"#1=SHELL_BASED_SURFACE_MODEL('NONE',(#5,#6));\n#2 = SHELL_BASED_SURFACE_MODEL ( 'it''s', ( #7 ) ) ;\n"
+                     b"#3 = MANIFOLD_SURFACE_SHAPE_REPRESENTATION ( 'm', ( #1, #2, #8 ), #9 );\n")
+    assert exchange._one_by_one(str(path))
+    text = path.read_bytes()
+    assert b"#1=SHELL_BASED_SURFACE_MODEL('NONE',(#5));" in text and b"#4=SHELL_BASED_SURFACE_MODEL('NONE',(#6));" in text and b"( #1,#4, #2, #8 )" in text
+    assert not exchange._one_by_one(str(path))

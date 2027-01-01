@@ -39,7 +39,7 @@ Bu sayfa her bölümün ne yaptığını, neyle denendiğini ve neyi yapmadığ�
 | --- | --- | --- |
 | 2B | CADRUN (eski KADRAN ve OCAD), DWG, DXF, DWT, DWS, yedekler (BAK, SV$), PDF, AI (PDF uyumlu), SVG, PLT/HPGL, nokta listesi (CSV, TXT, XYZ), PNG/JPG/BMP/GIF/WebP | CADRUN, DWG ve DWT (2000-2018), DXF (R12-2018), PDF, SVG, PLT, PNG |
 | 3B | STEP (parça ve montaj), IGES, BREP, FreeCAD (FCStd) | STEP, IGES, BREP |
-| Başka programların 3B dosyaları | SolidWorks (SLDPRT, SLDASM), CATIA V5 (CATPart, CATProduct), NX (PRT), Parasolid (X_T, X_B), Inventor, Solid Edge, Rhino, ACIS | |
+| Başka programların 3B dosyaları | SolidWorks (SLDPRT, SLDASM), CATIA V5 (CATPart, CATProduct), NX (PRT), Parasolid (X_T, X_B), PTC Creo (PRT, ASM), Inventor, Solid Edge, Rhino, ACIS, SketchUp, Shapr3D, Alibre, IronCAD, Creo View (PVZ) | |
 | Başka programların teknik resimleri | SolidWorks (SLDDRW), son kaydedilen görüntüsüyle | |
 | Üçgen ağ | STL, 3MF, OBJ, PLY, GLTF/GLB, AMF, DAE, FBX, 3DS, WRL, VTK, OFF | STL, 3MF, OBJ, PLY, GLB, USD (.usda) |
 
@@ -48,6 +48,10 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 - GLB ve USD (`backend/scenefile.py`) sunum, web ve görselleştirme içindir. Montaj ağacı, parça adları ve yerleri, gövde ve yüz renkleri, malzemenin parlaklığı ve saydamlığı yazılır; aynı parça dosyada bir kez durur, yuvarlak yüzeyler pürüzsüz görünür. Ahşap ve fırça deseni gibi dokular yazılmaz.
 - Gerçek dosyalarla denenenler: SolidWorks montajları ve bir çizim, NX parçaları, CATIA parçaları ve montajları, Parasolid metin dosyaları (X_T). X_B yalnız üretilmiş deneme dosyalarıyla denendi. Inventor, Solid Edge, Rhino ve ACIS denenmedi.
 - Okuyucunun eksik bıraktığı yüzeyleri `backend/native_mend.py` tamamlar. Yalnız çevresinden hesaplanan yüzey varsa program bunu açılışta söyler. Yüzeyleri okunan ama birleştirilemeyen CATIA parçalarını `backend/native_display.py`, dosyadaki görüntü üçgenlerinden yararlanarak katıya çevirir.
+- PTC Creo parçaları ve montajları açılır, `parca.prt.1`, `montaj.asm.3` gibi sonu numaralı adlarla da; aynı dosyanın birkaç kaydı birlikte seçilirse en yenisi alınır. Yalın parçalar ölçüsünde kapalı katı olarak gelir. Serbest biçimli yüzeyi ve yuvarlatması çok olan parçalarda yüzeyler eksik kalabilir; program bunu açılışta söyler. ZIP'te Creo dosyalarının yanında STEP varsa o açılır. 11 parça ve 3 montajla denendi: 4 parça STEP'iyle aynı hacimde katı, 6 parça eksik yüzeyle açıldı, 1 parça açılmadı. Creo çizimi (DRW) okunmaz.
+- Parasolid metin dosyaları (X_T) 2003'ten bugüne birçok sürümden, büyük kalıplarla da denendi. Çok büyük dosyalar birkaç dakika sürebilir.
+- SketchUp, Shapr3D, Alibre, IronCAD ve Creo View dosyaları elde örnek olmadığı için denenmedi.
+- Yüzey modeli olarak kaydedilmiş bir STEP'te bozuk bir yüzey grubu varsa o grup atlanır, geri kalanı açılır ve program bunu söyler.
 - CATIA montajının (CATProduct) düzeni dört örnekten çözüldü; başka sürümlerin montajları açılmayabilir. O zaman STEP olarak alınmalıdır.
 - Montajın parçaları ayrı dosyalardaysa montajla birlikte seçilmeli ya da hepsi bir ZIP'e konmalıdır.
 - SolidWorks parçasına yazılmış ölçü, tolerans, referans ve geometrik toleranslar (`backend/swpmi.py`) ait oldukları yüzeylere bağlanır, modelin üzerinde görünür ve teknik resme gelir. Yüzeyi bulunamayanlar Parça Bilgileri'nde yazı olarak durur. Bir gerçek parçayla denendi.
@@ -83,6 +87,14 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 - Kesit görünüşünde deliklerin eksen aralıkları, çapları ve havşa derinlikleri gelir. Eşit delikler modelden sayılarak tek ölçüyle yazılır: 4× Ø9. Döner parçada iç ve dış çaplar, karşılıklı deliklerde delik çemberi yazılır; yarım kesitte iç çapın ölçü çizgisi ekseni biraz geçer ve tek okludur.
 - Ara ölçüler zincir olarak yazılınca toplam boy en dışta, yardımcı ölçü olarak parantez içindedir: (140). İzometrik gibi eğik görünüşler ölçülendirilmez.
 - Pahlar yatay ya da dikey bir kenarla ona dik bir kenar arasındaysa tanınır; eğik duran pahlar için **Pah Ölçüsü** (`DIMCHAMFER`) kullanılır.
+
+### Ölçüleri ve çerçeveleri taşıma
+
+- Ölçü, geometrik tolerans çerçevesi, referans, kılavuz çizgili not ve yazı, fareyle basılı tutup sürüklenerek taşınır (tablette parmağı kısa süre basılı tutarak). Gösterdiği yer değişmez, kılavuz çizgisi deliğe bağlı kalır. Birkaçı seçiliyse birlikte gider, Esc vazgeçer.
+- Doğrusal ölçü çizgisine dik sürüklenince ölçü çizgisi, çizgi boyunca sürüklenince yalnız yazısı kayar.
+- Seçili çerçevede iki tutamak vardır: biri gösterdiği noktayı, öteki çerçeveyi taşır.
+- Yeni yer çizimle kaydedilir ve görünüşler yenilenince korunur.
+- Oklar dairenin içine ya da ölçü çizgisine sığmıyorsa dıştan gösterilir.
 
 ### Kesit görünüşleri
 

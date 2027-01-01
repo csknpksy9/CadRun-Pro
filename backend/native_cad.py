@@ -27,7 +27,7 @@ import native_display
 import native_mend
 import swpmi
 
-PARTS = ("sldprt", "catpart", "prt", "ipt", "par", "psm", "3dm", "x_t", "x_b", "xmt_txt", "xmt_bin", "sat", "sab")
+PARTS = ("sldprt", "catpart", "prt", "ipt", "par", "psm", "3dm", "x_t", "x_b", "xmt_txt", "xmt_bin", "sat", "sab", "skp", "shapr", "ad_prt", "ad_smp", "ics", "pvz")
 ASSEMBLIES = ("sldasm", "iam", "asm", "catproduct")
 EXT = PARTS + ASSEMBLIES
 MAY_HOLD_PARTS = ASSEMBLIES + ("prt",)  # NX calls its parts and its assemblies the same
@@ -42,8 +42,27 @@ def program():
     return at or (str(beside) if beside.exists() else None)
 
 
+VERSION = re.compile(r"(\.(?:prt|asm))\.(\d+)$", re.I)
+
+
+def plain(name):
+    """The name without the number that Creo puts behind it at every save: part.prt.3"""
+    return VERSION.sub(r"\1", name)
+
+
+def newest(files):
+    """Of the saves of one Creo file only the last one, under its plain name; a file without a number is the newest"""
+    out = {}
+    for n, d in files:
+        m = VERSION.search(n)
+        at = (base(plain(n)).lower(), d[:5] == b"#UGC:") if m else n
+        if at not in out or m and int(m[2]) > out[at][0]:
+            out[at] = (int(m[2]) if m else 0, plain(n), d)
+    return [(n, d) for _, n, d in out.values()]
+
+
 def ext_of(name):
-    return name.rsplit(".", 1)[-1].lower()
+    return plain(name).rsplit(".", 1)[-1].lower()
 
 
 def base(path):
@@ -52,7 +71,7 @@ def base(path):
 
 
 def stem(name):
-    return base(name).rsplit(".", 1)[0]
+    return plain(base(name)).rsplit(".", 1)[0]
 
 
 def inside(data):
@@ -74,25 +93,10 @@ def _run(*args):
 
 def _store(folder, name, data):
     ext = ext_of(name)
-    if ext in ("x_t", "xmt_txt"):
-        data = flagged(data)
     path = os.path.join(folder, f"in{len(os.listdir(folder))}.{RENAMED.get(ext, ext)}")
     with open(path, "wb") as fh:
         fh.write(data)
     return path
-
-
-FLAG = re.compile(rb"(\d{1,2}) ([A-Za-z_][A-Za-z_]*)(?:0 1 \d+ [a-zA-Z]+|[1-9]\d* 1 )([TF])")
-
-
-def flagged(data):
-    """A Parasolid text file as cadmpeg takes it: where new kinds of records are declared (Parasolid 37 and others), it expects a
-    number for a flag that the file writes as T or F, and stops reading there"""
-    i = data.find(b"\n", data.find(b"**END_OF_HEADER")) + 1
-    if not i or not data[i:i + 1] == b"T":
-        return data
-    text = data[i:].replace(b"\r", b"").replace(b"\n", b"")  # lines break anywhere, also within a word
-    return data[:i] + FLAG.sub(lambda m: m[0][:-1] + (b"1 " if m[3] == b"T" else b"0 ") if len(m[2]) == int(m[1]) else m[0], text)
 
 
 XB = b"""**ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz**************************
@@ -193,7 +197,10 @@ class Reader:
         says, drawn = self.said.pop(key, None), None
         try:
             step, lost, rep = _step(path, name)
-            got = exchange.import_assembly(step, "stp")
+            try:
+                got = exchange.import_assembly(step, "stp")
+            except ValueError:  # read, but without a single surface
+                raise ValueError(f"{name}: içindeki geometri okunamadı. Kendi programında STEP olarak kaydedip onu açın")
             bodies = exchange.flattened(got)
         except ValueError as e:
             if ext_of(name) not in ("catpart", "sldprt"):
@@ -302,7 +309,7 @@ class Reader:
         path = doc.get("path") or doc.get("document", {}).get("path")
         names = [base(path)] if path else [n for n in (definition.get("source_name"), definition.get("label"), occ.get("name"), *definition.get("also", [])) if n]
         for n in names:
-            for k in (n.lower(), *(f"{n.lower()}.{x}" for x in ("prt", "catpart", "catproduct"))):
+            for k in (n.lower(), *(f"{n.lower()}.{x}" for x in ("prt", "asm", "catpart", "catproduct"))):
                 if k in self.files:
                     return self.files[k][0], k
         plain = lambda k: re.sub(r"[ _+]+", "_", k.lower())  # on their way through the internet names lose their spaces
@@ -375,6 +382,8 @@ class Reader:
             names = sorted(names)
             return ", ".join(names[:8]) + (f" ve {len(names) - 8} dosya daha" if len(names) > 8 else "")
         out = []
+        if any(self.files[k][1][:5] == b"#UGC:" for k in self.used if k in self.files and (self.files[k][0] in self.partial or self.files[k][0] in self.open)):
+            out.append("Creo dosyalarının okunması henüz eksik: gelen yüzeyler ölçüsünde ve yerindedir, eksikler olabilir. Tamamı için Creo'da STEP olarak kaydedip onu açın")
         if self.missing:
             out.append(f"{len(self.missing)} parçanın dosyası verilmedi: {some(self.missing)}. Montajla parça dosyalarını birlikte seçin ya da hepsini bir ZIP'e koyun")
         if self.unread:
@@ -484,7 +493,11 @@ def checked(brep):
 def read(files):
     """files: [(name, bytes)], the one to open first → { parts, components, notes, used }.
     Of several files the assembly that no other one contains is opened; `used` names the files that went into it."""
-    first = base(files[0][0]).lower()
+    first = plain(base(files[0][0])).lower()
+    saves = {}
+    for n, _ in files:
+        saves.setdefault(plain(base(n)).lower(), []).append(base(n))
+    files = newest(files)
     with tempfile.TemporaryDirectory() as folder:
         r = Reader(folder, files)
         tops = [k for k in r.files if k in r.given and ext_of(k) in MAY_HOLD_PARTS and r.tree(k)]
@@ -505,4 +518,4 @@ def read(files):
         if not comps:
             raise ValueError(". ".join(notes) or "montajda açılacak parça yok")
         comps = exchange.made_rigid(r.asm.parts, comps)
-        return {"parts": r.asm.parts, "components": comps, "notes": notes, "name": stem(r.files[top or first][0]), "used": [r.files[k][0] for k in r.used & r.given]}
+        return {"parts": r.asm.parts, "components": comps, "notes": notes, "name": stem(r.files[top or first][0]), "used": [n for k in r.used & r.given for n in saves[k]]}
