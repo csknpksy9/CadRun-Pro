@@ -388,5 +388,7 @@ export function camScene(scene) {
     pathG.visible = !sim || s.camShow.paths;
     return !!sim && on;
   };
-  return { sync, tick, box: () => (g.visible ? new THREE.Box3().setFromObject(baseG) : null) };
+  // whether the picture moves by itself: the simulation plays, or is on its way to a place
+  const moving = () => { const q = getState().camSim; return !!sim && !!q && (sim.want != null || (!!q.playing && !sim.done)); };
+  return { sync, tick, moving, box: () => (g.visible ? new THREE.Box3().setFromObject(baseG) : null) };
 }
