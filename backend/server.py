@@ -19,6 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.cors import CORSMiddleware
 
 import cad_engine
+import cam.flex as flex
 import cam.job as cam
 import cam.pbq as pbq
 import cam.remain as remain
@@ -279,6 +280,21 @@ async def cam_holds(body: ClampIn):
 @api_router.post("/cam/fixture")
 async def cam_fixture(body: ClampIn):
     return await cam_answer(remain.fixture, body.features, body.setup or {})
+
+
+class FlexIn(FeaturesIn):
+    legs: List[dict]
+    tools: List[dict] = []
+    mach: Optional[dict] = None
+    E: float
+    nu: float = 0.3
+    N: float = 0
+
+
+@api_router.post("/cam/flex")
+async def cam_flex(body: FlexIn):
+    """How far the part gives way under the cutting and the holding force"""
+    return await cam_answer(flex.bending, body.features, body.legs, body.tools, body.mach, body.E, body.nu, body.N)
 
 
 @api_router.post("/cam/program")
