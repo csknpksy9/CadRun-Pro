@@ -359,6 +359,12 @@ Eğimsiz yüzeyler, fazla uzun takoz ve önce haddelenmesi ya da çekilmesi gere
 
 ### Çapak kesme kalıbı
 
+"Kurulacak kalıp" seçeneği bitirme vuruşundan önceki kalıpları da kurar; her biri aynı parçadan hesaplanan ayrı bir kalıptır:
+
+- Ön dövme kalıbı: boşluk planda her yandan 0,5-1 mm dar, köprüdeki metali de alacak kadar (en çok % 15) yüksek, keskin köşeleri büyük yarıçaplı, çapağı daha kalındır. Takoz bitirme kalıbınınkidir. Parçada zaten yuvarlatılmış olan köşeler büyütülmez, resme not düşülür
+- Ön şekil kalıbı: uzun parçada her kesite, parçanın ve çapağın orada istediği kadar metal veren döner çubuk ve bunu biçimleyen kalıp. Kısa parçada gerekmez. Ekseni eğri parçada çubuğun bükülmesi gerektiği söylenir; bükme kalıbı kurulmaz
+- "Vuruş sırası" satırı parçaya hangilerinin gerektiğini söyler
+
 **Çapak Kesme** (`CAPAKKALIBI`) dövülen parçanın çevresindeki çapağı alan kalıbı kurar. Dosyada dövme kalıbı varsa parça ve çapak ölçüleri ondan alınır, yoksa parça açık modelden okunur.
 
 - Hesap: sıcak ya da soğuk kesme seçimi, kesilen çevre ve kalınlık, kesme kuvveti, pres, zımba ile ağız arasındaki boşluk, zımbanın parçaya basıncı, en az pres kursu, çapak hurdası

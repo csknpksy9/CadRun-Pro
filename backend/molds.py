@@ -20,6 +20,7 @@ from OCP.TopoDS import TopoDS_Solid
 import evaluate
 import features
 import gating
+import preforms
 from kernel import Body, Frame, boolean, carry, face_center, listed, solid
 from shapes import divided
 from surfaces import wide_plane
@@ -430,7 +431,8 @@ def make_mold(st, fid, p):
     "part", "strip" or "slide0", "slide1", "lift0"...; strip: thickness of a stripper plate below z = 0; slides: what is drawn out sideways, see with_slides; lifts: see with_lifters.
     pose: {flip, turn, z}: the part is turned over, turned round by degrees and moved first.
     cast: {n, pitch, metal, end} for a pressure die casting die: n parts side by side along Y in one insert, metal: see gating.piece;
-    end: by how much the lower insert is longer at both ends."""
+    end: by how much the lower insert is longer at both ends.
+    early: for a blow before the finishing one of a forging, see preforms.Early."""
     bid = st.real(p.get("target"))
     if bid not in st.bodies or not st.bodies[bid].cq().Solids():
         raise ValueError("Kalıbı yapılacak katı parça seçilmemiş")
@@ -438,6 +440,9 @@ def make_mold(st, fid, p):
     part, shrink, size = st.bodies[bid], features.num(p, "shrink"), p.get("size")
     if p.get("pose"):
         part = Body(gating.posed(part.cq(), p["pose"].get("flip"), float(p["pose"].get("z") or 0), float(p["pose"].get("turn") or 0)).wrapped, fid=fid)
+    early = preforms.Early(p["early"], shrink) if p.get("early") and size else None
+    if early:
+        part = early.ready(part, fid)
     if shrink:
         part = shrunk(part, shrink, cq.Vector(0, 0, 0) if size else part.cq().Center(), fid)
     level = float(p["level"]) if p.get("level") is not None else None
@@ -457,11 +462,14 @@ def make_mold(st, fid, p):
 
         def block(b):
             return b[0] - m, b[3] + m, b[1] - m, b[4] + m, b[2] - under, b[5] + over
-    up, low, side = halves(part, d, fid, block, level)
+    if early:
+        up, low, side = halves(part, d, fid, lambda _: early.size(block(_)), level)
+    else:
+        up, low, side = halves(part, d, fid, block, level)
     noses = []
     if p.get("cast") and size:
         c = p["cast"]
-        metal = gating.system(c["metal"], f"{fid}/m") if c.get("metal") else None
+        metal = gating.system(early.metal(c["metal"]) if early else c["metal"], f"{fid}/m") if c.get("metal") else None
         up, low, part = (gating.beside(q, int(c["n"]), float(c.get("pitch") or 0), fid) for q in (up, low, part))
         if metal:
             up, low = (max(solids(boolean("cut", q, [metal], fid), fid, t), key=lambda s: s.volume()) for q, t in ((up, "u"), (low, "l")))
@@ -470,6 +478,8 @@ def make_mold(st, fid, p):
             q = [float(v) for v in size]
             back = q[2] + int(c["n"]) * float(c["pitch"]) if int(c["n"]) > 1 else q[3]
             low = boolean("add", low, [box(Frame((0, 0, 0), (0, 0, 1), (1, 0, 0)), q[0], q[1], y, y + float(c["end"]), q[4], level or 0, f"{fid}/e{i}") for i, y in enumerate((q[2] - float(c["end"]), back))], fid)
+    if early:
+        up, low, part = early.done([up, low, part], fid)
     if p.get("slides"):
         up, noses, side = with_slides(part, up, side, p["slides"], fid)
     bars = []
