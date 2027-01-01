@@ -1,4 +1,6 @@
 // The CAM side of the right panel: machine, setups with their operations, and the values of what is chosen.
+import { Fragment } from "react";
+import { turnText } from "@/cad/camleft";
 import { useStore, getState, setState } from "@/cad/store";
 import { run } from "@/cad/engine";
 import { MATERIALS } from "@/cad/featuredefs";
@@ -132,6 +134,8 @@ export const LeftOut = ({ cam, onPick }) => (leftOut(cam).length ? (
     <button data-testid="cam-use-eia" onClick={() => onPick("mazak")} className="mt-1 block rounded border border-[#FFD27A]/60 px-2 py-0.5 hover:bg-[#FFD27A]/15">Mazak (EIA/ISO) seç</button>
   </div>
 ) : null);
+// Between two clampings: the program stops until the part is turned over
+const Halt = ({ cam, s }) => <div className="mx-3 my-1 rounded border border-[#FF6B6B]/60 bg-[#3A1518] px-2 py-1 text-[11px] text-[#FFB4B4]" data-testid="cam-halt"><b className="block">{`DURAK: ${s.name} için parçayı çevirin`}</b>{turnText(cam, s)}.</div>;
 // list: the operations of this part of the clamping with their places in the setup; last: cutting off, after what is milled
 const SetupTree = ({ cam, s, res, sel, list, last }) => {
   const ops = (f) => setCam((c) => mapSetup(c, s.id, (x) => ({ ...x, ops: f(x.ops) }))), swap = (i, j) => ops((L) => { if (j < 0 || j >= L.length) return L; const N = [...L]; [N[i], N[j]] = [N[j], N[i]]; return N; });
@@ -177,7 +181,8 @@ export const CamPanel = () => {
       </div>
       <Head><span className="flex items-center justify-between">İşlemler{busy && <span className="font-normal normal-case text-[#FFD27A]" data-testid="cam-busy">hesaplanıyor…</span>}</span></Head>
       {!cam.setups.length && <p className="px-3 py-3 text-[11px] text-[#8C97A7]" data-testid="cam-empty">{model ? "Freze veya torna bağlaması ekleyin. Ardından “İşlem Planı” işlemleri kendiliğinden oluşturur." : "Önce bir katı model çizin veya açın."}{model && <span className="mt-2 flex gap-2"><button data-testid="cam-add-mill" onClick={() => run("CAMSETUP")} className="rounded border border-[#5AB0FF]/50 px-2 py-0.5 text-[#5AB0FF] hover:bg-[#5AB0FF]/15">Freze bağlaması</button><button data-testid="cam-add-turn" onClick={() => run("CAMTURN")} className="rounded border border-[#5AB0FF]/50 px-2 py-0.5 text-[#5AB0FF] hover:bg-[#5AB0FF]/15">Torna bağlaması</button></span>}</p>}
-      {cam.setups.filter((q) => !q.on).flatMap((q) => machining(cam, q.id)).map((q) => <SetupTree key={q.s.id + (q.last ? "/last" : "")} cam={cam} s={q.s} list={q.ops} last={q.last} res={RES[q.s.id]} sel={{ setup: s?.id, op: op?.id }} />)}
+      {cam.setups.filter((q) => !q.on).map((m) => <Fragment key={m.id}>{m.from && <Halt cam={cam} s={m} />}{machining(cam, m.id).map((q) => <SetupTree key={q.s.id + (q.last ? "/last" : "")} cam={cam} s={q.s} list={q.ops} last={q.last} res={RES[q.s.id]} sel={{ setup: s?.id, op: op?.id }} />)}</Fragment>)}
+      {cam.setups.length > 0 && <label className="flex items-center gap-1.5 px-3 py-1 text-[10.5px] text-[#8C97A7]"><input type="checkbox" data-testid="cam-auto-second" checked={!cam.single} onChange={(e) => setCam((c) => ({ ...c, single: e.target.checked ? undefined : 1 }))} className="h-3 w-3" />Parça tek bağlamada bitmezse ikincisini plana ekle</label>}
       {cam.setups.length > 0 && <div className="flex gap-3 px-3 py-1 text-[10.5px] text-[#8C97A7]">{[["paths", "Yollar"], ["rapid", "Hızlılar"], ["stock", "Ham parça"], ["hold", "Bağlama"]].map(([k, l]) => <label key={k} className="flex items-center gap-1"><input type="checkbox" data-testid={`cam-show-${k}`} checked={show[k] ?? true} onChange={(e) => setState({ camShow: { ...show, [k]: e.target.checked } })} className="h-3 w-3" />{l}</label>)}</div>}
       {op ? <><Head>{OPS[op.k].l}</Head><OpProps key={op.id} cam={cam} setup={s} op={op} res={RES[s.id]?.ops?.[op.id]} /></> : s ? <><Head>{s.name}</Head><SetupProps key={s.id} cam={cam} s={s} res={RES[s.id]} /></> : null}
     </div>

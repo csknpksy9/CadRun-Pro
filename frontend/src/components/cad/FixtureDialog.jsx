@@ -4,7 +4,7 @@ import { DialogContent } from "@/components/ui/dialog";
 import { setState, useStore } from "@/cad/store";
 import { camOf } from "@/cad/cam";
 import { addSecond, checkOf, forceOf, leaveBelow, setHold } from "@/cad/commandsFix";
-import { f2, holdText, isRound, isStrap } from "@/cad/fixture";
+import { f2, holdText, isRound, isStrap, pickOf } from "@/cad/fixture";
 import { DLG, Head, MAIN } from "./DraftDialogs";
 
 const PLAIN = "h-8 rounded border border-[#3E485C] px-3 text-[12px] text-[#C9D1D9] hover:border-[#00E5FF]";
@@ -38,13 +38,11 @@ const Way = ({ h, F, on, onPick, best }) => {
     </button>
   );
 };
-// the first way that can be used and is strong enough
-const pickOf = (L, F) => { const strong = L.findIndex((h) => { const q = checkOf(h, F, h.H); return h.ok && q.have >= q.N; }); return Math.max(0, strong < 0 ? L.findIndex((h) => h.ok) : strong); };
 const Force = ({ q }) => (q.F > 0 ? <p className="text-[11px] text-[#8C97A7]">{`Hesapta en zorlu işlem: ${holdText(q)}. Emniyet 2,5; sürtünme 0,19. Mengene 30 kN, ayna 40 kN sayıldı.`}</p> : null);
 
 const Second = () => {
-  const q = useStore((s) => s.camSecond), cam = camOf(useStore((s) => s.doc)), [i, setI] = useState(0), way = q.ways[i], F = forceOf(q.from), best = pickOf(way.holds, F.F), [k, setK] = useState(best), h = way.holds[k], [build, setBuild] = useState(true);
-  const go = (n) => { setI(n); setK(pickOf(q.ways[n].holds, F.F)); }, before = cam.setups.find((s) => s.id === q.from);
+  const q = useStore((s) => s.camSecond), cam = camOf(useStore((s) => s.doc)), [i, setI] = useState(0), way = q.ways[i], F = forceOf(q.from), best = Math.max(0, pickOf(way.holds, F.F)), [k, setK] = useState(best), h = way.holds[k], [build, setBuild] = useState(true);
+  const go = (n) => { setI(n); setK(Math.max(0, pickOf(q.ways[n].holds, F.F))); }, before = cam.setups.find((s) => s.id === q.from);
   return (
     <DialogContent className={`${DLG} max-w-[760px]`} data-testid="camsecond-modal">
       <Head title="İkinci bağlama">{`${q.left.length} yüzeye bu bağlamalarla ulaşılamıyor. Parçayı nasıl çevireceğinizi ve neyle tutacağınızı seçin; kalan işlemler kendiliğinden planlanır.`}</Head>
@@ -69,7 +67,7 @@ const Second = () => {
   );
 };
 const Hold = () => {
-  const q = useStore((s) => s.camHold), s = camOf(useStore((x) => x.doc)).setups.find((x) => x.id === q.id), F = forceOf(q.id), best = pickOf(q.holds, F.F), [k, setK] = useState(s?.hold ? Math.max(0, q.holds.findIndex((h) => h.k === s.hold.k)) : best), h = q.holds[k], [high, setHigh] = useState(""), [wide, setWide] = useState(s?.hold?.dc ? String(s.hold.dc) : "");
+  const q = useStore((s) => s.camHold), s = camOf(useStore((x) => x.doc)).setups.find((x) => x.id === q.id), F = forceOf(q.id), best = Math.max(0, pickOf(q.holds, F.F)), [k, setK] = useState(s?.hold ? Math.max(0, q.holds.findIndex((h) => h.k === s.hold.k)) : best), h = q.holds[k], [high, setHigh] = useState(""), [wide, setWide] = useState(s?.hold?.dc ? String(s.hold.dc) : "");
   const most = h?.h, own = +String(high).replace(",", "."), dc = +String(wide).replace(",", "."), jaws = ["chuck", "pie"].includes(h?.k), wrong = (jaws && wide !== "" && !(dc >= 50 && dc <= 2000)) || (high !== "" && !(own >= 3 && own <= most));
   if (!s) return null;
   return (

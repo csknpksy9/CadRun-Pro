@@ -27,7 +27,7 @@ test("clamping force: slipping, tipping and clamps", () => {
   expect(c.have).toBeGreaterThanOrEqual(c.N); expect(c.pull * lever(8) * 2).toBeCloseTo(c.N, 6);
   expect(holding({ k: "vac", h: 0, H: 10, area: 3000 }, 1000).have).toBe(240);
 });
-test.each([["soft", ["Sabit yumuşak çene", "Hareketli yumuşak çene"]], ["nest", ["Yuvalı plaka"]], ["pie", ["Geniş ayak 1", "Geniş ayak 2", "Geniş ayak 3"]]])("the fixture %s is built with its part and its sheets", (k, names) => {
+test.each([["soft", ["Sabit yumuşak çene", "Hareketli yumuşak çene"]], ["nest", ["Yuvalı plaka"]], ["pie", ["Geniş ayak 1", "Geniş ayak 2", "Geniş ayak 3", "Ayna ayağı (tezgahın)", "Torna aynası Ø200 (tezgahın)"]]])("the fixture %s is built with its part and its sheets", (k, names) => {
   const { v, r } = made(PARTS[k]);
   expect(r.error).toBeFalsy();
   const e = { id: "h1", kind: "fixture", name: "Aparat", v, at: [0, 0, 0] }, q = projectFor(doc, e); let n = 0;

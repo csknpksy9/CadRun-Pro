@@ -9,6 +9,17 @@ export function chain(cam, id, before = false) {
   const me = cam.setups.find((s) => s.id === id), s = cam.setups.find((q) => q.id === me?.on) || me, L = cam.setups.filter((q) => isMain(q) && s && same(q, s)), k = L.indexOf(s);
   return L.slice(0, k + (before ? 0 : 1));
 }
+// The clampings that come after one, in their order
+export function followers(cam, id) {
+  const L = [id], out = [];
+  for (const q of cam.setups) if (isMain(q) && q.from && L.includes(q.from)) { L.push(q.id); out.push(q); }
+  return out;
+}
+// What the operator is told between two clampings. Mazatrol programs end there; the others stop with M00 and go on afterwards
+export function turnText(cam, s) {
+  const a = cam.setups.find((q) => q.id === s.from), own = ["pbq", "mazatrol"].includes(cam.post) || (a && a.kind !== s.kind);
+  return own ? `${a?.name || "Önceki bağlama"} programı bitince tezgah durur: parçayı çevirip bağlayın, sıfırını ölçün, sonra ${s.name} programını çalıştırın` : `Program burada durur (M00): parçayı çevirip bağlayın, G${s.wcs || 54} sıfırını ölçün, sonra çevrimi başlatın`;
+}
 // As the server asks for them; sent: the setup as it goes to the server
 export const groupsOf = (cam, L, sent) => L.map((s) => ({ setup: sent(s, cam), ops: kinds(s), on: cam.setups.filter((t) => t.on === s.id).map((t) => ({ setup: sent(t, cam), ops: kinds(t) })) })).map((g) => ({ ...g, setup: bare(g.setup), on: g.on.map((t) => ({ ...t, setup: bare(t.setup) })) }));
 const kinds = (s) => s.ops.filter((o) => !o.off && o.k !== "probe").map((o) => o.k), bare = ({ ops, ...s }) => s;
