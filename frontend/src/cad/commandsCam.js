@@ -10,7 +10,7 @@ import { choose, number, pick } from "./commandsSketch";
 import { Crib, OPS, autoValues, camOf, dropSetup, featureText, mapSetup, newCam, newOp, newSetup, newTilt, newSub, handedOver, leftFor, blank, R2, opName, plan, postName, putTilt, leftOut, machining, otherMaterial, holders, workpieces, ready, suits, fitsMachine, spindleOf, toolName, machineOf, wantsMore } from "./cam";
 import { sentTool } from "./camtools";
 import { caution, farText, isMade, sameMade } from "./toolfit";
-import { anew, further, relieve } from "./commandsFix";
+import { anew, further, handGiven, relieve } from "./commandsFix";
 import { chain, followers, turnText, groupsOf, leftSet, onlyLeft, windowed } from "./camleft";
 import { clashText } from "./fixture";
 import { asks, demands, feedForRa, lensOn, sizesOn, turnedTo } from "./tbm";
@@ -33,12 +33,12 @@ export function ownTools() { try { return JSON.parse(localStorage.getItem(KEY)) 
 export function keepTools(L) { try { localStorage.setItem(KEY, JSON.stringify(L.map(({ id, n, ...t }) => t))); return true; } catch (e) { return false; } }
 
 // ---------- paths follow the model and the operations while the CAM tab is open ----------
-export const sent = (s, c) => { const { ops, name, wcs, ...q } = s; const { ops: o, name: n, ...base } = c.setups.find((x) => x.id === s.on) || {}, turned = base.kind === "turn" && o.some((x) => !x.off && ["trough", "tfinish"].includes(x.k)); return { ...q, ...(s.sub || s.from ? { after: handedOver(c, s) } : {}), ...(s.on ? { base: { ...base, ...(turned ? { turned: 1 } : {}), ...(base.sub || base.from ? { after: handedOver(c, base) } : {}) } } : {}), ops: (ops || []).map((x) => ready(x, c)) }; };
-let last = [], timer = null, seq = 0, planning = 0;
+export const sent = (s, c) => { const { ops, name, wcs, ...q } = s; const { ops: o, name: n, ...base } = c.setups.find((x) => x.id === s.on) || {}, turned = base.kind === "turn" && (o.some((x) => !x.off && ["trough", "tfinish"].includes(x.k)) || (!!base.from && handedOver(c, base) === 2)); return { ...q, ...(s.sub || s.from ? { after: handedOver(c, s) } : {}), ...(s.on ? { base: { ...base, ...(turned ? { turned: 1 } : {}), ...(base.sub || base.from ? { after: handedOver(c, base) } : {}) } } : {}), ops: (ops || []).map((x) => ready(x, c)) }; };
+let last = [], timer = null, seq = 0, planning = 0, growing = 0, halted = false;
 const inputs = (d) => [d.features, d.params, d.parts, d.rollback, d.cam.setups, d.cam.tools, d.cam.mat, d.cam.mach];
 subscribe(() => {
   const s = getState();
-  if (planning || s.ribbon !== "cam" || !s.doc.cam) return;
+  if (planning || growing || s.ribbon !== "cam" || !s.doc.cam) return; // what a plan passes through on its way is not worth its paths
   const now = inputs(s.doc);
   if (now.every((v, i) => v === last[i])) return;
   last = now;
@@ -52,11 +52,13 @@ async function compute() {
   const my = ++seq, d = doc(), c = cam(), features = shapes(d);
   if (!features.length || !c.setups.length) return setState({ camRes: {}, camBusy: false, camSim: null });
   setState({ camBusy: true, camFlex: {} });
-  for (const s of c.setups) {
+  for (const [i, s] of c.setups.entries()) {
     let r;
+    step(`Takım yolları hesaplanıyor: ${i + 1}/${c.setups.length}`);
     const { ops, ...setup } = sent(s, c);
     try { r = (await axios.post(`${API}/cam/paths`, { features, setup, ops, tools: c.tools.map(sentTool), mach: c.mach })).data; } catch (e) { r = { error: why(e), ops: {} }; }
     if (my !== seq) return;
+    if (halted && growing) { last = []; return setState({ camBusy: false }); }
     setState((q) => ({ camRes: { ...Object.fromEntries(Object.entries(q.camRes).filter(([k]) => c.setups.some((x) => x.id === k))), [s.id]: r }, camSim: null }));
   }
   if (my === seq) setState({ camBusy: false });
@@ -184,13 +186,24 @@ async function leftTo(s, fresh) {
 // While a plan grows, direction by direction, its paths wait: they are made once, at the end
 export async function makePlan(sid, tbm) {
   if (planning) throw new Error("Bir işlem planı zaten hesaplanıyor; bitmesini bekleyin");
+  if (!growing) halted = false;
   planning++; planFor = here();
-  try { await tidy(sid); return await planned(sid, tbm); } finally { planning--; setState({}); }
+  try { await tidy(sid); return await planned(sid, tbm); } finally { planning--; setState(growing ? {} : { camStep: null }); }
 }
 // A command that needs the plan waits for the one that is being made, with its further clampings. → whether to go on: not when it was
 // given again meanwhile, or in another drawing
-let growing = 0, asked = 0;
-const whole = async (f) => { growing++; try { return await f(); } finally { growing--; } };
+let asked = 0;
+// Every clamping planned anew; the passes the user has set by hand are put back, also when the plan was stopped on its way
+async function wholePlan(sid, tbm) {
+  const at = here();
+  anew(sid);
+  try { const r = await makePlan(sid, tbm); if (!tbm || r) await further(sid); return tbm ? r : true; } finally { if (at === here()) handGiven(); }
+}
+const whole = async (f) => { growing++; halted = false; try { return await f(); } finally { growing--; setState({ camStep: null }); } };
+// What the plan is at, for the panel; a part with many directions takes minutes
+export const step = (text) => { if (planning || growing) setState((s) => ({ camStep: { text, t0: s.camStep?.t0 || Date.now() } })); };
+export const haltPlan = () => { halted = true; step("Durduruluyor"); };
+
 async function planReady() {
   const my = ++asked, at = here();
   if (!planning && !growing) return true;
@@ -201,7 +214,7 @@ async function planReady() {
 // A plan belongs to the drawing it was started in: in another tab its answers would go into the wrong document
 let planFor = null;
 export const here = () => { const s = getState(); return `${s.activeTab}|${s.opened || ""}`; };
-const sameDoc = () => { if (planning && planFor !== here()) throw new Error("Plan hesaplanırken başka bir sekmeye geçildi, bu yüzden durdu. O sekmeye dönüp İşlem Planı'nı yeniden çalıştırın; kaldığı yerden sürer"); };
+export const sameDoc = () => { if (halted && (planning || growing)) throw new Error("Durdurdunuz. O ana kadar oluşan işlemler duruyor; Ctrl+Z geri alır"); if (planning && planFor !== here()) throw new Error("Plan hesaplanırken başka bir sekmeye geçildi, bu yüzden durdu. O sekmeye dönüp İşlem Planı'nı yeniden çalıştırın; kaldığı yerden sürer"); };
 // What an earlier plan or machine left behind and would stop every new plan: clampings that the chosen machine can not take, and
 // directions that stood on a face that is gone (a changed part, or a jaw that is no longer taken for the part)
 const FOUND = 2; // raised when the plan learns to find more directions
@@ -227,9 +240,13 @@ async function tidy(sid) {
   log(`${gone.length} yönün yüzü artık modelde yok; yönler yeniden aranıyor`, "warn");
 }
 async function planned(sid, tbm) {
-  const s = cam().setups.find((q) => q.id === sid), rows = await find(s, cam(), true), c = cam(), d = doc(), kept = await leftTo(s, true), sides = rows.sides;
+  step("Parça taranıyor");
+  const s = cam().setups.find((q) => q.id === sid), rows = (await find(s, cam(), true)), c = cam(), d = doc(), kept = await leftTo(s, true), sides = rows.sides;
+  if (s.later?.length) { const all = [...rows]; rows.splice(0, rows.length, ...all.filter((r) => r.k !== "hole" || !putOff(sid, r.refs))); }
   if (kept) { const all = [...rows]; rows.splice(0, rows.length, ...onlyLeft(c, s, all, kept)); rows.sides = sides.filter((q) => [q.ref, ...(q.refs || [])].some((w) => kept.has(`${w.f}/${w.i || 0}`))); }
   if (s.sub) rows.splice(0, rows.length, ...leftFor(c, s, rows));
+  // two walls in line of which the other end could not reach its own: both are drilled from here
+  rows.forEach((r, i) => { if (kept && r.fit?.whole && r.fit.far.every((w) => kept.has(`${w.f}/${w.i || 0}`))) rows[i] = { ...r, fit: r.fit.whole }; });
   if (!rows.length && !(kept && rows.sides.length)) return log(`${s.name}: bu yönden işlenecek bir şey bulunmadı`, "warn");
   const o = { features: d.features, own: ownTools(), square: [], live: machineOf(c).live !== undefined };
   const face = rows.sides?.find((q) => q.n[2] > 1 - 1e-6), seen = !s.on ? await otherSides(s, rows) : null; // what the new directions show, so as not to ask twice
@@ -271,7 +288,9 @@ async function otherSides(s, rows) {
   if (!c.mach?.kind || !(turn ? M.live : M.tilt) || c.setups.some((q) => q.on === s.id)) return null;
   const seen = new Map();
   let n = 0;
+  let k = 0;
   for (const q of rows.sides) {
+    step(`İşleme yönleri aranıyor: ${++k}/${rows.sides.length}`);
     if (!turn && !q.holes && (Math.abs(q.n[2]) < 1e-6 || Math.abs(q.n[2]) > 1 - 1e-6)) continue; // upright walls are cut from above
     if (turn && q.n[2] < -1e-6 && !M.b) continue;
     if (s.sub && (q.n[2] < 1e-6 || c.setups.some((x) => x.on === s.sub && x.dir?.f && x.dir.f === q.ref.f))) continue; // the first spindle has these
@@ -316,24 +335,36 @@ function settleLeft(sid, far) {
   setCam((x) => ({ ...x, setups: x.setups.map((s) => (s.id !== sid && s.on !== sid ? s : { ...s, left: [...(s.left || []).filter((q) => !done(q.refs)), ...(s.id === sid ? open.map((r) => ({ refs: r.fit.far, why: "yon", t: farText(r) })) : [])] })) }));
   for (const s of cam().setups.filter((q) => q.id === sid || q.on === sid)) s.left.forEach((q) => log(`${s.name}: ${q.t}`, "warn"));
 }
+// A long opening that two directions see from both its ends is cut half from each, with shorter tools
+const halved = (sid, t, r) => r.half && r.refs.length > 0 && cam().setups.some((s) => s.on === sid && s.id !== t.id && (getState().camFound[s.id] || []).some((q) => q.k === "window" && r.refs.every((w) => q.refs.some((v) => faceKey(v) === faceKey(w)))));
 // An opening through a wall can be seen from two sides: it is made once, and from the nearer one where that is a direction too
-const elsewhere = (sid, t, r) => { const on = new Set(r.refs.map(faceKey)), has = (L) => (L || []).some((q) => on.has(faceKey(q))), G = cam().setups.filter((s) => s.id === sid || s.on === sid); return G.some((s) => s.ops.some((o) => ["pocket", "contour"].includes(o.k) && has(o.refs))) || (!!r.far && G.some((s) => s.id !== t.id && (getState().camFound[s.id] || []).some((q) => q.k === "window" && !q.far && has(q.refs)))); };
+const elsewhere = (sid, t, r) => { const on = new Set(r.refs.map(faceKey)), has = (L) => (L || []).some((q) => on.has(faceKey(q))), G = cam().setups.filter((s) => s.id === sid || s.on === sid); return G.some((s) => s.ops.some((o) => ["pocket", "contour"].includes(o.k) && !(o.half && halved(sid, t, r)) && has(o.refs))) || (!!r.far && G.some((s) => s.id !== t.id && (getState().camFound[s.id] || []).some((q) => q.k === "window" && !q.far && has(q.refs)))); };
 // What a clamping leaves to the next one on purpose: the milling near the chuck (further() in commandsFix.js)
 const putOff = (sid, refs) => { const on = new Set((cam().setups.find((q) => q.id === sid)?.later || []).map(faceKey)); return on.size > 0 && !!refs?.length && refs.every((q) => on.has(faceKey(q))); };
+// What the opposite end of a turned part shows, with the tools that get there: [rows]
+export async function fromBehind(s, milled) {
+  const q = { ...newSetup(cam(), "turn"), dir: s.dir, flip: s.flip ? 0 : 1, bodies: s.bodies, stock: s.stock, org: s.org }, rows = await find(q, cam(), true), face = milled && rows.sides?.find((w) => w.n[2] > 1 - 1e-6);
+  if (!face) return [...rows];
+  const t = { ...newTilt(cam(), q, face.ref), flip: face.flip }, c = cam();
+  return [...rows, ...(await find(t, { ...c, setups: [...c.setups, q] }, true))];
+}
 // Plans the directions of a clamping again after that has changed; those that are left without work go
 export async function planAgain(sid, tilts) {
   if (planning) throw new Error("Bir işlem planı zaten hesaplanıyor; bitmesini bekleyin");
+  if (!growing) halted = false;
   planning++; planFor = here();
   try {
     setCam((x) => ({ ...x, setups: x.setups.map((q) => (tilts.includes(q.id) ? { ...q, ops: [] } : q)) }));
     const far = [];
     await planSides(sid, far);
     settleLeft(sid, far);
-  } finally { planning--; setState({}); }
+  } finally { planning--; setState(growing ? {} : { camStep: null }); }
 }
 async function planSides(sid, far, given) {
-  for (const t of cam().setups.filter((q) => q.on === sid && q.auto && !q.ops.length)) {
-    const D = drilledIn(sid), all = await find(t, cam(), true), kept = await leftTo(t), rows = (kept ? onlyLeft(cam(), t, [...all], kept) : all).filter((r) => r.k !== "hole" || !(r.fit?.near || r.refs).length || !(r.fit?.near || r.refs).every((q) => D.has(faceKey(q)))).filter((r) => r.k !== "window" || !elsewhere(sid, t, r)).filter((r) => !putOff(sid, r.refs)), front = cam().setups.find((q) => q.id === sid).kind === "turn", M = machineOf(cam()), ways = new Map(rows.flatMap((r) => { const q = r.k === "hole" && [...(given || [])].find(([h]) => h.refs?.[0] && r.refs[0] && faceKey(h.refs[0]) === faceKey(r.refs[0])); return q ? [[r, q[1]]] : []; })),
+  const T = cam().setups.filter((q) => q.on === sid && q.auto && !q.ops.length);
+  for (const [i, t] of T.entries()) {
+    step(`Takımlar seçiliyor: yön ${i + 1}/${T.length}`);
+    const D = drilledIn(sid), all = await find(t, cam(), true), kept = await leftTo(t), rows = (kept ? onlyLeft(cam(), t, [...all], kept) : all).filter((r) => r.k !== "hole" || !(r.fit?.near || r.refs).length || !(r.fit?.near || r.refs).every((q) => D.has(faceKey(q)))).filter((r) => r.k !== "window" || !elsewhere(sid, t, r)).filter((r) => !putOff(sid, r.refs)).map((r) => (r.k === "window" && halved(sid, t, r) ? { ...r, fit: r.half.fit, bot: r.half.bot } : r)), front = cam().setups.find((q) => q.id === sid).kind === "turn", M = machineOf(cam()), ways = new Map(rows.flatMap((r) => { const q = r.k === "hole" && [...(given || [])].find(([h]) => h.refs?.[0] && r.refs[0] && faceKey(h.refs[0]) === faceKey(r.refs[0])); return q ? [[r, q[1]]] : []; })),
       { ops, tools, notes, left } = plan(front ? rows.filter((r) => !(r.k === "hole" && !wantsMore(r, doc().features, ways) && Math.abs(all.frame.n[0] * all.base.n[0] + all.frame.n[1] * all.base.n[1] + all.frame.n[2] * all.base.n[2] - 1) < 1e-6)) : rows, t, cam(), { features: doc().features, own: ownTools(), ways, ...(front && !M.b ? { tap: false } : {}), noY: front && !M.y && Math.abs(all.frame.n.reduce((a, v, i) => a + v * all.base.n[i], 0)) < 1e-6 });
     far.push(...rows.filter((r) => r.fit?.far && !putOff(sid, r.fit.far)));
     if (!ops.length && !left.length) { setCam((x) => dropSetup(x, t.id)); continue; }
@@ -345,7 +376,7 @@ async function planSides(sid, far, given) {
 register("CAMPLAN", async () => {
   const s = setupHere();
   if (!s) return;
-  try { await whole(async () => { anew(s.id); await makePlan(s.id); await further(s.id); await relieve(s.id); }); } catch (e) { log(`İşlem planı oluşturulamadı: ${why(e)}`, "err"); }
+  try { await whole(async () => { if (await wholePlan(s.id)) await relieve(s.id); }); } catch (e) { log(`İşlem planı oluşturulamadı: ${why(e)}`, "err"); }
 }, { alias: ["ISLEMPLANI", "GOP"] });
 register("CAMPATHS", async () => {
   if (!(await planReady())) return;
@@ -490,7 +521,7 @@ register("CAMTBM", async () => {
   const s = setupHere();
   if (!s) return;
   if (!(doc().pmi || []).some(asks)) return log("Modelde tolerans yok. Önce modele toleranslı ölçü verin", "err");
-  try { await whole(async () => { anew(s.id); if (await makePlan(s.id, true)) { await further(s.id); await relieve(s.id); setState({ dialog: "camtbm" }); } }); } catch (e) { log(`Plan oluşturulamadı: ${why(e)}`, "err"); }
+  try { await whole(async () => { if (await wholePlan(s.id, true)) { await relieve(s.id); setState({ dialog: "camtbm" }); } }); } catch (e) { log(`Plan oluşturulamadı: ${why(e)}`, "err"); }
 }, { alias: ["TOLERANSLIPLAN", "TBM"] });
 
 export { autoValues, postName, run };

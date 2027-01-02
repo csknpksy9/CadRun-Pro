@@ -102,7 +102,7 @@ class ISO(MillTurn, Transfer, Probing):
 
     def write(self):
         ops = [(op, r["ops"][op["id"]], q) for s, r, q in [(self.setup, self.res, None), *self.tilted] for op in s["ops"] if not op.get("off")]
-        ops.sort(key=lambda q: q[0]["k"] == "partoff")  # whatever is milled in the same clamping comes before the part is cut off
+        ops = ordered(ops, self.turn)
         take = next((i for i, q in enumerate(ops) if q[0]["k"] == "partoff"), len(ops)) if self.second else None
         if self.second and take == len(ops):
             raise ValueError(f"{self.setup.get('name')}: parça ikinci iş miline geçerken çubuktan ayrılmalı; bu bağlamaya Parçayı kesme işlemi ekleyin")
@@ -1056,6 +1056,21 @@ def spatial(R):
 
 
 POSTS = {"iso": ISO, "fanuc": Fanuc, "mazak": Mazak, "siemens": Siemens, "heidenhain": Heidenhain, "linuxcnc": Linux, "grbl": Grbl}
+
+
+LATE = ("tfinish", "borefin", "groove", "fgroove", "thread", "tback", "contour", "parallel", "waterline", "five", "chamfer", "engrave")  # as in cam.js
+
+
+def late(op):
+    """Finishing, which waits for the end of the clamping"""
+    return op["k"] in LATE or op["k"] == "drill" and op.get("cycle") in ("ream", "bore")
+
+
+def ordered(ops, turn):
+    """The operations of a clamping, [(operation, its path, its plane)], as they are run. Whatever is milled comes before the part is
+    cut off; on a lathe all roughing, turned and milled, comes before the finishing (machining() in cam.js)"""
+    mixed = turn and any(q[2] and not late(q[0]) for q in ops) and any(not q[2] and late(q[0]) for q in ops)
+    return sorted(ops, key=lambda q: 2 if q[0]["k"] == "partoff" else int(mixed and late(q[0])))
 
 
 def milled(tilted):

@@ -19,10 +19,11 @@ import cad_engine
 import fem
 import meshing
 from kernel import face_map, find_face
-from . import hold
+from . import hold, quick
 from .turn import Turn
 
 SPOTS, MANY = 8, 20000  # places that are looked at, each needs three answers; fewer where the mesh has more nodes than this
+FILL = 30  # faces of pockets that wait for the next clamping: closing more of them takes the kernel minutes, and everything else waits
 SKIP = ("probe", "partoff", "engrave")
 ROUND = ("chuck", "pie", "collet")
 
@@ -76,7 +77,7 @@ def still_full(bodies, later):
         try:
             G = pocket(b.cq(), F)
             whole = b.cq().Area()
-            new = without(b, G) if sum(cq.Face(f).Area() for f in G) < 0.5 * whole else None
+            new = without(b, G) if len(G) <= FILL and sum(cq.Face(f).Area() for f in G) < 0.5 * whole else None
         except Exception:  # every error of the kernel is a class of its own
             new = None
         if new is None:
@@ -180,13 +181,12 @@ def bending(feats, legs, tools, mach, E, nu, N=0.0, level="coarse"):
     if on.any():
         H.add(np.setdiff1d(np.unique(tri[on]), a), (0, 0, 1))
     Q, held, val = H.close()
-    S = fem.System(pat, data, T, X, Q, held, fem.rigid(X))
-    solve = lambda f: S.answer(K, f, val, tol=1e-4)  # noqa: E731
+    S = quick.System(pat, data, T, X, Q, held, fem.rigid(X))
     skin = np.setdiff1d(np.unique(tri), np.flatnonzero(held.any(1)))
     # a push spread over the whole skin shows which places are weak
     weak = np.zeros(n)
-    for d in np.eye(3):
-        weak += np.linalg.norm(solve(fem.spread(X, tri, np.broadcast_to(d, (len(tri), 7, 3)), n)), axis=1) ** 2
+    for u in S.each(K, [fem.spread(X, tri, np.broadcast_to(d, (len(tri), 7, 3)), n) for d in np.eye(3)], val, 1e-2):
+        weak += np.linalg.norm(u, axis=1) ** 2
     found, places = [], []
     for g, leg, res in zip(legs, jobs, R):
         W = T0 @ np.vstack([np.c_[leg.mesh.T[:, :3].T, -leg.mesh.T[:, :3].T @ leg.mesh.T[:, 3]], [0, 0, 0, 1]])  # from this direction to the clamping
@@ -204,15 +204,17 @@ def bending(feats, legs, tools, mach, E, nu, N=0.0, level="coarse"):
         for i in L:
             if len(places) < most and all(np.linalg.norm(X[i] - X[j]) > step for j in places):
                 places.append(i)
-    give, patch = {}, max(2.0, 0.6 * m.info["size"])
+    give, pushed, patch = {}, [], max(2.0, 0.6 * m.info["size"])
     for i in places:
         C = X[tri[:, 3:]].mean(1)
         near = np.linalg.norm(C - X[i], axis=1) < patch
         near[(tri == i).any(1)] = True
         f0 = fem.spread(X, tri[near], np.ones((int(near.sum()), 7, 1)), n)[:, 0]
         f0 /= f0.sum()
-        U = np.stack([solve(f0[:, None] * d) for d in np.eye(3)], 2)
-        C = np.einsum("n,nij->ij", f0, U)
+        pushed.append(f0)
+    U = S.each(K, [f0[:, None] * d for f0 in pushed for d in np.eye(3)], val, 1e-3)
+    for m3, (i, f0) in enumerate(zip(places, pushed)):
+        C = np.einsum("n,nij->ij", f0, np.stack(U[3 * m3:3 * m3 + 3], 2))
         give[i] = (C + C.T) / 2
     out = {}
     for op, ax, turns, L in found:
@@ -271,7 +273,7 @@ def squeezed(job, X, T, tri, jaw, pat, data, K, N, k):
     H.add([b], np.cross(g, e))
     H.add([c], g)
     Q, held, val = H.close()
-    U = fem.System(pat, data, T, X, Q, held, fem.rigid(X)).answer(K, f, val, tol=1e-6)
+    U = quick.System(pat, data, T, X, Q, held, fem.rigid(X)).answer(K, f, val, tol=1e-4)
     B = R.reshape(-1, 6)
     U -= (B @ np.linalg.lstsq(B, U.ravel(), rcond=None)[0]).reshape(-1, 3)
     return round(float(np.linalg.norm(U[np.unique(tri)], axis=1).max()), 5)

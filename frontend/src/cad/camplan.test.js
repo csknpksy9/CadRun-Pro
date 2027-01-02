@@ -1,6 +1,6 @@
 // A plan that grows direction by direction: what stops it, what it cleans up first, and the holes in the face of a turned part
 import axios from "axios";
-import { makePlan, setCam } from "./commandsCam";
+import { haltPlan, makePlan, setCam } from "./commandsCam";
 import { newSetup, newTilt, plan, newCam } from "./cam";
 import { getState, newTab, setState } from "./store";
 import { run } from "./engine";
@@ -112,4 +112,15 @@ test("a simulation asked for while the plan grows opens when it is done", async 
   expect(getState().camSim).toBeNull();
   await vi.waitFor(() => expect(getState().camSim?.setup).toBe(s.id), { timeout: 5000 });
   expect(L().length).toBeGreaterThan(1); expect(L()[0].ops.length).toBeGreaterThan(0);
+});
+test("the button in the panel stops a plan on its way; what the user has set by hand waits for the next one", async () => {
+  const s = start("mt"), urls = [];
+  post.mockImplementation(async (url, q) => { urls.push(url.replace(/.*api/, "")); return server(asked, (x) => { if (x.base) haltPlan(); })(url, q); });
+  setCam((c) => ({ ...c, setups: [{ ...s, ops: [{ id: "old", k: "trough", aps: [1, 0.5], mine: ["aps"] }] }] }));
+  run("CAMPLAN"); await vi.waitFor(() => expect(getState().log.at(-1).t ?? getState().log.at(-1).text).toMatch(/Durdurdunuz/), { timeout: 5000 });
+  expect(getState().camStep).toBeNull();
+  expect(urls).not.toContain("/cam/paths"); // no paths for a plan that is still growing
+  const c = getState().doc.cam, kept = c.setups.flatMap((q) => q.ops).filter((o) => o.mine); expect(kept.length + (c.mine?.length || 0)).toBe(1);
+  post.mockImplementation(server(asked)); await makePlan(s.id); // and a new one starts again
+  expect(L()[0].ops.length).toBeGreaterThan(0);
 });

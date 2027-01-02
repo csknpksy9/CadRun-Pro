@@ -6,7 +6,9 @@ import { API } from "./io";
 import { word } from "@/i18n";
 import { camOf, dropSetup, fitsMachine, mapOp, mapSetup, newSetup, opName, OPS, otherMaterial } from "./cam";
 import { sentTool } from "./camtools";
-import { here, makePlan, planAgain, selCam, current, sent, setCam, setupHere, setupNow, shapes, why } from "./commandsCam";
+import { fromBehind, here, makePlan, planAgain, sameDoc, selCam, step, current, sent, setCam, setupHere, setupNow, shapes, why } from "./commandsCam";
+import { DEEP } from "./toolfit";
+import { given, putAside, putBack } from "./passes";
 import { asked, kN, lighter, limitOf, MAY, mm } from "./flex";
 import { chain, followers, groupsOf, nearChuck, turnText } from "./camleft";
 import { GRIPS, f2, hardest, holdName, holding, isJaw, orderOf, pickOf } from "./fixture";
@@ -41,6 +43,7 @@ register("CAMSECOND", async () => {
 
 // What all the clampings of a part leave, and the ways to go on
 async function leftover(id) {
+  step("İşlenmemiş yüzeyler aranıyor");
   const c = cam(), me = chain(c, id)[0], all = c.setups.filter((q) => !q.on && (q.bodies || []).join() === (me.bodies || []).join() && fitsMachine(c, q));
   return { ...(await post("remain", { groups: groupsOf(c, all, sent), steel: steel(c) })), last: all[all.length - 1] };
 }
@@ -48,9 +51,9 @@ const MOST = 4; // clampings of a part that a plan makes by itself
 // After the plan of a clamping: the ones after it are planned again, and where the part is still not finished, the next one is added and
 // planned too. Each step begins with a stop of the program, as the part is turned over by hand.
 export async function further(sid) {
-  const s = cam().setups.find((q) => q.id === sid), at = here(), same = () => { if (at !== here()) throw new Error("Plan hesaplanırken başka bir sekmeye geçildi, bu yüzden durdu. O sekmeye dönüp İşlem Planı'nı yeniden çalıştırın; kaldığı yerden sürer"); };
+  const s = cam().setups.find((q) => q.id === sid), at = here(), same = () => { sameDoc(); if (at !== here()) throw new Error("Plan hesaplanırken başka bir sekmeye geçildi, bu yüzden durdu. O sekmeye dönüp İşlem Planı'nı yeniden çalıştırın; kaldığı yerden sürer"); };
   if (!s || s.on || s.sub || cam().single || !s.ops.length) return;
-  const gone = await leaveNear(sid, same) ? followers(cam(), sid) : []; // clampings of an older plan would not know of it
+  const long = await leaveLong(sid, same), gone = (await leaveNear(sid, same)) || long ? followers(cam(), sid) : []; // clampings of an older plan would not know of it
   same();
   if (gone.length) { setCam((c) => gone.reduce((x, q) => dropSetup(x, q.id), c)); log(`${gone.map((q) => q.name).join(", ")} bu işlemlerle yeniden oluşturuluyor; Ctrl+Z eskisini geri getirir`, "warn"); }
   for (const q of followers(cam(), sid)) { await makePlan(q.id); same(); }
@@ -83,19 +86,48 @@ export async function further(sid) {
     log(`DİKKAT: parça tek bağlamada bitmiyor (${n} yüzey kalıyor). ${next.name} eklendi: ${holdName(h)}, ${w.flip ? "parça ters çevrilir" : "parça yan yatırılır"}. ${turnText(cam(), next)}`, "warn");
     if (h.special) log(`${next.name} parçaya özel aparat ister; Bağlama Kalıbı komutu onu çizer`, "result");
   }
+  settleAll(sid);
   selCam(sid);
+}
+// A place that no tool of one clamping got to is done once another clamping has made it
+function settleAll(sid) {
+  const L = [cam().setups.find((q) => q.id === sid), ...followers(cam(), sid)].filter(Boolean), ids = new Set(L.map((q) => q.id)), made = new Set(cam().setups.filter((q) => ids.has(q.id) || ids.has(q.on)).flatMap((q) => q.ops.filter((o) => o.cycle !== "spot").flatMap((o) => (o.refs || []).map(key))));
+  setCam((x) => ({ ...x, setups: x.setups.map((q) => (!(ids.has(q.id) || ids.has(q.on)) || !q.left?.length ? q : { ...q, left: q.left.filter((w) => !w.refs?.length || !w.refs.every((f) => made.has(key(f)))) })) }));
 }
 const key = (q) => `${q.f}|${q.i || 0}`, MILLED = ["pocket", "step", "top", "window", "surface"];
 // A plan that starts over: what was left to a clamping that is gone comes back
 export function anew(sid) {
+  setCam(putAside);
   const c = cam(), s = mainOf(sid);
   if (s?.later && (c.single || !followers(c, s.id).length)) setCam((x) => ({ ...x, setups: x.setups.filter((q) => !(q.on === s.id && q.auto)).map((q) => (q.id === s.id ? { ...q, later: undefined, ops: [] } : q)) }));
+}
+// Deep holes and pockets along the axis that the opposite end reaches with a much shorter tool belong to the second clamping: from the
+// front they would take a tool too long to be made, or a slender one that hardly cuts.
+const bar = (f) => (f?.hl > 60 ? f.hl / f.hd / 4 : 0); // a thin holder that goes down into the part with the tool
+export const reachOf = (r) => (r.fit?.why ? Infinity : r.k === "hole" ? Math.max((r.fit?.drill?.ld || 0) / DEEP, bar(r.fit?.drill)) : Math.max(r.fit?.clear?.ld || 0, r.fit?.wall?.ld || 0) / DEEP); // over 1: longer than it should be
+async function leaveLong(sid, same) {
+  const s = cam().setups.find((q) => q.id === sid), R = () => getState().camFound, Z = R()[sid]?.frame?.n;
+  if (s.kind !== "turn" || s.from || s.later || !Z) return;
+  const axial = (id) => { const n = R()[id]?.frame?.n; return n && n[0] * Z[0] + n[1] * Z[1] + n[2] * Z[2] > 1 - 1e-6; }, T = cam().setups.filter((q) => q.on === sid && q.auto && axial(q.id));
+  const rows = [s, ...T].flatMap((t) => (R()[t.id] || []).filter((r) => ["hole", "pocket", "step", "window"].includes(r.k) && r.refs?.length && reachOf(r) > 1));
+  if (!rows.length) return;
+  const back = await fromBehind(s, T.length > 0);
+  same();
+  const go = rows.filter((r) => { const q = r.refs.map((f) => back.find((w) => w.refs?.some((v) => key(v) === key(f)))); return q.some(Boolean) && q.every((w) => !w || reachOf(w) < Infinity) && [1.001, 0.7 * reachOf(r)].some((most) => Math.max(...q.filter(Boolean).map(reachOf)) < most); });
+  const seen = new Set(back.flatMap((w) => w.refs || []).map(key)), later = go.flatMap((r) => r.refs).filter((q, i, L) => seen.has(key(q)) && L.findIndex((w) => key(w) === key(q)) === i).map((q) => ({ ...q, long: 1 }));
+  if (!later.length) return;
+  const again = new Set([sid, ...T.map((t) => t.id)]), used = new Set(cam().setups.filter((q) => !again.has(q.id)).flatMap((q) => q.ops.map((o) => o.tool)));
+  setCam((x) => ({ ...x, tools: x.tools.filter((t) => !t.auto || used.has(t.id)), setups: x.setups.map((q) => (q.id === sid ? { ...q, later, ops: q.ops.filter((o) => x.tools.some((t) => t.id === o.tool && (!t.auto || used.has(t.id)))) } : T.some((t) => t.id === q.id) ? { ...q, ops: [] } : q)) })); // the long tools were only for these places
+  log(`${go.length} derin yer ikinci bağlamaya bırakıldı: bu uçtan takım çok uzun kalıyor, karşı uçtan kısa takımla işlenir`, "result");
+  await makePlan(sid);
+  same();
+  return true;
 }
 // On a lathe the milling near the chuck waits for the second clamping, where it looks away from the jaws: no tool comes near them, and
 // the end that carries the part stays solid while the rest is cut. Only what the next clamping does reach is left to it.
 async function leaveNear(sid, same) {
   const s = cam().setups.find((q) => q.id === sid);
-  if (s.kind !== "turn" || s.from || s.later) return;
+  if (s.kind !== "turn" || s.from || s.later?.some((q) => !q.long)) return;
   const T = cam().setups.filter((q) => q.on === sid && q.auto && q.ops.length), Z = getState().camFound[sid]?.frame?.n, along = (t) => { const n = getState().camFound[t.id]?.frame?.n; return n && Z ? Math.abs(n[0] * Z[0] + n[1] * Z[1] + n[2] * Z[2]) : 1; };
   const rows = T.filter((t) => along(t) < 0.9).flatMap((t) => (getState().camFound[t.id] || []).filter((r) => (r.k === "hole" || MILLED.includes(r.k)) && r.refs?.length && r.refs.every((q) => q.f)).map((r) => ({ r, t })));
   if (!rows.length) return;
@@ -113,7 +145,7 @@ async function leaveNear(sid, same) {
   if (!w) return;
   const h = w.holds[pickOf(w.holds, forceOf(sid).F)], free = new Set(w.faces.filter((_, i) => !(h.cover || []).includes(i)).map((q) => key(q.ref))), go = near.filter((q) => q.r.refs.every((f) => free.has(key(f)))), on = new Set(go.flatMap((q) => q.r.refs.map(key))), later = all.filter((q) => on.has(key(q)));
   if (!later.length) return;
-  setCam((x) => mapSetup(x, sid, (q) => ({ ...q, later })));
+  setCam((x) => mapSetup(x, sid, (q) => ({ ...q, later: [...(q.later || []), ...later] })));
   log(`Aynaya yakın ${later.length} yüzeyin frezelenmesi ikinci bağlamaya bırakıldı: takım ayaklara yaklaşmaz, parça da burada dolu kalıp esnemez`, "result");
   await planAgain(sid, [...new Set(go.map((q) => q.t.id))]);
   return true;
@@ -134,7 +166,9 @@ export async function relieve(sid) {
     if (at !== here()) return;
     try {
       log(`${q.name}: kesme ve sıkma kuvvetinde parçanın ne kadar esnediği hesaplanıyor...`);
+      step(`${q.name}: esneme hesaplanıyor`);
       const r = await bend(q);
+      sameDoc();
       if (!r) return;
       if (at !== here()) return;
       const ops = {};
@@ -142,6 +176,7 @@ export async function relieve(sid) {
       for (const t of legsOf(q.id)) for (const o of t.ops) {
         const u = r.ops[o.id]?.u;
         if (!(u >= 0)) continue;
+        if (u > limitOf(o.k) * 1.001 && given(o)) log(`${t.name}, ${opName(o)}: parça ${mm(u)} esniyor; paso miktarını siz verdiğiniz için değiştirilmedi`, "warn");
         const w = lighter(o, cam().tools.find((x) => x.id === o.tool), cam(), u);
         if (w) { less++; setCam((c) => mapOp(c, t.id, o.id, (x) => ({ ...x, ...w.p }))); log(`${t.name}, ${opName(o)}: parça ${mm(u)} esniyordu; ${"ap" in w.p ? "paso derinliği" : "ilerleme"} azaltıldı, ${mm(w.u)} kaldı`, "warn"); }
         ops[o.id] = { ...r.ops[o.id], u: w ? w.u : u };
@@ -180,6 +215,28 @@ function tellBend(s, r, less) {
   else log(`${s.name}: esneme sınırların içinde${less ? ` (${less} işlemde kesme hafifletildi)` : ""}. En çok zorlanan: ${opName(top.o)}, ${mm(top.u)}`, "result");
   if (r.squeeze > MAY.fine) log(`${s.name}: gereken sıkma kuvveti (${kN(r.N)}) parçanın biçimini ${mm(r.squeeze)} bozuyor. Biçimli geniş ayak kullanın ya da paso derinliğini azaltıp daha az sıkın`, "err");
   if (r.full === false) log(`${s.name}: ikinci bağlamaya bırakılan yerler doldurulamadı; esneme parçanın bitmiş biçimiyle hesaplandı, gerçekte daha azdır`, "warn");
+}
+// The passes the user has set go back to the operations of the new plan
+export function handGiven() {
+  const { cam: c, lost, n } = putBack(cam());
+  setCam(() => c);
+  if (n) log(`Elle verilen pasolar korundu: ${n} işlem`, "result");
+  lost.forEach((m) => log(`${m.su}, ${OPS[m.k]?.l || m.k}: elle verilen paso yeni planda yerini bulamadı, bu işlem artık yok`, "warn"));
+}
+// After a change of the passes by hand: how far the part gives way now, without asking for it
+let again = null;
+export function bendAgain(sid) {
+  const m = mainOf(sid);
+  if (!m || cam().stiff || !(getState().camFlex[m.id] || getState().camBend === m.id)) return;
+  clearTimeout(again);
+  setState({ camBend: m.id });
+  const at = here(), mine = (again = setTimeout(async () => {
+    let r = null;
+    try { await current(); if (at === here() && mine === again) r = await bend(mainOf(m.id)); } catch (e) { if (mine === again) log(`Esneme hesaplanamadı: ${why(e)}`, "warn"); }
+    if (mine !== again) return;
+    again = null;
+    setState((q) => ({ camBend: null, ...(r && at === here() ? { camFlex: { ...q.camFlex, [m.id]: r } } : {}) }));
+  }, 900));
 }
 register("CAMFLEX", async () => {
   const s = setupHere(), m = s && mainOf(s.id);

@@ -1,6 +1,8 @@
 """Which tool reaches a floor or a hole: worked out from the room the part leaves around it, at every height above.
 A tool is given as {d, l: cutting length, dn, ln: neck, ds: shank, out: length out of the holder, hd, hl: holder, ld: length to diameter}."""
 import math
+import os
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import shapely
@@ -16,6 +18,7 @@ SIZES = [16, 14, 12, 11, 10, 9, 8, 7, 6, 5.5, 5, 4.5, 4, 3.5, *(round(v / 10, 1)
 USUAL = [16, 12, 10, 8, 6, 5, 4, 3, 2.5, 2, 1.5, 1, 0.8, 0.6, 0.5]  # a little smaller but on every shelf
 SHANKS = [3, 4, 6, 8, 10, 12, 16, 20]
 LONG, SPECIAL, DRILL = 5.0, 16.0, 30.0  # length to diameter: more than usual; the most that is still made; the same for drills
+ROOM = 50.0  # nothing of a tool or its holder is thicker than this
 HOLD = [(28.0, 40.0), (0.0, 60.0)]  # holders: collet chuck, then a slim one of the shank and 8 mm more
 
 
@@ -24,10 +27,12 @@ def free_at(job, where, z, most=16):
     E = [z, *sorted(v for v in job.mesh.ends() if z + 1e-3 < v < job.part_top - 1e-3)]
     if len(E) > most:
         E = [E[i] for i in sorted({round(q) for q in np.linspace(0, len(E) - 1, most)})]
+    x0, y0, x1, y1 = where.bounds
+    G = shapely.clip_by_rect([job.mesh.shadow(v + 2e-3) for v in E], x0 - ROOM, y0 - ROOM, x1 + ROOM, y1 + ROOM)
+    D = np.where(shapely.is_empty(G), 1e3, shapely.distance(where, G))
     out, far = [], 0.0
     for i, v in enumerate(E):
-        g = job.mesh.shadow(v + 2e-3)
-        far = max(far, 1e3 if g.is_empty else float(where.distance(g)))
+        far = max(far, float(D[i]))
         out.append((0.0 if not i else float(v - z), far))
     return out + [(float(max(0.0, job.part_top - z)), 1e3)]
 
@@ -78,6 +83,16 @@ def drill(F, d, deep):
     return best
 
 
+def overhead(job):
+    """How high the raw stock stands over a point"""
+    if job.over is None:
+        n = np.cross(job.skin[:, 1] - job.skin[:, 0], job.skin[:, 2] - job.skin[:, 0])
+        k = np.linalg.norm(n, axis=1)
+        n = n[k > 1e-9] / k[k > 1e-9, None]
+        job.over = Dropper(job.skin[k > 1e-9], n * np.where(n[:, 2:] < 0, -1, 1), 1e-4, 0, job.bottom)
+    return job.over
+
+
 def standing(job, floor, z):
     """The part of a floor above which there is still raw material"""
     if job.skin is None:
@@ -86,13 +101,15 @@ def standing(job, floor, z):
     c = max(0.1, math.sqrt(max(1e-6, (x1 - x0) * (y1 - y0)) / 1600))
     X, Y = np.meshgrid(np.arange(x0 + c / 2, x1 + c / 2, c), np.arange(y0 + c / 2, y1 + c / 2, c), indexing="ij")
     P = np.c_[X.ravel(), Y.ravel()]
-    if job.over is None:
-        n = np.cross(job.skin[:, 1] - job.skin[:, 0], job.skin[:, 2] - job.skin[:, 0])
-        k = np.linalg.norm(n, axis=1)
-        n = n[k > 1e-9] / k[k > 1e-9, None]
-        job.over = Dropper(job.skin[k > 1e-9], n * np.where(n[:, 2:] < 0, -1, 1), 1e-4, 0, job.bottom)
-    H = job.over(P)
-    return union([shapely.box(x - c / 2, y - c / 2, x + c / 2, y + c / 2) for (x, y), h in zip(P, H) if h > z + 0.05]).intersection(floor)
+    with job.mesh.one:  # it works on all cores by itself and can not be asked twice at a time
+        H = overhead(job)(P)
+    up = H > z + 0.05
+    if up.all():
+        return floor
+    g = union([shapely.box(x - c / 2, y - c / 2, x + c / 2, y + c / 2) for x, y in P[up]])
+    # cells that stand alone in a row are only how the grid falls: as hundreds of splinters they would take minutes to work with
+    g = g.buffer(0.8 * c, join_style="mitre").buffer(-0.8 * c, join_style="mitre").simplify(0.3 * c)
+    return union(polys(g.intersection(floor)))
 
 
 def floor_tools(job, row):
@@ -105,7 +122,8 @@ def floor_tools(job, row):
     if need.area < 0.02:
         return {"done": 1}
     deep, S, known = float(job.height(grow(need, 0.5))) - z, grow(job.stock, 1.0), {}
-    body = M.shadow(z + 2e-3)
+    near = shapely.box(*(np.array(need.bounds) + np.array([-1, -1, 1, 1]) * (2 * SIZES[0] + 2)))  # no tool for this floor comes further out
+    body, S = M.shadow(z + 2e-3).intersection(near), S.intersection(near)
 
     def at(d, left):
         """Where the middle of a cutter may stand, and how much of the floor it gets to; left: what roughing leaves on the walls"""
@@ -150,7 +168,54 @@ def floor_tools(job, row):
     wall = wall or clear
     if wall is None:
         return {"why": "derin", "room": row["room"], "h": round(deep, 1), "d": slender["d"], "ld": slender["ld"]} if slender else {"why": "dar", "room": row["room"], "h": round(deep, 1)}
-    return {"clear": clear, "wall": wall, "share": round(min(1.0, at(wall["d"], 0)[1]), 3)}
+    before = stages(job, z, deep, need, clear, left, S) if clear else []
+    return {"clear": clear, "wall": wall, **({"before": before} if before else {}), "share": round(min(1.0, at(wall["d"], 0)[1]), 3)}
+
+
+def rate(t):
+    """Stock a cutter takes in a minute, next to one of 1 mm: with the square of its diameter, less when it is thin (the spindle has no
+    more turns) or slender (toolfit.js, softer())"""
+    d, q = t["d"], max(1.0, t["ld"] / LONG)
+    return d * d * min(1.0, d / 5.5) * max(0.15, q ** -1.5) * max(0.4, q ** -0.5)
+
+
+def stages(job, z, deep, need, last, left, S, parts=4):
+    """Stiffer cutters that go before the one that gets to the floor, where that is much quicker: what stands high up or has room
+    around it is no work for a slender tool. → [{tool, bot: how far down it goes, None: to the floor}], at most two, the largest first"""
+    area, steel = need.area, 0.24 * 1000  # mm³ a minute for 1 mm of diameter: steel, near enough to tell hours from minutes
+    if deep < 1 or area * deep / (steel * rate(last)) < 2:
+        return []
+    L, near = [], shapely.box(*(np.array(need.bounds) + np.array([-1, -1, 1, 1]) * (2 * SIZES[0] + 2)))
+    for i in range(parts if deep > 2 * last["d"] else 1):
+        zi = z + deep * i / parts
+        body = job.mesh.shadow(zi + 2e-3).intersection(near)
+        for d in [q for q in USUAL if q >= last["d"] - 1e-6 and q >= 3]:
+            A = grow(S, d / 2).difference(grow(body, d / 2 + left - 1e-3)).intersection(grow(need, d / 2 * 0.98))
+            A = union([q for q in polys(A) if q.length > 3 * d or q.distance(job.stock.boundary) < d])
+            if A.is_empty:
+                continue
+            share = grow(A, d / 2).intersection(need).area / area
+            t = end_mill(free_at(job, A, zi), d, deep - (zi - z))
+            if share > 0.1 and t["ld"] <= 1.2 * LONG and rate(t) > 1.3 * rate(last):
+                L.append((t, i, share))
+
+    def takes(plan):
+        """Minutes, layer by layer: each tool takes what is left of its share"""
+        n, out = parts if deep > 2 * last["d"] else 1, 0.0
+        for k in range(n):
+            gone = 0.0
+            for t, i, share in plan:
+                if i <= k and share > gone:
+                    out += (share - gone) / rate(t)
+                    gone = share
+            out += (1 - gone) / rate(last) if gone < 1 else 0
+        return out / n * area * deep / steel + 1.0 * len(plan)  # a minute for the change and the way in
+    best, now = [], takes([])
+    for plan in [[a] for a in L] + [[a, b] for a in L for b in L if a[0]["d"] > b[0]["d"] or a[0]["d"] == b[0]["d"] and a[1] > b[1]]:
+        v = takes(plan)
+        if v < 0.75 * takes(best) if len(plan) > len(best) else v < takes(best) - 1e-9:
+            best = plan
+    return [{**t, "left": left, "bot": None if not i else round(z + deep * i / parts, 2)} for t, i, _ in best] if takes(best) < 0.75 * now else []
 
 
 def near_wall(job, row):
@@ -170,7 +235,10 @@ def hole_tools(job, row):
     W = near_wall(job, row)
     if W:
         t = hole_tools_to(job, row, W["bot"])
-        return t if t.get("why") else {**t, "near": W["near"], "far": W["far"], "depth": round(row["top"] - W["bot"] + 0.3 * row["d"] + min(1.0, row["d"]), 3)}
+        if t.get("why"):
+            return t
+        long = hole_tools_to(job, row, row["bot"])  # both in one go, where no other side gets to the far one
+        return {**t, **({} if long.get("why") else {"whole": long}), "near": W["near"], "far": W["far"], "depth": round(row["top"] - W["bot"] + 0.3 * row["d"] + min(1.0, row["d"]), 3)}
     return hole_tools_to(job, row, row["bot"])
 
 
@@ -189,13 +257,29 @@ def hole_tools_to(job, row, bot):
 
 
 def fit(job, rows):
-    """The rows of what can be machined, each with the tools that reach it"""
-    for r in rows:
-        if r["k"] in ("pocket", "step", "window") and r.get("refs"):
-            r["fit"] = floor_tools(job, r)
-        elif r["k"] == "hole" and r.get("refs") and (job.kind != "turn" or r.get("off")):
-            r["fit"] = hole_tools(job, r)
+    """The rows of what can be machined, each with the tools that reach it. The places do not depend on each other, and nearly all of
+    the work is done where Python lets other threads go on."""
+    L = [r for r in rows if r.get("refs") and (r["k"] in ("pocket", "step", "window") or r["k"] == "hole" and (job.kind != "turn" or r.get("off")))]
+    if not L:
+        return rows
+    seen(job), find(job), refs(job), job.mesh.ends()  # kept in the job: made once, before the threads
+    if job.skin is not None:
+        overhead(job)
+    with ThreadPoolExecutor(min(len(L), max(1, min(12, (os.cpu_count() or 2) - 1)))) as pool:
+        list(pool.map(lambda r: fitted(job, r), L))
     return rows
+
+
+def fitted(job, r):
+    if r["k"] == "hole":
+        r["fit"] = hole_tools(job, r)
+        return
+    r["fit"] = floor_tools(job, r)
+    if r["k"] == "window" and r.get("back") and (r["fit"].get("why") or max(q["ld"] for q in (r["fit"].get("clear"), r["fit"].get("wall")) if q) > LONG) and r["h"] > 20:
+        z = round(r["z"] + r["h"] / 2 - 0.5, 3)  # half of it from each side, with shorter tools
+        half = floor_tools(job, {**r, "z": z})
+        if not half.get("why") and not half.get("done"):
+            r["half"] = {"bot": z, "fit": half}
 
 
 __all__ = ["DRILL", "LONG", "SPECIAL", "end_mill", "fit"]
