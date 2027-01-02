@@ -12437,5 +12437,8 @@
   "GEOMETRİK TOLERANSLARI": "INTERPRET GEOMETRICAL TOLERANCES",
   "ISO 1101:2017'YE GÖRE YORUMLA": "TO ISO 1101:2017",
   "TEKNİK RESMİ ÖLÇEKLEMEYİN": "DO NOT SCALE DRAWING",
-  "TOLERANSLAR": "TOLERANCES"
+  "TOLERANSLAR": "TOLERANCES",
+  "Açısal tolerans": "Angular tolerance",
+  "Tolerans, iki ondalık": "Tolerance, two decimals",
+  "Tolerans, üç ondalık": "Tolerance, three decimals"
 }

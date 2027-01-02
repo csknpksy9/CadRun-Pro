@@ -1,6 +1,8 @@
 // The general sheet templates that come with the program: ANSI A to E, with a title block for company, logo and values.
 // They have the form of the person's own templates (sheettpl.js), so that a sheet treats both alike.
 const SIZES = [["A", 279.4, 215.9, 2, 2], ["B", 431.8, 279.4, 4, 2], ["C", 558.8, 431.8, 4, 4], ["D", 863.6, 558.8, 8, 4], ["E", 1117.6, 863.6, 8, 8]];
+// The general tolerances as they start; the person changes them in the sheet's values: key, name, start value
+export const TOLERANCES = [["f_tolaci", "Açısal tolerans", "±0,5°"], ["f_tol2", "Tolerans, iki ondalık", "±0,1"], ["f_tol3", "Tolerans, üç ondalık", "±0,05"]];
 const M = 12.7, W0 = 150, H0 = 50, r2 = (v) => Math.round(v * 100) / 100;
 
 function make([format, W, H, across, up]) {
@@ -28,7 +30,7 @@ function make([format, W, H, across, up]) {
   for (const y of [20, 35, 44]) at(0.25, 80, y, W0, y);
   at(0.25, 50, 0, 50, 20); at(0.25, 66, 0, 66, 20); at(0.25, 68, 35, 68, 44); at(0.25, 92, 35, 92, 44); at(0.25, 112, 44, 112, H0);
   say("AKSİ BELİRTİLMEDİĞİ SÜRECE", 1, 4, 1.8, 34); say("BOYUTLAR MİLİMETREDİR", 1, 9, 1.6, 34); say("TOLERANSLAR", 1, 12, 1.6, 34);
-  for (const [s, v, y] of [["AÇISAL", "±0,5°", 15], ["İKİ ONDALIK BASAMAK", "±0,1", 18], ["ÜÇ ONDALIK BASAMAK", "±0,05", 21]]) { say(s, 1, y, 1.6, 24); say(v, 27, y, 1.6, 8); }
+  for (const [s, v, y] of [["AÇISAL", "f_tolaci", 15], ["İKİ ONDALIK BASAMAK", "f_tol2", 18], ["ÜÇ ONDALIK BASAMAK", "f_tol3", 21]]) { say(s, 1, y, 1.6, 24); slot(`{${v}}`, 27, y, 1.6, 8.5); }
   say("GEOMETRİK TOLERANSLARI", 1, 25, 1.6, 34); say("ISO 1101:2017'YE GÖRE YORUMLA", 1, 27.9, 1.6, 34);
   say("TEKNİK RESMİ ÖLÇEKLEMEYİN", 1, 48, 1.8, 34);
   say("İSİM", 51, 3.5, 1.8, 14); say("TARİH", 67, 3.5, 1.8, 12);
@@ -46,6 +48,6 @@ function make([format, W, H, across, up]) {
   slot("{owner}", 115, 12, 4.5, 67, 1, { logo: 0 }); slot("{owner}", 115, 18.6, 2.2, 67, 1, { logo: 1 });
   return { id: `std-${format}`, std: 1, name: `ANSI ${format}`, W, H, frame: { x: M, y: M, w: r2(W - 2 * M), h: r2(H - 2 * M) }, tb: { x: x0, y: y0, w: W0, h: H0 }, lines, rings: [], fills: [], texts, slots,
     logo: { x: r2(x0 + 82), y: r2(y0 + 1), w: 66, h: 14.5 }, sign: { x: r2(x0 + 9), y: r2(y0 + 36.5), d: 9 },
-    fields: [["f_onaytarihi", "Onay tarihi"], ["f_kontrol", "Kontrol eden"], ["f_kontroltarihi", "Kontrol tarihi"], ["f_ozelislem", "Özel İşlem"]] };
+    fields: [["f_onaytarihi", "Onay tarihi"], ["f_kontrol", "Kontrol eden"], ["f_kontroltarihi", "Kontrol tarihi"], ["f_ozelislem", "Özel İşlem"], ...TOLERANCES.map(([k, l]) => [k, l])], start: Object.fromEntries(TOLERANCES.map(([k, , v]) => [k, v])) };
 }
 export const STANDARD_SHEETS = SIZES.map(make);

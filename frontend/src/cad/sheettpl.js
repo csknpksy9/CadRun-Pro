@@ -142,6 +142,9 @@ const held = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
 // The values that the template shows, besides those that come by themselves: [key, name of an own field]
 export const valuesOf = (tpl) => { const own = new Map(tpl.fields || []); return [...new Set((tpl.std ? ["title", "number"] : []).concat(tpl.slots.flatMap((s) => held(s.s))))].filter((k) => !["scale", "page", "pages", "format"].includes(k)).map((k) => [k, own.get(k)]); };
 
+// What a field shows: the value of the sheet, also an emptied one, else the one its template starts with
+export const valueOf = (sheet, k) => sheet[k] ?? (sheet.tpl?.start?.[k] ? tr(sheet.tpl.start[k]) : undefined);
+
 export function drawTemplate(ctx, sheet, scale) {
   const t = sheet.tpl, [page, pages] = String(sheet.sheetNo || "1/1").split("/"), auto = { scale, page: page?.trim(), pages: (pages ?? page)?.trim(), format: formatOf(t.W, t.H) };
   ctx.strokeStyle = "#000000"; ctx.fillStyle = "#000000"; ctx.lineCap = "butt"; ctx.setLineDash([]);
@@ -156,5 +159,5 @@ export function drawTemplate(ctx, sheet, scale) {
     if (turn) { ctx.save(); ctx.translate(x, y); ctx.rotate(-turn); ctx.fillText(s, 0, 0); ctx.restore(); } else ctx.fillText(s, x, y);
   };
   for (const q of t.texts) text(t.std ? tr(q.s) : q.s, q.x, q.y, q.h, 0, q.w || Infinity, q.turn);
-  for (const q of t.slots) if (q.logo == null || !!q.logo === !!sheet.logo) q.s.split("\n").flatMap((l) => l.replace(/\{(\w+)\}/g, (_, k) => auto[k] ?? (k === "mass" ? massIn(sheet.mass, q.unit) : sheet[k]) ?? "").split("\n")).forEach((l, i) => text(l, q.x, q.y + i * q.step * 1.1, q.h, q.at, q.w));
+  for (const q of t.slots) if (q.logo == null || !!q.logo === !!sheet.logo) q.s.split("\n").flatMap((l) => l.replace(/\{(\w+)\}/g, (_, k) => auto[k] ?? (k === "mass" ? massIn(sheet.mass, q.unit) : valueOf(sheet, k)) ?? "").split("\n")).forEach((l, i) => text(l, q.x, q.y + i * q.step * 1.1, q.h, q.at, q.w));
 }
