@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.89 | 2 Ocak 2027 | Hazır genel paftalar: ANSI A, B, C, D ve E listeden seçilir, logo ve firma adı alanı kullanıcınındır; eklenen şablonlarda ağırlık, şablonun yazdığı birimde çıkar |
 | 0.88 | 2 Ocak 2027 | İşlem Planı süreyi kısaltır: karşı uçtan kısa takımla işlenen derin delik ve cepler ikinci bağlamaya kalır, geniş delik büyük matkap ve kalın barayla açılır, boş yerde kesme ve her turda yeniden dalma kalktı, dar köşe isteyen cebi önce kalın takım boşaltır. Her bağlamada bütün kaba işler önce, finiş en sonda yapılır. Çok yönlü parçalarda plan donmadan, birkaç kat hızlı hazırlanır; panel hangi adımda olduğunu gösterir ve Durdur ile kesilir. Çapının sekiz katından uzun takım isteyen yer, karşı uçtan daha kısa takımla işlenebiliyorsa ikinci bağlamaya geçer. Küçük delikler için ince bara yapılıp kütüphaneye eklenir. Çekilemeyen diş nedeniyle birlikte yazılır. Paso miktarı 0,01 mm adımla ve paso paso elle verilir; yeni planda korunur |
 | 0.87 | 2 Ocak 2027 | SolidWorks pafta şablonları (.slddrt) Teknik Resim'de listeden seçilir; şablonlar kullanıcının bilgisayarında kalır |
 | 0.86 | 2 Ocak 2027 | Deliğin ölçüsü ile geometrik toleransı tek okta alt alta yazılır, dağınık olanlar bir düğmeyle toplanır; düzenlenebilir genel tolerans tablosu |
