@@ -1,5 +1,6 @@
 """The part and the stock seen along the tool axis, flat regions for the tool centre, and lines turned back into arcs."""
 import math
+import threading
 
 import numpy as np
 import shapely
@@ -113,7 +114,7 @@ class Mesh:
         self.n = n / np.where(L > 0, L, 1)[:, None]
         self.tris, self.own, self.n = self.tris[L > 1e-14], self.own[L > 1e-14], self.n[L > 1e-14]
         self.lo, self.hi = (self.tris.reshape(-1, 3).min(0), self.tris.reshape(-1, 3).max(0)) if len(self.tris) else (np.zeros(3), np.zeros(3))
-        self._shadow, self._slabs, self._ends = {}, {}, None
+        self._shadow, self._slabs, self._ends, self.one = {}, {}, None, threading.RLock()
 
     def put(self, P):
         """Points of the model in the coordinates of the setup."""
@@ -122,19 +123,21 @@ class Mesh:
     def shadow(self, z):
         """Everything of the part above z, looked at from above."""
         z = round(float(z), 4)
+        if z in self._shadow:
+            return self._shadow[z]
+        with self.one:  # fit() in reach.py looks for the tools of several places at a time
+            return self._shade(z)
+
+    def _shade(self, z):
         if z not in self._shadow:
             above = min((q for q in self._shadow if q > z), default=None)  # what lies higher is known already
             hi = np.inf if above is None else above
             up = self.n[:, 2] > 1e-7
-            t = self.tris[up]
+            t, own = self.tris[up], self.own[up]
             top, low = t[:, :, 2].max(1), t[:, :, 2].min(1)
-            t = t[(top > z) & (low <= hi)]  # one that lies flat at hi is not in what is known
-            whole = t[:, :, 2].min(1) >= z
-            L = [joined(shapely.polygons(t[whole][:, :, :2]))] if whole.any() else []
-            L += [Polygon(c) for c in (clip(q, z) for q in t[~whole]) if len(c) > 2]
-            g = union(L)
-            if above is not None:
-                g = union([g, self._shadow[above]])
+            m = (top > z) & (low <= hi)  # one that lies flat at hi is not in what is known
+            L = patches(t[m], own[m], z)
+            g = union(L if above is None else [*L, self._shadow[above]])
             # each level is built on the one above: without the simplifying, corners a millionth apart would pile up to hundreds of thousands
             g = g.buffer(1e-4, join_style="mitre").buffer(-1e-4, join_style="mitre").simplify(1e-4)
             self._shadow[z] = g if g.is_valid else union(polys(shapely.make_valid(g)))
@@ -237,6 +240,26 @@ def outwards(tris):
         if (v * np.where(flip[part], -1, 1)).sum() < 0:
             flip[part] = ~flip[part]
     out[flip] = out[flip][:, ::-1]
+    return out
+
+
+def patches(t, own, z):
+    """What of the triangles lies above z, seen from above, as few regions that cover it. Those of one face lie side by side with equal
+    edges, which GEOS joins many times faster than regions that may overlap; where they do, by their area, they go through the slow way."""
+    if not len(t):
+        return []
+    whole = t[:, :, 2].min(1) >= z
+    L = [(k, c) for q, k in zip(t[~whole], own[~whole]) if len(c := clip(q, z)) > 2]
+    G = np.concatenate([shapely.polygons(t[whole][:, :, :2]), np.array([Polygon(c) for _, c in L], object)])
+    k, A = np.concatenate([own[whole], np.array([k for k, _ in L], int)]), shapely.area(G)
+    G, k, A, out = G[A > 1e-12], k[A > 1e-12], A[A > 1e-12], []
+    for i in np.unique(k):
+        q, a = G[k == i], float(A[k == i].sum())
+        try:
+            g = shapely.coverage_union_all(q) if len(q) > 1 else q[0]
+            out.append(g if g.is_valid and abs(g.area - a) < 1e-6 * a + 1e-9 else joined(q))
+        except shapely.errors.GEOSException:
+            out.append(joined(q))
     return out
 
 

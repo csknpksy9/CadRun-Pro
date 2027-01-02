@@ -21,7 +21,9 @@ export function turnText(cam, s) {
   return own ? `${a?.name || "Önceki bağlama"} programı bitince tezgah durur: parçayı çevirip bağlayın, sıfırını ölçün, sonra ${s.name} programını çalıştırın` : `Program burada durur (M00): parçayı çevirip bağlayın, G${s.wcs || 54} sıfırını ölçün, sonra çevrimi başlatın`;
 }
 // As the server asks for them; sent: the setup as it goes to the server
-export const groupsOf = (cam, L, sent) => L.map((s) => ({ setup: sent(s, cam), ops: kinds(s), on: cam.setups.filter((t) => t.on === s.id).map((t) => ({ setup: sent(t, cam), ops: kinds(t) })) })).map((g) => ({ ...g, setup: bare(g.setup), on: g.on.map((t) => ({ ...t, setup: bare(t.setup) })) }));
+// What no tool gets to (left) is as little made as what was left to the next clamping on purpose (later)
+const open = (cam, s) => { const L = [...(s.later || []), ...cam.setups.filter((t) => t === s || t.id === s.id || t.on === s.id).flatMap((t) => (t.left || []).flatMap((q) => q.refs || []))].filter((q) => q.f); return L.length ? { later: L } : {}; };
+export const groupsOf = (cam, L, sent) => L.map((s) => ({ setup: { ...sent(s, cam), ...open(cam, s) }, ops: kinds(s), on: cam.setups.filter((t) => t.on === s.id).map((t) => ({ setup: sent(t, cam), ops: kinds(t) })) })).map((g) => ({ ...g, setup: bare(g.setup), on: g.on.map((t) => ({ ...t, setup: bare(t.setup) })) }));
 const kinds = (s) => s.ops.filter((o) => !o.off && o.k !== "probe").map((o) => o.k), bare = ({ ops, ...s }) => s;
 // What lies near the chuck in a turned part: milling nearer to it than the half of a milling head, in the half of the part that the chuck
 // holds, and what stands beside it there. rows: [{r, t}], at: [[from, to]] above the end at the chuck

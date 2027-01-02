@@ -1,6 +1,6 @@
 // Threads that a model without thread data may have: a hole as wide as the drill or the core of a standard thread, a shaft as thick as its
 // outer diameter. Only proposals, since a plain hole can have the same size; standards.js shows them and applies what the person picks.
-import { dot, fullRound, hollow, refOf, sameAxis, sub } from "./bodyfaces";
+import { dot, facePoints, fullRound, hollow, refOf, sameAxis, sub } from "./bodyfaces";
 import { coreOf, matching } from "./threads";
 import { getState } from "./store";
 import { fmt, uid } from "./geom";
@@ -26,7 +26,8 @@ export function threadFinder(b, doc, rows = getState().threads3d || []) {
     const k = `${inner ? "in" : "out"}:${(2 * f.r).toFixed(2)}`; if (!G.has(k)) G.set(k, { inner, d: 2 * f.r, L: [] }); G.get(k).L.push(f);
   }
   return [...G].flatMap(([k, { inner, d, L }]) => {
-    const T = matching(d, inner).slice(0, 6); if (!T.length) return [];
+    const long = Math.min(...L.map((f) => { const h = facePoints(b, f).map((p) => dot(p, f.ax.n)); return Math.max(...h) - Math.min(...h); })); // the floor of a narrow groove is no thread, whatever its size
+    const T = matching(d, inner).filter((t) => long >= 1.5 * (t.P || 0)).slice(0, 6); if (!T.length) return [];
     const faces = L.map(refOf), said = (t) => (!inner ? `dış çap ${fmt(t.d, 2)}` : Math.abs(d - t.drill) <= Math.abs(d - coreOf(t)) + 0.02 ? `matkap çapı ${fmt(t.drill, 2)}` : `diş dibi çapı ${fmt(coreOf(t), 2)}`);
     return [{ id: `thread:${b.id}:${k}`, what: "Diş", inner, d: +d.toFixed(3), sure: !whole(d) && (inner || !whole(10 * d)), maybe: !whole(d), faces, choices: T.map((t) => ({ label: t.n, why: said(t), apply: (q) => withThreads(q, faces, t.n) })) }];
   });
