@@ -12302,13 +12302,7 @@
   "Taşı, Kopyala, Döndür": "Move, Copy, Rotate",
   "Adımla Kenetleme (F9)": "Snap (F9)",
   "Adımla kenetleme": "Snap",
-  "Enter/Boşluk/Sağ tık: onayla veya son komutu tekrarla · Esc: iptal · F3 Kenet · F7 Izgara (3B'de koordinat oklarıyla birlikte) · F8 Orto · F9 Adımla · F10 Polar · F11 İzleme · F12 Dinamik · Ctrl+Z/Y · Del · Orta tuş: kaydır · Tekerlek: zoom": "Enter/Space/Right-click: confirm or repeat the last command · Esc: cancel · F3 OSNAP · F7 GRID (in 3D together with the coordinate arrows) · F8 ORTHO · F9 SNAP · F10 POLAR · F11 TRACKING · F12 DYNAMIC · Ctrl+Z/Y · Del · Middle button: pan · Wheel: zoom",
   "Sarmalyay": "Spring",
-  "Adımla": "Snap",
-  "Kenet": "OSnap",
-  "İzleme": "OTrack",
-  "Dinamik": "Dyn",
-  "Kalın Çizgi": "LWT",
   "Komut yaz": "Type a command",
   "Çizim yardımcıları": "Drawing aids",
   "Izgaraya yapış": "Snap to grid",
@@ -12369,5 +12363,6 @@
   "Unsur ya da ölçü aralığı": "Feature or size range",
   "Yeni tablolar bu değerlerle başlasın": "New tables start with these values",
   "Yan yana bölüm": "Side by side parts",
-  "Klasörde açılabilecek model ya da çizim yok": "There is no model or drawing in the folder that can be opened"
+  "Klasörde açılabilecek model ya da çizim yok": "There is no model or drawing in the folder that can be opened",
+  "Enter/Boşluk/Sağ tık: onayla veya son komutu tekrarla · Esc: iptal · F3 OSNAP · F7 GRID (3B'de koordinat oklarıyla birlikte) · F8 ORTHO · F9 SNAP · F10 POLAR · F11 OTRACK · F12 DYN · Ctrl+Z/Y · Del · Orta tuş: kaydır · Tekerlek: zoom": "Enter/Space/Right-click: confirm or repeat the last command · Esc: cancel · F3 OSNAP · F7 GRID (in 3D together with the coordinate arrows) · F8 ORTHO · F9 SNAP · F10 POLAR · F11 TRACKING · F12 DYNAMIC · Ctrl+Z/Y · Del · Middle button: pan · Wheel: zoom"
 }
