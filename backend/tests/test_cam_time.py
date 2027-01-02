@@ -16,7 +16,7 @@ CUP = [
     sketch("s1", {"std": "XY"}, circle(0, 0, 50, "a")), F("e1", "extrude", sketch="s1", h=160, op="new"),
     sketch("s2", {"f": "e1/end"}, circle(0, 0, 44, "b")), F("e2", "extrude", sketch="s2", h=130, op="cut"),
     sketch("s3", {"std": "XZ"}, rect(-28, 50, 28, 140, "w")), F("e3", "extrude", sketch="s3", h=120, op="cut", symmetric=1),
-    sketch("s4", {"f": "e1/start"}, circle(30, 0, 1.3, "h")), F("e4", "extrude", sketch="s4", h=30, op="cut"),
+    sketch("s4", {"f": "e1/start"}, circle(30, 0, 1.6, "h")), F("e4", "extrude", sketch="s4", h=30, op="cut"),
 ]
 LATHE = {"id": "t", "name": "Bağlama 1", "kind": "turn", "dir": {"std": "XY"}, "stock": {"k": "cyl", "side": 2, "top": 1, "low": 10}}
 OPS = ["tface", "trough", "tfinish", "tdrill", "bore", "borefin", "partoff"]
@@ -123,19 +123,19 @@ def test_directions_of_windows_name_their_walls():
 
 
 def test_a_wide_hole_is_opened_with_a_large_drill_and_finished_in_pieces():
-    part = [*CUP[:4], sketch("s9", {"f": "e1/start"}, circle(0, 0, 6, "c")), F("e9", "extrude", sketch="s9", h=30, op="cut")]
+    part = [*CUP[:4], sketch("s9", {"f": "e1/start"}, circle(0, 0, 7, "c")), F("e9", "extrude", sketch="s9", h=30, op="cut")]
     inside = next(r for r in J.recognise(part, LATHE)["features"] if r["k"] == "inside")
     D, z, below = inside["mouth"][0]
-    assert (D, below) == (50, pytest.approx(12, abs=0.01)) and z == pytest.approx(-130, abs=1)
+    assert (D, below) == (50, pytest.approx(14, abs=0.01)) and z == pytest.approx(-130, abs=1)
     bar, thin = {"id": "B", "k": "tid", "d": 32, "rc": 0.8, "ang": 80, "lead": 5, "out": 140}, {"id": "b", "k": "tid", "d": 8, "rc": 0.2, "ang": 55, "lead": 3}
     o = lambda i, k, t, **p: {"id": i, "k": k, "tool": t, "f": 0.2, "vc": 160, "ap": 2, **p}  # noqa: E731
-    r = J.compute(part, LATHE, [o("1", "bore", "B", pilot=40, bot=z, allow=0.3), o("2", "bore", "b", pilot=11, bot=-160, **{"from": z}, ap=0.3), o("3", "borefin", "b", pilot=11, bot=-160, **{"from": z})], [bar, thin])["ops"]
+    r = J.compute(part, LATHE, [o("1", "bore", "B", pilot=40, bot=z, allow=0.3), o("2", "bore", "b", pilot=13, bot=-160, **{"from": z}, ap=0.3), o("3", "borefin", "b", pilot=13, bot=-160, **{"from": z})], [bar, thin])["ops"]
     assert all("error" not in q for q in r.values()), r
     deepest = min(m[3] for m in r["1"]["moves"])
     assert deepest >= z - 0.01
     for i in "23":
         X = [abs(m[1]) for m in r[i]["moves"] if m[0] != 0 and m[3] < z - 1]
-        assert X and max(X) < 6.01 and not [m for m in r[i]["moves"] if m[0] != 0 and m[3] > z + 2]  # the small bar does not run through the wide part again
+        assert X and max(X) < 7.01 and not [m for m in r[i]["moves"] if m[0] != 0 and m[3] > z + 2]  # the small bar does not run through the wide part again
 
 
 def test_finishing_comes_at_the_end_of_the_clamping():

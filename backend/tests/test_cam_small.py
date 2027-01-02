@@ -17,7 +17,7 @@ def turned(*P):
     return [sketch("s1", {"std": "XZ"}, [line(i, a, b) for i, (a, b) in enumerate(zip(P, [*P[1:], P[0]]))]), F("r", "revolve", sketch="s1", axis={"axis": "Z"}, op="new")]
 
 
-PIN = turned((0, 0), (6, 0), (6, 28), (4, 28), (4, 29.5), (6, 29.5), (6, 40), (2.6, 40), (1.5, 38.9), (1.5, 30), (0, 30))
+PIN = turned((0, 0), (6, 0), (6, 28), (4, 28), (4, 29.5), (6, 29.5), (6, 40), (2.7, 40), (1.5, 38.8), (1.5, 30), (0, 30))
 
 
 def row(k, feats=PIN):
@@ -26,7 +26,7 @@ def row(k, feats=PIN):
 
 def test_a_small_hole_with_a_wide_mouth_is_drilled_to_size_and_bored_at_the_mouth():
     h = row("inside")
-    assert abs(h["d"] - 3) < 0.01 and h["big"] > 5 and abs(h["l"] - h["slim"] - 1.1) < 0.1
+    assert abs(h["d"] - 3) < 0.01 and h["big"] > 5 and abs(h["l"] - h["slim"] - 1.2) < 0.1
     tools = [{"id": "d", "k": "drill", "d": 3, "l": 30, "ang": 118}, {"id": "b", "k": "tid", "ins": "D", "ang": 55, "lead": 3, "rc": 0.1, "d": 1.9, "out": 8}]
     ops = [op("1", "tdrill", "d", bot=h["z"]), op("2", "bore", "b", pilot=3, bot=h["z"], allow=0.1, ap=0.2, f=0.03), op("3", "borefin", "b", pilot=3, bot=h["z"], f=0.03)]
     r = J.compute(PIN, SETUP, ops, tools)["ops"]

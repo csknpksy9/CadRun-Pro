@@ -88,7 +88,7 @@ test("the milling near the chuck goes to the second clamping", async () => {
   expect(said()).toMatch(/Aynaya yakın 2 yüzeyin/);
 });
 test("holes that only the other end is near to are drilled in the second clamping", async () => {
-  const H = (f, drill) => ({ k: "hole", off: true, d: 3.2, depth: 46, top: 0, bot: -46, through: true, x: 30, y: 0, refs: [ref(f)], fit: { drill, spot: null } }), far = { d: 3.2, l: 51, out: 200, hd: 12, hl: 150, ld: 46.9 }, near = { d: 3.2, l: 51, out: 54, hd: 28, hl: 40, ld: 16.9 };
+  const H = (f, drill) => ({ k: "hole", off: true, d: 3.2, depth: 46, top: 0, bot: -46, through: true, x: 30, y: 0, refs: [ref(f)], fit: { drill, spot: null } }), far = { d: 3.2, l: 51, out: 200, hd: 12, hl: 150, ld: 46.9 }, near = { d: 3.2, l: 51, out: 54, hd: 28, hl: 40, ld: 17 };
   post.mockImplementation(async (url, b) => {
     const open = (b.groups?.[0].setup.later || []).map((q) => ({ ref: q, area: 5 }));
     if (url.endsWith("/remain")) return { data: b.options === false ? { left: open } : { left: b.groups.length > 1 ? [] : open, same: [], hidden: 0, ways: b.groups.length > 1 || !open.length ? [] : [{ ...way, need: open.length, faces: open, holds: [{ ...PIE, cover: [] }] }] } };

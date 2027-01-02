@@ -9172,7 +9172,7 @@
   "{0} (tıklayıp Delete ile silinir)": "{0} (anklicken und mit Entf löschen)",
   "{0} ({1}) dosyaları açılmıyor. DWG, DXF ya da PDF olarak kaydedip o dosyayı açın": "{0}-Dateien ({1}) lassen sich nicht öffnen. Als DWG, DXF oder PDF speichern und diese Datei öffnen",
   "{0} ({1}) dosyaları henüz doğrudan açılmıyor. Kendi programında {2} olarak kaydedip o dosyayı açın; STEP'te parça ve montaj yerleşimi korunur": "{0}-Dateien ({1}) lassen sich noch nicht direkt öffnen. Im eigenen Programm als {2} speichern und diese Datei öffnen; STEP erhält Teile und Lage in der Baugruppe",
-  "{0} (örn. M20×1,5, G 3/8, BSW 3/16, Tr 20×4) veya çap <{1}>": "{0} (z. B. M20×1,5, G 3/8, BSW 3/16, Tr 20×4) oder Durchmesser <{1}>",
+  "{0} (örn. M20×1,5, G 1/2, BSW 1/4, Tr 20×4) veya çap <{1}>": "{0} (z. B. M20×1,5, G 1/2, BSW 1/4, Tr 20×4) oder Durchmesser <{1}>",
   "{0} - {1}.html": "{0} - {1}.html",
   "{0} ; Ø{1} → Ø{2} (en az Ø10)": "{0} ; Ø{1} → Ø{2} (mindestens Ø10)",
   "{0} A:Nokta_ekle D:Nokta_sil V:Kontrol_noktalarına_çevir": "{0} A:Punkt_hinzufügen D:Punkt_löschen V:In_Kontrollpunkte_umwandeln",

@@ -439,7 +439,7 @@ for (const [name, [k, p = {}]] of Object.entries(STARTS)) register(name, functio
     if (on?.length && !round.length) return log("Diş için silindirik bir yüz seçin", "err");
     const face = round[0] && findFace(getState().bodies, round[0].ref), hole = face?.f ? hollow(face.b, face.f) : false, fit = face?.f ? matching(2 * round[0].r, hole)[0]?.n : "", def = fit || "M20";
     if (round.length) Object.assign(o, { refs: round.map((q) => q.ref), hand: 1 });
-    const r = yield { kind: "text", msg: `${round.length ? `Ø${+(2 * round[0].r).toFixed(3)} ${hole ? "delik" : "mil"} için diş` : "Diş"} (örn. M20×1,5, G 3/8, BSW 3/16, Tr 20×4) veya çap <${def}>` }, s0 = (r.s || "").trim() || def, th = threadOf(s0), d = th ? th.d : +s0.replace(",", ".");
+    const r = yield { kind: "text", msg: `${round.length ? `Ø${+(2 * round[0].r).toFixed(3)} ${hole ? "delik" : "mil"} için diş` : "Diş"} (örn. M20×1,5, G 1/2, BSW 1/4, Tr 20×4) veya çap <${def}>` }, s0 = (r.s || "").trim() || def, th = threadOf(s0), d = th ? th.d : +s0.replace(",", ".");
     if (r.type === "cancel") return;
     if (!(d > 0)) return log(`"${s0}" anlaşılamadı`, "err");
     const inside = face?.f ? (hole ? 1 : 0) : yield* choose("Diş", [["D", "Dış diş", 0], ["I", "İç diş", 1]]), q = inside == null ? 0 : th ? th.P : yield* number("Hatve", 1.5);

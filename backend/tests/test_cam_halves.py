@@ -14,8 +14,8 @@ def half(i, r, a):
             F(f"e{i}", "extrude", sketch=f"s{i}", h=80, op="cut", end="sym")]
 
 
-TUBE = [sketch("s1", {"std": "XY"}, [{"id": "o", "t": "circle", "c": [0, 0], "r": 30}, {"id": "i", "t": "circle", "c": [0, 0], "r": 25}]), F("e1", "extrude", sketch="s1", h=30, op="new"),
-        *half(2, 0.8, 0.0), *half(3, 0.802, math.pi)]
+TUBE = [sketch("s1", {"std": "XY"}, [{"id": "o", "t": "circle", "c": [0, 0], "r": 34}, {"id": "i", "t": "circle", "c": [0, 0], "r": 29}]), F("e1", "extrude", sketch="s1", h=30, op="new"),
+        *half(2, 1.1, 0.0), *half(3, 1.102, math.pi)]
 
 
 def test_a_hole_of_two_halves_is_one_hole_in_each_wall():
@@ -23,4 +23,4 @@ def test_a_hole_of_two_halves_is_one_hole_in_each_wall():
     rows = J.recognise(TUBE, setup)["features"]
     assert not [r for r in rows if r["k"] == "window"], rows
     h = next(r for r in rows if r["k"] == "hole")
-    assert abs(h["d"] - 1.6) < 1e-2 and abs(h["fit"]["drill"]["d"] - 1.6) < 1e-2 and len(h["fit"]["near"]) == 2 == len(h["fit"]["far"]) and h["fit"]["depth"] < 8
+    assert abs(h["d"] - 2.2) < 1e-2 and abs(h["fit"]["drill"]["d"] - 2.2) < 1e-2 and len(h["fit"]["near"]) == 2 == len(h["fit"]["far"]) and h["fit"]["depth"] < 9
