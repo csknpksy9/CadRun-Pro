@@ -88,6 +88,21 @@ function projectionOf(rings, segs) {
   return undefined;
 }
 
+// The unit that the format itself writes beside the mass, as in "WEIGHT (gr):": in the note, or in the words before or above it in its cell
+const UNIT = /[([]\s*(kg|gr?)\.?\s*[)\]]/i, unitIn = (s) => { const u = UNIT.exec(s)?.[1]; return u && (/k/i.test(u) ? "kg" : "g"); };
+function massUnit(slot, texts) {
+  if (!slot.s.includes("{mass}")) return undefined;
+  const near = texts.filter((t) => KEYOF[plain(t.s.replace(UNIT, ""))] === "mass" && unitIn(t.s) && t.y < slot.y + 3 && t.y > slot.y - 15 && Math.abs(t.x - slot.x) < 60);
+  return unitIn(slot.s) || near.map((t) => [Math.hypot(t.x - slot.x, t.y - slot.y), unitIn(t.s)]).sort((a, b) => a[0] - b[0])[0]?.[1];
+}
+// "1,2 kg" under a heading that says gram is "1200"; what is not a mass stays as it was typed
+export function massIn(text, unit) {
+  const m = /^\s*(\d+(?:[.,]\d+)?)\s*(kg|gr?)\.?\s*$/i.exec(text ?? "");
+  if (!unit || !m) return text;
+  const from = /k/i.test(m[2]) ? 1000 : 1, v = (+m[1].replace(",", ".") * from) / (unit === "kg" ? 1000 : 1);
+  return String(+v.toPrecision(6)).replace(".", m[1].includes(".") ? "." : ",");
+}
+
 // { W, H, items, fields } from the server, y up → a template
 export function fromSLDDRT({ W, H, items, fields }, name) {
   const lines = [], rings = [], fills = [], texts = [], segs = [], boxes = [], Y = (v) => r2(H - v), boxed = (P) => boxes.push([Math.min(...P.map((p) => p[0])), Math.min(...P.map((p) => p[1])), Math.max(...P.map((p) => p[0])), Math.max(...P.map((p) => p[1]))]);
@@ -113,6 +128,7 @@ export function fromSLDDRT({ W, H, items, fields }, name) {
     const right = Math.min(W, ...cross.filter((q) => q > x + 0.2)) - x, left = x - Math.max(0, ...cross.filter((q) => q < x - 0.2)), room = at === 1 ? 2 * Math.min(left, right) : at === 2 ? left : right;
     return { x: r2(x), y: r2(y), h: r2(h), step: r2(size), at, w: r2(Math.max(2, room - 1)), s };
   });
+  for (const q of slots) { const unit = massUnit(q, texts); if (unit) q.unit = unit; }
   const frame = frameOf(segs, W, H), projection = projectionOf(rings, segs);
   return { id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, name, W: r2(W), H: r2(H), frame, tb: blockOf(boxes, frame), lines, rings, fills, texts, slots, fields: own, ...(projection ? { projection } : {}) };
 }
@@ -136,5 +152,5 @@ export function drawTemplate(ctx, sheet, scale) {
     if (turn) { ctx.save(); ctx.translate(x, y); ctx.rotate(-turn); ctx.fillText(s, 0, 0); ctx.restore(); } else ctx.fillText(s, x, y);
   };
   for (const q of t.texts) text(q.s, q.x, q.y, q.h, 0, q.w || Infinity, q.turn);
-  for (const q of t.slots) q.s.split("\n").flatMap((l) => l.replace(/\{(\w+)\}/g, (_, k) => auto[k] ?? sheet[k] ?? "").split("\n")).forEach((l, i) => text(l, q.x, q.y + i * q.step * 1.1, q.h, q.at, q.w));
+  for (const q of t.slots) q.s.split("\n").flatMap((l) => l.replace(/\{(\w+)\}/g, (_, k) => auto[k] ?? (k === "mass" ? massIn(sheet.mass, q.unit) : sheet[k]) ?? "").split("\n")).forEach((l, i) => text(l, q.x, q.y + i * q.step * 1.1, q.h, q.at, q.w));
 }
