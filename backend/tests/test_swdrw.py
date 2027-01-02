@@ -165,3 +165,54 @@ def test_the_small_picture_where_nothing_can_be_read():
     png = b"\x89PNG\r\n\x1a\n" + struct.pack(">I4s2I", 13, b"IHDR", 640, 480) + bytes(20)
     r = swdrw.read(sldprt(Contents__DisplayLists=bytes(3000), PreviewPNG=png))
     assert r["items"] == [] and tuple(r["size"]) == (640, 480) and base64.b64decode(r["picture"]) == png
+
+
+# ---------- sheet formats ----------
+
+def note(s, x, y, h=0.002, points=0, at=0, box=(0, 0.003), own=True):
+    """A note as a sheet format holds it: words, place, its own font or that of the drawing, height, side, size on the paper"""
+    tail = bytes(20 if own else 0)
+    if own:
+        return word(s) + D(x, y, 0) + I(1) + b"\x88\x8f" + word("Font") + D(h) + I(points) + bytes(52) + I(at) + bytes(48) + D(*box) + tail + bytes(20)
+    return word(s) + D(x, y, -1e-16) + I(0x15) + bytes(2) + I(at) + bytes(48) + D(*box) + bytes(60)
+
+
+def pen(w, name):
+    return I(0x4E, 12, 0xC0C0C0) + struct.pack("<H", w) + struct.pack("<f", -1) + b"\xff" * 4 + bytes(4) + word(name)
+
+
+def sign(name, x, y):
+    return I(0x8E, 19) + D(x, y, 0) + bytes(12) + D(0.0026) + word("MOD") + word(name)
+
+
+def rule(*v):
+    return I(0x50, 4) + D(v[0], v[1], 0, v[2], v[3], 0) + b"\0"
+
+
+DRAWN = (b"head" + pen(3, "CONTINUOUS") + rule(0.01, 0.01, 0.41, 0.01) + rule(0.01, 0.01, 0.01, 0.28) + pen(1, "CENTER") + rule(0.2, 0.28, 0.41, 0.28)
+         + font(0.002) + text("TOL", 0.3, 0.02) + sign("PM", 0.31, 0.02) + sign("NOSUCH", 0.32, 0.02) + text("0.1", 0.313, 0.02) + text("SCALE 2:1", 0.35, 0.0171) + bytes(20))
+NOTES = (b"head" + word("plain") + note("plain words", 0.1, 0.1) + note('SCALE $PRP:"SW-Sheet Scale"', 0.35, 0.02, box=(0.015, 0.003))
+         + note('<FONT size=8PTS>$PRPSHEET:"Part"', 0.3, 0.05, h=-1, points=12, at=1) + note('$PRPSHEET:"Rev"', 0.2, 0.05, at=2, box=(0, 0.004), own=False))
+
+
+def test_a_sheet_format():
+    size = b'<property name="SWFormatSize" pid="3"><vt:lpstr>297mm*420mm</vt:lpstr></property>'
+    r = swdrw.template(pack(size))
+    assert (r["W"], r["H"]) == (420, 297)
+    assert [(e["w"], e.get("lt")) for e in r["items"] if e["t"] == "line"] == [(3, None), (3, None), (1, "CENTER")]
+    assert [e["s"] for e in r["items"] if e["t"] == "text"] == ["TOL", "±", "0.1"]  # the scale of the day it was saved is gone
+    scale, part, rev = r["fields"]
+    assert (scale["s"], scale["h"], scale["size"], scale["at"]) == ('SCALE $PRP:"SW-Sheet Scale"', pytest.approx(2), pytest.approx(3), 0) and scale["p"] == pytest.approx([350, 20])
+    assert (part["s"], part["size"], part["at"]) == ('$PRPSHEET:"Part"', pytest.approx(8 * 25.4 / 72), 1)
+    assert (rev["s"], rev["h"], rev["size"], rev["at"]) == ('$PRPSHEET:"Rev"', pytest.approx(3), pytest.approx(4), 2)
+
+
+def test_a_sheet_format_without_its_size():
+    r = swdrw.template(pack(b""))
+    assert (r["W"], r["H"]) == (pytest.approx(420), pytest.approx(290))
+    with pytest.raises(ValueError):
+        swdrw.template(sldprt(Contents__DisplayLists=bytes(5000)))
+
+
+def pack(custom):
+    return sldprt(Contents__DisplayLists=DRAWN, Contents__Definition=NOTES, **({"docProps__custom.xml": custom} if custom else {}))

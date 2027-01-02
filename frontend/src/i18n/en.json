@@ -12364,5 +12364,21 @@
   "Yeni tablolar bu değerlerle başlasın": "New tables start with these values",
   "Yan yana bölüm": "Side by side parts",
   "Klasörde açılabilecek model ya da çizim yok": "There is no model or drawing in the folder that can be opened",
-  "Enter/Boşluk/Sağ tık: onayla veya son komutu tekrarla · Esc: iptal · F3 OSNAP · F7 GRID (3B'de koordinat oklarıyla birlikte) · F8 ORTHO · F9 SNAP · F10 POLAR · F11 OTRACK · F12 DYN · Ctrl+Z/Y · Del · Orta tuş: kaydır · Tekerlek: zoom": "Enter/Space/Right-click: confirm or repeat the last command · Esc: cancel · F3 OSNAP · F7 GRID (in 3D together with the coordinate arrows) · F8 ORTHO · F9 SNAP · F10 POLAR · F11 TRACKING · F12 DYNAMIC · Ctrl+Z/Y · Del · Middle button: pan · Wheel: zoom"
+  "Enter/Boşluk/Sağ tık: onayla veya son komutu tekrarla · Esc: iptal · F3 OSNAP · F7 GRID (3B'de koordinat oklarıyla birlikte) · F8 ORTHO · F9 SNAP · F10 POLAR · F11 OTRACK · F12 DYN · Ctrl+Z/Y · Del · Orta tuş: kaydır · Tekerlek: zoom": "Enter/Space/Right-click: confirm or repeat the last command · Esc: cancel · F3 OSNAP · F7 GRID (in 3D together with the coordinate arrows) · F8 ORTHO · F9 SNAP · F10 POLAR · F11 OTRACK · F12 DYN · Ctrl+Z/Y · Del · Middle button: pan · Wheel: zoom",
+  "SolidWorks pafta şablonu": "SolidWorks sheet format",
+  "Şablonlar listede saklanamadı: tarayıcının yeri dolu": "The templates could not be kept in the list: the browser's storage is full",
+  "{0} pafta şablonu listeye eklendi. Teknik Resim ve sayfa yapısı pencerelerindeki Pafta şablonu listesinden seçin": "Sheet template {0} was added to the list. Choose it from the Sheet template list in the drawing and page setup windows",
+  "Kâğıt: {0}": "Paper: {0}",
+  "Pafta şablonu": "Sheet template",
+  "CADRUN çerçevesi ve anteti (ISO)": "CADRUN frame and title block (ISO)",
+  "Şablonun adını değiştir": "Rename the template",
+  "Şablonu bu bilgisayardaki listeden sil": "Delete the template from the list on this computer",
+  "SolidWorks pafta şablonu (.slddrt) ekle. Şablon yalnızca bu bilgisayarda kalır": "Add a SolidWorks sheet format (.slddrt). The template stays on this computer only",
+  "Okunuyor": "Reading",
+  "Şablon ekle": "Add template",
+  "slddrt import": "slddrt import",
+  "SolidWorks pafta şablonu okunamadı": "The SolidWorks sheet format could not be read",
+  "bu dosyada pafta çizgisi bulunamadı": "no sheet lines were found in this file",
+  "Şablondaki simge üçüncü açı izdüşümünü gösterir, görünüşler ise birinci açıya göre": "The symbol in the template stands for third angle projection, but the views are laid out in first angle",
+  "Şablondaki simge birinci açı izdüşümünü gösterir, görünüşler ise üçüncü açıya göre": "The symbol in the template stands for first angle projection, but the views are laid out in third angle"
 }

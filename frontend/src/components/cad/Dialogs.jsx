@@ -26,6 +26,8 @@ import { takeOff } from "@/cad/commandsCallout";
 import { LogoPick, useLogo } from "./LogoPick";
 import { TitleBlockEditor } from "./TitleBlockEditor";
 import { fieldsOf, keepTemplate, template } from "@/cad/titleblock";
+import { sizeText } from "@/cad/sheettpl";
+import { SheetPick } from "./SheetPick";
 import { facts, given } from "@/cad/modeldata";
 import { materialNames } from "@/cad/materials";
 import { loaded } from "@/cad/pictures";
@@ -180,7 +182,7 @@ const ProjectsDialog = () => {
 
 const inputCls = "h-7 w-full rounded border border-[#2F3746] bg-[#0F1217] px-2 text-[11.5px] text-[#E6EDF3] outline-none focus:border-[#00E5FF]";
 const PlotDialog = () => {
-  const doc = useStore((s) => s.doc), bodies = useStore((s) => s.bodies), direct = useStore((s) => s.titleEdit), [editing, setEditing] = useState(!!direct);
+  const doc = useStore((s) => s.doc), bodies = useStore((s) => s.bodies), direct = useStore((s) => s.titleEdit), [editing, setEditing] = useState(() => !!direct && !layoutSheet(doc, activeLayout(doc) || layoutsOf(doc)[0]).tpl);
   useEffect(() => () => setState({ titleEdit: false }), []);
   const cv = useRef(null);
   const layout = activeLayout(doc) || layoutsOf(doc)[0], first = layout.id === layoutsOf(doc)[0].id, own = first ? doc.sheet : { ...doc.sheet, ...layout.sheet }, sheet = layoutSheet(doc, layout);
@@ -203,6 +205,7 @@ const PlotDialog = () => {
   const now = facts(doc, bodies), behind = Object.keys(now).some((k) => (sheet[k] ?? "") !== now[k]);
   const setMaterial = (material) => { const mats = given(doc, bodies, material); if (mats) { commit((d) => ({ ...d, mats })); const q = facts({ ...doc, mats }, bodies); upd({ ...q, from: q, material }); } else upd({ material }); };
   const setLogo = (logo) => { upd(logo ? { logo, frame: true } : { logo }); keepTemplate({ logo }, ["logo"]); }, [askLogo, badLogo] = useLogo(setLogo);
+  const pickSheet = (tpl) => { upd({ tpl, ...(tpl ? { frame: true } : {}), ...(tpl?.projection && !views ? { projection: tpl.projection } : {}) }); keepTemplate({ tpl }, ["tpl"]); };
   const Sel = ({ k, label, options, parse = (x) => x }) => (
     <label className="flex flex-col gap-1 text-[11px] text-[#8C97A7]">{label}
       <select data-testid={`plot-${k}`} value={sheet[k]} onChange={(e) => upd({ [k]: parse(e.target.value) })} className={inputCls}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
@@ -220,9 +223,12 @@ const PlotDialog = () => {
           {!ok && <div className="mt-2 rounded border border-[#FFB300]/40 bg-[#FFB300]/10 px-2 py-1 text-[11.5px] text-[#FFB300]" data-testid="plot-warning">Çizim bu ölçekte kâğıda sığmıyor veya antetle çakışıyor.</div>}
         </div>
         <div className="space-y-3">
+          <SheetPick id="plot-tpl" tpl={sheet.tpl} projection={sheet.projection} onPick={pickSheet} />
           <div className="grid grid-cols-2 gap-2">
-            {Sel({ k: "paper", label: "Kâğıt", options: [...PAPERS, ...(PAPERS.includes(sheet.paper) ? [] : [sheet.paper])].map((p) => [p, p]) })}
-            {Sel({ k: "orient", label: "Yön", options: [["landscape", "Yatay"], ["portrait", "Dikey"]] })}
+            {sheet.tpl ? <p data-testid="plot-size" className="col-span-2 text-[11.5px] text-[#D1D7E0]">{`Kâğıt: ${sizeText(sheet.tpl)}`}</p> : <>
+              {Sel({ k: "paper", label: "Kâğıt", options: [...PAPERS, ...(PAPERS.includes(sheet.paper) ? [] : [sheet.paper])].map((p) => [p, p]) })}
+              {Sel({ k: "orient", label: "Yön", options: [["landscape", "Yatay"], ["portrait", "Dikey"]] })}
+            </>}
             {Sel({ k: "scale", label: "Ölçek", options: SCALES.map((s) => [s, scaleLabel(s)]), parse: Number })}
             <button data-testid="plot-fit" onClick={() => upd({ scale: views ? sheetFit(doc.entities, sheet) : fitScale(doc, sheet) })} className="mt-[18px] h-7 rounded border border-[#3E485C] text-[11.5px] hover:border-[#00E5FF]">En uygun ölçek</button>
             {Sel({ k: "projection", label: "İzdüşüm", options: [[1, "Birinci açı (Avrupa)"], [3, "Üçüncü açı (ABD)"]], parse: Number })}
@@ -230,8 +236,8 @@ const PlotDialog = () => {
             <label className="flex items-center gap-2 text-[11.5px]"><input type="checkbox" data-testid="plot-frame" checked={sheet.frame !== false} onChange={(e) => upd({ frame: e.target.checked })} /> Çerçeve ve antet</label>
           </div>
           <div className="flex flex-wrap items-start gap-2 border-t border-[#2F3746] pt-2">
-            <LogoPick id="plot-logo" logo={sheet.logo} ask={askLogo} bad={badLogo} onRemove={() => setLogo(undefined)} />
-            <button data-testid="plot-tb" onClick={() => setEditing(true)} className="h-7 flex-1 whitespace-nowrap rounded border border-[#3E485C] px-2 text-[11.5px] hover:border-[#00E5FF]">Anteti düzenle</button>
+            {!sheet.tpl && <LogoPick id="plot-logo" logo={sheet.logo} ask={askLogo} bad={badLogo} onRemove={() => setLogo(undefined)} />}
+            {!sheet.tpl && <button data-testid="plot-tb" onClick={() => setEditing(true)} className="h-7 flex-1 whitespace-nowrap rounded border border-[#3E485C] px-2 text-[11.5px] hover:border-[#00E5FF]">Anteti düzenle</button>}
             {behind && <button data-testid="plot-facts" onClick={() => upd({ ...now, from: now })} title="Malzeme, kütle ve ölçüleri modelden yeniden al" className="h-7 rounded border border-[#3E485C] px-2 text-[11.5px] hover:border-[#00E5FF]">Modelden al</button>}
           </div>
           <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">

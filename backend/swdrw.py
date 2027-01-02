@@ -15,6 +15,7 @@ import matdata
 WANTED = ("Contents/VBLists", "Contents/DisplayLists")
 MOST = 400000
 SMALL, MARK = 1e-40, b"\xff\xfe\xff"
+I1 = struct.pack("<I", 1)
 
 
 def _numbers(b, i, n, most=50.0):
@@ -189,14 +190,18 @@ def _key(e):
 
 # ---------- the sheet ----------
 
-def sheet(b):
-    """What lies on the sheet: lines, arcs, arrow heads and texts, in the order they are drawn"""
-    out, i, h, part = [], 0, 0.0035, "frame"
+SIGNS = {"PM": "±", "DEG": "°", "DIAM": "Ø"}
+
+
+def sheet(b, pens=False):
+    """What lies on the sheet: lines, arcs, arrow heads and texts, in the order they are drawn. pens: also how thick each line is, as its number in
+    SolidWorks, and what its line type is called"""
+    out, i, h, part, pen = [], 0, 0.0035, "frame", {}
     mm = lambda v: [x * 1000 for x in v]
     while i + 16 < len(b):
         size, kind = struct.unpack_from("<2I", b, i)
         if (size, kind) == (0x50, 4) and (v := _numbers(b, i + 8, 6)):
-            out.append({"t": "line", "p": [mm(v[:2]), mm(v[3:5])], "l": part})
+            out.append({"t": "line", "p": [mm(v[:2]), mm(v[3:5])], "l": part, **pen})
             i += 57
         elif (size, kind) == (0x80, 2) and (v := _numbers(b, i + 8, 12)):  # from, to, centre, axis
             a, z, c = mm(v[:2]), mm(v[3:5]), mm(v[6:8])
@@ -206,7 +211,7 @@ def sheet(b):
             if r > 1e-6:
                 e = {"t": "circle", "c": c, "r": r, "l": part} if math.dist(a, z) < 1e-6 else {
                     "t": "arc", "c": c, "r": r, "a": [math.atan2(q[1] - c[1], q[0] - c[0]) for q in (a, z)], "l": part}
-                out.append(e)
+                out.append({**e, **pen})
             i += 104
         elif kind == 6 and size < 5000 and (n := struct.unpack_from("<I", b, i + 12)[0]) > 2 and size == 48 + 24 * n and (v := _numbers(b, i + 16, 3 * n)):
             out.append({"t": "fill", "p": [mm(v[k:k + 2]) for k in range(0, 3 * n, 3)], "l": part})
@@ -223,6 +228,15 @@ def sheet(b):
                 out.append({"t": "text", "p": mm(v[:2]), "h": h * 1000, "turn": turn[0], "s": s.rstrip(), "l": part,
                             **({"w": sum(wide[:len(s.rstrip())]) * 1000} if n == len(s) and all(0 <= w < 1 for w in wide) and sum(wide) > 0 else {})})
             i = z
+        elif kind == 19 and b[i + 52:i + 55] == MARK and (v := _numbers(b, i + 8, 3)):  # a sign of the library: its group and its name
+            group, z = _string(b, i + 52) or ("", i + 56)
+            name, z = _string(b, z) or ("", z)
+            if group == "MOD" and name in SIGNS:
+                out.append({"t": "text", "p": mm(v[:2]), "h": h * 1000, "turn": 0.0, "s": SIGNS[name], "l": part})
+            i = z
+        elif pens and kind == 12 and b[i + 26:i + 29] == MARK and (got := _string(b, i + 26)):
+            pen = {"w": struct.unpack_from("<H", b, i + 12)[0], **({"lt": got[0]} if got[0] != "CONTINUOUS" else {})}
+            i = got[1]
         elif b[i:i + 3] == MARK and (got := _string(b, i)):
             if got[0].endswith("-Active"):  # frame and title block end where the sheet begins
                 part = "note"
@@ -256,3 +270,71 @@ def read(data):
             raise ValueError("bu dosyada SolidWorks çiziminin görüntüsü yok")
         raise ValueError("çizimin görüntüsü boş ya da başka bir düzende yazılmış")
     return {"items": items[:MOST], "views": len(E) if fits else 0, "left": 0 if fits else max(len(at), len(E)), "year": year}
+
+
+# ---------- sheet formats ----------
+
+def _tidy(s):
+    """The words of a note without what says how they look"""
+    s = re.sub(r"<MOD-(\w+)>", lambda m: SIGNS.get(m[1], ""), s)
+    return re.sub(r"</?(?:FONT|PARA|STACK|ALIGN|INDENT|HOLE|SUPER|SUB|BULLET|NUMBER)[^>]*>", "", s).replace("\r\n", "\n").strip()
+
+
+def linked(b):
+    """The notes that show a property of the part or of the sheet: [{ s, p: upper edge, h, size: height of a row, at: 0 left | 1 middle | 2 right, box }]"""
+    out, i = [], 0
+    while (i := b.find(MARK, i)) >= 0:
+        got = _string(b, i)
+        i += 3
+        if not got or "$PRP" not in got[0] or not all(c.isprintable() or c in "\r\n\t" for c in got[0]):
+            continue
+        s, e = got
+        v = _numbers(b, e, 3)
+        if not v or abs(v[2]) > 1e-6 or e + 140 > len(b):
+            continue
+        # where it stands, then a one, the class of its first part and its own font with the height in metres or, below zero, in points;
+        # a note in the font of the whole drawing has neither
+        h, points, z = 0, 0, e - 34
+        if b[e + 24:e + 28] == I1:
+            f = b.find(MARK, e + 28, e + 64)
+            name = _string(b, f) if f >= 0 else None
+            if not name or name[1] + 132 > len(b):
+                continue
+            z = name[1]
+            h, points = struct.unpack_from("<d", b, z)[0], struct.unpack_from("<I", b, z + 8)[0]
+        at, box = struct.unpack_from("<I", b, z + 64)[0], _numbers(b, z + 116, 2, 5) or (0, 0)
+        if font := re.search(r"<FONT[^>]*size=(\d+(?:\.\d+)?)PTS", s):
+            h, points = 0, float(font[1])
+        words, high = _tidy(s), max(0, box[1]) * 1000
+        if 0 < h < 1:
+            h, size = h * 1000, h * 1000 + 1
+        else:
+            size = points * 25.4 / 72 if 0 < points < 500 else high / (words.count("\n") + 1) if 0 < high < 100 else 3.5
+            h = 0.75 * size
+        out.append({"s": words, "p": [v[0] * 1000, v[1] * 1000], "h": h, "size": size, "at": at if at in (0, 1, 2) else 0, "box": [max(0, box[0]) * 1000, high]})
+        i = max(i, z)
+    return out
+
+
+def template(data):
+    """A sheet format (SLDDRT) → { W, H, items: as in sheet(), fields: as in linked(), year }, in mm from the lower left corner"""
+    got = dict(matdata.streams(data, lambda n: n in (WANTED[1], "Contents/Definition", "docProps/custom.xml")))
+    items = sheet(got.get(WANTED[1], b""), True)
+    P = [q for e in items if e["t"] == "line" for q in e["p"]]
+    if not P:
+        raise ValueError("bu dosyada pafta çizgisi bulunamadı")
+    x0, y0, x1, y1 = (f(q[k] for q in P) for f, k in ((min, 0), (min, 1), (max, 0), (max, 1)))
+    size = re.search(rb'SWFormatSize"[^<]*<vt:lpstr>\s*([\d.]+)\s*(mm|in)\s*\*\s*([\d.]+)\s*(mm|in)', got.get("docProps/custom.xml", b""))
+    W = H = 0
+    if size:
+        H, W = (float(size[k]) * (25.4 if size[k + 1] == b"in" else 1) for k in (1, 3))
+        if (x1 > W + 1 or y1 > H + 1) and x1 <= H + 1 and y1 <= W + 1:
+            W, H = H, W
+    if not (x1 - 1 <= W <= 5000 and y1 - 1 <= H <= 5000):  # as much room behind the lines as before them
+        W, H = x1 + max(0, x0), y1 + max(0, y0)
+    fields = linked(got.get("Contents/Definition", b""))
+    for f in fields:  # what such a note showed when the file was saved does not belong to the template
+        (x, y), (w, h) = f["p"], f["box"]
+        x -= w * f["at"] / 2
+        items = [e for e in items if not (e["t"] == "text" and w > 0 and x - 0.3 <= e["p"][0] <= x + w + 0.3 and y - h - 0.3 <= e["p"][1] <= y)]
+    return {"W": W, "H": H, "items": items[:MOST], "fields": fields, "year": matdata.saved_with(data)}

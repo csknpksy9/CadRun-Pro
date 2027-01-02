@@ -73,9 +73,9 @@ export function exportDoc(open, pics = new Map()) {
     for (const [n, b] of Object.entries(doc.blocks || {})) blocks[n] = { base: b.base, xref: b.xref, entities: b.entities.flatMap(shapes) };
     gctx.anno = 1;
     // the data of a logo is too long for what a layout can carry in these files: it goes beside them, once
-    const logos = [], light = (s) => { if (!s?.logo?.src) return s; let i = logos.indexOf(s.logo.src); if (i < 0) i = logos.push(s.logo.src) - 1; return { ...s, logo: { ...s.logo, src: i } }; };
+    const logos = [], tpls = [], light = (q) => { let s = q; if (s?.tpl) { let i = tpls.indexOf(s.tpl); if (i < 0) i = tpls.push(s.tpl) - 1; s = { ...s, tpl: i }; } if (!s?.logo?.src) return s; let i = logos.indexOf(s.logo.src); if (i < 0) i = logos.push(s.logo.src) - 1; return { ...s, logo: { ...s.logo, src: i } }; };
     const layouts = layoutsOf(doc).map((l) => { const sheet = layoutSheet(doc, l), { W, H } = sheetGeom(sheet); return { id: l.id, name: l.name, W, H, sheet: light(l.sheet), scale: sheet.scale, furniture: furniture(sheet), entities: layoutEnts(doc, l, sheet).flatMap(shapes) }; });
     const { settings, dimstyles, styles, curStyle, curDim, layerStates, views, ucs, ucsNames, limits, name } = doc, sheet = light(doc.sheet);
-    return { name, anno: model, layers: doc.layers, ltypes: doc.ltypes || {}, currentLayer: doc.currentLayer, styles: styles || {}, settings, entities, blocks, layouts, extra: { settings, sheet, dimstyles, styles, curStyle, curDim, layerStates, views, ucs, ucsNames, limits, ...(logos.length ? { logos } : {}) } };
+    return { name, anno: model, layers: doc.layers, ltypes: doc.ltypes || {}, currentLayer: doc.currentLayer, styles: styles || {}, settings, entities, blocks, layouts, extra: { settings, sheet, dimstyles, styles, curStyle, curDim, layerStates, views, ucs, ucsNames, limits, ...(logos.length ? { logos } : {}), ...(tpls.length ? { tpls } : {}) } };
   } finally { gctx.anno = keep; }
 }
