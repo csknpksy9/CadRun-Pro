@@ -1,5 +1,6 @@
 // CAM: setups, operations, tool paths, simulation and programs for the machine. What a plan is made of lives in cam.js and tbm.js.
 import { matching, threadOf, threadOp } from "./threads";
+import { threadsFor } from "./threadfind";
 import { hollow } from "./bodyfaces";
 import { find as findFace } from "./pmi";
 import { withThread } from "./passes";
@@ -437,7 +438,7 @@ for (const [name, [k, p = {}]] of Object.entries(STARTS)) register(name, functio
     // picked on the part: the thread stands on that section alone; nothing picked: from the end of the part to its first groove or shoulder
     const on = yield* pick("Diş açılacak silindirik yüzü seçin, sonra Enter (seçmeden Enter: parçanın ucundan ilk kanala ya da omuza kadar)", ["face"], { multi: true }), round = (on || []).filter((q) => q.r);
     if (on?.length && !round.length) return log("Diş için silindirik bir yüz seçin", "err");
-    const face = round[0] && findFace(getState().bodies, round[0].ref), hole = face?.f ? hollow(face.b, face.f) : false, fit = face?.f ? matching(2 * round[0].r, hole)[0]?.n : "", def = fit || "M20";
+    const face = round[0] && findFace(getState().bodies, round[0].ref), hole = face?.f ? hollow(face.b, face.f) : false, fit = face?.f ? threadsFor(face.b, face.f).L[0]?.n : "", def = fit || "M20";
     if (round.length) Object.assign(o, { refs: round.map((q) => q.ref), hand: 1 });
     const r = yield { kind: "text", msg: `${round.length ? `Ø${+(2 * round[0].r).toFixed(3)} ${hole ? "delik" : "mil"} için diş` : "Diş"} (örn. M20×1,5, G 1/2, BSW 1/4, Tr 20×4) veya çap <${def}>` }, s0 = (r.s || "").trim() || def, th = threadOf(s0), d = th ? th.d : +s0.replace(",", ".");
     if (r.type === "cancel") return;
@@ -538,7 +539,7 @@ register("CAMTBMLIST", async () => {
 register("CAMTBM", async () => {
   const s = setupHere();
   if (!s) return;
-  if (!(doc().pmi || []).some(asks)) return log("Modelde tolerans yok. Önce modele toleranslı ölçü verin", "err");
+  if (!(doc().pmi || []).some(asks)) return log("Modelde tolerans yok. Resimdeki değerleri DRAWINGSIZES ile girin", "err");
   try { await whole(async () => { if (await wholePlan(s.id, true)) { await relieve(s.id); setState({ dialog: "camtbm" }); } }); } catch (e) { log(`Plan oluşturulamadı: ${why(e)}`, "err"); }
 }, { alias: ["TOLERANSLIPLAN", "TBM"] });
 
