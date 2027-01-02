@@ -365,6 +365,7 @@ export async function importFile(file, open = false, beside = []) {
     } else if (kind === "mesh") {
       const positions = await loadMesh(file, ext), tris = positions.length / 9;
       if (!tris) throw new Error("Dosyada üçgen bulunamadı");
+      if (open) { ownTab(); if (untouched()) setState((s) => ({ doc: { ...s.doc, name: base, startAs: undefined }, dirty: false })); }
       addFeature("mesh", { positions, format: ext.toUpperCase(), triangles: tris }, base);
       log(`${tris} üçgenli mesh yüklendi. Delik açmak ya da kesmek için MESHTOSOLID komutuyla katıya çevirin.`, "warn");
       fit3d();
@@ -412,7 +413,29 @@ export async function importFile(file, open = false, beside = []) {
   }
 }
 
-// Files picked or dropped together: a drawing with its pictures, an assembly with its parts, or several files one after the other
+// Files and folders dropped on the window. Of a folder only models and drawings are wanted, not the notes and tables in it.
+export async function dropped(data) {
+  const entries = [...(data.items || [])].map((i) => i.webkitGetAsEntry?.()).filter(Boolean), plain = [...data.files]; // both are gone after the first wait
+  if (!entries.some((e) => e.isDirectory)) return plain;
+  const out = [], file = (e) => new Promise((res, rej) => e.file(res, rej));
+  const walk = async (dir) => {
+    const reader = dir.createReader();
+    for (;;) { // a folder hands out its entries a hundred at a time
+      const some = await new Promise((res, rej) => reader.readEntries(res, rej));
+      if (!some.length) return;
+      for (const e of some) {
+        if (e.name.startsWith(".")) continue;
+        if (e.isDirectory) await walk(e);
+        else if (["brep", "mesh", "drawing", "slddrw", "own", "image"].includes(kindOf(e.name)) && !/\.json$/i.test(e.name)) out.push(await file(e));
+      }
+    }
+  };
+  for (const e of entries) if (e.isDirectory) await walk(e); else out.push(await file(e));
+  if (!out.length) log("Klasörde açılabilecek model ya da çizim yok", "warn");
+  return out;
+}
+
+// Files picked or dropped together: a drawing with its pictures, an assembly with its parts; of several, each opens in a tab of its own
 export async function openFiles(files, open) {
   const zips = files.filter((f) => extOf(f.name) === "zip"), packed = new Set();
   for (const z of zips) { // a ZIP is a drawing with its pictures, unless there are models in it
@@ -423,7 +446,7 @@ export async function openFiles(files, open) {
     }
   }
   const pics = files.filter((f) => isPicture(f.name));
-  let rest = files.filter((f) => !isPicture(f.name)), first = true;
+  let rest = files.filter((f) => !isPicture(f.name));
   if (!rest.length) { if (files.length > 1) log("Resimler tek tek eklenir; ilki yerleştiriliyor", "warn"); return importFile(files[0], false); }
   // an assembly packed without its parts places nothing; the STEP file packed beside it holds them all
   const whole = rest.find((f) => packed.has(f) && ["step", "stp"].includes(extOf(f.name)));
@@ -438,22 +461,32 @@ export async function openFiles(files, open) {
     log(`ZIP'teki ${creo.length} Creo dosyası yerine yanlarındaki STEP dosyaları açılıyor: Creo dosyaları henüz eksik okunuyor`, "warn");
     rest = rest.filter((f) => !creo.includes(f));
   }
-  const native = rest.filter((f) => isNative(f.name)), main = native.find((f) => mayHoldParts(f.name) && extOf(f.name) !== "prt") || native.find((f) => mayHoldParts(f.name));
-  if (main && native.length > 1) {
-    const used = await importFile(main, open, native.filter((f) => f !== main));
-    first = false;
-    // of a whole project in a ZIP only the assembly is wanted, not the parts it has no use for
-    const idle = used ? native.filter((f) => packed.has(f) && !used.includes(f.name)) : [];
-    if (idle.length) log(`ZIP'teki ${idle.length} dosya bu montajda kullanılmıyor, eklenmedi: ${idle.slice(0, 5).map((f) => f.name).join(", ")}${idle.length > 5 ? " ..." : ""}`, "warn");
-    // what else the assembly did not take in is opened on its own, but not the loose parts of one that could not be read
-    rest = rest.filter((f) => !idle.includes(f));
+  const native = rest.filter((f) => isNative(f.name)), asms = native.filter((f) => mayHoldParts(f.name) && extOf(f.name) !== "prt"), fails = [];
+  const many = rest.length > 1, read = async (f, beside) => { const r = await importFile(f, open, beside); if (getState().opening?.error) fails.push(getState().opening.error); return r; };
+  // each assembly with its parts; files of NX may be either, so there only the first is asked, and it says which others it took
+  const mains = native.length > 1 ? (asms.length ? asms : native.filter((f) => mayHoldParts(f.name)).slice(0, 1)) : [], done = [], taken = new Set();
+  let lost = false;
+  for (const main of mains) {
+    if (taken.has(main.name)) continue; // it stands inside one that is open by now
+    const used = await read(main, native.filter((f) => f !== main && !done.includes(f)));
+    done.push(main);
+    if (used) used.forEach((n) => taken.add(n));
+    else lost = lost || extOf(main.name) !== "prt";
+    taken.add(main.name);
     // the same assembly saved as STEP beside it would come a second time
     const twice = used && packed.has(main) ? rest.filter((f) => packed.has(f) && ["step", "stp"].includes(extOf(f.name))) : [];
     if (twice.length) log(`${main.name} kendi parçalarından açıldı; ZIP'teki ${twice.map((f) => f.name).join(", ")} ayrıca eklenmedi`);
     rest = rest.filter((f) => !twice.includes(f));
-    rest = rest.filter((f) => f !== main && (used ? !used.includes(f.name) : extOf(main.name) === "prt" || !isNative(f.name)));
   }
-  for (const f of rest) { await importFile(f, open && first, pics); first = false; }
+  if (mains.length) {
+    // of a whole project in a ZIP only the assemblies are wanted, not the parts they have no use for
+    const idle = lost ? [] : native.filter((f) => packed.has(f) && !taken.has(f.name));
+    if (idle.length) log(`ZIP'teki ${idle.length} dosya bu montajda kullanılmıyor, eklenmedi: ${idle.slice(0, 5).map((f) => f.name).join(", ")}${idle.length > 5 ? " ..." : ""}`, "warn");
+    // what else the assemblies did not take in is opened on its own, but not the loose parts of one that could not be read
+    rest = rest.filter((f) => !idle.includes(f) && !taken.has(f.name) && !(lost && isNative(f.name)));
+  }
+  for (const f of rest) await read(f, pics);
+  if (many && fails.length) setState({ opening: { name: "", error: fails.join("\n") } });
 }
 
 export async function authHeaders() {

@@ -12368,5 +12368,6 @@
   "tolerans kutusuna işaret ekler": "adds a sign to the tolerance field",
   "Unsur ya da ölçü aralığı": "Feature or size range",
   "Yeni tablolar bu değerlerle başlasın": "New tables start with these values",
-  "Yan yana bölüm": "Side by side parts"
+  "Yan yana bölüm": "Side by side parts",
+  "Klasörde açılabilecek model ya da çizim yok": "There is no model or drawing in the folder that can be opened"
 }
