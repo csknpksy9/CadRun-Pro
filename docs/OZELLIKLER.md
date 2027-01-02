@@ -40,18 +40,21 @@ Bu sayfa her bölümün ne yaptığını, neyle denendiğini ve neyi yapmadığ�
 | --- | --- | --- |
 | 2B | CADRUN (eski KADRAN ve OCAD), DWG, DXF, DWT, DWS, yedekler (BAK, SV$), PDF, AI (PDF uyumlu), SVG, PLT/HPGL, nokta listesi (CSV, TXT, XYZ), PNG/JPG/BMP/GIF/WebP | CADRUN, DWG ve DWT (2000-2018), DXF (R12-2018), PDF, SVG, PLT, PNG |
 | 3B | STEP (parça ve montaj), IGES, BREP, FreeCAD (FCStd) | STEP, IGES, BREP |
-| Başka programların 3B dosyaları | SolidWorks (SLDPRT, SLDASM), CATIA V5 (CATPart, CATProduct), NX (PRT), Parasolid (X_T, X_B), PTC Creo (PRT, ASM), Inventor, Solid Edge, Rhino, ACIS, SketchUp, Shapr3D, Alibre, IronCAD, Creo View (PVZ) | |
+| Başka programların 3B dosyaları | SolidWorks (SLDPRT, SLDASM), CATIA V5 (CATPart, CATProduct), NX (PRT), Parasolid (X_T, X_B), PTC Creo (PRT, ASM), Inventor, Solid Edge, Rhino, ACIS, Fusion (F3D), SketchUp, Shapr3D, Alibre, IronCAD, Creo View (PVZ) | |
 | Başka programların teknik resimleri | SolidWorks (SLDDRW), son kaydedilen görüntüsüyle; SolidWorks pafta şablonu (SLDDRT) | |
 | Üçgen ağ | STL, 3MF, OBJ, PLY, GLTF/GLB, AMF, DAE, FBX, 3DS, WRL, VTK, OFF | STL, 3MF, OBJ, PLY, GLB, USD (.usda) |
 
 Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [cadmpeg](https://crates.io/crates/cadmpeg) ile okunur ve her dosya açılmayabilir. Ölçülü katılar gelir, komut geçmişi (ağaç) gelmez.
 
 - GLB ve USD (`backend/scenefile.py`) sunum, web ve görselleştirme içindir. Montaj ağacı, parça adları ve yerleri, gövde ve yüz renkleri, malzemenin parlaklığı ve saydamlığı yazılır; aynı parça dosyada bir kez durur, yuvarlak yüzeyler pürüzsüz görünür. Ahşap ve fırça deseni gibi dokular yazılmaz.
-- Gerçek dosyalarla denenenler: üç SolidWorks montajı, iki NX parçası, on yedi CATIA parçası (biri üç yüzeyi eksik açılıyor), dört CATIA montajı, bir Parasolid metin dosyası (X_T) ve bir SolidWorks çizimi. X_B yalnız üretilmiş deneme dosyalarıyla denendi. Inventor, Solid Edge, Rhino ve ACIS denenmedi.
+- Gerçek dosyalarla denenenler: SolidWorks montajları ve bir çizim, NX parçaları, CATIA parçaları ve montajları, Parasolid metin dosyaları (X_T). X_B yalnız üretilmiş deneme dosyalarıyla denendi. Solid Edge ve ACIS denenmedi.
 - Okuyucunun eksik bıraktığı yüzeyleri `backend/native_mend.py` tamamlar. Yalnız çevresinden hesaplanan yüzey varsa program bunu açılışta söyler. Yüzeyleri okunan ama birleştirilemeyen CATIA parçalarını `backend/native_display.py`, dosyadaki görüntü üçgenlerinden yararlanarak katıya çevirir.
-- PTC Creo parçaları ve montajları açılır, `parca.prt.1`, `montaj.asm.3` gibi sonu numaralı adlarla da; aynı dosyanın birkaç kaydı birlikte seçilirse en yenisi alınır. Yalın parçalar ölçüsünde kapalı katı olarak gelir. Serbest biçimli yüzeyi ve yuvarlatması çok olan parçalarda yüzeyler eksik kalabilir; program bunu açılışta söyler. ZIP'te Creo dosyalarının yanında STEP varsa o açılır. 11 parça ve 3 montajla denendi: 4 parça STEP'iyle aynı hacimde katı, 6 parça eksik yüzeyle açıldı, 1 parça açılmadı. Creo çizimi (DRW) okunmaz.
+- PTC Creo parçaları ve montajları açılır, `parca.prt.1`, `montaj.asm.3` gibi sonu numaralı adlarla da; aynı dosyanın birkaç kaydı birlikte seçilirse en yenisi alınır. Yalın parçalar ölçüsünde kapalı katı olarak gelir. Serbest biçimli yüzeyi ve yuvarlatması çok olan parçalarda yüzeyler eksik kalabilir; program bunu açılışta söyler. ZIP'te Creo dosyalarının yanında STEP varsa o açılır. Gerçek parça ve montajlarla denendi. Creo çizimi (DRW) okunmaz.
 - Parasolid metin dosyaları (X_T) 2003'ten bugüne birçok sürümden, büyük kalıplarla da denendi. Çok büyük dosyalar birkaç dakika sürebilir.
-- SketchUp, Shapr3D, Alibre, IronCAD ve Creo View dosyaları elde örnek olmadığı için denenmedi.
+- Inventor (IPT, IAM), Rhino (3DM), SketchUp (SKP) ve Fusion (F3D) gerçek parça ve kalıplarla denendi; yanlarındaki STEP ve STL ile aynı ölçü ve hacimde açıldılar. Inventor çizimi (IDW) ve sunumu (IPN) okunmaz.
+- SketchUp ve Fusion'da gizlenmiş gruplar ve gövdeler getirilmez; program kaç tane olduğunu söyler. Büyük Fusion kalıpları bir dakika kadar sürebilir.
+- Tek bir yüzeyi eksik okunan parçada `backend/native_close.py` o yüzeyi dosyadaki tanımından koyar; tanımı yoksa yalnızca çevresi tek bir düzlem, silindir ya da koni bırakıyorsa ve parça böylece kapanıyorsa.
+- Shapr3D, Alibre, IronCAD ve Creo View dosyaları elde örnek olmadığı için denenmedi.
 - Yüzey modeli olarak kaydedilmiş bir STEP'te bozuk bir yüzey grubu varsa o grup atlanır, geri kalanı açılır ve program bunu söyler.
 - CATIA montajının (CATProduct) düzeni dört örnekten çözüldü; başka sürümlerin montajları açılmayabilir. O zaman STEP olarak alınmalıdır.
 - Montajın parçaları ayrı dosyalardaysa montajla birlikte seçilmeli ya da hepsi bir ZIP'e konmalıdır.

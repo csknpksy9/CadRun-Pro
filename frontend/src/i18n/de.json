@@ -12019,7 +12019,6 @@
   "Gereken basınç (MPa)": "Nötiger Druck (MPa)",
   "gereken basınç {0} MPa": "nötiger Druck {0} MPa",
   "Dolum hesabı kararsız oldu. Ağ inceliğini veya dolum süresini değiştirip yeniden deneyin": "Die Füllberechnung wurde instabil. Ändern Sie die Netzfeinheit oder die Füllzeit und versuchen Sie es erneut",
-  "SketchUp, Shapr3D, Alibre, IronCAD, Creo View": "SketchUp, Shapr3D, Alibre, IronCAD, Creo View",
   "Creo": "Creo",
   "Alibre": "Alibre",
   "ZIP'teki {0} Creo dosyası yerine yanlarındaki STEP dosyaları açılıyor: Creo dosyaları henüz eksik okunuyor": "Statt der {0} Creo-Dateien im ZIP werden die STEP-Dateien daneben geöffnet: Creo-Dateien werden noch unvollständig gelesen",
@@ -12487,5 +12486,7 @@
   "Hatve ölçülerden kesin çıkmıyor; resimdekini listeden seçin": "Die Steigung geht aus den Maßen nicht sicher hervor; wählen Sie die der Zeichnung aus der Liste",
   "Toleransları ve dişi resimden gir": "Toleranzen und Gewinde von der Zeichnung eingeben",
   "Delikte tolerans harfi büyük yazılır: {0}": "Der Toleranzbuchstabe einer Bohrung wird groß geschrieben: {0}",
-  "Dış çapta tolerans harfi küçük yazılır: {0}": "Der Toleranzbuchstabe eines Außendurchmessers wird klein geschrieben: {0}"
+  "Dış çapta tolerans harfi küçük yazılır: {0}": "Der Toleranzbuchstabe eines Außendurchmessers wird klein geschrieben: {0}",
+  "Fusion, SketchUp, Shapr3D, Alibre, IronCAD, Creo View": "Fusion, SketchUp, Shapr3D, Alibre, IronCAD, Creo View",
+  "{0}: dosyada gizlenmiş {1} grup ya da gövde getirilmedi. Gerekirse kendi programında görünür yapıp yeniden kaydedin": "{0}: {1} in der Datei ausgeblendete Gruppen oder Körper wurden weggelassen. Bei Bedarf im eigenen Programm einblenden und neu speichern"
 }

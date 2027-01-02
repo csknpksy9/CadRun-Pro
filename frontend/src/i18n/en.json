@@ -12019,7 +12019,6 @@
   "Gereken basınç (MPa)": "Pressure needed (MPa)",
   "gereken basınç {0} MPa": "pressure needed {0} MPa",
   "Dolum hesabı kararsız oldu. Ağ inceliğini veya dolum süresini değiştirip yeniden deneyin": "The filling calculation became unstable. Change the fineness of the mesh or the filling time and try again",
-  "SketchUp, Shapr3D, Alibre, IronCAD, Creo View": "SketchUp, Shapr3D, Alibre, IronCAD, Creo View",
   "Creo": "Creo",
   "Alibre": "Alibre",
   "ZIP'teki {0} Creo dosyası yerine yanlarındaki STEP dosyaları açılıyor: Creo dosyaları henüz eksik okunuyor": "Opening the STEP files beside them instead of the {0} Creo files in the ZIP: Creo files are still read incompletely",
@@ -12487,5 +12486,7 @@
   "Hatve ölçülerden kesin çıkmıyor; resimdekini listeden seçin": "The sizes do not settle the pitch; choose the one of the drawing from the list",
   "Toleransları ve dişi resimden gir": "Enter tolerances and thread from the drawing",
   "Delikte tolerans harfi büyük yazılır: {0}": "The tolerance letter of a hole is a capital: {0}",
-  "Dış çapta tolerans harfi küçük yazılır: {0}": "The tolerance letter of an outer diameter is a small letter: {0}"
+  "Dış çapta tolerans harfi küçük yazılır: {0}": "The tolerance letter of an outer diameter is a small letter: {0}",
+  "Fusion, SketchUp, Shapr3D, Alibre, IronCAD, Creo View": "Fusion, SketchUp, Shapr3D, Alibre, IronCAD, Creo View",
+  "{0}: dosyada gizlenmiş {1} grup ya da gövde getirilmedi. Gerekirse kendi programında görünür yapıp yeniden kaydedin": "{0}: {1} groups or bodies hidden in the file were left out. If you need them, make them visible in their own program and save again"
 }
