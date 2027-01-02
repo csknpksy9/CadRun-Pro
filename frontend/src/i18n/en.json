@@ -12325,5 +12325,6 @@
   "Bir ya da iki parmakla kaydırın, iki parmakla yakınlaştırın. Seçmek için dokunun; pencereyle seçmek için basılı tutup sürükleyin": "Move the view with one or two fingers, zoom with two. Tap to select; to select with a window, hold and drag",
   "Dosya açılamadı": "The file could not be opened",
   "{0} açılıyor": "Opening {0}",
-  "Büyük dosyalar birkaç dakika sürebilir. CADRUN açık kalsın": "Large files can take a few minutes. Keep CADRUN open"
+  "Büyük dosyalar birkaç dakika sürebilir. CADRUN açık kalsın": "Large files can take a few minutes. Keep CADRUN open",
+  "Klasörde açılabilecek model ya da çizim yok": "There is no model or drawing in the folder that can be opened"
 }
