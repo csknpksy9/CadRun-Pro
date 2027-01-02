@@ -82,3 +82,13 @@ def test_many_places_left_beside_the_chuck_leave_a_firm_root(monkeypatch):
     monkeypatch.setattr(flex, "FILL", 0)
     firm = run(floors)
     assert firm["full"] and firm["ops"]["a"]["u"] == pytest.approx(solid, rel=0.15)
+
+
+def test_a_bar_is_still_thick_while_it_is_roughed():
+    setup = {**TURN, "stock": {"k": "cyl", "d": 30, "top": 1, "low": 10}}
+    ops = [{"id": k, "k": k, "tool": "t", "f": 0.1, "vc": 100, "F": 200, **o} for k, o in (("tface", {}), ("trough", {"ap": 2, "allow": 0.5}), ("tfinish", {}), ("groove", {"z0": -40, "z1": -30}))]
+    r = flex.bending(bar(20, 100), [{"setup": setup, "ops": ops}], TOOLS, {"kind": "turn"}, E, NU)["ops"]
+    u = lambda d: 200 * 100 ** 3 / 3 / E / (math.pi * d ** 4 / 64)  # noqa: E731
+    assert [r[k]["u"] for k in ("tface", "trough", "tfinish")] == pytest.approx([u(30), u(25), u(21)], rel=0.2)
+    second = flex.bending(bar(20, 100), [{"setup": {**setup, "from": "x"}, "ops": ops[1:2]}], TOOLS, {"kind": "turn"}, E, NU)["ops"]
+    assert second["trough"]["u"] == pytest.approx(u(20), rel=0.12)  # handed over, so turned already

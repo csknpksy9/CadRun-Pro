@@ -3,6 +3,7 @@ from test_cam import op
 from test_parametric import F, sketch
 
 import cam.job as J
+from cam.remain import remaining
 
 SETUP = {"id": "t", "name": "Bağlama 1", "kind": "turn", "dir": {"std": "XY"}, "stock": {"k": "cyl", "side": 2, "top": 1, "low": 10}}
 
@@ -36,3 +37,9 @@ def test_a_small_hole_with_a_wide_mouth_is_drilled_to_size_and_bored_at_the_mout
 def test_a_thread_says_which_faces_it_is_on():
     q = row("thread", [*PIN, F("th", "thread", face={"f": "r/s/q3"}, size="M8", th={"n": "M8", "d": 8, "P": 1.25, "drill": 6.8, "a": 60, "t": 0, "hi": 0.68, "ho": 0.77}, pitch=0, len=0, flip=0, left=0, real=0)])
     assert q["refs"] and not q["clear"] and not q["rear"] and q["z1"] - q["z0"] < 1.6
+
+
+def test_grooves_of_a_thin_pin_count_as_turned_though_its_mesh_has_few_flats():
+    thin = turned((0, 0), (2, 0), (2, 10), (1.7, 10), (1.7, 11), (2, 11.3), (2, 20), (0, 20))
+    left = remaining(thin, [{"setup": SETUP, "ops": ["tface", "trough", "tfinish", "groove", "partoff"]}], options=False)["left"]
+    assert left == []

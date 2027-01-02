@@ -116,6 +116,37 @@ def stub(job, later, E):
     return top, lambda z: float((np.maximum(0.0, z - H) ** 2 / (E * I)).sum() * (top - lo) / n)
 
 
+def thicker(job, setup, ops, E, foot):
+    """A bar is thick while it is turned: towards the chuck there is still what the later cuts take away.
+    → {id of a turning operation: z → what a push at z bends the part less than its finished shape, as a beam, mm/N of (finished, now)}"""
+    if job.kind != "turn" or len(job.bodies) != 1 or setup.get("from") or setup.get("sub"):
+        return {}
+    L = [o for o in ops if not o.get("off") and o["k"] in Turn.KINDS]
+    at = {k: next((i for i, o in enumerate(L) if o["k"] == k), None) for k in ("trough", "tfinish")}
+    if at["trough"] is None:
+        return {}
+    st, g, hi, n = setup.get("stock") or {}, job.turned()["g"], float(job.mesh.hi[2]), 60
+    H = foot + (np.arange(n) + 0.5) * (hi - foot) / n
+    R = []
+    for h in H:
+        cut = g.intersection(shapely.LineString([(h, 0), (h, 1e5)]))
+        R.append([(q.bounds[1], q.bounds[3]) for q in getattr(cut, "geoms", [cut]) if q.length > 0])
+    if not all(R):
+        return {}
+    bar = float(st.get("d") or 0) / 2 or max(r[-1][1] for r in R) + float(st.get("side") or 0)
+
+    def beam(more):
+        inert = np.array([sum(b ** 4 - a ** 4 for a, b in r) + max(r[-1][1], min(bar, r[-1][1] + more)) ** 4 - r[-1][1] ** 4 for r in R]) * math.pi / 4
+        return lambda z: float((np.maximum(0.0, z - H) ** 2 / (E * inert)).sum() * (hi - foot) / n)
+    done, out = beam(0.0), {}
+    for i, o in enumerate(L):
+        allow = float(L[at["trough"]].get("allow") or 0)
+        more = bar if i < at["trough"] else allow + float(o.get("ap") or 0) if i == at["trough"] else allow if at["tfinish"] is not None and i <= at["tfinish"] else 0.0
+        if more > 0:
+            out[o["id"]] = (done, beam(more))
+    return out
+
+
 def touching(job, X, tri):
     """Where the part is held: (triangles that can not move, triangles that only stand on something), and of the first those the jaws press"""
     C, lo = X[tri[:, 3:]].mean(1), float(job.mesh.lo[2])
@@ -251,6 +282,7 @@ def bending(feats, legs, tools, mach, E, nu, N=0.0, level="coarse"):
         for i in L:
             if len(places) < most and all(np.linalg.norm(X[i] - X[j]) > step for j in places):
                 places.append(i)
+    bar = thicker(job, legs[0]["setup"], legs[0]["ops"], E, float(X[tri[fast]][:, :, 2].max())) if not root else {}
     give, pushed, patch = {}, [], max(2.0, 0.6 * m.info["size"])
     for i in places:
         C = X[tri[:, 3:]].mean(1)
@@ -271,7 +303,11 @@ def bending(feats, legs, tools, mach, E, nu, N=0.0, level="coarse"):
         if op["k"] in ("drill", "tdrill"):
             return float(ax @ C @ ax) * F, j
         P = np.eye(3) if turns else np.eye(3) - np.outer(ax, ax)
-        return (float(np.linalg.eigvalsh(P @ C @ P)[-1]) + (root[1](X[i][2]) if root else 0)) * F, j
+        c = float(np.linalg.eigvalsh(P @ C @ P)[-1])
+        if op["id"] in bar:  # only the bending of the whole bar gets less, not that of a thin wall
+            b0, b1 = (b(float(X[i][2])) for b in bar[op["id"]])
+            c = max(c - (b0 - b1), c * b1 / b0, b1) if b0 > 0 else c
+        return (c + (root[1](X[i][2]) if root else 0)) * F, j
     out = {}
     for op, ax, turns, L, each in found:
         u, j = max((way(op, ax, turns, i) for i in L), key=lambda q: q[0])
