@@ -28,7 +28,8 @@ import { run, cancel, isActive } from "@/cad/engine";
 import { watchXrefs } from "@/cad/xrefs";
 import { flipGrid } from "@/cad/theme";
 import { loadSet } from "@/cad/sheetset";
-import { fetchGiven, openFiles } from "@/cad/io";
+import { dropped, fetchGiven, openFiles } from "@/cad/io";
+import { isPicture } from "@/cad/formats";
 import "@/cad/commandsApp";
 import { tr } from "@/i18n";
 
@@ -84,7 +85,16 @@ function useDroppedFiles() {
   useEffect(() => {
     const files = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
     const over = (e) => { if (files(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } };
-    const drop = (e) => { if (!files(e)) return; e.preventDefault(); const F = [...e.dataTransfer.files]; if (!F.length) return; const start = getState().dialog === "start"; if (start) setState({ dialog: null }); openFiles(F, start || untouched()); };
+    const drop = async (e) => {
+      if (!files(e)) return;
+      e.preventDefault();
+      const F = await dropped(e.dataTransfer);
+      if (!F.length) return;
+      const start = getState().dialog === "start";
+      if (start) setState({ dialog: null });
+      // one file goes into the open work, several never on top of each other
+      openFiles(F, start || untouched() || F.filter((f) => !isPicture(f.name)).length > 1);
+    };
     // on macOS also later: files opened from Finder while the program is open
     const started = async () => {
       const list = (await window.pywebview?.api?.start_files?.()) || [];

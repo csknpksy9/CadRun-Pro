@@ -12325,5 +12325,6 @@
   "Bir ya da iki parmakla kaydırın, iki parmakla yakınlaştırın. Seçmek için dokunun; pencereyle seçmek için basılı tutup sürükleyin": "Mit einem oder zwei Fingern verschieben, mit zwei Fingern zoomen. Zum Auswählen tippen; für ein Auswahlfenster halten und ziehen",
   "Dosya açılamadı": "Die Datei konnte nicht geöffnet werden",
   "{0} açılıyor": "{0} wird geöffnet",
-  "Büyük dosyalar birkaç dakika sürebilir. CADRUN açık kalsın": "Große Dateien können einige Minuten dauern. CADRUN bitte offen lassen"
+  "Büyük dosyalar birkaç dakika sürebilir. CADRUN açık kalsın": "Große Dateien können einige Minuten dauern. CADRUN bitte offen lassen",
+  "Klasörde açılabilecek model ya da çizim yok": "Im Ordner ist kein Modell und keine Zeichnung, die sich öffnen lässt"
 }
