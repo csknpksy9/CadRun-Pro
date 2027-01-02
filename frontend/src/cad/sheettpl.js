@@ -2,6 +2,8 @@
 // They stay on this computer (localStorage); a drawing that uses one carries it along, so that it opens elsewhere too.
 // { id, name, W, H, frame, tb: { x, y, w, h }, lines: [[width, dashed, x, y, x, y, ...]], rings: [[width, x, y, r]], fills, texts, slots, fields }, paper mm, y down
 import { FONT, CAP, textWidth } from "./font";
+import { STANDARD_SHEETS } from "./stdsheets";
+import { tr } from "@/i18n";
 
 const KEY = "ocad.sheets";
 // What the line thicknesses of SolidWorks measure when nobody changed them
@@ -10,6 +12,8 @@ const r2 = (v) => Math.round(v * 100) / 100;
 
 // ---------- the list on this computer ----------
 export const sheetTemplates = () => { try { const L = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(L) ? L : []; } catch { return []; } };
+// by its id, one that comes with the program or one of the person's own
+export const sheetById = (id) => [...STANDARD_SHEETS, ...sheetTemplates()].find((t) => t.id === id);
 export function keepSheets(L) { try { localStorage.setItem(KEY, JSON.stringify(L)); return true; } catch { return false; } }
 // Adds templates; one of the same name gives way to the new one
 export function addSheets(more) {
@@ -136,7 +140,7 @@ export function fromSLDDRT({ W, H, items, fields }, name) {
 // ---------- drawing ----------
 const held = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
 // The values that the template shows, besides those that come by themselves: [key, name of an own field]
-export const valuesOf = (tpl) => { const own = new Map(tpl.fields || []); return [...new Set(tpl.slots.flatMap((s) => held(s.s)))].filter((k) => !["scale", "page", "pages", "format"].includes(k)).map((k) => [k, own.get(k)]); };
+export const valuesOf = (tpl) => { const own = new Map(tpl.fields || []); return [...new Set((tpl.std ? ["title", "number"] : []).concat(tpl.slots.flatMap((s) => held(s.s))))].filter((k) => !["scale", "page", "pages", "format"].includes(k)).map((k) => [k, own.get(k)]); };
 
 export function drawTemplate(ctx, sheet, scale) {
   const t = sheet.tpl, [page, pages] = String(sheet.sheetNo || "1/1").split("/"), auto = { scale, page: page?.trim(), pages: (pages ?? page)?.trim(), format: formatOf(t.W, t.H) };
@@ -151,6 +155,6 @@ export function drawTemplate(ctx, sheet, scale) {
     ctx.font = `${k / CAP}px ${FONT}`; ctx.textAlign = ["left", "center", "right"][at]; ctx.textBaseline = "alphabetic";
     if (turn) { ctx.save(); ctx.translate(x, y); ctx.rotate(-turn); ctx.fillText(s, 0, 0); ctx.restore(); } else ctx.fillText(s, x, y);
   };
-  for (const q of t.texts) text(q.s, q.x, q.y, q.h, 0, q.w || Infinity, q.turn);
-  for (const q of t.slots) q.s.split("\n").flatMap((l) => l.replace(/\{(\w+)\}/g, (_, k) => auto[k] ?? (k === "mass" ? massIn(sheet.mass, q.unit) : sheet[k]) ?? "").split("\n")).forEach((l, i) => text(l, q.x, q.y + i * q.step * 1.1, q.h, q.at, q.w));
+  for (const q of t.texts) text(t.std ? tr(q.s) : q.s, q.x, q.y, q.h, 0, q.w || Infinity, q.turn);
+  for (const q of t.slots) if (q.logo == null || !!q.logo === !!sheet.logo) q.s.split("\n").flatMap((l) => l.replace(/\{(\w+)\}/g, (_, k) => auto[k] ?? (k === "mass" ? massIn(sheet.mass, q.unit) : sheet[k]) ?? "").split("\n")).forEach((l, i) => text(l, q.x, q.y + i * q.step * 1.1, q.h, q.at, q.w));
 }
