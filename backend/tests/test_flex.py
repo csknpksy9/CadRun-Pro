@@ -56,3 +56,29 @@ def test_the_wall_of_a_pocket_gives_way_where_the_cutter_touches_it():
     D = E * 2 ** 3 / 12 / (1 - NU ** 2)
     assert 0.168 * 50 * 20 ** 2 / D < r["ops"]["a"]["u"] < 5 * 0.168 * 50 * 20 ** 2 / D  # an endless wall, and softer at its free end
     assert r["ops"]["a"]["at"][2] > -1.5
+
+
+def test_one_cut_along_two_floors_tells_which_of_them_gives_way():
+    """Two slots at the same depth, only the first beside a thin wall: the second can keep its full cut"""
+    part = [sketch("s1", {"std": "XY"}, rect(0, 0, 60, 80)), F("e1", "extrude", sketch="s1", h=30, op="new"),
+            sketch("s2", {"f": "e1/end"}, rect(-10, 2, 70, 20, "p")), F("e2", "extrude", sketch="s2", h=20, op="cut"),
+            sketch("s3", {"f": "e1/end"}, rect(20, 45, 40, 60, "q")), F("e3", "extrude", sketch="s3", h=10, op="cut")]
+    setup = {"kind": "mill", "stock": {"k": "box", "side": 1, "top": 1}, "hold": {"k": "vise", "h": 6, "a": 90}}
+    ops = [{"id": "a", "k": "contour", "tool": "e", "refs": [{"f": "e2/end"}, {"f": "e3/end"}], "ap": 5, "s": 5000, "f": 500, "F": 50}]
+    r = flex.bending(part, [{"setup": setup, "ops": ops}], TOOLS, {"kind": "m3"}, E, NU)["ops"]["a"]
+    assert r["by"][0] == pytest.approx(r["u"], rel=1e-3) and r["by"][1] < 0.2 * r["u"], r
+
+
+def test_many_places_left_beside_the_chuck_leave_a_firm_root(monkeypatch):
+    """What the kernel can not close counts as the thick stub it still is: nearly the solid bar, far from the weak finished shape"""
+    part = bar(30, 90)
+    for k, d, flip in (("a", 15, 0), ("b", -15, 1)):
+        part += [sketch(f"s{k}", {"std": "XZ", "d": d}, rect(-12, 2, 12, 28, k)), F(k, "extrude", sketch=f"s{k}", h=11, op="cut", flip=flip)]
+    import cam.job as J
+    floors = [r for q in J.recognise(part, TURN, {"kind": "mt"})["sides"] if abs(q["n"][1]) > 0.99 for r in q["refs"]]
+    ops = [{"id": "a", "k": "tfinish", "tool": "t", "f": 0.1, "vc": 100, "F": 200}]
+    run = lambda later, feats=part: flex.bending(feats, [{"setup": {**TURN, "later": later}, "ops": ops}], TOOLS, {"kind": "mt"}, E, NU)  # noqa: E731
+    solid = run([], bar(30, 90))["ops"]["a"]["u"]
+    monkeypatch.setattr(flex, "FILL", 0)
+    firm = run(floors)
+    assert firm["full"] and firm["ops"]["a"]["u"] == pytest.approx(solid, rel=0.15)

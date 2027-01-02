@@ -1,7 +1,8 @@
 // What keeps the machining time of a plan short, and the order in which a clamping is run
-import { autoValues, machining, newCam, newOp, newSetup, newTilt, plan } from "./cam";
+import { Crib, autoValues, machining, newCam, newOp, newSetup, newTilt, plan } from "./cam";
 import { groupsOf } from "./camleft";
 import { reachOf } from "./commandsFix";
+import { push } from "./fixture";
 import { isMade } from "./toolfit";
 
 const ref = (f) => ({ f, i: 0 }), op = (k, o = {}) => ({ ...newOp(k, { id: "t" }, o), id: `${k}${o.cycle || ""}` });
@@ -62,4 +63,19 @@ test("a thread that can not be cut is named in the panel and not left out in sil
   expect(of({ z0: -2.8 })).toEqual([[], [["dis", 0, expect.stringMatching(/hatveden kısa/)]]]);
   expect(of({ clear: false })).toEqual([[], [["dis", 0, expect.stringMatching(/hiçbir yönden/)]]]);
   expect(of({ clear: false, rear: true })).toEqual([[], [["dis", 1, expect.stringMatching(/ikinci bağlamada çekilir/)]]]); // its faces are left to the second clamping
+});
+test("small counterbores are not milled round with a needle: a drill or a cutter of their own size goes down", () => {
+  const c = { ...newCam("Çelik") }, s = newSetup(c, "mill"), h = (d, D, depth) => ({ k: "hole", d, depth: 20, top: 0, bot: -20, through: true, x: 0, y: 0, refs: [ref(`h${D}`)], sink: null, bore: { d: D, depth, refs: [ref(`b${D}`)], floors: [] } });
+  const { ops, tools } = plan([h(2.5, 2.6, 15), h(1.6, 2.6, 6), h(6.6, 11, 7)], s, c), L = ops.filter((o) => /Silindirik/.test(o.name)).map((o) => [o.k, tools.find((t) => t.id === o.tool).k, tools.find((t) => t.id === o.tool).d, o.depth]);
+  expect(L).toEqual([["helix", "flat", expect.any(Number), 7], ["drill", "drill", 2.6, 15.751], ["drill", "flat", 2.6, 6]]);
+});
+test("a finishing cut pushes the part with the thin skin clearing leaves, not with a deep cut", () => {
+  const t = { k: "flat", d: 12, z: 4, l: 30, mat: "carb" }, c = newCam("Çelik"), o = { k: "contour", ap: 4 };
+  expect(push({ ...o, f: 500, skin: 0.3 }, t, c)).toBeLessThan(0.6 * push({ ...o, f: 500 }, t, c));
+  expect(autoValues({ ...o, skin: 0.3 }, t, c).f).toBeCloseTo(1.8 * autoValues(o, t, c).f, -1);
+});
+test("a cutter set far out of its holder is not taken for the short one of the same size", () => {
+  const f = { d: 12, l: 30, ds: 12, out: 70, hd: 28, hl: 40 }, c = new Crib([{ id: "a", n: 1, k: "flat", d: 12, l: 30, out: 33, hd: 28, hl: 40 }], [{ k: "flat", ...f, made: 1 }]), t = c.fit("flat", [f]);
+  expect(t.out).toBe(70);
+  expect(c.tools.length).toBe(2);
 });

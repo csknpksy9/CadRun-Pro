@@ -7,7 +7,7 @@ import { word } from "@/i18n";
 import { COARSE, LIBRARY, TOOL_FIELDS, TOOL_KINDS, kindOf, mm, newTool, toolName, widest } from "./camtools";
 import { lensOn, sizesOn } from "./tbm";
 import { overhang } from "./turntool";
-import { DEEP, allOf, covers, made, plain, slender, softer, unreached } from "./toolfit";
+import { DEEP, allOf, covers, made, plain, reachOf, slender, softer, unreached } from "./toolfit";
 
 export const R2 = (v, n = 2) => +v.toFixed(n);
 
@@ -71,7 +71,7 @@ export class Crib {
   constructor(tools, own = []) { this.tools = [...tools]; this.all = [...tools, ...own, ...LIBRARY.filter(usual)]; }
   put(t) {
     if (this.tools.includes(t)) return t;
-    const same = this.tools.find((q) => ["k", "d", "rc", "ang", "pitch", "w", "name", "d1", "taper", "kr", "tip", "ins", "left", "th"].every((f) => (q[f] ?? null) === (t[f] ?? null)));
+    const same = this.tools.find((q) => ["k", "d", "rc", "ang", "pitch", "w", "name", "d1", "taper", "kr", "tip", "ins", "left", "th"].every((f) => (q[f] ?? null) === (t[f] ?? null)) && (!(+t.out > 0) || covers(q, t))); // a tool set to a length out of its holder is not the short one of the same size
     if (same) return same;
     const q = newTool(this.tools, t);
     this.tools.push(q);
@@ -85,7 +85,7 @@ export class Crib {
   fit(k, L) {
     const f = allOf(L), same = (q) => q.k === k && Math.abs(q.d - f.d) < 1e-3, own = this.all.find((q) => same(q) && reaches(q, f));
     if (own) return this.put(own);
-    const long = (q) => !plain(k, q), i = this.tools.findIndex((q) => same(q) && q.auto && long(q) === long(f) && slender({ ...allOf([q, f]), k }) <= Math.max(slender(q), slender({ k, ...f }), 5) * 1.25);
+    const long = (q) => reachOf(k, q), i = this.tools.findIndex((q) => same(q) && q.auto && long(q) === long(f) && slender({ ...allOf([q, f]), k }) <= Math.max(slender(q), slender({ k, ...f }), 5) * 1.25);
     const std = this.all.find((q) => same(q) && !(+q.out > 0) && (q.l || 0) >= f.l), base = i >= 0 ? allOf([this.tools[i], f]) : f, hold = { out: base.out, hd: base.hd, hl: base.hl };
     const t = plain(k, base) && (std || k === "drill") ? { ...(std || { ...drillOf(f.d), l: Math.max(drillOf(f.d).l, base.l) }), ...(i >= 0 ? this.tools[i] : {}), l: Math.max(std?.l || drillOf(f.d).l, base.l), ...hold, out: Math.max(base.out, Math.ceil(Math.max(std?.l || drillOf(f.d).l, base.l) + 3)) } : { ...(i >= 0 ? this.tools[i] : {}), ...made(k, base) };
     if (i >= 0) return (this.tools[i] = { ...t, id: this.tools[i].id, n: this.tools[i].n, auto: 1 });
@@ -181,6 +181,8 @@ export function autoValues(op, tool, cam) {
   if (["rough", "pocket"].includes(op.k) && op.pattern === "troch" && k !== "ball" && tool.k !== "face" && tool.k !== "hfeed") { out.ap = R2(Math.min(2 * tipD, +tool.l || 1e9)); out.ae = R2(Math.min(ae || 1e9, tipD * 0.12)); out.f = feed(out.f * 1.3); }
   if (op.k === "face") { out.ap = R2(ap || Math.min(2, d * C.ap)); out.ae = R2(ae || d * 0.7); }
   if (op.k === "contour") out.ap = R2(ap || tipD * (round || k === "form" ? 0.3 : 1));
+  // a cutter that only skims the wall cuts chips far thinner than its feed per tooth: it may run faster, up to 1.8 times
+  if (op.k === "contour" && op.skin > 0 && op.skin < d / 4 && !own(tool.fz)) out.f = feed(out.f * Math.min(1.8, 1 / (2 * Math.sqrt((op.skin / d) * (1 - op.skin / d)))));
   if (op.k === "under") { out.ap = R2(ap || (tool.k === "lolli" ? d * 0.1 : (+tool.w || 3) * 0.8)); out.ae = R2(ae || d * 0.15); }
   if (op.k === "helix") out.ap = R2(ap || Math.max(0.1, d * 0.15));
   if (op.k === "engrave") out.ap = R2(ap || Math.max(0.1, tipD * 0.25));
@@ -331,7 +333,7 @@ export function plan(rows, setup, cam, o = {}) {
   const layer = cleared ? Math.max(...base.ops.filter((q) => q.k === "rough" && !q.refs).map((q) => ready(q, cam).ap || 0)) + 1 : 0;
   // what stiffer cutters do before the one that gets to the floor (stages() in backend/cam/reach.py); what they have cleared is left out after
   const did = (r, n = 9) => (r.fit?.before || []).slice(0, n).map((b) => ({ d: b.d, ...(b.bot != null ? { bot: b.bot } : {}) })), went = (L) => (did(L[0]).length ? { did: did(L[0]) } : {});
-  const first = (k, L, p = () => ({})) => { for (const n of [0, 1]) for (const [, G] of groupBy(L.filter((r) => r.fit?.before?.[n]), (r) => { const b = r.fit.before[n]; return [b.d, b.left, b.bot ?? "", plain("flat", b), k === "rough" ? r.z : "", JSON.stringify(did(r, n))].join("|"); })) { const b = G[0].fit.before[n]; add(k, crib.fit("flat", G.map((r) => r.fit.before[n])), { refs: refsOf(G), allow: b.left, ...p(G), ...(b.bot != null ? { bot: b.bot } : {}), ...(n ? { did: did(G[0], n) } : {}), name: "Ön boşaltma" }); } };
+  const first = (k, L, p = () => ({})) => { for (const n of [0, 1]) for (const [, G] of groupBy(L.filter((r) => r.fit?.before?.[n]), (r) => { const b = r.fit.before[n]; return [b.d, b.left, b.bot ?? "", reachOf("flat", b), k === "rough" ? r.z : "", JSON.stringify(did(r, n))].join("|"); })) { const b = G[0].fit.before[n]; add(k, crib.fit("flat", G.map((r) => r.fit.before[n])), { refs: refsOf(G), allow: b.left, ...p(G), ...(b.bot != null ? { bot: b.bot } : {}), ...(n ? { did: did(G[0], n) } : {}), name: "Ön boşaltma" }); } };
   first("rough", slope, (G) => ({ bot: R2(G[0].z, 3), ...(layer ? { top: R2(G[0].z + layer, 3) } : {}), ...(level(G[0]).shift ? { allowz: level(G[0]).shift } : {}) }));
   for (const [, L] of groupBy(slope, (r) => `${R2(r.z, 3)}|${r.fit?.clear?.d || 0}|${JSON.stringify(did(r))}`)) { const z = R2(L[0].z, 3), t = L[0].fit?.clear ? crib.fit("flat", L.map((r) => r.fit.clear)) : crib.most("flat", (q) => q.d <= 16); add("rough", t, { refs: refsOf(L), bot: z, ...went(L), ...(L[0].fit?.clear ? { allow: Math.min(...L.map((r) => r.fit.clear.left ?? 0.3)) } : {}), ...(layer ? { top: R2(z + layer, 3) } : {}), ...(level(L[0]).shift ? { allowz: level(L[0]).shift, note: level(L[0]).note } : {}), name: "Eğik yüzü boşaltma" }); }
   // roughing: a part with open steps or curved faces is cleared as a whole, pockets alone one by one
@@ -347,7 +349,7 @@ export function plan(rows, setup, cam, o = {}) {
       const d = wide(L[0]), q = level(L[0]);
       if (d) add("pocket", crib.most("flat", (t) => t.d <= d + 1e-9), { refs: refsOf(L), allow: 0.3, top: R2(L[0].z + LEFT + 0.05, 3), ...(q.shift ? { allowz: q.shift } : {}), ...(q.note ? { note: q.note } : {}), name: "Taban finişi" });
     }
-  } else { first("pocket", pockets, (G) => (level(G[0]).shift ? { allowz: level(G[0]).shift } : {})); for (const [, L] of groupBy(pockets, (r) => [JSON.stringify(did(r)), r.fit?.clear ? `f${r.fit.clear.d}|${r.fit.clear.left ?? ""}|${plain("flat", r.fit.clear)}` : crib.all.filter((t) => t.k === "flat" && t.d <= r.room * 0.7 && t.d <= 16).reduce((m, t) => Math.max(m, t.d), 0), level(r).shift || 0].join())) {
+  } else { first("pocket", pockets, (G) => (level(G[0]).shift ? { allowz: level(G[0]).shift } : {})); for (const [, L] of groupBy(pockets, (r) => [JSON.stringify(did(r)), r.fit?.clear ? `f${r.fit.clear.d}|${r.fit.clear.left ?? ""}|${reachOf("flat", r.fit.clear)}` : crib.all.filter((t) => t.k === "flat" && t.d <= r.room * 0.7 && t.d <= 16).reduce((m, t) => Math.max(m, t.d), 0), level(r).shift || 0].join())) {
     const f = L[0].fit?.clear, d = f ? f.d : crib.all.filter((t) => t.k === "flat" && t.d <= L[0].room * 0.7 && t.d <= 16).reduce((m, t) => Math.max(m, t.d), 0), q = level(L[0]);
     if (!d) { notes.push("En dar cebe uygun takım kitaplıkta yok"); continue; }
     add("pocket", f ? crib.fit("flat", L.map((r) => r.fit.clear)) : crib.most("flat", (t) => t.d <= d + 1e-9), { refs: refsOf(L), allow: f?.left ?? 0.3, last: 0.2, ...went(L), ...(q.shift ? { allowz: q.shift } : {}), ...(q.note ? { note: q.note } : {}) });
@@ -356,7 +358,7 @@ export function plan(rows, setup, cam, o = {}) {
   const open = o.noY ? [] : of("window"), least = (r) => (r.corner ? Math.min(r.corner * 2, 12) : 12);
   const part = (r) => (r.bot != null ? { bot: r.bot, half: 1 } : {}); // half of a long opening: the other half comes from the other side
   for (const [, L] of groupBy(open, (r) => `${r.thru}|${r.bot ?? ""}`)) first("pocket", L, (G) => ({ thru: G[0].thru, ...part(G[0]) }));
-  for (const [, L] of groupBy(open, (r) => [JSON.stringify(did(r)), r.fit?.clear ? `f${r.fit.clear.d}|${r.fit.clear.left ?? ""}|${plain("flat", r.fit.clear)}` : Math.min(16, r.room * 0.7), r.thru, r.bot ?? ""].join())) {
+  for (const [, L] of groupBy(open, (r) => [JSON.stringify(did(r)), r.fit?.clear ? `f${r.fit.clear.d}|${r.fit.clear.left ?? ""}|${reachOf("flat", r.fit.clear)}` : Math.min(16, r.room * 0.7), r.thru, r.bot ?? ""].join())) {
     const f = L[0].fit?.clear, t = f ? crib.fit("flat", L.map((r) => r.fit.clear)) : crib.most("flat", (q) => q.d <= Math.min(16, L[0].room * 0.7) + 1e-9);
     if (t) add("pocket", t, { refs: refsOf(L), allow: f?.left ?? 0.3, ...went(L), thru: L[0].thru, ...part(L[0]), name: "Açıklık boşaltma" }); else notes.push("En dar cebe uygun takım kitaplıkta yok");
   }
@@ -382,7 +384,16 @@ export function plan(rows, setup, cam, o = {}) {
   for (const way of ["ream", "bore"]) for (const [d, L] of groupBy(jobs.filter((j) => j.way === way), (j) => R2(way === "ream" ? j.h.d : j.d || j.h.d, 3)))
     add("drill", crib.sized(way, d, way === "ream" && L[0].code ? { name: `Rayba Ø${mm(d)} ${L[0].code}` } : {}), { cycle: way, refs: L.flatMap((j) => j.h.refs), below: way === "ream" ? 2 : 0.5, note: L[0].note, name: `${way === "ream" ? "Raybalama" : "Baralama"} Ø${mm(d)}` });
   if (o.noY && holes.some((h) => h.bore || threadOf(h, feats))) notes.push("Bu yöndeki silindirik havşalar ve dişler Y ekseni ister; seçili tezgahta Y olmadığı için plana eklenmedi");
-  else round(holes.filter((h) => h.bore).map((h) => ({ refs: h.bore.refs, d: h.bore.d, dep: h.bore.depth - (level({ refs: h.bore.floors || [] }).shift || 0), note: level({ refs: h.bore.floors || [] }).note, full: 1, name: `Silindirik havşa Ø${mm(h.bore.d)}` })));
+  else {
+    const flat = (h) => h.bore.depth - (level({ refs: h.bore.floors || [] }).shift || 0), name = (h) => `Silindirik havşa Ø${mm(h.bore.d)}`, sunk = holes.filter((h) => h.bore), small = (h) => h.bore.d < 6 && (h.bore.d - h.d <= 0.5 || flat(h) <= 5 * h.bore.d);
+    round(sunk.filter((h) => !small(h)).map((h) => ({ refs: h.bore.refs, d: h.bore.d, dep: flat(h), note: level({ refs: h.bore.floors || [] }).note, full: 1, name: name(h) })));
+    // small ones are not milled round with a needle: a cutter of their own size goes straight down, or a drill where the hole below is hardly smaller
+    for (const [, L] of groupBy(sunk.filter(small), (h) => `${R2(h.bore.d, 2)}|${R2(flat(h), 2)}|${h.bore.d - h.d <= 0.5 ? R2(h.d, 2) : ""}`)) {
+      const h = L[0], d = R2(h.bore.d, 2), dep = flat(h), near = h.bore.d - h.d <= 0.5, tip = near ? h.d / 2 / Math.tan((59 * Math.PI) / 180) : 0;
+      const t = near ? { k: "drill", d, ang: 118, mat: "carb" } : { k: "flat", d, z: 2, mat: "carb" }, l = Math.ceil(dep + tip + 2 * d);
+      add("drill", crib.put(crib.all.find((q) => q.k === t.k && Math.abs(q.d - d) < 5e-3 && q.l >= dep + tip) || { ...t, l }), { cycle: dep > 2 * d ? "peck" : "drill", refs: L.flatMap((q) => q.bore.refs), depth: R2(dep + tip, 3), name: name(h) });
+    }
+  }
   for (const [d, L] of groupBy(holes.filter((h) => h.sink), (h) => h.sink.d)) { const t = crib.all.find((q) => ["spot", "chamfer"].includes(q.k) && Math.abs(q.ang - L[0].sink.ang) < 0.5 && q.d >= d) || { k: "spot", d: Math.ceil(d), ang: L[0].sink.ang, l: 20, mat: "hss" }; add("drill", crib.put(t), { cycle: "spot", w: d, refs: refsOf(L), name: `Konik havşa Ø${mm(d)}` }); }
   // threads: tapped up to M24 and G 3/4, larger ones milled; a thread that ends in the hole is cut to its own depth
   for (const [, L] of groupBy(jobs.filter((j) => j.m && !o.noY), ({ h, m }) => [m.n, !!m.left, m.part ? R2(h.top - m.z0, 3) : ""].join())) {
@@ -395,15 +406,16 @@ export function plan(rows, setup, cam, o = {}) {
     if (clash) notes.push("Bir cebin duvarlarındaki toleransların ortaları farklı; anma ölçüsüne işlenir");
     return { ...p, ...(slow < 100 ? { f: Math.round((autoValues({ k: "contour" }, t, cam).f * slow) / 100) } : {}) };
   };
+  const thin = (L) => Math.max(...L.map((r) => r.fit?.clear?.left ?? 0.3)); // what clearing leaves on a wall: the finishing cutter feels no more than that
   const widest = (r) => crib.all.filter((t) => t.k === "flat" && t.d <= Math.min(12, r.corner ? Math.min(r.corner * 2, r.k === "step" ? 12 : r.room * 0.9) : r.k === "step" ? 12 : r.room * 0.5) + 1e-6).reduce((m, t) => Math.max(m, t.d), 0);
-  for (const [, L] of groupBy([...pockets, ...steps].filter((r) => !r.bare), (r) => [r.fit?.wall ? `f${r.fit.wall.d}|${plain("flat", r.fit.wall)}` : widest(r), JSON.stringify(allow([r])), level(r).shift || 0].join())) {
+  for (const [, L] of groupBy([...pockets, ...steps].filter((r) => !r.bare), (r) => [r.fit?.wall ? `f${r.fit.wall.d}|${reachOf("flat", r.fit.wall)}` : widest(r), JSON.stringify(allow([r])), level(r).shift || 0].join())) {
     const d = widest(L[0]), t = L[0].fit?.wall ? crib.fit("flat", L.map((r) => r.fit.wall)) : d && crib.most("flat", (q) => q.d <= d + 1e-9);
-    if (t) add("contour", t, { refs: refsOf(L), name: "Duvar finişi", ...(level(L[0]).shift ? { allowz: level(L[0]).shift } : {}), ...held(allow([L[0]]), t) }); else notes.push("Köşe yarıçapına uygun takım kitaplıkta yok");
+    if (t) add("contour", t, { refs: refsOf(L), skin: thin(L), name: "Duvar finişi", ...(level(L[0]).shift ? { allowz: level(L[0]).shift } : {}), ...held(allow([L[0]]), t) }); else notes.push("Köşe yarıçapına uygun takım kitaplıkta yok");
     if (L.some((r) => r.corner === 0)) notes.push("Bazı ceplerin köşeleri keskin; freze köşede takım yarıçapı kadar malzeme bırakır");
   }
-  for (const [, L] of groupBy(open, (r) => [r.fit?.wall ? `f${r.fit.wall.d}|${plain("flat", r.fit.wall)}` : Math.min(least(r), r.room * 0.5), r.thru, r.bot ?? "", JSON.stringify(allow([r]))].join())) {
+  for (const [, L] of groupBy(open, (r) => [r.fit?.wall ? `f${r.fit.wall.d}|${reachOf("flat", r.fit.wall)}` : Math.min(least(r), r.room * 0.5), r.thru, r.bot ?? "", JSON.stringify(allow([r]))].join())) {
     const t = L[0].fit?.wall ? crib.fit("flat", L.map((r) => r.fit.wall)) : crib.most("flat", (q) => q.d <= Math.min(least(L[0]), L[0].room * 0.5) + 1e-9);
-    if (t) add("contour", t, { refs: refsOf(L), thru: L[0].thru, ...part(L[0]), name: "Açıklık finişi", ...held(allow([L[0]]), t) }); else notes.push("Köşe yarıçapına uygun takım kitaplıkta yok");
+    if (t) add("contour", t, { refs: refsOf(L), thru: L[0].thru, ...part(L[0]), skin: thin(L), name: "Açıklık finişi", ...held(allow([L[0]]), t) }); else notes.push("Köşe yarıçapına uygun takım kitaplıkta yok");
     if (L.some((r) => !r.corner)) notes.push("Bazı açıklıkların köşeleri keskin; freze köşede takım yarıçapı kadar malzeme bırakır");
   }
   if (free) {

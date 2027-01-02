@@ -82,7 +82,7 @@ def test_stiff_tools_go_before_the_slender_one():
     w = next(r for r in J.recognise(part, {**MILL, "reach": 1})["features"] if r["k"] == "pocket")
     last, before = w["fit"]["clear"], w["fit"]["before"]
     assert last["d"] <= 5 and last["ld"] > reach.LONG
-    assert before and all(reach.rate(t) > reach.rate(last) and t["ld"] <= 1.2 * reach.LONG for t in before)
+    assert before and all(reach.rate(t) > reach.rate(last) and t["ld"] <= max(8, 0.75 * last["ld"]) for t in before)
     vals = lambda t: {"ap": t["d"] * 0.5, "ae": t["d"] * 0.45, "allow": last.get("left", 0.3), "refs": w["refs"]}  # noqa: E731
     tools = [reaching(t, f"b{i}") for i, t in enumerate(before)] + [reaching(last, "z")]
     did = [{"d": t["d"], **({"bot": t["bot"]} if t["bot"] is not None else {})} for t in before]
