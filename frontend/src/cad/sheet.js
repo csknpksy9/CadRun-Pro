@@ -5,6 +5,7 @@ import { layerOf, layerShown } from "./store";
 import { textWidth, FONT, CAP } from "./font";
 import { FIELDS, LABELS, sizeOf, tbOf } from "./titleblock";
 import { pictureOf } from "./pictures";
+import { drawTemplate } from "./sheettpl";
 import { tr } from "@/i18n";
 
 export { FIELDS };
@@ -21,13 +22,14 @@ const DEFAULTS = { paper: "A3", orient: "landscape", projection: 1, mono: true, 
 export const sheetFrom = (doc, own) => { const s = { ...DEFAULTS, ...doc.sheet, ...own }; return { ...s, title: s.title || doc.name || "" }; };
 export const sheetOf = (doc) => { const s = sheetFrom(doc); return { ...s, scale: s.scale || fitScale(doc, s) }; };
 
-export function sheetGeom({ paper, orient, size }) {
+export function sheetGeom({ paper, orient, size, tpl }) {
+  if (tpl) return { W: tpl.W, H: tpl.H, frame: tpl.frame }; // a template of the person's own has its paper
   const [a, b] = SIZES[paper] || SIZES.A3, [W, H] = paper === "Özel" && size ? size : orient === "portrait" ? [a, b] : [b, a];
   return { W, H, frame: { x: 20, y: 10, w: W - 30, h: H - 20 } };
 }
 
 // The title block on the sheet: its layout and its upper left corner
-export function titleBlock(sheet) { const { frame: f } = sheetGeom(sheet), tb = tbOf(sheet, f); return { tb, x: f.x + f.w - tb.w, y: f.y + f.h - tb.h, w: tb.w, h: tb.h }; }
+export function titleBlock(sheet) { if (sheet.tpl) return { tb: null, ...sheet.tpl.tb }; const { frame: f } = sheetGeom(sheet), tb = tbOf(sheet, f); return { tb, x: f.x + f.w - tb.w, y: f.y + f.h - tb.h, w: tb.w, h: tb.h }; }
 
 export const visibleEnts = (doc) => (doc.model || doc.entities).filter((e) => !e.hid && layerShown(layerOf(doc, e.layer)));
 
@@ -171,4 +173,4 @@ export function drawTitleBlock(ctx, sheet, { tb, x: X, y: Y } = titleBlock(sheet
   rect(THICK, X, Y, tb.w, tb.h);
 }
 
-export function drawSheetFurniture(ctx, sheet) { if (sheet.frame === false) return; drawFrame(ctx, sheet); drawTitleBlock(ctx, sheet); }
+export function drawSheetFurniture(ctx, sheet) { if (sheet.frame === false) return; if (sheet.tpl) return drawTemplate(ctx, sheet, sheet.scale && scaleLabel(sheet.scale)); drawFrame(ctx, sheet); drawTitleBlock(ctx, sheet); }

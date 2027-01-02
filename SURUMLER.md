@@ -10,6 +10,7 @@ Numara üç haneden oluşur, örneğin 0.17.4:
 
 | Sürüm | Tarih (2026) | Getirdiği |
 | --- | --- | --- |
+| 0.87 | 2 Ocak 2027 | SolidWorks pafta şablonları (.slddrt) Teknik Resim'de listeden seçilir; şablonlar kullanıcının bilgisayarında kalır |
 | 0.86 | 2 Ocak 2027 | Deliğin ölçüsü ile geometrik toleransı tek okta alt alta yazılır, dağınık olanlar bir düğmeyle toplanır; düzenlenebilir genel tolerans tablosu |
 | 0.85 | 2 Ocak 2027 | Telefon ve tablet: parmağa uygun yeni yerleşim; SolidWorks, CATIA, NX, Parasolid ve benzeri dosyalar cihazda da açılır; dosya yöneticisinden "CADRUN ile aç"; açılamayan dosyanın nedeni ekranda yazar |
 | 0.84 | 2 Ocak 2027 | Akıllı Ölçü eğik çizgide imlecin yerine göre yatay, dikey ya da paralel ölçü verir; değeri değişince uç yalnız o yönde gider |

@@ -6,6 +6,7 @@ import { entBox, bbox, samplePts, fmt, expandInsert, gctx, eff } from "./geom";
 import { download } from "./io";
 import { explodeEnt } from "./modify";
 import { isAnno } from "./symbols";
+import { paperName } from "./sheettpl";
 import { sheetGeom, placement, drawSheetFurniture, scaleLabel, visibleEnts as visible } from "./sheet";
 import { layoutsOf, layoutEnts, layoutSheet, activeLayout, pack, shownName } from "./spaces";
 import { PdfContext } from "./pdfctx";
@@ -84,7 +85,7 @@ export async function plotPages(pages, name) {
 
 export async function plot(format = "PDF", all = false) {
   const { doc } = getState(), sheet = layoutSheet(doc), { W, H } = sheetGeom(sheet), pages = all ? layoutsOf(doc).map((l) => [layoutSheet(doc, l), l]) : undefined;
-  const name = `${((all ? doc.name : shownName(doc)) || "cizim").replace(/\s+/g, "_")}_${all ? "tum-paftalar" : sheet.paper}`;
+  const name = `${((all ? doc.name : shownName(doc)) || "cizim").replace(/\s+/g, "_")}_${all ? "tum-paftalar" : paperName(sheet)}`;
   try {
     const used = fontsOf(doc), more = {};
     await picturesReady([...doc.entities, ...(doc.model || []), ...(doc.layouts || []).flatMap((l) => l.entities || [])]);
@@ -101,7 +102,7 @@ export async function plot(format = "PDF", all = false) {
       if (!(await download(blob, `${name}.png`))) return;
     } else if (!(await download((await sheetPDF(doc, sheet, await fontData(), pages, more)).output("blob"), `${name}.pdf`))) return;
   } catch (e) { console.error(e); fault(e, "plot"); return log(`Çıktı oluşturulamadı: ${e.message}`, "err"); }
-  log(all ? `${pages.length} pafta tek PDF'e yazıldı` : `${sheet.paper} ${format} çıktısı oluşturuldu (ölçek ${scaleLabel(sheet.scale)})`, "result");
+  log(all ? `${pages.length} pafta tek PDF'e yazıldı` : `${paperName(sheet)} ${format} çıktısı oluşturuldu (ölçek ${scaleLabel(sheet.scale)})`, "result");
   if (!all && layoutEnts(doc, current(doc), sheet).some((e) => e.auto) && !placement(doc, sheet).fits) log("Çizim bu ölçekte kâğıda sığmıyor veya antetle çakışıyor. Daha küçük ölçek ya da daha büyük kâğıt seçin.", "warn");
 }
 
