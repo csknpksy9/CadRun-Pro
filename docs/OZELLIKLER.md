@@ -150,9 +150,11 @@ Teknik Resim sekmesindeki **Kesit** düğmesinin listesinde yedi tür vardır. K
 Dışarıdan açılan bir parçada yalnız şekil vardır, neyin ne için yapıldığı yazmaz. **Standartları Bul** (`STANDARDS`, 3B Ölçü menüsü) ölçüleri standart tablolarla karşılaştırır ve uyan yerleri liste halinde önerir. Katı dosya açılınca kaç yer bulunduğu komut satırında, teknik resim penceresinde de yazar.
 
 - Tanınanlar: silindir başlı (ISO 4762) ve havşa başlı (ISO 10642) cıvata yuvaları, geçiş delikleri (ISO 273), segman kanalları (DIN 471 ve DIN 472), O-ring kanalları, kama yuvaları (DIN 6885), rulman oturan mil ve yuva yüzeyleri.
+- Dişler: delikte matkap çapından, milde dış çaptan. Dişin yanında çıkış kanalı (DIN 76) varsa hatve kanalın çapından ve genişliğinden okunur; kanalın dibi diş olarak önerilmez. Hatve kesin çıkmıyorsa bu yazılır ve o çaptaki dişler listeden seçilir. Omuz dibindeki boşaltma kanalı DIN 509 adıyla (E0,6×0,3 gibi) tanınır.
 - Adına tıklanan önerinin yeri modelde renklenir. Birden çok olasılık varsa listeden seçilir. Az kesin olanlar ayrı ve işaretsiz durur.
 - Hiçbir şey onaysız yazılmaz. **Seçilenleri ekle** denince ölçüsü, toleransı ve notu modele, oradan teknik resme gelir ve geri alınabilir. Çarpıyla kapatılan öneri o dosyada bir daha çıkmaz.
-- Öneriler yalnız ölçüye bakar, parçanın görevini bilmez; tolerans yaygın değerdir, tasarımcı denetlemelidir. O-ring kesiti kanalın derinliğinden yaklaşık bulunur. Sırt boşlukları (DIN 509), punta delikleri ve eğik delikteki yuvalar tanınmaz. Montajda her parça kendi dosyasında incelenir.
+- Öneriler yalnız ölçüye bakar, parçanın görevini bilmez; tolerans yaygın değerdir, tasarımcı denetlemelidir. O-ring kesiti kanalın derinliğinden yaklaşık bulunur. Punta delikleri ve eğik delikteki yuvalar tanınmaz. Montajda her parça kendi dosyasında incelenir.
+- **Resimdeki Ölçüler** (`DRAWINGSIZES`, 3B Ölçü menüsü): dosyada tolerans yoksa program bunu açılışta söyler ve tahmin yazmaz. Pencere parçanın bütün çaplarını, deliklerini ve toplam boylarını sıralar; teknik resimde yazan değer karşısına yazılır: `H7`, `±0,1`, `+0,02/-0,01` ya da diş için `M8×1`. Yazılanlar modele, oradan teknik resme ve işlem planına gider. Diğer uzunluklar aynı pencereden 3B ölçü ile, konum ve salgı gibi şekil toleransları geometrik tolerans ile verilir.
 
 ## Analiz
 
