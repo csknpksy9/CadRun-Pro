@@ -11,6 +11,7 @@ from kernel import find_edge, find_face
 from . import probe
 from .drop import Dropper, along
 from .geom import EMPTY, EPS, LineString, Point, edge_points, grow, lines, longest_mid, merged, polys, ring_left, started, turned, union
+from .passes import depths, listed
 from .path import Path, arc_points, cut
 from .windows import BAND, SIDE, banded, seen, trace
 
@@ -43,6 +44,7 @@ class Mill:
         self.r = more(tool, "d", 10, "Takım çapı") / 2
         self.rc = {"ball": self.r, "bull": min(self.r, num(tool, "rc"))}.get(tool.get("k"), 0.0)
         self.f, self.fz = more(op, "f", 500, "İlerleme"), more(op, "fz", num(op, "f", 500) / 3, "Dalma ilerlemesi")
+        self.sink = min(self.f, 2 * self.fz)  # down a gentle slope the tool cuts with its side: faster than straight down
         self.angle = min(30.0, max(0.5, num(op, "ramp", 3)))
         self.allow, self.allowz = num(op, "allow"), num(op, "allowz")
         self.shape = [tuple(map(float, q)) for q in tool.get("shape") or []] if tool.get("k") in ("form", "round") else []  # [(radius, height)] from the tip upwards
@@ -52,7 +54,8 @@ class Mill:
         self.path = Path(job.clear)
         self.stock, self.avoid = job.stock, job.avoid
         self.S = grow(self.stock, self.r + AIR)
-        self._blocked = {}
+        self.over_floor = None  # (region of the floors, their height) that is being cleared
+        self._blocked, self.raw, self.gone = {}, None, EMPTY  # gone: what larger tools have taken away there; raw: where stock still stands at the level that is being cleared, when that is known
 
     # ---------- where the centre of the tool may not go ----------
     def blocked(self, z, extra=0.0):
@@ -109,6 +112,10 @@ class Mill:
         self.path.over(x, y, max(z, h + 1))
 
     def in_air(self, p):
+        if self.raw is not None and self.raw.distance(Point(p)) >= self.r - 1e-3:
+            return True
+        if not self.gone.is_empty and self.gone.covers(Point(p).buffer(self.r - 5e-3)):
+            return True
         return self.stock.is_empty or self.stock.distance(Point(p)) >= self.r - 1e-3
 
     # ---------- heights ----------
@@ -123,12 +130,10 @@ class Mill:
         ap, h = more(self.op, "ap", self.r, "Paso derinliği"), top - bot
         if h <= 1e-6:
             return [bot]
-        n = math.ceil(h / ap - 1e-6)
         fin = num(self.op, "last")  # a thin last cut
         if 0 < fin < h:
-            n = max(1, math.ceil((h - fin) / ap - 1e-6))
-            return [top - (h - fin) * (i + 1) / n for i in range(n)] + [bot]
-        return [top - h * (i + 1) / n for i in range(n)]
+            return [top - d for d in depths(h - fin, ap, listed(self.op))] + [bot]
+        return [top - d for d in depths(h, ap, listed(self.op))[:-1]] + [bot]
 
     # ---------- what the user picked ----------
     def faces(self):
@@ -157,6 +162,8 @@ class Mill:
         ae = min(more(self.op, "ae", self.r, "Yana paso"), 1.9 * self.r)
         base = self.blocked(z)
         air = self.S.boundary.buffer(2e-3) if not self.S.is_empty else EMPTY
+        if self.raw is not None:
+            air = air.union(grow(self.raw, self.r + AIR).boundary.buffer(4e-3))
 
         def own(poly):
             L = []
@@ -208,7 +215,7 @@ class Mill:
             ring = LineString([(m[0] + h * math.cos(a), m[1] + h * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 49)])
             p.over(*ring.coords[0], zprev + p.gap)
             p.feed(*ring.coords[0], zprev + 0.2, self.fz)
-            p.ramp(ring, zprev + 0.2, z, self.fz, self.angle)
+            p.ramp(ring, zprev + 0.2, z, self.sink, self.angle)
             p.follow(ring.coords, z, self.f)
             done = shapely.Polygon(ring.coords)
         wall, fast = comp.boundary.buffer(eps), 2 * self.f
@@ -241,9 +248,9 @@ class Mill:
                     q = turned(q, p.at[:2])
                 a = q.coords[0]
                 c = shapely.shortest_line(done, Point(a)).coords[0]  # down only where all is cleared, then sideways into the material
-                if p.at and abs(p.at[2] - z) < 1e-6 and grow(done, 4e-3).covers(LineString([p.at[:2], c])):
+                if p.at and abs(p.at[2] - z) < 2e-4 and grow(done, 4e-3).covers(LineString([p.at[:2], c])):
                     p.feed(*c, z, fast)
-                elif not (p.at and abs(p.at[2] - z) < 1e-6 and grow(done.union(g), 4e-3).covers(LineString([p.at[:2], a]))):
+                elif not (p.at and abs(p.at[2] - z) < 2e-4 and grow(done.union(g), 4e-3).covers(LineString([p.at[:2], a]))):
                     p.over(*c, z + 1.0)
                     p.feed(*c, z, self.fz)
                 p.feed(*a, z, self.f)
@@ -273,8 +280,12 @@ class Mill:
         here = p.at
         if ring and here:
             q = turned(q, here[:2])
+        if ring and not self.gone.is_empty:  # in where a larger tool has been already
+            on = q.intersection(grow(self.gone, 5e-3 - self.r))
+            if not on.is_empty:
+                q = turned(q, on.representative_point().coords[0])
         a = q.coords[0]
-        if here and abs(here[2] - z) < 1e-6 and (math.dist(here[:2], a) < 1e-4 or (math.dist(here[:2], a) < 12 * self.r and grow(comp, 2e-3).covers(LineString([here[:2], a])))):
+        if here and abs(here[2] - z) < 2e-4 and (math.dist(here[:2], a) < 1e-4 or (math.dist(here[:2], a) < 12 * self.r and grow(comp, 2e-3).covers(LineString([here[:2], a])))):
             p.feed(*a, z, self.f)
         else:
             if not ring and not self.in_air(a) and self.in_air(q.coords[-1]) and both:
@@ -286,7 +297,12 @@ class Mill:
             else:
                 p.over(*a, zprev + p.gap)
                 p.feed(*a, zprev + 0.2, self.fz)
-                p.ramp(q, zprev + 0.2, z, self.fz, self.angle)
+                need = (zprev + 0.2 - z) / math.tan(math.radians(self.angle))
+                if ring and need < 0.8 * q.length:  # down along the first stretch, then once around from there
+                    p.follow(cut(q, need), z, self.sink, zprev + 0.2)
+                    q = started(q, need)
+                else:
+                    p.ramp(q, zprev + 0.2, z, self.sink, self.angle)
         p.follow(q.coords, z, self.f)
 
     # ---------- operations ----------
@@ -322,8 +338,9 @@ class Mill:
                 self.path.feed(*p, z, self.f)
             zprev = z
 
-    def regions(self, z, window=None):
-        """The connected places for the tool centre at height z from which it cuts something."""
+    def regions(self, z, window=None, zprev=None):
+        """The connected places for the tool centre at height z from which it cuts something. zprev: the level before, to leave out
+        what is air between the two already."""
         A = self.S.difference(self.blocked(z))
         if window is not None:
             A = A.intersection(window)
@@ -332,8 +349,26 @@ class Mill:
             big = Mill(self.job, {**self.op, "rest_r": None}, {"k": "flat", "d": 2 * rest})
             done = grow(big.S.difference(big.blocked(z)), rest)
             A = A.intersection(grow(grow(A, self.r).difference(done).buffer(-0.01), self.r + 0.02))
+        self.gone = EMPTY
+        for q in self.op.get("did") or []:  # larger or shorter tools that went before, each down to its own height
+            if self.over_floor and (q.get("bot") is None or z > float(q["bot"]) - 1e-4):
+                done = self.before(q, z)
+                self.gone = self.gone.union(done)
+                A = A.intersection(grow(grow(A, self.r).difference(done).buffer(-0.01), self.r + 0.02))
+        self.raw = self.job.standing(z, zprev) if zprev is not None else None
+        if self.raw is not None:
+            A = A.intersection(grow(self.raw, self.r + AIR))
         raw = grow(self.stock, -1e-3)
         return [q for q in polys(A) if q.area > 1e-6 and grow(q, self.r - 1e-3).intersection(raw).area > 1e-3]
+
+    def before(self, q, z):
+        """What a cutter that went before has cleared at a height: q its diameter and how far down it went, over the same floor"""
+        big = Mill(self.job, {**self.op, "rest_r": None, "did": None}, {"k": "flat", "d": q["d"]})
+        where, low = self.over_floor
+        low = max(low, float(q["bot"])) if q.get("bot") is not None else low
+        W = big.S.difference(big.blocked(low)).intersection(grow(where, big.r))
+        L = [g for g in polys(big.S.difference(big.blocked(z)).intersection(W)) if max(g.bounds[2] - g.bounds[0], g.bounds[3] - g.bounds[1]) >= big.r or g.intersects(big.S.boundary)]
+        return grow(union(L), big.r)
 
     def swept(self, comps):
         """What a tool has cut away whose centre went everywhere in some regions, and the air beside the stock."""
@@ -356,19 +391,28 @@ class Mill:
                 raise ValueError("Cep tabanı düz ve takıma dik olmalı")
             by.setdefault(round(flat[k], 3), []).append(k)
         for zf, ks in sorted(by.items(), reverse=True):
+            if self.op.get("bot") not in (None, ""):  # a stiff tool only goes part of the way
+                zf = max(zf, num(self.op, "bot"))
             floor = union([self.mesh.region([k for k in ks if isinstance(k, int)]), *[g for g in ks if not isinstance(g, int)]])
+            self.over_floor = None
             # one pocket after the other, each from top to bottom
             for part in polys(union(self.regions(zf + self.allowz, grow(floor, self.r * 1.02)))):
+                self.raw = None
                 top = zprev = self.top(grow(part, self.r + 0.1))
                 n0 = len(self.path.moves)
+                self.over_floor = (floor, zf + self.allowz)
                 for z in self.levels(top, zf + self.allowz):
-                    done = self.regions(z, grow(part, 5e-3))
+                    done = self.regions(z, grow(part, 5e-3), zprev)
                     for comp in done:
                         self.clear(comp, z, zprev, top)
                     self.path.cleared.append((z, self.swept(done)))
                     zprev = z
-                if len(self.path.moves) == n0:
+                if len(self.path.moves) == n0 and not self.op.get("did"):
                     self.path.note("Seçilen ceplerden birine bu takım sığmıyor")
+            if not self.path.moves and self.op.get("did"):  # nothing was left: once over the floor, as a program needs a path
+                self.op = {**self.op, "did": None, "top": None}
+                for part in polys(union(self.regions(zf + self.allowz, grow(floor, self.r * 1.02)))):
+                    self.clear(part, zf + self.allowz, zf + self.allowz + 1.0, zf + self.allowz + 1.0)
             if not self.path.moves:
                 raise ValueError("Bu takım cebe sığmıyor; daha küçük çaplı bir takım seçin")
 
@@ -417,10 +461,12 @@ class Mill:
         near = window is not None and self.tool.get("ln")
         if near:  # its neck is made for the places above the floor: not beside them higher up
             window = grow(union(self.regions(bot + self.allowz, window)), 5e-3)
+        if self.op.get("refs"):
+            self.over_floor = (self.mesh.region(self.faces()), bot + self.allowz)
         zprev = top
         for z in Z:
             done = []
-            for comp in self.regions(z, window):
+            for comp in self.regions(z, window, zprev):
                 b = comp.bounds
                 if not near and max(b[2] - b[0], b[3] - b[1]) < self.r and not comp.intersects(self.S.boundary):
                     continue  # hardly wider than the tool: a hole for the drill
@@ -478,6 +524,7 @@ class Mill:
             jobs.append((flat[k], grow(self.mesh.region([k]), 1e-2)))
         if sides:
             z = min(self.mesh.span(k)[0][2] for k in sides) - num(self.op, "thru")
+            z = z if self.op.get("bot") in (None, "") else max(z, num(self.op, "bot"))  # the rest is cut from the other side
             M, up = self.mesh, [k for k in sides if np.abs(self.mesh.n[self.mesh.own == k][:, 2]).max() < SIDE]
             W = [LineString(t[[0, 1, 2, 0], :2]) for k in sides if k not in up for t in M.tris[M.own == k]]
             T = trace(M.tris, M.n, M.own, up)
@@ -551,11 +598,11 @@ class Mill:
                 if not lead and not plunge:
                     p.over(*first, (Z[i - 1] if i else top) + p.gap)
                     p.feed(*first, (Z[i - 1] if i else top) + 0.2, self.fz)
-                    p.ramp(q, (Z[i - 1] if i else top) + 0.2, z, self.fz, self.angle)
+                    p.ramp(q, (Z[i - 1] if i else top) + 0.2, z, self.sink, self.angle)
                 elif not plunge:
                     zp = (Z[i - 1] if i else top) + 0.2
                     enter(zp)
-                    p.ramp(q, zp, z, self.fz, self.angle)
+                    p.ramp(q, zp, z, self.sink, self.angle)
                 else:
                     enter(z)
                 for _k in range(1 + (spring if i == len(Z) - 1 else 0)):
@@ -586,7 +633,7 @@ class Mill:
         head = next((b for (r0, a), (r1, b) in zip(self.shape[::-1][1:], self.shape[::-1]) if r0 > r1 + 1e-6), self.shape[-1][1]) if self.shape else 2 * self.r
         W = [LineString(t[[0, 1, 2, 0], :2]) for k in F for t in self.mesh.tris[self.mesh.own == k]]
         window = grow(union(W + [self.mesh.region(F)]), self.r + self.allow + 0.05)
-        Z = [zb] if zt - head <= zb + 1e-3 else [max(zb, zt - head - (zt - head - zb) * i / n) for n in [max(1, math.ceil((zt - head - zb) / more(self.op, "ap", head, "Paso derinliği") - 1e-6))] for i in range(n + 1)]
+        Z = [zb] if zt - head <= zb + 1e-3 else [max(zb, zt - head - d) for d in [0.0, *depths(zt - head - zb, more(self.op, "ap", head, "Paso derinliği"), listed(self.op))]]
         ae, p, did = more(self.op, "ae", self.r / 2, "Yana paso"), self.path, 0
         for z in Z:
             free = self.S.difference(self.blocked(z))
@@ -621,7 +668,7 @@ class Mill:
                             continue
                     # begin in the air: out from the door until the tool is beside the stock
                     here = p.at
-                    if not (here and abs(here[2] - z) < 1e-6 and grow(comp, 2e-3).covers(LineString([here[:2], s]))):
+                    if not (here and abs(here[2] - z) < 2e-4 and grow(comp, 2e-3).covers(LineString([here[:2], s]))):
                         p.over(*s, z + p.gap if self.in_air(s) else self.job.top_now + p.gap)
                         p.feed(*s, z, self.fz)
                     p.feed(*s, z, self.f)

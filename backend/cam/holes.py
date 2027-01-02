@@ -2,6 +2,7 @@
 import math
 
 import numpy as np
+import shapely
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Cylinder, GeomAbs_Plane
 
@@ -117,14 +118,14 @@ def refs(job):
 def screwed(job):
     """The threads along the tool axis, seen from this clamping: [{n, d, pitch, a, t, h, left, inner, r, x, y, z1, z0, blind, deep}], z1 the end near the tool"""
     if job.screwed is None:
-        T, out = job.mesh.T, []
+        T, out, R = job.mesh.T, [], refs(job)
         for q in threads.listed(job.st):
             d = T[:, :3] @ np.array(q["dir"])
             if abs(d[2]) < 1 - 1e-6 or q["body"] not in job.bodies:
                 continue
             o = T[:, :3] @ np.array(q["o"]) + T[:, 3]
             z = sorted((float(o[2]), float(o[2] + d[2] * q["len"])))
-            out.append({"n": q["n"], "d": q["major"], "pitch": q["P"], "a": q["a"], "t": q["t"], "g": q["g"], "h": round(q["h"], 4), "left": q["left"], "inner": q["inner"], "r": q["r"], "x": float(o[0]), "y": float(o[1]), "z1": round(z[1], 4), "z0": round(z[0], 4), "part": q["len"] < q["deep"] - 1e-3, "blind": q["blind"]})
+            out.append({"n": q["n"], "d": q["major"], "pitch": q["P"], "a": q["a"], "t": q["t"], "g": q["g"], "h": round(q["h"], 4), "left": q["left"], "inner": q["inner"], "r": q["r"], "x": float(o[0]), "y": float(o[1]), "z1": round(z[1], 4), "z0": round(z[0], 4), "part": q["len"] < q["deep"] - 1e-3, "blind": q["blind"], "refs": [r for r in R if r and r["f"] == q["face"]]})
         job.screwed = out
     return job.screwed
 
@@ -162,7 +163,7 @@ def features(job):
             out.append({"k": "step" if opened else "pocket", "z": z, "h": zt - z, "room": width(room), "corner": corner(job, z, g), **({"bare": True} if above.is_empty or above.distance(g) > 0.02 else {}), "refs": [R[k] for k in own if R[k]]})  # bare: no wall stands on it
     for w in windows.seen(job):
         g = w["g"]
-        out.append({"k": "window", "z": w["z0"], "h": w["z1"] - w["z0"], "room": width(g), "corner": corner(job, w["z0"] - 1e-2, g), "thru": round(min(0.5, w["gap"] / 2), 3), **({"far": True} if w["far"] else {}), "refs": [R[k] for k in w["ks"] if R[k]]})
+        out.append({"k": "window", "z": w["z0"], "h": w["z1"] - w["z0"], "room": width(g), "corner": corner(job, w["z0"] - 1e-2, g), "thru": round(min(0.5, w["gap"] / 2), 3), **({"far": True} if w["far"] else {}), **({"back": True} if w["back"] else {}), "refs": [R[k] for k in w["ks"] if R[k]]})
     if not stock.is_empty and grow(stock, -1e-2).difference(M.shadow(M.lo[2] - 1)).area > 1e-2:
         out.append({"k": "outline", "z": float(M.lo[2]), "h": zt - float(M.lo[2])})
     free = freeform(job)
@@ -226,6 +227,9 @@ def sides(job):
     for d, k, mid, L in W:  # each from the side on which it is nearer, where the tool gets there
         if any(not w["far"] or d[2] > 1 - 1e-6 for w in L):
             put(d, k, 0.0, "holes", None if k is not None else windows.edge_ref(job, mid))
+            q = next((q for q in out if np.dot(q["n"], d) > 1 - 1e-6), None)
+            if q:  # the faces it is for, so that a further clamping sees what is left of them
+                q["refs"] += [R[i] for w in L if not w["far"] or d[2] > 1 - 1e-6 for i in w["ks"] if R[i] and R[i] not in q["refs"]]
     out = [{q: ([round(float(v), 9) for v in x] if q == "n" else x) for q, x in e.items() if q != "best"} for e in out if e["flats"] or e["holes"]]
     for e in out:  # whether the direction that the face itself gives has to be turned round
         try:
@@ -266,17 +270,22 @@ def far_wall(spans, k):
 
 def rings(job):
     """Flat faces square to the axis that run all around it: made by turning."""
+    if job.around is not None:
+        return job.around
     M, out = job.mesh, set()
     for k in np.unique(M.own):
         m = M.own == k
         if abs(M.n[m][0, 2]) < 1 - 1e-6 or np.ptp(M.tris[m][:, :, 2]) > 1e-4:
             continue
         V = M.tris[m]
-        area = float((np.linalg.norm(np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]), axis=1) / 2).sum())
+        g, o = shapely.union_all(shapely.polygons(np.round(V[:, :, :2], 6))).buffer(1e-4), Point(0, 0)
+        g = union([shapely.Polygon(q.exterior, [r for r in q.interiors if shapely.Polygon(r).contains(o)]) for q in polys(g)])  # holes drilled into it beside the axis change nothing
+        area = g.area
         r1 = np.hypot(V[:, :, 0], V[:, :, 1]).max()
         ring = math.pi * (r1 ** 2 - (0.0 if area > math.pi * r1 ** 2 * 0.98 else inner(V)) ** 2)
         if abs(area - ring) < 0.02 * ring:
             out.add(int(k))
+    job.around = out
     return out
 
 

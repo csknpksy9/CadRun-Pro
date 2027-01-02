@@ -1,4 +1,5 @@
 """One setup of a part on a machine, its operations, and what the server answers."""
+import copy
 import hashlib
 import json
 import logging
@@ -15,7 +16,7 @@ from features import curve_edge
 from kernel import Frame
 
 from . import hold, holes, machine, post, reach
-from .geom import EMPTY, LineString, Mesh, edge_points, lines, polys, union
+from .geom import EMPTY, LineString, Mesh, edge_points, grow, lines, polys, union
 from .machine import plane
 from .mill import Mill, num
 from . import multi  # noqa: F401  (adds its operations)
@@ -26,7 +27,7 @@ from .turn import Turn, behind, handed, profile
 class Job:
     """A setup: axes, raw stock, and the part in the coordinates of the program."""
 
-    def __init__(self, st, setup):
+    def __init__(self, st, setup, base=None):
         self.st, self.setup = st, setup
         self.kind = setup.get("kind") or "mill"
         solid = {k: b for k, b in st.bodies.items() if b.cq().Solids()}
@@ -36,8 +37,9 @@ class Job:
         if not self.bodies:
             raise ValueError("Modelde işlenecek gövde yok. Önce bir parça çizin veya açın" if not want else "Seçilen gövde artık modelde yok")
         self.open = [k for k in self.bodies if k not in solid]
-        self.rounds = self.found = self.screwed = self.names = self.windows = self.looks = self._hollow = self._prof = None
-        self.base = Job(st, setup["base"]) if setup.get("base") else None  # a tilted plane of the same clamping
+        self.rounds = self.found = self.screwed = self.names = self.windows = self.looks = self.around = self._hollow = self._prof = None
+        self._stood = {}
+        self.base = (base or Job(st, setup["base"])) if setup.get("base") else None  # a tilted plane of the same clamping
         self.frame = self.axes()
         self.mesh = Mesh(self.bodies, self.matrix(self.frame), loose=self.open)
         if not len(self.mesh.tris):
@@ -87,7 +89,8 @@ class Job:
         z0, z1, skin = lo[2] - low, hi[2] + top, []
         if self.base:  # the stock is the one of the clamping, seen from here
             B = self.base
-            seen = lambda L: np.array([B.frame.at(*p).toTuple() for p in L]) @ M.T[:, :3].T + M.T[:, 3]  # noqa: E731
+            A, at = np.array([q.toTuple() for q in (B.frame.x, B.frame.y, B.frame.n)]), np.array(B.frame.o.toTuple())
+            seen = lambda L: (np.array(L, float) @ A + at) @ M.T[:, :3].T + M.T[:, 3]  # noqa: E731
             if B.kind == "turn" and s["base"].get("turned"):  # what turning has left: one ring after the other
                 u, L = np.linspace(0, 2 * math.pi, 72, endpoint=False), []
                 for g in polys(B.turned()["g"]):
@@ -178,6 +181,26 @@ class Job:
                 best = max(best, float((t[0, 2] - ((C - t[0, :2]) @ n[:2]) / n[2]).max()))
         return min(self.top_now, best) if best > -math.inf else self.top_now
 
+    def standing(self, z0, z1):
+        """Seen square to the axis of a turned part: where raw stock still stands between two heights. None: not known, all of it counts"""
+        B = self.base
+        if B is None or B.kind != "turn" or not self.setup["base"].get("turned"):
+            return None
+        o, e = (self.mesh.T[:, :3] @ np.array(v, float) for v in (B.frame.o.toTuple(), B.frame.n.toTuple()))
+        o = o + self.mesh.T[:, 3]
+        if abs(e[2]) > 1e-6:
+            return None
+        k = (round(z0, 4), round(z1, 4))
+        if k not in self._stood:
+            g, L = grow(B.turned()["g"], 0.5).segmentize(0.5), []  # half a millimetre for what finishing takes later
+            for z in np.linspace(z0, z1, 9):
+                h = abs(float(z) - float(o[2]))
+                for q in polys(g.intersection(shapely.box(g.bounds[0] - 1, h, g.bounds[2] + 1, max(h, g.bounds[3]) + 1))):
+                    for s in (1.0, -1.0):
+                        L.append(shapely.transform(q, lambda C, h=h, s=s: o[:2] + np.outer(C[:, 0], e[:2]) + np.outer(s * np.sqrt(np.maximum(0.0, C[:, 1] ** 2 - h * h)), (-e[1], e[0]))).buffer(0.05))
+            self._stood[k] = shapely.union_all(L) if L else EMPTY
+        return self._stood[k]
+
     def turned(self):
         if self._prof is None:
             self._prof = profile(self)
@@ -206,16 +229,22 @@ class Job:
 
 # ---------- answers to the server ----------
 
-_jobs, _paths = OrderedDict(), OrderedDict()
+_jobs, _paths, _found, _size = OrderedDict(), OrderedDict(), OrderedDict(), {}
 
 
-def keep(box, key, make, most):
+def keep(box, key, make, most, size=None):
+    """What was worked out before. The oldest go when there are more than most, or when their sizes add up to more than that."""
     if key in box:
         box.move_to_end(key)
         return box[key]
     v = box[key] = make()
-    while len(box) > most:
-        box.popitem(last=False)
+    if size:
+        _size[key] = size(v)
+        _size[""] = _size.get("", 0) + _size[key]
+    while len(box) > 1 and (_size[""] if size else len(box)) > most:
+        old = box.popitem(last=False)[0]
+        if size:
+            _size[""] -= _size.pop(old)
     return v
 
 
@@ -227,8 +256,31 @@ SETUP = ("kind", "bodies", "dir", "flip", "rot", "stock", "org", "clear", "avoid
 
 
 def job_of(feats, setup):
-    key = text([[f["id"], f["type"], f.get("params", {}), bool(f.get("suppressed"))] for f in feats], {k: setup.get(k) for k in SETUP})
-    return key, keep(_jobs, key, lambda: Job(cad_engine.build_state(threads.plain(feats, "outer"), "solid"), setup), 6)
+    setup = {k: setup[k] for k in (*SETUP, "turned") if setup.get(k) is not None}
+    if setup.get("base"):  # only what shapes it: what is left to other clampings or planned in it changes nothing here
+        setup["base"] = {k: setup["base"][k] for k in (*SETUP, "turned") if setup["base"].get(k) is not None}
+    names = text([[f["id"], f["type"], f.get("params", {}), bool(f.get("suppressed"))] for f in feats])
+    key = text(names, {k: setup.get(k) for k in (*SETUP, "turned")})
+
+    def make():
+        base = job_of(feats, setup["base"])[1] if setup.get("base") else None  # the clamping is the same for all its directions
+        hold_, lower = setup.get("hold"), (setup.get("base") or {}).get("hold")
+        if not hold_ and not lower:
+            return Job(cad_engine.build_state(threads.plain(feats, "outer"), "solid"), setup, base), key
+        # another way to hold the part leaves all that was worked out as it is, unless something lies on top of the part
+        bare = {k: v for k, v in setup.items() if k != "hold"}
+        if lower:
+            bare["base"] = {k: v for k, v in bare["base"].items() if k != "hold"}
+        same, plain = job_of(feats, bare)
+        job = copy.copy(plain)
+        job.setup, job.base = setup, base
+        job.held = hold.solids(job, hold_) if hold_ and not base else []
+        if on := hold.over(job.held) if job.held else None:
+            if not on.is_empty:
+                return Job(job.st, setup, base), key
+        return job, same
+    job, path = keep(_jobs, key, make, 96)  # a part for a multi-tasking machine has some forty directions, and each is asked for several times
+    return path, job
 
 
 def one(key, job, op, tool, top, before, cleared=(), after=""):
@@ -245,8 +297,8 @@ def one(key, job, op, tool, top, before, cleared=(), after=""):
         except Exception as e:
             logging.exception("cam", extra={"what": op.get("k")})
             return {"error": f"Bu değerlerle takım yolu hesaplanamadı ({type(e).__name__})"}
-    skip = ("id", "name", "off", "s", "cool", "note")
-    return keep(_paths, text(key, {k: v for k, v in op.items() if k not in skip or (k == "s" and op["k"] in ("drill",))}, tool, round(top, 6), before, after), make, 200)
+    skip = ("id", "name", "off", "s", "cool", "note", "F")  # F: the push, for the bending of the part
+    return keep(_paths, text(key, {k: v for k, v in op.items() if k not in skip or (k == "s" and op["k"] in ("drill",))}, tool, round(top, 6), before, after), make, 1_500_000, lambda r: 500 + len(r.get("moves") or ()))  # a large part has hundreds of operations
 
 
 RAPID = 15000.0  # mm/min, for the time only
@@ -287,6 +339,7 @@ def compute(feats, setup, ops, tools, mach=None):
             return {"error": str(e), "ops": {}}
         by, out, top, last, cleared, after = {t["id"]: t for t in tools}, {}, job.top, {}, [], []
         done, fine = [], next((by[o["tool"]] for o in ops if o["k"] == "tfinish" and not o.get("off") and o.get("tool") in by), None)
+        went = []
         drilled, turned = 0.0, set()  # what earlier turning operations have left
         for op in ops:
             if op.get("off"):
@@ -310,6 +363,9 @@ def compute(feats, setup, ops, tools, mach=None):
                 except ValueError as e:
                     out[op["id"]] = {"error": str(e)}
                     continue
+            if op.get("did"):  # only what really went before it: a switched off or failed operation has cleared nothing
+                want = {(q.get("f"), q.get("i", 0)) for q in op.get("refs") or []}
+                op = {**op, "did": [q for q in op["did"] if any(abs(d - float(q["d"])) < 1e-6 and want <= on and (bot is None or q.get("bot") is not None and bot <= float(q["bot"]) + 1e-6) for d, bot, on in went)]}
             follows = op["k"] in ("parallel", "waterline", "five")
             r = one(key, job, op, tool, top, before, cleared if follows else (), text(after) if follows else "")
             if r.get("cleared"):
@@ -334,6 +390,9 @@ def compute(feats, setup, ops, tools, mach=None):
             if "error" not in r and op["k"] == "face" and job.kind == "mill":
                 zs = [m[3] for m in r["moves"] if m[0] == 1]
                 top = min(top, min(zs)) if zs and not op.get("refs") else top
+            if tool and op["k"] in ("pocket", "rough") and "error" not in r and tool.get("k") == "flat":
+                low = None if op["k"] == "rough" or op.get("bot") in (None, "") else num(op, "bot")
+                went.append((float(tool.get("d") or 0), low, {(q.get("f"), q.get("i", 0)) for q in op.get("refs") or []}))
             if tool and op["k"] in ("pocket", "rough"):
                 last[op["id"]] = float(tool.get("d") or 0) / 2
         res = {**job.json(), "ops": out, **({"shape": job.turned()["json"]} if any(o["k"] in Turn.KINDS and "error" not in out.get(o["id"], {"error": 1}) for o in ops) and job.kind == "turn" else {})}  # shape: what has to be left of the stock
@@ -379,10 +438,19 @@ def recognise(feats, setup, mach=None):
     with cad_engine._lock:
         key, job = job_of(feats, setup)
         machine.check(job, mach)
-        fit = (lambda L: reach.fit(job, L)) if setup.get("reach") else lambda L: L  # which tool gets there
-        if job.kind == "turn":
-            return {**job.json(), "sides": holes.sides(job), "features": job.turned()["features"] + behind(job) + fit([{**f, **({"off": True} if math.hypot(f["x"], f["y"]) > 1e-3 else {})} for f in holes.features(job) if f["k"] == "hole"])}
-        return {**job.json(), "sides": holes.sides(job) if not job.base else [], "features": fit(holes.features(job))}
+        return copy.deepcopy(keep(_found, (key, bool(setup.get("reach"))), lambda: recognised(job, setup.get("reach")), 200))
+
+
+def recognised(job, tools):
+    fit = (lambda L: reach.fit(job, L)) if tools else lambda L: L  # which tool gets there
+    if job.kind == "turn":
+        return {**job.json(), "sides": holes.sides(job), "features": job.turned()["features"] + behind(job) + fit([{**f, **({"off": True} if math.hypot(f["x"], f["y"]) > 1e-3 else {})} for f in holes.features(job) if f["k"] == "hole"])}
+    L = holes.features(job)
+    if job.base and job.base.kind == "turn" and not any(f.get("milled") for f in job.base.turned()["features"]):  # round holes around the axis are turned
+        o, n = (job.mesh.T[:, :3] @ np.array(v, float) for v in (job.base.frame.o.toTuple(), job.base.frame.n.toTuple()))
+        o = o + job.mesh.T[:, 3]
+        L = [f for f in L if f["k"] != "hole" or abs(n[2]) < 1 - 1e-6 or math.hypot(f["x"] - o[0], f["y"] - o[1]) > 1e-3]
+    return {**job.json(), "sides": holes.sides(job) if not job.base else [], "features": fit(L)}
 
 
 def program(feats, cam, setups):

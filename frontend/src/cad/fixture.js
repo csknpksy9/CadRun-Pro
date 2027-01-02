@@ -18,7 +18,7 @@ export const MU = 0.19, SAFE = 2.5;
 // The largest force with which an operation pushes the part, N. Milling: the teeth in the cut at their thickest chip.
 export function push(op, tool, cam) {
   if (!tool || op.off || op.k === "probe") return 0;
-  const auto = autoValues(op, tool, cam), v = (k, d) => { const x = +(op[k] ?? auto[k]); return x > 0 ? x : d; }, mat = cam.mat, d = +tool.d || 10;
+  const auto = autoValues(op, tool, cam), v = (k, d) => { const x = +((k === "ap" && op.aps?.length ? Math.max(...op.aps) : op[k]) ?? auto[k]); return x > 0 ? x : d; }, mat = cam.mat, d = +tool.d || 10;
   if (op.k === "drill" || op.k === "tdrill") {
     const f = op.k === "tdrill" ? v("f", 0.1) : v("f", 100) / v("s", 1000);
     return (chip(mat, f / 2) * f * d) / 4;

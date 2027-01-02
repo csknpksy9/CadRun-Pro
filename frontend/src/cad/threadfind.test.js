@@ -40,3 +40,8 @@ test("holes with a thread, a fit or a component of an assembly are left alone", 
   expect(threadFinder(b, { ...doc, pmi: [{ k: "dia", tol: { t: "fit", code: "H7" }, refs: [{ f: "b/1" }] }] }, [])).toEqual([]);
   expect(threadFinder(b, { features: [{ id: "b", type: "component", params: {} }] }, [])).toEqual([]);
 });
+test("the floor of a groove shorter than one and a half pitches is not proposed as a thread", () => {
+  const b = (h) => { const q = body([["b/1", 16.662 / 2, [0, 0], false]]); q.positions = q.positions.map((v, i) => (i % 3 === 2 && v > 0 ? h : v)); return q; };
+  expect(threadFinder(b(20), doc, [])[0].choices.map((c) => c.label)).toContain("G 3/8");
+  expect(threadFinder(b(0.8), doc, []).flatMap((q) => q.choices.map((c) => c.label))).not.toContain("G 3/8");
+});
