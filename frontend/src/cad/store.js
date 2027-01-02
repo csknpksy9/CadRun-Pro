@@ -219,7 +219,7 @@ export function switchTab(id) {
   parked[state.activeTab] = { ui: { mode: state.mode, ribbon: state.ribbon, area: state.area }, doc: state.doc, dirty: state.dirty, file: state.file, past: [...past], future: [...future] };
   const p = parked[id] || { doc: newDoc(), past: [], future: [] };
   past.length = 0; future.length = 0; past.push(...p.past); future.push(...p.future);
-  setState({ ...p.ui, doc: p.doc, dirty: !!p.dirty, file: p.file || null, activeTab: id, selection: [], pick3d: [], selectedFeature: null, ghost: null, tabs: state.tabs.map((t) => (t.id === state.activeTab ? { ...t, name: state.doc.name } : t)), zoomFit2d: Date.now(), opened: id, sim: { ...state.sim, active: null, item: null, view: null, probes: [], cut: null } });
+  setState({ ...p.ui, doc: p.doc, dirty: !!p.dirty, file: p.file || null, activeTab: id, selection: [], pick3d: [], selectedFeature: null, ghost: null, tabs: state.tabs.map((t) => (t.id === state.activeTab ? { ...t, name: state.doc.name } : t)), zoomFit2d: Date.now(), zoomFit3d: Date.now(), opened: id, sim: { ...state.sim, active: null, item: null, view: null, probes: [], cut: null } });
 }
 export const tabDoc = (id) => (id === state.activeTab ? state.doc : parked[id]?.doc);
 export const tabDirty = (id) => (id === state.activeTab ? state.dirty : !!parked[id]?.dirty);
@@ -231,7 +231,9 @@ export function saved(id, doc, { file = null, name = doc.name } = {}) {
   setState({ file, dirty: state.dirty && state.doc !== doc, doc: name === state.doc.name ? state.doc : { ...state.doc, name } });
 }
 export function newTab() {
-  const id = `t${Date.now().toString(36)}`, n = state.tabs.length + 1;
+  let id = `t${Date.now().toString(36)}`;
+  while (state.tabs.some((t) => t.id === id)) id += "x";
+  const n = state.tabs.length + 1;
   setState({ tabs: [...state.tabs, { id, name: tr(`Çizim${n}`) }] });
   parked[id] = { doc: { ...newDoc(), name: tr(`Çizim${n}`) }, past: [], future: [] };
   switchTab(id);
