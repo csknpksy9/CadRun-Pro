@@ -2,13 +2,13 @@ import { materialRows, massText, partMaterials, valuesOf, weightText, withFileMa
 import { countOf, has, merged } from "./partinfo";
 import { densityOf } from "./materials";
 
-const card = { name: "1.0545 (S355N)", E: 210000, nu: 0.28, sy: 275, su: 450, rho: 7.8 }, { name, ...values } = card;
+const card = { name: "1.0038 (S235JR)", E: 210000, nu: 0.28, sy: 235, su: 360, rho: 7.8 }, { name, ...values } = card;
 test("the material of a file goes to the body with its own values", () => {
   const { d, said } = withFileMaterials({}, [{ mat: card, ids: ["f"] }]);
   expect(d).toEqual({ mats: { f: name }, matprops: { [name]: values } });
-  expect(said).toEqual(["Malzeme: 1.0545 (S355N), yoğunluk 7,8 g/cm³"]);
-  const v = 355643.386 * densityOf(d, d.mats.f);
-  expect([massText(v), weightText(v)]).toEqual(["2.774 kg", "27.2 N"]);
+  expect(said).toEqual(["Malzeme: 1.0038 (S235JR), yoğunluk 7,8 g/cm³"]);
+  const v = 250000 * densityOf(d, d.mats.f);
+  expect([massText(v), weightText(v)]).toEqual(["1.95 kg", "19.12 N"]);
   expect(withFileMaterials(d, [{ mat: card, ids: ["g"] }]).d.matprops).toEqual(d.matprops);
 });
 test("a name that is taken by other values gets one of its own", () => {
