@@ -1,4 +1,4 @@
-import { addSheets, dropSheet, drawTemplate, formatOf, fromSLDDRT, renameSheet, sheetTemplates, sizeText, valuesOf } from "./sheettpl";
+import { addSheets, dropSheet, drawTemplate, formatOf, fromSLDDRT, massIn, renameSheet, sheetTemplates, sizeText, valuesOf } from "./sheettpl";
 import { fieldsOf, keepTemplate, template } from "./titleblock";
 import { freeAreas, sheetGeom, titleBlock } from "./sheet";
 import { exportDoc } from "./exportdoc";
@@ -37,6 +37,11 @@ test("the template is drawn with the values of the sheet and takes its room", ()
   expect(sheetGeom(sheet)).toMatchObject({ W: 420, H: 297 }); expect(titleBlock(sheet)).toMatchObject({ x: 285, y: 252 });
   expect(freeAreas(sheet)[0]).toEqual({ x: 20, y: 20, w: 380, h: 227 });
   expect(fieldsOf(sheet)).toEqual([["number", "Belge no"], ["title", "Başlık"], ["f_ozelislem", "Özel İşlem"], ["date", "Yayın tarihi"], ["sheetNo", "Sayfa"]]);
+});
+test("the mass is written in the unit that the template names", () => {
+  const made = (label, s = '$PRPSHEET:"Ağırlık"') => { const g = given(); g.items.push(T(label, 290, 17)); g.fields.push(F(s, 310, 20)); const c = ctx(); drawTemplate(c, { tpl: fromSLDDRT(g, "a"), mass: "1,2 kg" }, "1:1"); return c.out[c.out.length - 1][0]; };
+  expect(made("AĞIRLIK(gr):")).toBe("1200"); expect(made("WEIGHT [kg]")).toBe("1,2"); expect(made("AĞIRLIK:")).toBe("1,2 kg"); expect(made("X", 'MASS (g): $PRPSHEET:"Weight"')).toBe("MASS (g): 1200");
+  expect([massIn("78,5 g", "kg"), massIn("78.5 g", "g"), massIn("7,85 kg", "g"), massIn("yaklaşık 2 kg", "g"), massIn(undefined, "g")]).toEqual(["0,0785", "78.5", "7850", "yaklaşık 2 kg", undefined]);
 });
 test("the list stays on this computer, and later drawings start with the template used last", () => {
   const a = fromSLDDRT(given(), "a10"), b = fromSLDDRT(given(), "a2");
