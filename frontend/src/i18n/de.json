@@ -12369,5 +12369,21 @@
   "Unsur ya da ölçü aralığı": "Merkmal oder Maßbereich",
   "Yeni tablolar bu değerlerle başlasın": "Neue Tabellen beginnen mit diesen Werten",
   "Yan yana bölüm": "Teile nebeneinander",
-  "Klasörde açılabilecek model ya da çizim yok": "Im Ordner ist kein Modell und keine Zeichnung, die sich öffnen lässt"
+  "Klasörde açılabilecek model ya da çizim yok": "Im Ordner ist kein Modell und keine Zeichnung, die sich öffnen lässt",
+  "SolidWorks pafta şablonu": "SolidWorks-Blattformat",
+  "Şablonlar listede saklanamadı: tarayıcının yeri dolu": "Die Vorlagen konnten nicht in der Liste gespeichert werden: Der Speicher des Browsers ist voll",
+  "{0} pafta şablonu listeye eklendi. Teknik Resim ve sayfa yapısı pencerelerindeki Pafta şablonu listesinden seçin": "Blattvorlage {0} wurde zur Liste hinzugefügt. Wählen Sie sie in den Fenstern Zeichnung und Seite einrichten aus der Liste Blattvorlage",
+  "Kâğıt: {0}": "Papier: {0}",
+  "Pafta şablonu": "Blattvorlage",
+  "CADRUN çerçevesi ve anteti (ISO)": "CADRUN-Rahmen und -Schriftfeld (ISO)",
+  "Şablonun adını değiştir": "Vorlage umbenennen",
+  "Şablonu bu bilgisayardaki listeden sil": "Vorlage aus der Liste auf diesem Computer löschen",
+  "SolidWorks pafta şablonu (.slddrt) ekle. Şablon yalnızca bu bilgisayarda kalır": "SolidWorks-Blattformat (.slddrt) hinzufügen. Die Vorlage bleibt nur auf diesem Computer",
+  "Okunuyor": "Wird gelesen",
+  "Şablon ekle": "Vorlage hinzufügen",
+  "slddrt import": "slddrt import",
+  "SolidWorks pafta şablonu okunamadı": "Das SolidWorks-Blattformat konnte nicht gelesen werden",
+  "bu dosyada pafta çizgisi bulunamadı": "in dieser Datei wurden keine Blattlinien gefunden",
+  "Şablondaki simge üçüncü açı izdüşümünü gösterir, görünüşler ise birinci açıya göre": "Das Symbol der Vorlage steht für die Dritte-Winkel-Projektion, die Ansichten sind aber nach dem ersten Winkel angeordnet",
+  "Şablondaki simge birinci açı izdüşümünü gösterir, görünüşler ise üçüncü açıya göre": "Das Symbol der Vorlage steht für die Erste-Winkel-Projektion, die Ansichten sind aber nach dem dritten Winkel angeordnet"
 }

@@ -1,6 +1,7 @@
 // The layout of the title block: cells in millimetres, y down from its upper left corner. The one of ISO 7200 stands in
 // for sheets without a layout of their own (sheet.tb = { w, h, cells: [{ id, key, x, y, w, h, size?, label?, text? }] }).
 import { uid } from "./geom";
+import { sheetTemplates, valuesOf } from "./sheettpl";
 
 // Title block fields: [key, label]. The first group is required by ISO 7200.
 export const FIELDS = [
@@ -112,16 +113,19 @@ export const setCell = (tb, id, patch) => ({ ...tb, cells: tb.cells.map((c) => (
 
 // The values a sheet is asked for: those of ISO 7200, the company, and what its own title block shows besides them
 export function fieldsOf(sheet) {
+  if (sheet.tpl) { const L = valuesOf(sheet.tpl); return [...["title", "number"].filter((k) => !L.some(([q]) => q === k)).map((k) => [k]), ...L, ["sheetNo"]].map(([k, l]) => [k, l || LABELS[k] || k]); }
   const cells = sheet.tb?.cells || [], has = (k) => cells.some((c) => c.key === k);
   const F = [...FIELDS.slice(0, 3), ...FIELDS.filter(([k]) => k === "material" || k === "mass"), ...FIELDS.slice(3).filter(([k]) => k !== "material" && k !== "mass")];
   return [...F, ...MODEL_FIELDS.filter(([k]) => has(k)), ...cells.filter((c) => isOwn(c.key)).map((c) => [c.key, c.label || "Kendi alanım"])];
 }
 
 // ---------- the template for later drawings ----------
-const KEY = "ocad.titleblock", KEPT = ["owner", "company", "logo", "tb", "dept", "creator", "approver", "tol", "paper", "orient", "projection"];
-export const template = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+const KEY = "ocad.titleblock", KEPT = ["owner", "company", "logo", "tb", "dept", "creator", "approver", "tol", "paper", "orient", "projection", "tpl"];
+const kept = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+// of a sheet template only its name in the list is kept
+export const template = () => { const { tpl, ...t } = kept(), own = tpl && sheetTemplates().find((x) => x.id === tpl); return own ? { ...t, tpl: own } : t; };
 export function keepTemplate(sheet, keys = KEPT) {
-  const now = template();
-  for (const k of keys) { if (sheet[k]) now[k] = sheet[k]; else delete now[k]; }
+  const now = kept();
+  for (const k of keys) { if (sheet[k]) now[k] = k === "tpl" ? sheet.tpl.id : sheet[k]; else delete now[k]; }
   try { localStorage.setItem(KEY, JSON.stringify(now)); return true; } catch { return false; }
 }

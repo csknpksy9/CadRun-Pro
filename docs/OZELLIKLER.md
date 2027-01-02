@@ -41,7 +41,7 @@ Bu sayfa her bölümün ne yaptığını, neyle denendiğini ve neyi yapmadığ�
 | 2B | CADRUN (eski KADRAN ve OCAD), DWG, DXF, DWT, DWS, yedekler (BAK, SV$), PDF, AI (PDF uyumlu), SVG, PLT/HPGL, nokta listesi (CSV, TXT, XYZ), PNG/JPG/BMP/GIF/WebP | CADRUN, DWG ve DWT (2000-2018), DXF (R12-2018), PDF, SVG, PLT, PNG |
 | 3B | STEP (parça ve montaj), IGES, BREP, FreeCAD (FCStd) | STEP, IGES, BREP |
 | Başka programların 3B dosyaları | SolidWorks (SLDPRT, SLDASM), CATIA V5 (CATPart, CATProduct), NX (PRT), Parasolid (X_T, X_B), PTC Creo (PRT, ASM), Inventor, Solid Edge, Rhino, ACIS, SketchUp, Shapr3D, Alibre, IronCAD, Creo View (PVZ) | |
-| Başka programların teknik resimleri | SolidWorks (SLDDRW), son kaydedilen görüntüsüyle | |
+| Başka programların teknik resimleri | SolidWorks (SLDDRW), son kaydedilen görüntüsüyle; SolidWorks pafta şablonu (SLDDRT) | |
 | Üçgen ağ | STL, 3MF, OBJ, PLY, GLTF/GLB, AMF, DAE, FBX, 3DS, WRL, VTK, OFF | STL, 3MF, OBJ, PLY, GLB, USD (.usda) |
 
 Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [cadmpeg](https://crates.io/crates/cadmpeg) ile okunur ve her dosya açılmayabilir. Ölçülü katılar gelir, komut geçmişi (ağaç) gelmez.
@@ -58,6 +58,7 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 - Birlikte açılan ya da pencereye bırakılan dosyaların her biri kendi sekmesinde açılır; montaj, kendi parçalarıyla tek sekmede kalır. Klasör de bırakılabilir. Modelleri tek sayfada toplamak için **İçe Aktar** kullanılır.
 - SolidWorks parçasına yazılmış ölçü, tolerans, referans ve geometrik toleranslar (`backend/swpmi.py`) ait oldukları yüzeylere bağlanır, modelin üzerinde görünür ve teknik resme gelir. Yüzeyi bulunamayanlar Parça Bilgileri'nde yazı olarak durur. Bir gerçek parçayla denendi.
 - SolidWorks çizimi (`backend/swdrw.py`), SolidWorks'te son kaydedildiği andaki görüntüsüyle açılır: görünüşlerin görünen ve gizli çizgileri, ölçüler, notlar, kaynak işaretleri ve antet ayrı katmanlara gelir. Kâğıt ölçüsündedir; ölçüler çizgi ve yazıdır, modele bağlı değildir. Düzeni 2024 sürümünden tek bir örnekten çözüldü; 2014 ve öncesinin farklı dosya kabı da okunur, ama o sürümlerden gerçek bir çizimle denenmedi. Çizgileri okunamayan çizimin yerine dosyadaki küçük resim gelir.
+- SolidWorks pafta şablonu (SLDDRT), Teknik Resim ve Sayfa Yapısı pencerelerindeki **Pafta şablonu** satırından eklenir; birkaç dosya birden seçilebilir. Çerçeve, antet, logo çizgileri, yazılar ve kâğıt ölçüsü alınır. Şablondaki bağlı alanlar (tanım, parça no, malzeme, ağırlık, revizyon, tasarım, onay, tarih, ölçek, sayfa) CADRUN'ın antet bilgileriyle dolar, tanınmayan alanlar kendi adıyla sorulur. İzdüşüm simgesi okunabiliyorsa görünüşlerin düzeni ona göre seçilir. Şablonlar yalnızca o bilgisayarda saklanır; şablonu kullanan çizim onu yanında taşır. Düzeni SolidWorks 2018 şablonlarından çözüldü; şablonun içine gömülmüş resimler alınmaz.
 - SolidWorks parçaları 2011, 2016, 2024 ve 2026 sürümlerinden gerçek dosyalarla denendi. Okuyucunun tanımadığı bir sürümde katı, dosyanın içindeki Parasolid verisinden alınır ve program bunu söyler.
 - Açılmayanlar: CATIA çizimleri (CATDrawing), eski NX biçimleri. Bunlar STEP, DWG ya da DXF olarak alınmalıdır.
 

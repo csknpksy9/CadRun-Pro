@@ -322,6 +322,17 @@ const READ = {
   points: async (file) => (await import("./readers")).fromPoints(await file.text()),
 };
 
+// SolidWorks sheet formats → templates in the list on this computer: { got, errors }
+export async function readSheets(files) {
+  const { addSheets, fromSLDDRT } = await import("./sheettpl"), got = [], errors = [];
+  for (const f of files) {
+    const fd = new FormData(); fd.append("file", f, "a.slddrt");
+    try { got.push(fromSLDDRT((await axios.post(`${API}/slddrt/import`, fd)).data, f.name.replace(/\.[^.]+$/, ""))); } catch (e) { errors.push(`${f.name} okunamadı: ${e.response?.data?.detail || e.message}`); }
+  }
+  if (got.length && !addSheets(got)) errors.push("Şablonlar listede saklanamadı: tarayıcının yeri dolu");
+  return { got, errors };
+}
+
 // A file of solids: { parts, components, notes }, and `one` where it holds a single part that stands in its own place
 export async function readSolid(file, beside = []) {
   const fd = new FormData(); fd.append("file", file); beside.forEach((f) => fd.append("beside", f));
@@ -381,6 +392,11 @@ export async function importFile(file, open = false, beside = []) {
       setState({ mode: "2d", zoomFit2d: Date.now() });
       log(`${file.name} ${open ? "açıldı" : "eklendi"}: ${doc.entities.length} nesne, ${Object.keys(doc.blocks).length} blok${open && doc.layouts ? `, ${doc.layouts.length} pafta` : ""}`, "result");
       if (notes.length) log(`Aktarılamayan ya da yaklaşık aktarılan: ${notes.join(", ")}`, "warn");
+    } else if (kind === "slddrt") {
+      log(`${file.name} okunuyor...`);
+      const { got, errors } = await readSheets([file]);
+      errors.forEach((e) => log(e, "err"));
+      if (got.length) log(`${got[0].name} pafta şablonu listeye eklendi. Teknik Resim ve sayfa yapısı pencerelerindeki Pafta şablonu listesinden seçin.`, "result");
     } else if (READ[kind]) {
       log(`${file.name} okunuyor...`);
       const { entities, layers, notes } = await READ[kind](file);

@@ -186,7 +186,7 @@ export function compose(o) {
   let best = null;
   for (const [paper, orient] of PAPER.filter(([p]) => !o.paper || p === o.paper)) {
     if (o.list && best && size * best.k >= (paper === "A0" ? 90 : paper === "A1" ? 130 : 1e9)) break; // an assembly need not fill the largest sheets
-    const L = SCALES.filter((s) => (o.scale ? s === o.scale : s <= 5 && s * size <= 700 && s * size >= 25)), sheet = { ...o.sheet, paper, orient: o.orient || orient };
+    const L = SCALES.filter((s) => (o.scale ? s === o.scale : s <= 5 && s * size <= 700 && s * size >= 25)), sheet = { ...o.sheet, tpl: null, paper, orient: o.orient || orient };
     let got = null; for (const k of L) { got = tryOut(S, { ...sheet, scale: k }, k, T, notes); if (got) break; }
     if (!got) continue;
     if (!best || got.k > best.k) best = { ...got, sheet: { ...sheet, scale: got.k } };

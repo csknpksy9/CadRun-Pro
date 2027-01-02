@@ -433,6 +433,16 @@ async def slddrw_import(file: UploadFile = File(...)):
         raise HTTPException(400, str(e) if isinstance(e, ValueError) else "SolidWorks çizimi okunamadı")
 
 
+@api_router.post("/slddrt/import")
+async def slddrt_import(file: UploadFile = File(...)):
+    data = await file.read()
+    try:
+        return await run_in_threadpool(swdrw.template, data)
+    except Exception as e:
+        logging.warning("slddrt import", exc_info=True)
+        raise HTTPException(400, str(e) if isinstance(e, ValueError) else "SolidWorks pafta şablonu okunamadı")
+
+
 @api_router.post("/dxf/import")
 async def dxf_import(file: UploadFile = File(...)):
     data = await file.read()
