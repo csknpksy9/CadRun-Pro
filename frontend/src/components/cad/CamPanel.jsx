@@ -1,5 +1,5 @@
 // The CAM side of the right panel: machine, setups with their operations, and the values of what is chosen.
-import { Fragment } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { turnText } from "@/cad/camleft";
 import { useStore, getState, setState } from "@/cad/store";
 import { run } from "@/cad/engine";
@@ -7,10 +7,11 @@ import { MATERIALS } from "@/cad/featuredefs";
 import { refName } from "@/cad/solid";
 import { isSolid } from "@/cad/featuredefs";
 import { CUT, MACHINES, OPS, POSTS, autoValues, camOf, dropSetup, fitsOp, leftOut, machining, mapOp, otherMaterial, holders, mapSetup, minutes, opName, toolName } from "@/cad/cam";
-import { leftText, matText, selCam, setCam, setupNow } from "@/cad/commandsCam";
+import { haltPlan, leftText, matText, selCam, setCam, setupNow } from "@/cad/commandsCam";
 import { holdName, clashText, f2 } from "@/cad/fixture";
 import { limitOf, mm } from "@/cad/flex";
-import { checkOf, forceOf } from "@/cad/commandsFix";
+import { bendAgain, checkOf, forceOf } from "@/cad/commandsFix";
+import { FINE, added, byHand, byPass, stepped, total } from "@/cad/passes";
 import { uid } from "@/cad/geom";
 import { OP_COLORS } from "./camScene";
 import { Icon } from "./Icon";
@@ -26,6 +27,37 @@ const Num = ({ id, value, auto, none, def, onChange }) => (
     onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} onBlur={(e) => { const v = toNum(e.target.value); if (v === null) { e.target.value = value ?? ""; return; } if (v !== value && !(v === def && value === undefined)) onChange(v); }}
     className="h-[22px] w-full rounded border border-[#2F3746] bg-[#0F1217] px-1.5 font-mono text-[11px] text-[#E6EDF3] outline-none placeholder:text-[#5E8FC4] focus:border-[#00E5FF]" />
 );
+// The same with a button on each side and the arrow keys: a hundredth of a millimetre more or less, ten of them with Shift
+const btnCls = "flex h-[22px] w-6 shrink-0 items-center justify-center rounded border border-[#2F3746] text-[13px] leading-none text-[#C5CDD9] hover:border-[#00E5FF]";
+const Hundredths = ({ id, value, auto, none, def, onChange }) => {
+  const go = (n) => onChange(stepped(value ?? auto ?? def ?? 0, n));
+  return (
+    <div className="flex items-center gap-1" onKeyDown={(e) => { const n = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (n) { e.preventDefault(); const t = toNum(e.target.value ?? ""); onChange(stepped(t ?? value ?? auto ?? def ?? 0, n * (e.shiftKey ? 10 : 1))); } }}>
+      <button type="button" data-testid={`${id}-less`} title="0,01 mm azalt" className={btnCls} onClick={() => go(-1)}>−</button>
+      <Num id={id} value={value} auto={auto} none={none} def={def} onChange={onChange} />
+      <button type="button" data-testid={`${id}-more`} title="0,01 mm artır" className={btnCls} onClick={() => go(1)}>+</button>
+    </div>
+  );
+};
+// Passes one by one, each as deep as the user wants
+const PassList = ({ op, auto, set }) => {
+  const L = op.aps, fine = FINE.includes(op.k), put = (aps) => set({ aps: aps.length ? aps : undefined });
+  if (!L) return <Row k="Paso paso"><button type="button" data-testid="cam-op-aps-on" className="h-[22px] w-full rounded border border-[#2F3746] text-[11px] text-[#C5CDD9] hover:border-[#00E5FF]" onClick={() => put([stepped(op.ap ?? auto.ap ?? (fine ? 0.2 : op.k === "thread" ? 0.25 : 1), 0)])}>Her pasoyu ayrı ver</button></Row>;
+  return (
+    <div data-testid="cam-op-aps">
+      {L.map((v, i) => (
+        <Row key={i} k={`${i + 1}. paso`}>
+          <div className="flex items-center gap-1">
+            <Hundredths id={`cam-op-aps-${i}`} value={v} onChange={(x) => x > 0 && put(L.map((q, j) => (j === i ? x : q)))} />
+            <button type="button" data-testid={`cam-op-aps-${i}-off`} title="Bu pasoyu çıkar" className={btnCls} onClick={() => put(L.filter((_, j) => j !== i))}>×</button>
+          </div>
+        </Row>
+      ))}
+      <Row k=""><button type="button" data-testid="cam-op-aps-add" className="h-[22px] w-full rounded border border-[#2F3746] text-[11px] text-[#C5CDD9] hover:border-[#00E5FF]" onClick={() => put(added(L))}>Paso ekle</button></Row>
+      <p className="px-3 pb-1 text-[10.5px] text-[#6B7585]">{fine ? `Toplam ${String(total(L)).replace(".", ",")} mm; son geçiş ölçüyü verir.` : "Derinlik daha çoksa ilk değer başta yinelenir."}</p>
+    </div>
+  );
+};
 const Sel = ({ id, value, options, onChange }) => <select data-testid={id} value={value} onChange={(e) => onChange(e.target.value)} className={inCls}>{options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>;
 const Tick = ({ id, value, onChange }) => <input type="checkbox" data-testid={id} checked={!!value} onChange={(e) => onChange(e.target.checked ? 1 : undefined)} />;
 
@@ -42,9 +74,11 @@ const Refs = ({ def, value = [] }) => {
   );
 };
 
+const STEPS = ["ap", "ae", "last", "q", "allow", "allowz"];
 const OpProps = ({ cam, setup, op, res }) => {
   const bent = useStore((s) => s.camFlex[setup.on || setup.id]?.ops[op.id]?.u);
-  const D = OPS[op.k], tool = cam.tools.find((t) => t.id === op.tool), auto = autoValues(op, tool, cam), set = (p) => setCam((c) => mapOp(c, setup.id, op.id, (o) => { const q = { ...o, ...p }; Object.keys(p).forEach((k) => p[k] === undefined && delete q[k]); return q; }));
+  const D = OPS[op.k], tool = cam.tools.find((t) => t.id === op.tool), auto = autoValues(op, tool, cam), set = (p) => { setCam((c) => mapOp(c, setup.id, op.id, (o) => byHand(o, p))); if (STEPS.some((k) => k in p) || "aps" in p || "f" in p) bendAgain(setup.id); };
+  const bending = useStore((s) => s.camBend === (setup.on || setup.id));
   const depth = res?.moves && !D.turn ? setupTop(setup) - Math.min(...res.moves.filter((m) => m[0] !== "comp").map((m) => m[3])) : 0;
   return (
     <div className="py-1" data-testid="cam-op-props">
@@ -54,11 +88,12 @@ const OpProps = ({ cam, setup, op, res }) => {
         {cam.tools.filter((t) => fitsOp(op.k, t) || t.id === op.tool).map((t) => <option key={t.id} value={t.id}>{`T${t.n} ${toolName(t)}`}</option>)}
         <option value="+">Takımı düzenle veya ekle…</option>
       </select></Row>
-      {D.p.filter((d) => !d.when || d.when(op)).map((d) => (
+      {D.p.filter((d) => (!d.when || d.when(op)) && !(op.aps && d.k === "ap")).map((d) => (
         <Row key={d.k} k={d.l}>
-          {d.t === "refs" ? <Refs def={d} value={op[d.k]} /> : d.t === "sel" ? <Sel id={`cam-op-${d.k}`} value={op[d.k] || d.d} options={d.o} onChange={(v) => set({ [d.k]: v })} /> : d.t === "thread" ? <ThreadPick id={`cam-op-${d.k}`} value={op.std} none="Elle" onChange={(v) => { const t = threadOf(v), same = t && cam.tools.find((q) => q.k === "thread" && (q.ang || 60) === t.a && Math.abs(q.pitch - t.P) < 2e-3); set(t ? { ...threadOp(t, op.k === "threadmill" || op.inside), ...(op.k === "threadmill" ? { h: undefined, t: undefined, g: undefined } : same ? { tool: same.id } : {}) } : { std: undefined, a: undefined, h: undefined, t: undefined, g: undefined }); }} /> : d.t === "bool" ? <Tick id={`cam-op-${d.k}`} value={op[d.k]} onChange={(v) => set({ [d.k]: v })} /> : <Num id={`cam-op-${d.k}`} value={op[d.k]} auto={d.t === "auto" ? auto[d.k] : undefined} none={d.none} def={d.d} onChange={(v) => set({ [d.k]: v })} />}
+          {d.t === "refs" ? <Refs def={d} value={op[d.k]} /> : d.t === "sel" ? <Sel id={`cam-op-${d.k}`} value={op[d.k] || d.d} options={d.o} onChange={(v) => set({ [d.k]: v })} /> : d.t === "thread" ? <ThreadPick id={`cam-op-${d.k}`} value={op.std} none="Elle" onChange={(v) => { const t = threadOf(v), same = t && cam.tools.find((q) => q.k === "thread" && (q.ang || 60) === t.a && Math.abs(q.pitch - t.P) < 2e-3); set(t ? { ...threadOp(t, op.k === "threadmill" || op.inside), ...(op.k === "threadmill" ? { h: undefined, t: undefined, g: undefined } : same ? { tool: same.id } : {}) } : { std: undefined, a: undefined, h: undefined, t: undefined, g: undefined }); }} /> : d.t === "bool" ? <Tick id={`cam-op-${d.k}`} value={op[d.k]} onChange={(v) => set({ [d.k]: v })} /> : STEPS.includes(d.k) ? <Hundredths id={`cam-op-${d.k}`} value={op[d.k]} auto={d.t === "auto" ? auto[d.k] : undefined} none={d.none} def={d.d} onChange={(v) => set({ [d.k]: v })} /> : <Num id={`cam-op-${d.k}`} value={op[d.k]} auto={d.t === "auto" ? auto[d.k] : undefined} none={d.none} def={d.d} onChange={(v) => set({ [d.k]: v })} />}
         </Row>
       ))}
+      {byPass(op.k) && <PassList op={op} auto={auto} set={set} />}
       <div className="mt-1 border-t border-[#2B3240] pt-1" />
       {D.turn && !["tdrill", "drill", "rotary", "rline"].includes(op.k) ? <>
         {op.k !== "thread" && <Row k="Kesme hızı m/dk"><Num id="cam-op-vc" value={op.vc} auto={auto.vc} onChange={(v) => set({ vc: v })} /></Row>}
@@ -75,7 +110,8 @@ const OpProps = ({ cam, setup, op, res }) => {
       {res?.clash && <p className="mx-3 my-1 rounded bg-[#3A1518] px-2 py-1 text-[11px] text-[#FFB4B4]" data-testid="cam-op-clash">{clashText(res.clash)}</p>}
       {res?.notes?.map((n) => <p key={n} className="mx-3 my-1 rounded bg-[#33290F] px-2 py-1 text-[11px] text-[#FFD27A]">{n}</p>)}
       {tool?.l > 0 && depth > tool.l + 0.01 && <p className="mx-3 my-1 rounded bg-[#33290F] px-2 py-1 text-[11px] text-[#FFD27A]" data-testid="cam-op-short">Takımın kesme boyu {tool.l} mm, inilen derinlik {depth.toFixed(1).replace(".", ",")} mm. Takım boyunu denetleyin; tutucu parçaya değebilir.</p>}
-      {bent >= 0 && <Row k="Esneme"><span className={`text-[11px] ${bent > limitOf(op.k) * 1.001 ? "text-[#FFB4B4]" : ""}`} data-testid="cam-op-flex">{`${mm(bent)}, sınır ${mm(limitOf(op.k))}`}</span></Row>}
+      {bending && <Row k="Esneme"><span className="text-[11px] text-[#9CCBFF]">hesaplanıyor…</span></Row>}
+      {!bending && bent >= 0 && <Row k="Esneme"><span className={`text-[11px] ${bent > limitOf(op.k) * 1.001 ? "text-[#FFB4B4]" : ""}`} data-testid="cam-op-flex">{`${mm(bent)}, sınır ${mm(limitOf(op.k))}`}</span></Row>}
       {res?.time > 0 && <Row k="Süre">{minutes(res.time)}, kesme yolu {(res.cut / 1000).toFixed(2).replace(".", ",")} m</Row>}
     </div>
   );
@@ -169,6 +205,17 @@ const SetupTree = ({ cam, s, res, sel, list, last }) => {
   );
 };
 
+// What a plan that is being made is at, for how long, and a way to stop it
+const Plan = () => {
+  const q = useStore((s) => s.camStep), [, tick] = useState(0);
+  useEffect(() => { if (!q) return; const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, [!q]);
+  if (!q) return null;
+  const s = Math.max(0, Math.round((Date.now() - q.t0) / 1000));
+  return <div className="mx-3 my-1 rounded border border-[#4FC3F7]/50 bg-[#10283A] px-2 py-1.5 text-[11px] text-[#B3E5FC]" data-testid="cam-step" role="status">
+    <div className="flex items-center justify-between font-semibold"><span>İşlem planı hazırlanıyor</span><span className="tabular-nums">{Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}</span></div>
+    <div className="flex items-center justify-between gap-2"><span>{q.text}</span><button data-testid="cam-step-stop" className="shrink-0 rounded border border-[#4FC3F7]/50 px-2 py-0.5 hover:bg-[#4FC3F7]/20" onClick={haltPlan}>Durdur</button></div>
+  </div>;
+};
 export const CamPanel = () => {
   const doc = useStore((s) => s.doc), RES = useStore((s) => s.camRes), sel = useStore((s) => s.camSel), busy = useStore((s) => s.camBusy), show = useStore((s) => s.camShow), cam = camOf(doc), s = setupNow(), op = s?.ops.find((o) => o.id === sel?.op);
   const bodies = useStore((q) => q.bodies), other = otherMaterial(doc, bodies, s);
@@ -183,9 +230,10 @@ export const CamPanel = () => {
         <Row k="Malzeme"><Sel id="cam-mat" value={cam.mat} options={[...new Set([...Object.keys(CUT), ...(cam.mat in MATERIALS ? [cam.mat] : [])])].map((m) => [m, m])} onChange={(mat) => setCam((c) => ({ ...c, mat }))} /></Row>
         {other && <div className="mx-3 my-1 rounded border border-[#FFB74D]/50 bg-[#33290F] px-2 py-1 text-[11px] text-[#FFD27A]" data-testid="cam-mat-other">{matText(other, cam.mat)}.{other.use && <button data-testid="cam-mat-use" onClick={() => setCam((c) => ({ ...c, mat: other.use }))} className="mt-1 block rounded border border-[#FFD27A]/60 px-2 py-0.5 hover:bg-[#FFD27A]/15">{other.use} seç</button>}</div>}
       </div>
+      <Plan />
       <Head><span className="flex items-center justify-between">İşlemler{busy && <span className="font-normal normal-case text-[#FFD27A]" data-testid="cam-busy">hesaplanıyor…</span>}</span></Head>
       {!cam.setups.length && <p className="px-3 py-3 text-[11px] text-[#8C97A7]" data-testid="cam-empty">{model ? "Freze veya torna bağlaması ekleyin. Ardından “İşlem Planı” işlemleri kendiliğinden oluşturur." : "Önce bir katı model çizin veya açın."}{model && <span className="mt-2 flex gap-2"><button data-testid="cam-add-mill" onClick={() => run("CAMSETUP")} className="rounded border border-[#5AB0FF]/50 px-2 py-0.5 text-[#5AB0FF] hover:bg-[#5AB0FF]/15">Freze bağlaması</button><button data-testid="cam-add-turn" onClick={() => run("CAMTURN")} className="rounded border border-[#5AB0FF]/50 px-2 py-0.5 text-[#5AB0FF] hover:bg-[#5AB0FF]/15">Torna bağlaması</button></span>}</p>}
-      {cam.setups.filter((q) => !q.on).map((m) => <Fragment key={m.id}>{m.from && <Halt cam={cam} s={m} />}{machining(cam, m.id).map((q) => <SetupTree key={q.s.id + (q.last ? "/last" : "")} cam={cam} s={q.s} list={q.ops} last={q.last} res={RES[q.s.id]} sel={{ setup: s?.id, op: op?.id }} />)}</Fragment>)}
+      {cam.setups.filter((q) => !q.on).map((m) => <Fragment key={m.id}>{m.from && <Halt cam={cam} s={m} />}{machining(cam, m.id).map((q) => <SetupTree key={q.s.id + (q.last ? "/last" : q.fine ? "/fine" : "")} cam={cam} s={q.s} list={q.ops} last={q.last} res={RES[q.s.id]} sel={{ setup: s?.id, op: op?.id }} />)}</Fragment>)}
       {cam.setups.length > 0 && <label className="flex items-center gap-1.5 px-3 py-1 text-[10.5px] text-[#8C97A7]"><input type="checkbox" data-testid="cam-auto-second" checked={!cam.single} onChange={(e) => setCam((c) => ({ ...c, single: e.target.checked ? undefined : 1 }))} className="h-3 w-3" />Parça tek bağlamada bitmezse ikincisini plana ekle</label>}
       {cam.setups.length > 0 && <label className="flex items-center gap-1.5 px-3 py-1 text-[10.5px] text-[#8C97A7]"><input type="checkbox" data-testid="cam-auto-flex" checked={!cam.stiff} onChange={(e) => setCam((c) => ({ ...c, stiff: e.target.checked ? undefined : 1 }))} className="h-3 w-3" />Planda parçanın esnemesini hesapla, fazlaysa pasoyu azalt</label>}
       {cam.setups.length > 0 && <div className="flex gap-3 px-3 py-1 text-[10.5px] text-[#8C97A7]">{[["paths", "Yollar"], ["rapid", "Hızlılar"], ["stock", "Ham parça"], ["hold", "Bağlama"]].map(([k, l]) => <label key={k} className="flex items-center gap-1"><input type="checkbox" data-testid={`cam-show-${k}`} checked={show[k] ?? true} onChange={(e) => setState({ camShow: { ...show, [k]: e.target.checked } })} className="h-3 w-3" />{l}</label>)}</div>}
