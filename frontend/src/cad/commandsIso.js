@@ -9,6 +9,8 @@ import { parseTol } from "./dims";
 import { fit } from "./iso286";
 import { coreOf, familiesFor, threadOf } from "./threads";
 import { viewNear } from "./views";
+import { frameAt, hung } from "./callouts";
+import { hostUnder } from "./commandsCallout";
 import { word, wordsIn } from "@/i18n";
 
 const doc = () => getState().doc;
@@ -47,6 +49,7 @@ register("SYMEDIT", function* () {
   if (ids.length !== 1 || byId(ids[0])?.type !== "sym") { const r = yield { kind: "entity", msg: "Düzenlenecek sembolü seçin" }; ids = r.type === "entity" ? [r.id] : []; }
   const e = byId(ids[0]);
   if (e?.kind === "view" && e.cut) { setState({ selection: [e.id] }); return void run("SECTIONEDIT"); }
+  if (e?.kind === "gentol") return setState({ dialog: "gentol", symId: e.id });
   if (e?.type === "sym" && !FORMS[e.kind]) return log("Bu görünüş etiketi komutuyla birlikte oluşturulur", "warn");
   if (e?.type === "sym") setState({ dialog: "symbol", symKind: e.kind, symId: e.id, sym3d: null });
 }, { alias: ["SEMBOLDUZENLE"] });
@@ -64,8 +67,11 @@ register("SYMPLACE", function* () {
     return;
   }
   const optional = d.kind === "fcf";
-  const p = yield* pt(optional ? "Okun değeceği nokta (Enter = oksuz)" : d.kind === "surface" || d.kind === "datum" ? "Yüzey üzerindeki nokta" : "Okun değeceği nokta");
+  const p = yield* pt(optional ? "Okun değeceği nokta ya da altına yazılacak ölçü (Enter = oksuz)" : d.kind === "surface" || d.kind === "datum" ? "Yüzey üzerindeki nokta" : "Okun değeceği nokta");
   if (!p && !optional) return;
+  const host = p && (optional || d.kind === "datum") && hostUnder(doc().entities, p), g = host ? frameAt(host, p) : -1;
+  if (host && optional && host.type !== "sym") return setEntities((l) => l.map((e) => (e.id === host.id ? hung(e, d, false) : e)));
+  if (host && d.kind === "datum" && g >= 0) return setEntities((l) => l.map((e) => (e.id !== host.id ? e : e.type === "sym" ? { ...e, datum: d.letter } : { ...e, gt: e.gt.map((q, i) => (i === g ? { ...q, datum: d.letter } : q)) })));
   const dir = p && edgeDir(p), up = dir && Math.abs(dir[0]) > 1e-9 ? (dir[0] < 0 ? mul(dir, -1) : dir) : [0, 1];
   // a datum triangle stands square to its surface
   const place = (c) => (d.kind === "datum" && dir ? add(p, mul(perp(dir), dot(sub(c, p), perp(dir)))) : c);

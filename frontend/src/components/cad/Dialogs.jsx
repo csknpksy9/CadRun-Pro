@@ -20,6 +20,9 @@ import { plot, renderSheet } from "@/cad/plot";
 import { PAPERS, SCALES, scaleLabel, fitScale, placement } from "@/cad/sheet";
 import { FORMS, formOf, fromForm } from "@/cad/symbols";
 import { DrawingDialog } from "./DrawingDialog";
+import { SymbolPreview } from "./SymbolPreview";
+import { GenTolDialog } from "./GenTolDialog";
+import { takeOff } from "@/cad/commandsCallout";
 import { LogoPick, useLogo } from "./LogoPick";
 import { TitleBlockEditor } from "./TitleBlockEditor";
 import { fieldsOf, keepTemplate, template } from "@/cad/titleblock";
@@ -250,36 +253,16 @@ const PlotDialog = () => {
   );
 };
 
-const SymbolPreview = ({ sym }) => {
-  const cv = useRef(null);
-  useEffect(() => {
-    let live = true;
-    const draw = () => {
-      const c = cv.current;
-      if (!live || !c) return;
-      const r = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight, ctx = c.getContext("2d"), doc = getState().doc;
-      c.width = w * r; c.height = h * r; ctx.scale(r, r);
-      ctx.fillStyle = "#0B0D10"; ctx.fillRect(0, 0, w, h);
-      if (!sym) return;
-      const e = { type: "sym", th: 2.5, layer: "0", p: [0, 0], q: sym.kind === "cut" ? [60, 0] : [18, 14], ...sym }, b = entBox(e);
-      drawEntity(ctx, makeView((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, Math.min((w - 40) / (b[2] - b[0]), (h - 30) / (b[3] - b[1]), 9), w, h), doc, e, { color: "#E6EDF3", dash: sym.kind === "cut" ? [18, 4, 4, 4] : [], width: 1.3 });
-    };
-    draw(); document.fonts.load("10px osifont").then(draw);
-    return () => { live = false; };
-  }, [sym]);
-  return <canvas ref={cv} className="h-[170px] w-full rounded border border-[#2F3746]" data-testid="sym-preview" />;
-};
-
 const SymbolDialog = () => {
-  const { symKind: kind, symId, sym3d } = getState(), F = FORMS[kind];
-  const [form, setForm] = useState(() => { const e = (sym3d ? getState().doc.pmi || [] : getState().doc.entities).find((x) => x.id === symId); return { ...F.init, ...sym3d, ...(e ? e.form || (e.rows && formOf(e)) || Object.fromEntries(F.fields.map(([k]) => [k, e[k]])) : {}) }; });
+  const { symKind: kind, symId, sym3d, symGt } = getState(), at = sym3d ? null : symGt ?? null, F = FORMS[kind];
+  const [form, setForm] = useState(() => { const own = (sym3d ? getState().doc.pmi || [] : getState().doc.entities).find((x) => x.id === symId), e = at == null ? own : own?.gt?.[at]; return { ...F.init, ...sym3d, ...(e ? e.form || (e.rows && formOf(e)) || Object.fromEntries(F.fields.map(([k]) => [k, e[k]])) : {}) }; });
   const built = fromForm(kind, form), set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const sym = useMemo(() => { const b = fromForm(kind, form); return b.error ? null : { kind, ...b }; }, [kind, form]);
   const ok = () => {
     if (!sym) return;
     if (sym3d) return placePmi(sym, symId);
     if (!symId) return placeSymbol(sym);
-    setEntities((l) => l.map((e) => (e.id === symId ? { ...e, ...sym } : e)));
+    const { kind: _, ...own } = sym; setEntities((l) => l.map((e) => (e.id !== symId ? e : at == null ? { ...e, ...sym } : { ...e, gt: e.gt.map((g, i) => (i === at ? { ...g, ...own } : g)) })));
     close();
   };
   const grid = { 1: "grid-cols-1", 2: "grid-cols-2", 5: "grid-cols-[1.5fr_1fr_1fr_1.5fr_1.3fr]" }[F.cols];
@@ -288,7 +271,7 @@ const SymbolDialog = () => {
       <DialogHeader><DialogTitle className="text-[14px] text-white">{F.title}</DialogTitle><DialogDescription className="text-[11px] text-[#8C97A7]">{symId ? "Değerleri değiştirip kaydedin." : `Değerleri girin, sonra ${sym3d ? "modelde" : "çizimde"} yerini gösterin.`}</DialogDescription></DialogHeader>
       <SymbolPreview sym={sym} />
       <div className={`grid gap-2 ${grid}`}>
-        {F.fields.map(([k, label, type, options]) => (
+        {F.fields.filter(([k]) => !(sym3d && k === "datum")).map(([k, label, type, options]) => (
           <label key={k} className={`flex gap-1 text-[11px] text-[#8C97A7] ${type === "check" ? "items-center pt-4" : "flex-col"}`}>
             {type === "check" && <input type="checkbox" data-testid={`sym-${k}`} checked={!!form[k]} onChange={(e) => set(k, e.target.checked)} />}
             {label}
@@ -298,6 +281,12 @@ const SymbolDialog = () => {
         ))}
       </div>
       {built.error && <div className="text-[11.5px] text-[#FFB300]" data-testid="sym-error">{built.error}</div>}
+      {at != null && (
+        <div className="flex gap-2">
+          <button data-testid="sym-takeoff" onClick={() => { takeOff(symId, at); close(); }} className="h-8 flex-1 rounded border border-[#3E485C] text-[12px] hover:border-[#00E5FF]">Ölçüden ayır</button>
+          <button data-testid="sym-drop" onClick={() => { setEntities((l) => l.map((e) => { if (e.id !== symId) return e; const gt = e.gt.filter((_, i) => i !== at), { gt: _, ...bare } = e; return gt.length ? { ...e, gt } : bare; })); close(); }} className="h-8 flex-1 rounded border border-[#3E485C] text-[12px] hover:border-[#00E5FF]">Çerçeveyi sil</button>
+        </div>
+      )}
       <button data-testid="sym-ok" disabled={!sym} onClick={ok} className="h-8 rounded bg-[#00E5FF] text-[12px] font-semibold text-[#0B0D10] hover:bg-[#5cefff] disabled:opacity-40">{symId ? "Kaydet" : sym3d ? "Modele yerleştir" : "Çizime yerleştir"}</button>
     </DialogContent>
   );
@@ -380,12 +369,13 @@ const AboutDialog = () => (
 export const Dialogs = () => {
   const d = useStore((s) => s.dialog);
   return (
-    <Dialog open={!!d} onOpenChange={(o) => !o && setState({ dialog: null, editId: null, textDraft: null })}>
+    <Dialog open={!!d} onOpenChange={(o) => !o && setState({ dialog: null, editId: null, textDraft: null, symGt: null })}>
       {d === "start" && <StartDialog />}
       {d === "layers" && <LayerDialog />}
       {d === "projects" && <ProjectsDialog />}
       {d === "plot" && <PlotDialog />}
       {d === "symbol" && <SymbolDialog />}
+      {d === "gentol" && <GenTolDialog />}
       {d === "dimstyle" && <DimStyleDialog />}
       {d === "text" && <TextDialog />}
       {d === "style" && <StyleDialog />}

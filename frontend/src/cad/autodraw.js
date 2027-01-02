@@ -1,13 +1,14 @@
 // Technical drawings made by themselves: from what a part must say (machparts.js) and its projected views to a sheet with sizes,
 // limits and fits, geometrical tolerances, datums, surface texture, section marks, tables and notes, none on top of another.
 // Pure functions. Lengths are millimetres on paper; the origin of a view is where the origin of the part is seen.
-import { add, boxOf, dist, mul, norm, sub, transform, uid } from "./geom";
+import { add, boxOf, dist, distToSeg, mul, norm, sub, transform, uid } from "./geom";
 import { dimGeom, parseTol } from "./dims";
 import { inRows } from "./quickdim";
 import { SCALES, sheetGeom, titleBlock } from "./sheet";
 import { annoGeom, isAnno } from "./symbols";
 import { textWidth } from "./font";
 import { VIEW_NAMES, viewEntities, viewSym } from "./views";
+import { hung, ofAxis } from "./callouts";
 import { word, wordsIn } from "@/i18n";
 
 const EMPTY = [Infinity, Infinity, -Infinity, -Infinity], grow = (b, c) => [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[2]), Math.max(b[3], c[3])], shift = (b, o) => [b[0] + o[0], b[1] + o[1], b[2] + o[0], b[3] + o[1]];
@@ -70,10 +71,20 @@ export function annotate(spec, L, got, k, T, { there = [], walls = [] } = {}) {
   for (const d of mine(spec.datums)) { const e = d.on && names[d.on], src = d.on ? e && tail(e) : { p: P(d.p), dir: d.dir }; if (src) datumAt(d, src, ...(e && d.tag ? [{ p: endOf(e), dir: mul(src.dir, -1) }] : [])); }
   // cutting planes of the sections
   for (const c of mine(spec.cuts)) { const x = P(c.p)[0], lo = Math.min(P(c.p)[1], body[1]) - 5, hi = Math.max(P(c.q)[1], body[3]) + 5; take({ ...base, id: uid(), type: "sym", kind: "cut", letter: c.letter, p: [x, lo], q: [x, hi], flip: !!c.flip, vs }); }
+  // a tolerance of the axis of a hole goes under the size or the note of that hole, so the hole has one pointer
+  const held = new Map(), at1 = (a, b) => (a || []).some((p) => (b || []).some((q) => dist(p, q) < 1e-3)), free = [];
+  for (const t of mine(spec.tols)) {
+    const R = D.filter((q) => q.k === "dia"), own = ofAxis(t.rows) && (R.find((d) => t.on && d.name === t.on) || (!t.on && t.holes && (R.find((d) => at1([d.c], t.holes) && Math.abs(d.r - t.r) < 1e-4) || mine(spec.words).find((w) => at1(w.holes, t.holes)) || R.find((d) => at1([d.c], t.holes)))));
+    if (own) held.set(own, [...(held.get(own) || []), t]); else free.push(t);
+  }
+  const withFrames = (e, d) => (held.get(d) || []).reduce((x, t) => hung(x, { rows: t.rows, ...t.sym, ...tagged(t) }, t.even !== false), e), wires = [];
+  const rings = got.visible.filter((s) => s.t === "circle").map((s) => ({ c: P(s.c), r: s.r * k }));
+  const crossings = (a, b) => wires.filter(([p, q]) => { const s = (u, v, w) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]); return s(a, b, p) * s(a, b, q) < 0 && s(p, q, a) * s(p, q, b) < 0; }).length * 30 + rings.filter((q) => dist(q.c, a) > q.r + 1e-3 && dist(q.c, b) > q.r && distToSeg(q.c, a, b) < q.r).length * 40;
+  const cards = (e) => { const g = annoGeom(e), b = [...g.texts.map(textBox), ...(g.gt || []).map(ptsBox)].reduce(grow, EMPTY); return e.gt ? [b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1] : b; }, steep = (e, u) => (e.gt && u[1] > 0 && Math.abs(u[0]) < 0.35 ? 50 : 0); // a pointer from straight below would run along its own frames
   // round holes: the size on a line that leaves the view
   for (const d of D.filter((q) => q.k === "dia")) {
-    const c = P(d.c), r = d.r * k, best = []; for (const da of [0, 15, -15, 30, -30, 50, -50, 75, -75, 100, 180]) for (const far of [6, 10, 15, 22, 30, 40, 52]) { const a = ((d.ang + da) * Math.PI) / 180, off = add(c, [(r + far) * Math.cos(a), (r + far) * Math.sin(a)]), e = { ...base, id: uid(), type: "dim", vs, kind: "diameter", c, r, off, ...(d.tol ? { tol: tolOf(d.tol) } : {}), ...(d.pre ? { pre: d.pre } : {}), ...(d.text ? { text: d.text } : {}), ...(d.suf ? { suf: d.suf } : {}), ...tagged(d) }, t = annoGeom(e).texts.map(textBox).reduce(grow, EMPTY); best.push({ e, cost: F.boxCost(t) + F.lineCost(add(c, mul([Math.cos(a), Math.sin(a)], r)), off) + far * 0.6 + Math.abs(da) * 0.1 + (hit(t, body) ? 25 : 0) }); }
-    const e = best.reduce((a, b) => (b.cost < a.cost ? b : a)).e; take(e);
+    const c = P(d.c), r = d.r * k, best = []; for (const da of [0, 15, -15, 30, -30, 50, -50, 75, -75, 100, -100, 130, -130, 155, 180]) for (const far of [6, 10, 15, 22, 30, 40, 52, 66, 82]) { const a = ((d.ang + da) * Math.PI) / 180, off = add(c, [(r + far) * Math.cos(a), (r + far) * Math.sin(a)]), e = withFrames({ ...base, id: uid(), type: "dim", vs, kind: "diameter", c, r, off, ...(d.tol ? { tol: tolOf(d.tol) } : {}), ...(d.pre ? { pre: d.pre } : {}), ...(d.text ? { text: d.text } : {}), ...(d.suf ? { suf: d.suf } : {}), ...tagged(d) }, d), t = cards(e); best.push({ e, cost: F.boxCost(t) + crossings(c, off) + steep(e, [Math.cos(a), Math.sin(a)]) + F.lineCost(add(c, mul([Math.cos(a), Math.sin(a)], r)), off) + far * 0.6 + Math.abs(da) * 0.1 + (hit(t, body) ? (e.gt ? 40 : 25) : 0) }); }
+    const e = best.reduce((a, b) => (b.cost < a.cost ? b : a)).e; take(e, e.gt && cards(e)); wires.push([c, e.off]);
     if (d.name) { names[d.name] = e; for (const q of mine(spec.datums).filter((x) => x.on === d.name)) { const u = norm(sub(c, e.off)); datumAt(q, { p: add(c, mul(u, r)), dir: u }); } } // on the other end of the line
   }
   // radii, angles and sizes that lie askew: tried at several places, the clearest wins
@@ -87,13 +98,15 @@ export function annotate(spec, L, got, k, T, { there = [], walls = [] } = {}) {
   // signs with a pointer: looked for around the place they point at
   const shown = (e0, p, q) => (e0.type === "leader" ? { ...base, ...e0, id: uid(), pts: [p, q], vs } : { ...base, ...e0, id: uid(), type: "sym", p, q, vs });
   const pointed = (e0, p, { inside = 0, right = 0, reach = 66, dir } = {}) => {
-    const g = annoGeom(e0.type === "leader" ? { ...e0, pts: [[-0.01, 0], [0, 0]], vs } : { ...e0, q: [0, 0], p: { balloon: [0, 0], weld: [-0.01, 0] }[e0.kind], vs }), b0 = [...g.lines.map(ptsBox), ...g.texts.map(textBox)].reduce(grow, EMPTY), pad = 1, W = b0[2] - b0[0]; let best = null;
+    const note = e0.type === "leader", reached = (e) => { const g = annoGeom(e); return [...g.lines.map(ptsBox), ...g.texts.map(textBox)].reduce(grow, EMPTY); }, left = note && reached({ ...e0, pts: [[0.01, 0], [0, 0]], vs });
+    const g = annoGeom(note ? { ...e0, pts: [[-0.01, 0], [0, 0]], vs } : { ...e0, q: [0, 0], p: { balloon: [0, 0], weld: [-0.01, 0] }[e0.kind], vs }), b0 = [...g.lines.map(ptsBox), ...g.texts.map(textBox)].reduce(grow, EMPTY), pad = 1, W = b0[2] - b0[0]; let best = null;
     for (let x = -W - reach + 12; x <= reach; x += 4) for (let y = -reach; y <= reach; y += 4) {
-      const q = [p[0] + x, p[1] + y], b = [b0[0] + q[0] - pad, b0[1] + q[1] - pad, b0[2] + q[0] + pad, b0[3] + q[1] + pad]; if (p[0] > b[0] - 1 && p[0] < b[2] + 1 && p[1] > b[1] - 2 && p[1] < b[3] + 2) continue; if (right && x < 6) continue;
-      const a = [Math.min(Math.max(p[0], b[0]), b[2]), Math.min(Math.max(p[1], b[1]), b[3])], len = Math.hypot(a[0] - p[0], a[1] - p[1]); if (best && len * 0.9 >= best.cost) continue;
-      const u = [(a[0] - p[0]) / (len || 1), (a[1] - p[1]) / (len || 1)], cost = len * 0.9 + (hit(b, body) ? 14 : 0) + F.boxCost(b) + F.lineCost(add(p, mul(u, Math.min(3, len))), a) + (Math.abs(u[1]) < 0.17 && !inside && !dir ? 4 : 0) + (dir && u[0] * dir[0] + u[1] * dir[1] < 0.35 ? 45 : 0) + (e0.kind === "surface" && p[1] > q[1] ? (p[0] > q[0] ? 40 : 12) : 0);
-      if (!best || cost < best.cost) best = { q, b, cost };
+      const q = [p[0] + x, p[1] + y], B = note && x < 0 ? left : b0, b = [B[0] + q[0] - pad, B[1] + q[1] - pad, B[2] + q[0] + pad, B[3] + q[1] + pad]; if (p[0] > b[0] - 1 && p[0] < b[2] + 1 && p[1] > b[1] - 2 && p[1] < b[3] + 2) continue; if (right && (note ? Math.abs(x) : x) < 6) continue;
+      const a = note ? q : [Math.min(Math.max(p[0], b[0]), b[2]), Math.min(Math.max(p[1], b[1]), b[3])], len = Math.hypot(a[0] - p[0], a[1] - p[1]); if (best && len * 0.9 >= best.cost) continue;
+      const u = [(a[0] - p[0]) / (len || 1), (a[1] - p[1]) / (len || 1)], cost = len * 0.9 + crossings(p, a) + (note ? steep(e0, u) : 0) + (hit(b, body) ? 14 : 0) + F.boxCost(b) + F.lineCost(add(p, mul(u, Math.min(3, len))), a) + (Math.abs(u[1]) < 0.17 && !inside && !dir ? 4 : 0) + (dir && u[0] * dir[0] + u[1] * dir[1] < 0.35 ? 45 : 0) + (e0.kind === "surface" && p[1] > q[1] ? (p[0] > q[0] ? 40 : 12) : 0);
+      if (!best || cost < best.cost) best = { q, b, cost, a };
     }
+    if (best) wires.push([p, best.a]);
     return best && take(shown(e0, p, best.q), best.b);
   };
   const surfaceAt = (r) => { // on the line itself where there is room, else with a pointer
@@ -102,11 +115,12 @@ export function annotate(spec, L, got, k, T, { there = [], walls = [] } = {}) {
     return pointed({ kind: "surface", base: "mrr", a: r.a, ...r.sym, ...tagged(r), anno: true, th: T, type: "sym" }, p, { dir: r.dir });
   };
   mine(spec.rough).filter((r) => r.span).forEach(surfaceAt);
-  for (const t of mine(spec.tols)) { const e = t.on && names[t.on], p = e ? endOf(e) : P(t.p); pointed({ kind: "fcf", rows: t.rows, ...t.sym, ...tagged(t), anno: true, th: T, type: "sym" }, p, { dir: e ? undefined : t.dir }); }
+  for (const n of mine(spec.words).filter((q) => held.has(q))) pointed(withFrames({ type: "leader", text: n.text, anno: true, th: T, ...tagged(n) }, n), P(n.p), { right: 1, reach: 80 });
+  for (const t of free) { const e = t.on && names[t.on], p = e ? endOf(e) : P(t.p); pointed({ kind: "fcf", rows: t.rows, ...t.sym, ...tagged(t), anno: true, th: T, type: "sym" }, p, { dir: e ? undefined : t.dir }); }
   mine(spec.rough).filter((r) => !r.span).forEach(surfaceAt);
   for (const w of mine(spec.welds)) pointed({ kind: "weld", weld: "fillet", side: "arrow", size: w.size, around: w.around, ...w.sym, ...tagged(w), anno: true, th: T, type: "sym" }, P(w.p), { right: 1, reach: 90 });
   for (const b of mine(spec.marks)) pointed({ kind: "balloon", text: b.text, qty: b.qty, name: b.name, ref: b.ref, material: b.material, anno: true, th: T, type: "sym" }, P(b.p), { reach: 100 });
-  for (const n of mine(spec.words)) pointed({ type: "leader", text: n.text, anno: true, th: T, ...tagged(n) }, P(n.p), { right: 1, reach: 80 });
+  for (const n of mine(spec.words).filter((q) => !held.has(q))) pointed({ type: "leader", text: n.text, anno: true, th: T, ...tagged(n) }, P(n.p), { right: 1, reach: 80 });
   // thin lines: roots of threads, circles through holes
   const more = [...mine(spec.thin).map((l) => ({ id: uid(), type: "line", layer: "0", color: "BYLAYER", lw: 0.18, p1: P(l.p), p2: P(l.q), vs })), ...mine(spec.pitch).map((c) => ({ id: uid(), type: "circle", layer: "Eksen", color: "BYLAYER", c: P(c.c), r: c.r * k, vs }))];
   const label = [(body[0] + body[2]) / 2, box[3] + 3];

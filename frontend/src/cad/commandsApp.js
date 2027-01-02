@@ -30,6 +30,7 @@ import "./commandsDirect";
 import "./commandsPmi";
 import "./commandsSection";
 import "./commandsGeotol";
+import "./commandsCallout";
 import "./commandsStandards";
 import "./commandsMark";
 import "./commandsInk";

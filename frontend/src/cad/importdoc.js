@@ -43,7 +43,7 @@ export function toDoc(r, name) {
   const { sheet: kept, settings: ownSet, logos, ...own } = r.extra || {}, mine = !!r.extra?.settings, base = newDoc();
   const whole = (s) => (s?.logo ? { ...s, logo: logos?.[s.logo.src] ? { ...s.logo, src: logos[s.logo.src] } : undefined } : s), ownSheet = whole(kept);
   const anno = r.extra?.anno || r.dimscale || 1, keep = { ...gctx }, count = {};
-  const styles = { ...r.styles, ...(own.styles || {}) }, fix = (l, k) => { gctx.anno = k; return l.map((e) => entity(e, k, styles, count)); };
+  const styles = { ...r.styles, ...(own.styles || {}) }, fix = (l, k) => { gctx.anno = k; return l.filter((e) => !e.skip).map((e) => entity(e, k, styles, count)); };
   try {
     gctx.styles = styles; gctx.dimstyles = own.dimstyles || {}; gctx.stamp++;
     const blocks = {};

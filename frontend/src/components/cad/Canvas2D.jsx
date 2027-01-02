@@ -4,6 +4,7 @@ import { ghostPicture } from "@/cad/ghost3d";
 import { getState, setState, setEntities, subscribe, setCursor, layerOf, layerShown, runtime, expandGroups, goSpace } from "@/cad/store";
 import { gripsOf } from "@/cad/grips";
 import { carried, loose } from "@/cad/carry";
+import { frameAt } from "@/cad/callouts";
 import { zoomStep } from "@/cad/mac";
 import { reach, touchCanvas } from "@/cad/touch";
 import { startGrip } from "@/cad/commands2dx";
@@ -507,6 +508,7 @@ export const Canvas2D = () => {
         if (vp) goSpace({ kind: "vp", id: doc.space.id, vp: vp.id });
         return;
       }
+      const g = frameAt(e, w); if (e.gt && g >= 0 && !layerOf(doc, e.layer).locked) return setState({ selection: [], dialog: "symbol", symKind: "fcf", symId: e.id, symGt: g, sym3d: null });
       if (e.type === "dim" && !layerOf(doc, e.layer).locked) { setState({ selection: [] }); return openValue(e); }
       const cmd = e.type === "sym" ? "SYMEDIT" : e.type === "table" ? "TABLEDIT" : e.type === "hatch" ? "HATCHEDIT" : e.type === "insert" ? "EATTEDIT" : ["text", "dim", "leader"].includes(e.type) ? "TEXTEDIT" : null;
       if (cmd) { setState({ selection: [] }); run(cmd); respond({ type: "entity", id: e.id, p: w }); }

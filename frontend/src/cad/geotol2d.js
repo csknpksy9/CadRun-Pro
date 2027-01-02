@@ -81,7 +81,7 @@ export function suggest2d(ents, picked, p) {
     if (q.t === "circle") return close(dist(s.p, q.c), q.r, 0.1); return q.t === "line" && distToSeg(s.p, q.p1, q.p2) < 0.1;
   };
   const known = (q) => signs.find((s) => names(s, q)), option = (make, more = {}) => {
-    const fresh = [], letter = (q) => { const s = q.letter || known(q)?.letter || fresh.find((d) => d.on === q)?.letter; if (s) return s; const l = nextLetter([...signs, ...fresh].map((d) => ({ k: "datum", letter: d.letter }))); fresh.push({ letter: l, on: q }); return l; };
+    const fresh = [], letter = (q) => { const s = q.letter || known(q)?.letter || fresh.find((d) => d.on === q)?.letter; if (s) return s; const l = nextLetter([...signs, ...ents.flatMap((e) => [e, ...(e.gt || [])]).filter((e) => e.datum).map((e) => ({ letter: e.datum })), ...fresh].map((d) => ({ k: "datum", letter: d.letter }))); fresh.push({ letter: l, on: q }); return l; };
     return { rows: make(letter), ...more, datums: fresh };
   };
   const seats = R.seats.filter((s) => !s.inner), mid = (s) => (s.lo + s.hi) / 2, biggest = (L, v) => L.reduce((m, q) => (!m || v(q) > v(m) + 1e-6 ? q : m), null), firm = (s) => s.dims.some(tight);

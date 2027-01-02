@@ -27,6 +27,13 @@ function shape(ent) {
   }
 }
 
+// The frames under a size are a block beside it: other programs draw their sizes anew and would lose them. Here they come back with the size.
+const shapes = (ent) => {
+  if (ent.type !== "dim" || !ent.gt?.length) return [shape(ent)];
+  const { gt, ...bare } = ent, e = shape(bare), had = new Set(e.geo.map((g) => JSON.stringify(g)));
+  return [{ ...e, own: slim(ent) }, { type: "sym", kind: "raw", layer: e.layer, color: e.color, lw: e.lw, geo: parts(ent).filter((g) => !had.has(JSON.stringify(g))), own: { kind: "raw", skip: 1 } }];
+};
+
 // Records what is drawn as lines, filled areas and texts (y upwards, in millimetres)
 class Recorder {
   constructor(H) { this.H = H; this.out = []; this.path = []; Object.assign(this, { lineWidth: 0.25, font: "3px x", textAlign: "left" }); this.m = [1, 0, 0, 1, 0, 0]; this.stack = []; }
@@ -62,12 +69,12 @@ export function exportDoc(open, pics = new Map()) {
   const doc = bakeDyn(pack(open)), keep = gctx.anno, vp = activeVp(open), anno = 1 / (vp?.scale || doc.sheet?.scale || layoutSheet(doc).scale || 1);
   try {
     gctx.anno = doc.sheet?.scale ? 1 / doc.sheet.scale : doc.entities.some((e) => e.anno) ? anno : 1;
-    const entities = doc.entities.map(shape), model = gctx.anno, blocks = {};
-    for (const [n, b] of Object.entries(doc.blocks || {})) blocks[n] = { base: b.base, xref: b.xref, entities: b.entities.map(shape) };
+    const entities = doc.entities.flatMap(shapes), model = gctx.anno, blocks = {};
+    for (const [n, b] of Object.entries(doc.blocks || {})) blocks[n] = { base: b.base, xref: b.xref, entities: b.entities.flatMap(shapes) };
     gctx.anno = 1;
     // the data of a logo is too long for what a layout can carry in these files: it goes beside them, once
     const logos = [], light = (s) => { if (!s?.logo?.src) return s; let i = logos.indexOf(s.logo.src); if (i < 0) i = logos.push(s.logo.src) - 1; return { ...s, logo: { ...s.logo, src: i } }; };
-    const layouts = layoutsOf(doc).map((l) => { const sheet = layoutSheet(doc, l), { W, H } = sheetGeom(sheet); return { id: l.id, name: l.name, W, H, sheet: light(l.sheet), scale: sheet.scale, furniture: furniture(sheet), entities: layoutEnts(doc, l, sheet).map(shape) }; });
+    const layouts = layoutsOf(doc).map((l) => { const sheet = layoutSheet(doc, l), { W, H } = sheetGeom(sheet); return { id: l.id, name: l.name, W, H, sheet: light(l.sheet), scale: sheet.scale, furniture: furniture(sheet), entities: layoutEnts(doc, l, sheet).flatMap(shapes) }; });
     const { settings, dimstyles, styles, curStyle, curDim, layerStates, views, ucs, ucsNames, limits, name } = doc, sheet = light(doc.sheet);
     return { name, anno: model, layers: doc.layers, ltypes: doc.ltypes || {}, currentLayer: doc.currentLayer, styles: styles || {}, settings, entities, blocks, layouts, extra: { settings, sheet, dimstyles, styles, curStyle, curDim, layerStates, views, ucs, ucsNames, limits, ...(logos.length ? { logos } : {}) } };
   } finally { gctx.anno = keep; }

@@ -89,6 +89,18 @@ Başka programların dosyaları üreticilerin yayımlamadığı biçimlerdir; [c
 - Ara ölçüler zincir olarak yazılınca toplam boy en dışta, yardımcı ölçü olarak parantez içindedir: (140). İzometrik gibi eğik görünüşler ölçülendirilmez.
 - Pahlar yatay ya da dikey bir kenarla ona dik bir kenar arasındaysa tanınır; eğik duran pahlar için **Pah Ölçüsü** (`DIMCHAMFER`) kullanılır.
 
+### Delik ölçüsü ve geometrik tolerans tek okta
+
+Bir deliğin adedi, çapı ve boyut toleransı üstte, geometrik tolerans çerçevesi hemen altında yazılır; ikisi deliğe tek okla bağlıdır ve birlikte taşınır. Diş notlarında da aynıdır. Çerçevenin altına referans üçgeni takılabilir.
+
+- Yeni paftalarda ve **Yere Göre Tolerans** komutunda bu kendiliğinden olur. Yüzeyin biçimini anlatan toleranslar (dairesellik, salgı gibi) kendi oklarında kalır, çünkü çapın altında eksen için sayılırlar.
+- **Toleransları Topla** (`TOLERANCETIDY`) eski paftalardaki ayrı çerçeveleri ölçülerinin altına alır ve delik ölçülerini birbirini kesmeyecek biçimde yeniden yerleştirir.
+- **Geometrik Tolerans** verirken ok yerine bir ölçünün yazısına tıklanırsa çerçeve onun altına yazılır. **Ölçüye Bağla** (`TOLERANCEATTACH`) ve **Ölçüden Ayır** (`TOLERANCEDETACH`) aynı işi sonradan yapar. Çerçeveye çift tıklamak değerlerini açar.
+
+### Genel tolerans tablosu
+
+**Tolerans Tablosu** (`GENTOL`) paftaya genel toleransları koyar. Satırlar ISO 2768-1 sınıfından (f, m, c, v) doldurulur; geometrik tolerans ve yüzey satırları öneridir. Her grup, unsur ve değer değiştirilebilir, satır eklenir, silinir ve taşınır. "⌓ 0,5 A B C" gibi bir değer çerçeveye, "Ra 3,2" yüzey işaretine döner. Girilen değerler sonraki tablolar için saklanabilir. Uzun tablo yan yana bölümlere ayrılabilir.
+
 ### Eğik kenarı ölçme
 
 **Akıllı Ölçü** (`DIM`) eğik bir çizgiyi imlecin yerine göre ölçer: çizginin üstünde ya da altında yatay, sağında ya da solunda dikey, çizginin yanında paralel boy gelir. Yönü sabitlemek için komut satırından Yatay (H), Dikey (V) ya da Paralel (A) seçilir. 2B çizimde ve taslakta değer değişince uç yalnız ölçülen yönde gider.

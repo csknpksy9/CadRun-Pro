@@ -190,7 +190,7 @@ export function drawingSheet(o, projected, base, items = null) {
   const entities = projected.flatMap((v) => { const id = uid("v"), at = P.at[v.id], own = v.id === "iso" ? P.iso : k; return [...viewEntities(id, v, at, base.layers, 1, own, o.centers), { th: base.settings.dimtxt, layer: base.layers.some((l) => l.name === "Ölçü") ? "Ölçü" : "0", color: "BYLAYER", ...viewSym(id, v, at, 1, { ...(o.part ? { part: o.part } : {}), k: own, ...(own !== k ? { label: word(VIEW_NAMES.iso), vs: own, of: "sheet" } : {}), role: v.id, hidden: o.hidden && v.id !== "iso", smooth: o.smooth, centers: o.centers }) }]; });
   if (said) {
     const ids = Object.fromEntries(entities.filter((e) => e.kind === "view").map((e) => [e.role, e.view]));
-    for (const [v, L] of Object.entries(said.ents)) entities.push(...L.map((e) => ({ ...transform(e, [1, 0, 0, 1, ...P.at[v]]), ...(e.pv ? { pv: ids[v] } : {}), ...(e.group ? { group: `${ids[v]}:${e.pmi}` } : {}), ...(e.same ? { same: e.same.map((s) => s.replace(`${v}:`, `${ids[v]}:`)) } : {}), ...(e.type === "dim" && !e.vs ? { vs: k } : {}) })));
+    for (const [v, L] of Object.entries(said.ents)) entities.push(...L.map((e) => ({ ...transform(e, [1, 0, 0, 1, ...P.at[v]]), ...(e.pv ? { pv: ids[v] } : {}), ...(e.gt ? { gt: e.gt.map((g) => (g.pv ? { ...g, pv: ids[v] } : g)) } : {}), ...(e.group ? { group: `${ids[v]}:${e.pmi}` } : {}), ...(e.same ? { same: e.same.map((s) => s.replace(`${v}:`, `${ids[v]}:`)) } : {}), ...(e.type === "dim" && !e.vs ? { vs: k } : {}) })));
   }
   const text = items?.notes(entities), seen = said && [...said.seen, ...(text?.ent ? ["notes"] : [])];
   if (text?.ent) entities.push(text.ent);
