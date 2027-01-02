@@ -236,7 +236,7 @@ const PlotDialog = () => {
             <label className="flex items-center gap-2 text-[11.5px]"><input type="checkbox" data-testid="plot-frame" checked={sheet.frame !== false} onChange={(e) => upd({ frame: e.target.checked })} /> Çerçeve ve antet</label>
           </div>
           <div className="flex flex-wrap items-start gap-2 border-t border-[#2F3746] pt-2">
-            {!sheet.tpl && <LogoPick id="plot-logo" logo={sheet.logo} ask={askLogo} bad={badLogo} onRemove={() => setLogo(undefined)} />}
+            {(!sheet.tpl || sheet.tpl.logo) && <LogoPick id="plot-logo" logo={sheet.logo} ask={askLogo} bad={badLogo} onRemove={() => setLogo(undefined)} />}
             {!sheet.tpl && <button data-testid="plot-tb" onClick={() => setEditing(true)} className="h-7 flex-1 whitespace-nowrap rounded border border-[#3E485C] px-2 text-[11.5px] hover:border-[#00E5FF]">Anteti düzenle</button>}
             {behind && <button data-testid="plot-facts" onClick={() => upd({ ...now, from: now })} title="Malzeme, kütle ve ölçüleri modelden yeniden al" className="h-7 rounded border border-[#3E485C] px-2 text-[11.5px] hover:border-[#00E5FF]">Modelden al</button>}
           </div>

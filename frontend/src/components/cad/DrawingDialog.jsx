@@ -126,7 +126,7 @@ export const DrawingDialog = () => {
           </div>
           <div className="border-t border-[#2F3746] pt-2">
             <div className="mb-1 flex items-center justify-between"><p className="text-[11px] text-[#D1D7E0]">Antet bilgileri</p>{!sheet.tpl && <button data-testid="drawing-tb" onClick={() => setEditing(true)} className="flex h-6 items-center gap-1 rounded border border-[#3E485C] px-2 text-[11px] hover:border-[#00E5FF]"><Icon name="PanelBottom" size={12} />Anteti düzenle (firma, alan boyutları)</button>}</div>
-            {!sheet.tpl && <div className="mb-2"><LogoPick id="drawing-logo" logo={sheet.logo} ask={askLogo} bad={badLogo} onRemove={() => upd({ logo: undefined })} /></div>}
+            {(!sheet.tpl || sheet.tpl.logo) && <div className="mb-2"><LogoPick id="drawing-logo" logo={sheet.logo} ask={askLogo} bad={badLogo} onRemove={() => upd({ logo: undefined })} /></div>}
             <div className="grid max-h-[214px] grid-cols-3 gap-x-2 gap-y-1.5 overflow-y-auto pr-1">
               <datalist id="drawing-mats">{materialNames(doc).map((m) => <option key={m} value={m} />)}</datalist>
               {fieldsOf(sheet).map(([k, l]) => <Lab key={k} label={l}><input data-testid={`drawing-f-${k}`} value={sheet[k] ?? ""} list={k === "material" ? "drawing-mats" : undefined} onChange={(e) => (k === "material" ? setMaterial(e.target.value) : upd({ [k]: e.target.value }))} className={inputCls} /></Lab>)}
