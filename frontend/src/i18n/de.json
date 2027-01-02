@@ -12002,7 +12002,7 @@
   "Gereken basınç (MPa)": "Nötiger Druck (MPa)",
   "gereken basınç {0} MPa": "nötiger Druck {0} MPa",
   "Dolum hesabı kararsız oldu. Ağ inceliğini veya dolum süresini değiştirip yeniden deneyin": "Die Füllberechnung wurde instabil. Ändern Sie die Netzfeinheit oder die Füllzeit und versuchen Sie es erneut",
-  "SketchUp, Shapr3D, Alibre, IronCAD, Creo View": "SketchUp, Shapr3D, Alibre, IronCAD, Creo View",
+  "Fusion, SketchUp, Shapr3D, Alibre, IronCAD, Creo View": "Fusion, SketchUp, Shapr3D, Alibre, IronCAD, Creo View",
   "Creo": "Creo",
   "Alibre": "Alibre",
   "ZIP'teki {0} Creo dosyası yerine yanlarındaki STEP dosyaları açılıyor: Creo dosyaları henüz eksik okunuyor": "Statt der {0} Creo-Dateien im ZIP werden die STEP-Dateien daneben geöffnet: Creo-Dateien werden noch unvollständig gelesen",
@@ -12410,5 +12410,6 @@
   "bu dosyada pafta çizgisi bulunamadı": "in dieser Datei wurden keine Blattlinien gefunden",
   "Şablondaki simge üçüncü açı izdüşümünü gösterir, görünüşler ise birinci açıya göre": "Das Symbol der Vorlage steht für die Dritte-Winkel-Projektion, die Ansichten sind aber nach dem ersten Winkel angeordnet",
   "Şablondaki simge birinci açı izdüşümünü gösterir, görünüşler ise üçüncü açıya göre": "Das Symbol der Vorlage steht für die Erste-Winkel-Projektion, die Ansichten sind aber nach dem dritten Winkel angeordnet",
-  "Enter/Boşluk/Sağ tık: onayla veya son komutu tekrarla · Esc: iptal · F3 OSNAP · F7 GRID (3B'de koordinat oklarıyla birlikte) · F8 ORTHO · F9 SNAP · F10 POLAR · F11 OTRACK · F12 DYN · Ctrl+Z/Y · Del · Orta tuş: kaydır · Tekerlek: zoom": "Enter/Leertaste/Rechtsklick: bestätigen oder letzten Befehl wiederholen · Esc: abbrechen · F3 OSNAP · F7 GRID (in 3D zusammen mit den Koordinatenpfeilen) · F8 ORTHO · F9 SNAP · F10 POLAR · F11 OTRACK · F12 DYN · Strg+Z/Y · Entf · Mittlere Taste: verschieben · Mausrad: Zoom"
+  "Enter/Boşluk/Sağ tık: onayla veya son komutu tekrarla · Esc: iptal · F3 OSNAP · F7 GRID (3B'de koordinat oklarıyla birlikte) · F8 ORTHO · F9 SNAP · F10 POLAR · F11 OTRACK · F12 DYN · Ctrl+Z/Y · Del · Orta tuş: kaydır · Tekerlek: zoom": "Enter/Leertaste/Rechtsklick: bestätigen oder letzten Befehl wiederholen · Esc: abbrechen · F3 OSNAP · F7 GRID (in 3D zusammen mit den Koordinatenpfeilen) · F8 ORTHO · F9 SNAP · F10 POLAR · F11 OTRACK · F12 DYN · Strg+Z/Y · Entf · Mittlere Taste: verschieben · Mausrad: Zoom",
+  "{0}: dosyada gizlenmiş {1} grup ya da gövde getirilmedi. Gerekirse kendi programında görünür yapıp yeniden kaydedin": "{0}: {1} in der Datei ausgeblendete Gruppen oder Körper wurden weggelassen. Bei Bedarf im eigenen Programm einblenden und neu speichern"
 }
