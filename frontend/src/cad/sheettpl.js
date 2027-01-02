@@ -128,7 +128,7 @@ export function fromSLDDRT({ W, H, items, fields }, name) {
     const right = Math.min(W, ...cross.filter((q) => q > x + 0.2)) - x, left = x - Math.max(0, ...cross.filter((q) => q < x - 0.2)), room = at === 1 ? 2 * Math.min(left, right) : at === 2 ? left : right;
     return { x: r2(x), y: r2(y), h: r2(h), step: r2(size), at, w: r2(Math.max(2, room - 1)), s };
   });
-  for (const q of slots) { const unit = massUnit(q, texts); if (unit) q.unit = unit; }
+  for (const q of slots) { const unit = massUnit(q, [...texts, ...slots.filter((o) => !/\{/.test(o.s))]); if (unit) q.unit = unit; }
   const frame = frameOf(segs, W, H), projection = projectionOf(rings, segs);
   return { id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, name, W: r2(W), H: r2(H), frame, tb: blockOf(boxes, frame), lines, rings, fills, texts, slots, fields: own, ...(projection ? { projection } : {}) };
 }

@@ -40,7 +40,8 @@ test("the template is drawn with the values of the sheet and takes its room", ()
 });
 test("the mass is written in the unit that the template names", () => {
   const made = (label, s = '$PRPSHEET:"Ağırlık"') => { const g = given(); g.items.push(T(label, 290, 17)); g.fields.push(F(s, 310, 20)); const c = ctx(); drawTemplate(c, { tpl: fromSLDDRT(g, "a"), mass: "1,2 kg" }, "1:1"); return c.out[c.out.length - 1][0]; };
-  expect(made("AĞIRLIK(gr):")).toBe("1200"); expect(made("WEIGHT [kg]")).toBe("1,2"); expect(made("AĞIRLIK:")).toBe("1,2 kg"); expect(made("X", 'MASS (g): $PRPSHEET:"Weight"')).toBe("MASS (g): 1200");
+  expect(made("AĞIRLIK(gr):")).toBe("1200"); expect(made("WEIGHT [kg]")).toBe("1,2"); expect(made("AĞIRLIK:")).toBe("1,2 kg"); const g = given(); g.fields.push(F('AĞIRLIK(gr): $PRPSHEET:"Weight"', 290, 20), F('$PRPSHEET:"Ağırlık"', 310, 20)); expect(fromSLDDRT(g, "a").slots.slice(-1)[0]).toMatchObject({ s: "{mass}", unit: "g" }); // the heading is a note whose own value is empty
+  expect(made("X", 'MASS (g): $PRPSHEET:"Weight"')).toBe("MASS (g): 1200");
   expect([massIn("78,5 g", "kg"), massIn("78.5 g", "g"), massIn("7,85 kg", "g"), massIn("yaklaşık 2 kg", "g"), massIn(undefined, "g")]).toEqual(["0,0785", "78.5", "7850", "yaklaşık 2 kg", undefined]);
 });
 test("the list stays on this computer, and later drawings start with the template used last", () => {
