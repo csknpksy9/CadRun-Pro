@@ -127,7 +127,7 @@ export function dimGeom(ent) {
         out.arcs.push({ c: at(x0, ym), r, a0: rot + Math.PI / 2, a1: rot + Math.PI * 1.5 }, { c: at(x1, ym), r, a0: rot - Math.PI / 2, a1: rot + Math.PI / 2 });
       }
     }
-    out.text = { p: c, s: L.s, rot, w, value, h: L.h * T };
+    out.text = { p: c, s: L.s, rot, w, value, h: L.h * T }; out.foot = { p: sub(c, mul(n, gap + (L.boxed ? T * 0.35 : 0))), rot };
   };
 
   if (e.kind === "linear" || e.kind === "aligned") {
@@ -176,6 +176,7 @@ export function dimGeom(ent) {
       const s = (back ? -v[0] : v[0]) >= -1e-9 ? 1 : -1, q = tight ? polar(e.c, Math.max(far, e.r + 2 * A), a) : e.off;
       out.lines.push(...(back ? [[q, p]] : [[from, p], [p, q]]), [q, add(q, [s * (w + T * 0.6), 0])]);
       place(add(q, [s * (w / 2 + T * 0.3), gap]), 0, L, value);
+      if (!e.tOff && e.tRot == null) out.foot = { p: q, rot: 0, s };
     }
   } else if (e.kind === "arclen" || e.kind === "angular") {
     let a0 = e.a0, a1 = e.a1, r = Math.max(dist(e.c, e.off), 1e-6);
@@ -204,6 +205,7 @@ export function leaderGeom(ent) {
   if (e.text) {
     const last = e.pts[n - 1], s = n > 1 && last[0] < e.pts[n - 2][0] - 1e-9 ? -1 : 1, rows = String(e.text).split("\n"), w = textWidth(e.text, T);
     if (e.land !== false) out.lines.push([last, add(last, [s * (w + T * 0.6), 0])]);
+    out.foot = { p: last, rot: 0, s };
     const x = s > 0 ? last[0] + T * 0.3 : last[0] - T * 0.3 - w;
     rows.forEach((r, i) => r && out.texts.push({ p: [x, last[1] + T * 0.4 + (rows.length - 1 - i) * T * 1.4], s: r, h: T, rot: 0 }));
   }

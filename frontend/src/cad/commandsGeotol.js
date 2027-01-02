@@ -8,11 +8,12 @@ import { pick } from "./commandsSketch";
 import { place, put } from "./commandsPmi";
 import { modelOf, renew, saysOf } from "./commandsView";
 import { besides, faceOfPick, said, suggest } from "./geotol";
-import { anchorOf, contentOf, elements, faceUnder, viewOf } from "./pmiview";
+import { anchorOf, contentOf, elements, faceUnder, hostOn, viewOf } from "./pmiview";
 import { arrowOf, datumEnts, suggest2d } from "./geotol2d";
 import { entById } from "./lookup";
 import { pieceAt } from "./paths";
 import { layoutsOf, outOfSpace } from "./spaces";
+import { frameOf, hostAt, hung, ofAxis } from "./callouts";
 import { hasViews, viewNear } from "./views";
 
 const doc = () => getState().doc;
@@ -50,6 +51,9 @@ function* inPlain() {
   if (!got) return log("Bu nesneye uyan bir tolerans bulunamadı. Bir kenar çizgisi, daire veya çap ölçüsü seçin", "err");
   const o = yield* chosen(got.list); if (!o) return;
   const T = d.settings.dimtxt, base = { type: "sym", anno: true, th: T, layer: d.layers.some((x) => x.name === "Ölçü") ? "Ölçü" : d.currentLayer, color: "BYLAYER" }, at = arrowOf(got, o, e, r.p), make = (q) => ({ ...base, id: uid(), kind: "fcf", rows: o.rows, ...(o.note ? { note: o.note } : {}), p: at, q });
+  // a hole that has its size already gets the frame under it
+  const host = ofAxis(o.rows) && (e.type === "circle" || e.kind === "diameter") ? hostAt(d.entities, add(e.c, [e.r, 0])) : null;
+  if (host) { const near = [...got.V.ents, ...d.entities.filter((x) => ["dim", "sym", "text", "leader"].includes(x.type))], D = datumEnts(got, o, T, near).map((x) => ({ ...x, layer: base.layer })); commit((now) => ({ ...now, entities: [...now.entities.map((x) => (x.id === host.id ? hung(x, o) : x)), ...D] })); return tell(o); }
   const c = yield { kind: "point", msg: "Tolerans çerçevesinin yeri", base: at, preview: (x) => [make(x)] }; if (!["point", "enter"].includes(c.type)) return;
   const frame = make(c.type === "point" ? c.p : add(at, [12 * gctx.anno, 14 * gctx.anno])), near = [...got.V.ents, ...d.entities.filter((x) => ["dim", "sym", "text", "leader"].includes(x.type)), frame];
   const D = datumEnts(got, o, T, near).map((x) => ({ ...x, layer: base.layer }));
@@ -71,11 +75,12 @@ register("TOLERANCEAUTO", function* () {
   const size = Math.hypot(...[0, 1, 2].map((i) => g.b.bbox[i + 3] - g.b.bbox[i])), e = { id: uid("m"), k: "gtol", rows: o.rows, refs: o.refs, on: q.on, at: besides(g.b, g.f, size).at, ...(o.note ? { note: o.note } : {}) }, D = datumsOf(o);
   const { els } = elements({ pmi: [...pmi.filter((x) => x.refs?.[0] && ["dia", "dist"].includes(x.k)), e], bodies }, [V], new Map([[e.id, V.id]])), el = els.find((x) => x.id === e.id), at = (el && anchorOf(el, V, d.entities)) || r.p;
   const T = d.settings.dimtxt, make = (c) => ({ id: uid(), type: "sym", anno: true, th: T, layer: d.layers.some((x) => x.name === "Ölçü") ? "Ölçü" : "0", color: "BYLAYER", kind: "fcf", rows: o.rows, ...(e.note ? { note: e.note } : {}), p: at, q: c, vs: V.k });
-  const c = yield { kind: "point", msg: "Tolerans çerçevesinin yeri", base: at, preview: (x) => [make(x)] }; if (!["point", "enter"].includes(c.type)) return;
-  const frame = { ...make(c.type === "point" ? c.p : add(at, [12, 14])), pmi: e.id, pv: V.id, was: contentOf(el || { rows: o.rows, sym: { note: e.note } }) };
+  const i = el ? hostOn(el, V, d.entities, null) : -1, host = d.entities[i] || (el?.holes && ofAxis(o.rows) ? hostAt(d.entities, at) : null), own = { pmi: e.id, pv: V.id, was: contentOf(el || { rows: o.rows, sym: { note: e.note } }) };
+  const c = host ? { type: "enter" } : yield { kind: "point", msg: "Tolerans çerçevesinin yeri", base: at, preview: (x) => [make(x)] }; if (!["point", "enter"].includes(c.type)) return;
+  const frame = { ...make(c.type === "point" ? c.p : add(at, [12, 14])), ...own };
   commit((now) => {
     const n = withPmi(now, l.part, [e, ...D]), had = (x) => x.items?.seen || ["notes", ...pmi.map((p) => p.id), ...(saysOf(d, l.part).info?.draw || []).map((_, i) => `draw:${i}`)];
-    return { ...n, entities: [...n.entities, frame], layouts: layoutsOf(n).map((x) => (x.id === id ? { ...x, items: { seen: [...had(x), e.id] } } : x)) };
+    return { ...n, entities: host ? n.entities.map((x) => (x.id === host.id ? hung(x, { ...frameOf(frame), ...own }, el?.even !== false) : x)) : [...n.entities, frame], layouts: layoutsOf(n).map((x) => (x.id === id ? { ...x, items: { seen: [...had(x), e.id] } } : x)) };
   });
   tell(o);
   if (D.length) renew().catch((err) => log(`Görünüşler güncellenemedi: ${err.message}`, "err"));

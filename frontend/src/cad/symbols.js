@@ -4,6 +4,7 @@
 import { add, sub, mul, dot, dist, norm, perp, polar, eff, gctx, TAU } from "./geom";
 import { textWidth } from "./font";
 import { dimGeom, leaderGeom } from "./dims";
+import { valueOf } from "./gentol";
 
 export const GEO = [["⏤", "Doğrusallık"], ["⏥", "Düzlemsellik"], ["○", "Dairesellik"], ["⌭", "Silindiriklik"], ["⌒", "Çizgi profili"], ["⌓", "Yüzey profili"], ["∥", "Paralellik"], ["⊥", "Diklik"], ["∠", "Açısallık"], ["⌖", "Konum"], ["◎", "Eş merkezlilik"], ["⌯", "Simetri"], ["↗", "Dairesel salgı"], ["⌰", "Toplam salgı"]];
 export const NEEDS_NO_DATUM = new Set(["⏤", "⏥", "○", "⌭"]);
@@ -22,26 +23,49 @@ function leader(o, p, box, end = "arrow") {
   if (end === "arrow") o.arrows.push({ p, dir: norm(sub(p, a)) });
 }
 
-function fcf(o, e, h) {
+// Rows of a tolerance frame with its upper left corner at the origin of P(x, y); returns its width and height.
+function frame(o, list, P, rot, h) {
   const H = 2 * h, pad = h * 0.5, tw = (s) => textWidth(s, h);
-  const rows = e.rows.map((r) => [r.c, r.v, ...(r.d || [])].filter((s) => s !== "" && s != null)), n = rows.length;
+  const rows = list.map((r) => [r.c, r.v, ...(r.d || [])].filter((s) => s !== "" && s != null)), n = rows.length;
   // equal characteristic and value columns keep stacked frames aligned
   const wid = rows.map((r) => r.map((s) => Math.max(H, tw(s) + 2 * pad)));
   for (const c of [0, 1]) { const m = Math.max(...wid.map((r) => r[c] || 0)); wid.forEach((r) => (r[c] = m)); }
-  const [x, y] = e.q, W = Math.max(...wid.map((r) => r.reduce((a, b) => a + b, 0)));
   rows.forEach((r, i) => {
-    const y1 = y - i * H, y0 = y1 - H;
-    let cx = x;
+    const y1 = -i * H, y0 = y1 - H;
+    let cx = 0;
     r.forEach((s, j) => {
       const w = wid[i][j];
-      o.lines.push([[cx, y1], [cx + w, y1], [cx + w, y0], [cx, y0], [cx, y1]]);
-      o.texts.push({ p: [cx + (w - tw(s)) / 2, y0 + h / 2], s, h, rot: 0 });
+      o.lines.push([P(cx, y1), P(cx + w, y1), P(cx + w, y0), P(cx, y0), P(cx, y1)]);
+      o.texts.push({ p: P(cx + (w - tw(s)) / 2, y0 + h / 2), s, h, rot });
       cx += w;
     });
   });
+  return [Math.max(...wid.map((r) => r.reduce((a, b) => a + b, 0))), n * H];
+}
+const frameSize = (rows, h) => frame(empty(), rows, () => [0, 0], 0, h);
+// A datum feature that the frame itself names: its triangle stands on the lower side of the frame
+const under = (o, letter, P, H, h) => letter && datum(o, { p: P(h, -H), q: P(h, -H - 2.6 * h), letter }, h);
+
+function fcf(o, e, h) {
+  const [x, y] = e.q, P = (a, b) => [x + a, y + b], [W, H] = frame(o, e.rows, P, 0, h);
   if (e.note) o.texts.push({ p: [x, y + h * 0.5], s: e.note, h, rot: 0 });
-  leader(o, e.p, [x, y - Math.min(n, 1) * H, x + W, y]);
-  if (e.around && e.p) o.arcs.push({ c: o.lines[o.lines.length - 1][1], r: h * 0.5, a0: 0, a1: TAU });
+  under(o, e.datum, P, H, h);
+  o.gt = [[P(0, 0), P(W, 0), P(W, -H), P(0, -H)]];
+  if (e.p) { leader(o, e.p, [x, y - 2 * h, x + W, y]); if (e.around) o.arcs.push({ c: o.lines[o.lines.length - 1][1], r: h * 0.5, a0: 0, a1: TAU }); }
+}
+// "4×" that the size already says is not written a second time
+const counted = (e, note) => /^\d+×$/.test(note || "") && `${e.pre || ""}${e.text || ""}`.startsWith(note);
+// Tolerance frames that belong to a size or a note (e.gt) stand under its text, on its one leader
+function hang(o, e, h) {
+  const { p, rot = 0, s } = o.foot, u = [Math.cos(rot), Math.sin(rot)], v = perp(u); let y = -0.35 * h;
+  o.gt = e.gt.map((g) => {
+    const W = frameSize(g.rows, h)[0], x = s ? (s > 0 ? 0 : -W) : -W / 2, note = !counted(e, g.note) && g.note; if (note) y -= 1.5 * h;
+    const top = y, P = (a, b) => add(p, add(mul(u, x + a), mul(v, top + b))), H = frame(o, g.rows, P, rot, h)[1];
+    if (note) o.texts.push({ p: P(0, 0.35 * h), s: note, h, rot });
+    if (g.around) o.arcs.push({ c: P(s < 0 ? W : 0, 0), r: h * 0.5, a0: 0, a1: TAU });
+    under(o, g.datum, P, H, h); y = top - H - (g.datum ? 5 * h : 0.35 * h);
+    return [P(0, 0), P(W, 0), P(W, -H), P(0, -H)];
+  });
 }
 
 function datum(o, e, h) {
@@ -162,8 +186,35 @@ function detail(o, e, h) {
   o.texts.push({ p: [e.p[0] + d + h * 0.5, e.p[1] + d + h * 0.5], s: e.letter, h: H, rot: 0 });
 }
 
+// General tolerances as a table that hangs from its upper left corner p; equal groups that follow each other share one cell
+function gentol(o, e, h) {
+  const R = e.rows || [], V = R.map((r) => valueOf(r.v)), tw = (s) => textWidth(s || "", h), pad = 1.2 * h, tall = 3.2 * h, high = V.map((v) => (v.rough ? 4.2 * h : tall));
+  const wide = (v) => (v.frame ? frameSize(v.frame, h)[0] : v.rough ? tw(v.rough) + 3.2 * h : tw(v.text)), most = (L) => Math.max(0, ...L);
+  const gw = most(R.filter((r) => r.g && r.n).map((r) => tw(r.g) + 2 * pad)), nw = Math.max(most(R.map((r) => tw(r.n || (gw ? "" : r.g)) + 2 * pad)), most(R.filter((r) => !r.n).map((r) => tw(r.g) + 2 * pad - gw)), (e.head ? tw(e.head[0]) + 2 * pad : 0) - gw), vw = Math.max(most(V.map((v) => wide(v) + 2 * pad)), e.head ? tw(e.head[1]) + 2 * pad : 0);
+  const n = Math.max(1, Math.min(e.cols || 1, R.length)), C = Math.max(gw + nw + vw, (e.title ? tw(e.title) + 2 * pad : 0) / n), vx = C - vw, [X, y] = e.p; let x = X, t = 0;
+  const line = (a, b, c, d) => o.lines.push([[x + a, y + b], [x + c, y + d]]), put = (s, cx, cy) => s && o.texts.push({ p: [x + cx - tw(s) / 2, y + cy - h / 2], s, h, rot: 0 });
+  if (e.title) { line(0, 0, n * C, 0); line(0, 0, 0, -tall); line(n * C, 0, n * C, -tall); put(e.title, (n * C) / 2, -tall / 2); t = -tall; }
+  // side by side in n parts of about the same height
+  const head = t, all = high.reduce((a, b) => a + b, 0), parts = Array.from({ length: n }, () => []); let sum = 0; R.forEach((_, i) => { parts[Math.min(n - 1, Math.floor((sum + high[i] / 2) / (all / n)))].push(i); sum += high[i]; });
+  for (const L of parts) {
+    if (!L.length) continue; const last = L[L.length - 1] + 1; t = head; line(0, t, C, t);
+    if (e.head) { put(e.head[0], vx / 2, t - tall / 2); put(e.head[1], vx + vw / 2, t - tall / 2); line(vx, t, vx, t - tall); t -= tall; line(0, t, C, t); }
+    for (let i = L[0]; i < last;) {
+      let j = i + 1; if (R[i].g && R[i].n) while (j < last && R[j].g === R[i].g && R[j].n) j++;
+      const split = R[i].g && R[i].n, top = t;
+      for (let k = i; k < j; k++) {
+        const m = t - high[k] / 2, v = V[k], c = vx + vw / 2; put(split ? R[k].n : R[k].n || R[k].g, split ? gw + (vx - gw) / 2 : vx / 2, m);
+        if (v.frame) { const [w, q] = frameSize(v.frame, h); frame(o, v.frame, (a, b) => [x + c - w / 2 + a, y + m + q / 2 + b], 0, h); } else if (v.rough) surface(o, { p: [x + c - (tw(v.rough) + 1.4 * h) / 2, y + m - 1.5 * h], base: "mrr", a: v.rough }, h); else put(v.text, c, m);
+        t -= high[k]; line(k < j - 1 ? gw : 0, t, C, t);
+      }
+      if (split) { put(R[i].g, gw / 2, (top + t) / 2); line(gw, top, gw, t); } line(vx, top, vx, t); i = j;
+    }
+    line(0, head, 0, t); line(C, head, C, t); x += C;
+  }
+}
+
 const raw = (o, e) => Object.assign(o, e.geo); // lines and texts worked out elsewhere
-const KIND = { raw, view, detail, fcf, datum, surface, weld, balloon, edge, cut };
+const KIND = { raw, gentol, view, detail, fcf, datum, surface, weld, balloon, edge, cut };
 const cache = new WeakMap();
 export function annoGeom(ent) {
   const e = eff(ent), key = `${gctx.dec}${gctx.prec}|${gctx.anno}`, hit = cache.get(e);
@@ -171,6 +222,7 @@ export function annoGeom(ent) {
   const o = Object.assign(empty(), e.type === "dim" ? dimGeom(e) : e.type === "leader" ? leaderGeom(e) : {});
   o.T = e.th || 2.5; o.key = key;
   if (e.type === "sym") KIND[e.kind]?.(o, e, o.T);
+  if (e.gt?.length && o.foot) hang(o, e, o.T);
   cache.set(e, o);
   return o;
 }
@@ -185,7 +237,7 @@ export const isAnno = (e) => e.type === "dim" || e.type === "leader" || e.type =
 const MODS = [["", "yok"], ["Ⓜ", "Ⓜ en çok malzeme"], ["Ⓛ", "Ⓛ en az malzeme"], ["Ⓟ", "Ⓟ uzatılmış bölge"], ["Ⓕ", "Ⓕ serbest durum"]];
 const row = (i) => [[`c${i}`, `${i}. karakteristik`, "select", [["", "yok"], ...GEO.map(([s, l]) => [s, `${s}  ${l}`])]], [`v${i}`, "Tolerans (mm)", "text"], [`z${i}`, "Bölge", "select", [["", "genişlik"], ["Ø", "Ø silindir"], ["SØ", "SØ küre"]]], [`m${i}`, "Belirteç", "select", MODS], [`d${i}`, "Referanslar (örn. A B C)", "text"]];
 export const FORMS = {
-  fcf: { title: "Geometrik tolerans (ISO 1101)", cols: 5, init: { c1: "⌖", v1: "0,1" }, fields: [...row(1), ...row(2), ...row(3), ["note", "Üst not (örn. 4×)", "text"], ["around", "Tüm çevre", "check"]] },
+  fcf: { title: "Geometrik tolerans (ISO 1101)", cols: 5, init: { c1: "⌖", v1: "0,1" }, fields: [...row(1), ...row(2), ...row(3), ["note", "Üst not (örn. 4×)", "text"], ["datum", "Çerçevenin altına referans harfi", "text"], ["around", "Tüm çevre", "check"]] },
   datum: { title: "Referans (ISO 5459)", cols: 1, init: { letter: "A" }, fields: [["letter", "Referans harfi", "text"]] },
   surface: { title: "Yüzey dokusu (ISO 21920-1)", cols: 2, init: { base: "mrr", a: "Ra 3,2" }, fields: [["base", "İşlem", "select", [["any", "Herhangi bir yöntem"], ["mrr", "Talaş kaldırılmalı"], ["nmr", "Talaş kaldırılmamalı"]]], ["a", "Parametre (örn. Ra 3,2)", "text"], ["a2", "İkinci parametre", "text"], ["c", "İmalat yöntemi", "text"], ["lay", "İz yönü", "select", [["", "yok"], ["=", "= paralel"], ["⊥", "⊥ dik"], ["X", "X çapraz"], ["M", "M çok yönlü"], ["C", "C dairesel"], ["R", "R radyal"]]], ["allow", "İşleme payı (mm)", "text"], ["around", "Tüm çevre", "check"]] },
   weld: { title: "Kaynak (ISO 2553, sistem A)", cols: 2, init: { weld: "fillet", side: "arrow", size: "a4" }, fields: [["weld", "Dikiş türü", "select", WELDS], ["side", "Taraf", "select", [["arrow", "Ok tarafı"], ["other", "Diğer taraf"], ["both", "İki taraf"]]], ["size", "Ölçü (örn. a4, z6, s8)", "text"], ["len", "Boy (örn. 3×50(100))", "text"], ["process", "Kuyruk (örn. 135)", "text"], ["around", "Çepeçevre", "check"], ["site", "Şantiyede", "check"]] },
@@ -195,7 +247,7 @@ export const FORMS = {
 };
 
 // The form behind the rows of a frame that was not made in the dialog
-export const formOf = (e) => Object.assign({ note: e.note, around: e.around }, ...(e.rows || []).slice(0, 3).map((r, i) => { const m = /^(SØ|Ø)?\s*([\d.,]+)\s*([ⓂⓁⓅⒻ])?/.exec(r.v) || []; return { [`c${i + 1}`]: r.c, [`v${i + 1}`]: m[2] || r.v, [`z${i + 1}`]: m[1] || "", [`m${i + 1}`]: m[3] || "", [`d${i + 1}`]: (r.d || []).map((x) => x.replace(/ /g, "")).join(" ") }; }));
+export const formOf = (e) => Object.assign({ note: e.note, datum: e.datum, around: e.around }, ...(e.rows || []).slice(0, 3).map((r, i) => { const m = /^(SØ|Ø)?\s*([\d.,]+)\s*([ⓂⓁⓅⒻ])?/.exec(r.v) || []; return { [`c${i + 1}`]: r.c, [`v${i + 1}`]: m[2] || r.v, [`z${i + 1}`]: m[1] || "", [`m${i + 1}`]: m[3] || "", [`d${i + 1}`]: (r.d || []).map((x) => x.replace(/ /g, "")).join(" ") }; }));
 
 // Turns a filled form into symbol fields, or returns { error } explaining what the standard still needs.
 export function fromForm(kind, form) {
@@ -215,5 +267,5 @@ export function fromForm(kind, form) {
     const z = form[`z${i}`] || "", m = form[`m${i}`] || "";
     rows.push({ c, v: `${z}${v.replace(".", gctx.dec)}${m && ` ${m}`}`, d: d.map((x) => x.replace(/^([A-Z](?:-[A-Z])?)([ⓂⓁ])$/, "$1 $2")) });
   }
-  return rows.length ? { rows, note: form.note, around: form.around, form } : { error: "En az bir karakteristik seçin." };
+  return rows.length ? { rows, note: form.note, ...(form.datum?.trim() ? { datum: form.datum.trim().toUpperCase() } : { datum: undefined }), around: form.around, form } : { error: "En az bir karakteristik seçin." };
 }

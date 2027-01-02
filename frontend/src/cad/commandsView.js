@@ -12,6 +12,7 @@ import { payload } from "./solid";
 import { asDrawn } from "./machteeth";
 import { hasThread } from "./threads";
 import { facts, followed } from "./modeldata";
+import { bornOf } from "./callouts";
 import { onPaper, renewItems, speaks } from "./pmiview";
 import { syncDims } from "./assoc";
 import { build } from "./link";
@@ -66,7 +67,7 @@ export function openDrawing(layout) {
   commit((d) => { const q = outOfSpace(d); return enter({ ...q, layouts: [...layoutsOf(q), { ...layout, model: stampOf(d, layout.part) }] }, { kind: "layout", id: layout.id }); });
   setState({ ribbon: "teknik", selection: [], zoomFit2d: Date.now() });
   log(`"${layout.name}" paftası hazır (ölçek ${scaleLabel(layout.sheet.scale)}). Ölçü, tolerans ve semboller Teknik Resim sekmesinde, antet için antete çift tıklayın.`, "result");
-  const n = new Set(layout.entities.map((e) => e.pmi).filter(Boolean)).size; if (n) log(`Modelden ${n} ölçü, tolerans veya not bu paftaya geldi`, "result");
+  const n = new Set(layout.entities.flatMap(bornOf)).size; if (n) log(`Modelden ${n} ölçü, tolerans veya not bu paftaya geldi`, "result");
 }
 register("VIEWBASE", () => {
   if (!payload(doc()).length) { // a flat drawing has a sheet and a title block too

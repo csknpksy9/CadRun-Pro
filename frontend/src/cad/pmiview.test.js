@@ -110,3 +110,15 @@ test("a sheet saved with sizes that said their length on paper is put right when
   // one that is in order stays the same object, and a value put right by hand stays
   const ok = { entities: [], layouts: [l] }; expect(cureDims(ok).doc).toBe(ok); const hand = ill.map((e) => (e.type === "dim" && !e.vs ? { ...e, lfac: 0.5 } : e)); expect(cureDims({ entities: [], layouts: [{ ...l, entities: hand }] }).n).toBe(0);
 });
+
+test("a frame under a size follows the model: new value, one by hand kept, gone with its entry", () => {
+  const got = { id: "right", n: [1, 0, 0], x: [0, 1, 0], y: [0, 0, 1], bbox: [-20, -20, 20, 20], hidden: [], smooth: [], hatches: [], axes: [], visible: [{ t: "circle", c: [0, 0], r: 20 }, { t: "circle", c: [0, 0], r: 15 }] }, o = [100, 100], sheet = { paper: "A3", orient: "landscape", scale: 1 }, P = new Map([["v1", got]]);
+  const size = { ...dia("a", "s2", 30, 160, "k6"), at: [160, 30, 30] }, tol = (v) => ({ id: "g", k: "gtol", rows: [{ c: "⌖", v, d: ["A"] }], refs: [ref("s2")], on: [180, 15, 0], at: [180, 40, 0] }), M = (pmi) => ({ pmi, bodies: [body()] });
+  const base = [...viewEntities("v1", got, o, [], 1, 1), { ...viewSym("v1", got, o, 1, { k: 1, role: "right" }) }], run = (E, pmi, seen = []) => renewItems(E, E, P, M(pmi), { T: 2.5, sheet, seen }), held = (r) => r.ents.filter((e) => e.pmi === "a").map((e) => (e.gt || []).map((g) => [g.pmi, g.pv, g.rows[0].v]));
+  const one = run(base, [size, tol("Ø0,1")]); expect(held(one)).toEqual([[["g", "v1", "Ø0,1"]]]); expect(one.seen.sort()).toEqual(["a", "g"]); expect(one.ents.some((e) => e.kind === "fcf")).toBe(false);
+  const two = run(one.ents, [size, tol("Ø0,2")], one.seen); expect(held(two)).toEqual([[["g", "v1", "Ø0,2"]]]);
+  const hand = two.ents.map((e) => (e.pmi === "a" ? { ...e, gt: e.gt.map((g) => ({ ...g, rows: [{ c: "⌖", v: "Ø0,5", d: ["A"] }] })) } : e)); expect(held(run(hand, [size, tol("Ø0,3")], two.seen))).toEqual([[["g", "v1", "Ø0,5"]]]);
+  expect(held(run(two.ents, [size], two.seen))).toEqual([[]]);
+  // the size was there first: a new tolerance goes under it
+  const late = run(base, [size]); expect(held(run(late.ents, [size, tol("Ø0,1")], late.seen))).toEqual([[["g", "v1", "Ø0,1"]]]);
+});
