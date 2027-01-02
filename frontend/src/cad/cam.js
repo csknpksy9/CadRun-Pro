@@ -132,12 +132,12 @@ export const OPS = {
   trough: { l: "Kaba tornalama", icon: "Layers", turn: 1, tools: ["tod"], p: [{ k: "dirn", l: "Paso yönü", t: "sel", d: "z", o: [["z", "Eksen boyunca"], ["x", "Eksene doğru (alın yönü)"]] }, T.ap, { ...T.allow, l: "Talaş payı" }, { k: "into", l: "Kanalların içine gir", t: "bool" }, T.bot] },
   tfinish: { l: "Finiş tornalama", icon: "Spline", turn: 1, tools: ["tod"], p: [{ ...T.allow, l: "Talaş payı" }, { k: "ra", l: "İstenen Ra (µm)", d: 1.6 }, { k: "into", l: "Kanalların içine gir", t: "bool" }, { k: "face", l: "Alnı da işle", t: "bool" }, T.spring, T.bot] },
   tback: { l: "Omuz arkası tornalama", icon: "PanelLeft", turn: 1, tools: ["groove"], p: [{ ...T.allow, l: "Tabanda talaş payı" }, { k: "q", l: "Gaga boyu", d: 0 }, T.bot] },
-  tdrill: { l: "Puntadan delme", icon: "CircleDot", turn: 1, tools: ["drill", "spot"], p: [{ k: "cycle", l: "Çevrim", t: "sel", d: "peck", o: [["peck", "Gagalama"], ["drill", "Delme"]] }, { k: "q", l: "Gaga boyu", none: "yarıçap" }, { k: "through", l: "Boydan boya", t: "bool" }, T.bot] },
+  tdrill: { l: "Puntadan delme", icon: "CircleDot", turn: 1, tools: ["drill", "spot", "ream"], p: [{ k: "cycle", l: "Çevrim", t: "sel", d: "peck", o: [["peck", "Gagalama"], ["drill", "Delme"], ["ream", "Raybalama"]] }, { k: "q", l: "Gaga boyu", none: "yarıçap" }, { k: "through", l: "Boydan boya", t: "bool" }, T.bot] },
   bore: { l: "Kaba delik tornalama", icon: "Layers2", turn: 1, tools: ["tid"], p: [T.pilot, T.ap, { ...T.allow, l: "Talaş payı" }, T.bot] },
   borefin: { l: "Finiş delik tornalama", icon: "Circle", turn: 1, tools: ["tid"], p: [T.pilot, { ...T.allow, l: "Talaş payı" }, T.spring, T.bot] },
   groove: { l: "Kanal açma", icon: "AlignVerticalSpaceAround", turn: 1, tools: ["groove"], p: [{ k: "z0", l: "Sol Z", d: 0 }, { k: "z1", l: "Sağ Z", d: 0 }, { k: "inside", l: "Delik içinde", t: "bool" }, { ...T.allow, l: "Talaş payı" }, { k: "q", l: "Gaga boyu", d: 0 }] },
   fgroove: { l: "Alın kanalı", icon: "AlignHorizontalSpaceAround", turn: 1, tools: ["gface"], p: [{ k: "d0", l: "İç çap", d: 20 }, { k: "d1", l: "Dış çap", d: 30 }, { k: "depth", l: "Derinlik", d: 3 }, { k: "top", l: "Başlangıç Z", none: "alın" }, { k: "q", l: "Gaga boyu", d: 0 }] },
-  thread: { l: "Diş çekme", icon: "Tornado", turn: 1, tools: ["thread"], p: [{ k: "std", l: "Diş", t: "thread" }, { k: "d", l: "Diş çapı", none: "dış çap" }, { k: "pitch", l: "Hatve", d: 1.5 }, { k: "h", l: "Diş derinliği", none: "hatveden" }, { k: "z1", l: "Başlangıç Z", none: "alın" }, { k: "z0", l: "Bitiş Z", none: "omuzdan önce" }, { k: "inside", l: "İç diş", t: "bool" }, { ...T.pilot, when: (o) => o.inside }, { k: "ap", l: "İlk paso", d: 0.25 }, { k: "last", l: "Son paso", d: 0.05 }, { k: "starts", l: "Ağız sayısı", d: 1 }, { ...T.spring, l: "Boş paso" }] },
+  thread: { l: "Diş çekme", icon: "Tornado", turn: 1, tools: ["thread"], p: [{ ...T.refs, l: "Diş açılan yüz", none: "uçtan kanala kadar" }, { k: "std", l: "Diş", t: "thread" }, { k: "d", l: "Diş çapı", none: "dış çap" }, { k: "pitch", l: "Hatve", d: 1.5 }, { k: "h", l: "Diş derinliği", none: "hatveden" }, { k: "z1", l: "Başlangıç Z", none: "yüzün ucu / alın" }, { k: "len", l: "Diş boyu", none: "kanala kadar", when: (o) => o.z0 === undefined || o.z0 === "" }, { k: "z0", l: "Bitiş Z", none: "boydan" }, { k: "inside", l: "İç diş", t: "bool" }, { ...T.pilot, when: (o) => o.inside }, { k: "ap", l: "İlk paso", d: 0.25 }, { k: "last", l: "Son paso", d: 0.05 }, { k: "starts", l: "Ağız sayısı", d: 1 }, { ...T.spring, l: "Boş paso" }] },
   partoff: { l: "Kesme (kopartma)", icon: "Scissors", turn: 1, tools: ["groove"], p: [T.bot, { k: "q", l: "Gaga boyu", d: 0 }, { k: "pilot", l: "Ön delik çapı", d: 0 }] },
 };
 
@@ -164,7 +164,7 @@ export function autoValues(op, tool, cam) {
   }
   const smax = cam.setups?.some((s) => s.ops?.includes(op) && s.kind === "turn") && op.k !== "tdrill" && +M.lmax ? Math.min(M.smax, +M.lmax) : M.smax;
   if (op.k === "drill" || op.k === "tdrill") {
-    const c = op.k === "tdrill" ? "drill" : op.cycle || "drill", v = own(tool.vc) || (c === "tap" ? C.tap * (tool.mat === "hss" ? 1 : 1.8) : c === "ream" ? C.hss * 0.4 : c === "bore" ? C.mill * (hss ? 0.3 : 0.8) : C.hss * (hss ? 1 : tool.k === "idrill" ? 6 : 3)), top = op.k === "tdrill" ? M.tmax : smax;
+    const c = op.k === "tdrill" ? (op.cycle === "ream" ? "ream" : "drill") : op.cycle || "drill", v = own(tool.vc) || (c === "tap" ? C.tap * (tool.mat === "hss" ? 1 : 1.8) : c === "ream" ? C.hss * 0.4 : c === "bore" ? C.mill * (hss ? 0.3 : 0.8) : C.hss * (hss ? 1 : tool.k === "idrill" ? 6 : 3)), top = op.k === "tdrill" ? M.tmax : smax;
     out.s = turnsAt(v, d, c === "tap" ? Math.min(top, 1500) : top);
     const turn = c === "tap" ? +tool.pitch || 1 : own(tool.fn) || (c === "ream" ? Math.min(0.5, 0.03 * d) : c === "bore" ? 0.08 : tool.k === "idrill" ? Math.min(0.14, 0.05 + 0.002 * d) : Math.min(0.4, C.fd * d) * (c === "spot" ? 0.5 : 1));
     out.f = op.k === "tdrill" ? R2(turn, 3) : feed(S() * turn * (softer(tool)?.f || 1));
@@ -273,7 +273,7 @@ export function putTilt(cam, tilt) { const L = [...cam.setups], k = L.reduce((m,
 // The order in which a clamping is machined, as the program is written: [{ s, ops: [[operation, its place in the setup]], last }]. The main
 // setup first, then what is milled from other directions in the same clamping, and the part is cut off at the very end.
 const LATE = ["tfinish", "borefin", "groove", "fgroove", "thread", "tback", "contour", "parallel", "waterline", "five", "chamfer", "engrave"]; // as in backend/cam/post.py
-export const FINE = (o) => LATE.includes(o.k) || (o.k === "drill" && ["ream", "bore"].includes(o.cycle));
+export const FINE = (o) => LATE.includes(o.k) || (["drill", "tdrill"].includes(o.k) && ["ream", "bore"].includes(o.cycle));
 export function machining(cam, id) {
   const me = cam.setups.find((q) => q.id === id), s = cam.setups.find((q) => q.id === me?.on) || me;
   if (!s) return [];
@@ -442,8 +442,9 @@ function wideMouth(hole) {
   return L.length ? { D: L[0][0], z: L[0][1], below: L[0][2], depth: top - L[0][1] } : null;
 }
 // A slim bar with one edge for a hole that no bar in the library goes into: made in solid carbide from about 1 mm on, or null
+const slimSize = (D) => (D >= 5 ? Math.floor((D - 0.6) / 1.2) : Math.floor(((D - 0.6) / 1.2) * 10 + 1e-6) / 10);
 const slimBar = (crib, D, need) => {
-  const d = D >= 5 ? Math.floor((D - 0.6) / 1.2) : Math.floor(((D - 0.6) / 1.2) * 10 + 1e-6) / 10, out = Math.ceil(Math.max(4 * d, need + 2));
+  const d = slimSize(D), out = Math.ceil(Math.max(4 * d, need + 2));
   return d >= 0.8 && out <= DEEP * d ? crib.put({ k: "tid", ins: "D", ang: 55, lead: 3, rc: d < 3 ? 0.1 : 0.2, d, out, mat: "carb", made: 1 }) : null;
 };
 function turning(rows, crib, add, notes, o, setup) {
@@ -471,14 +472,25 @@ function turning(rows, crib, add, notes, o, setup) {
     } else if (more_) notes.push("Ortadaki delik kater için çok dar");
     add("borefin", slim, { pilot: D, bot: foot, ...(o.bore || {}) });
   } else if (hole) {
-    const straight = Math.abs(hole.big - hole.d) < 0.02, thin = hole.d < 5 && !o.tight, whole = straight && hole.d <= 20 && !o.tight, d = whole || thin ? hole.d : Math.min(20, Math.floor(hole.d - 0.8)), z = shifted(hole.z); // thin: no bar goes along it, the drill makes its size
-    if (d < 1) notes.push("Ortadaki delik kater için çok dar");
+    // A drill alone does not make a size: a flat floor goes to a bar where one goes in, the rest of a small hole to a reamer.
+    const straight = Math.abs(hole.big - hole.d) < 0.02, small = hole.d < 5, z = shifted(hole.z), flat = !hole.through && !hole.tip, first = Math.min(20, hole.d < 5 ? Math.floor((hole.d - 0.8) * 2 + 1e-6) / 2 : Math.floor(hole.d - 0.8));
+    const barFor = (D, need) => { // what the library has, unless a stouter one can be made for a small hole
+      const ok = (t) => bore(t) <= D && (!small || (+t.out || 0) >= need), t = crib.most("tid", (q) => q.ang < 60 && ok(q)) || crib.most("tid", ok);
+      return D < 1 ? null : t && !(small && slimSize(D) > t.d + 0.05) ? t : slimBar(crib, D, need) || t || null;
+    };
+    const whole = straight && hole.d >= 5 && hole.d <= 20 && !o.tight, along = !whole && (!small || flat) ? barFor(first, small ? hole.l : 0) : null, ream = !whole && !along && hole.d >= 0.6 && hole.d <= 20 && (small || straight);
+    const thin = !along && (small || ream), d = whole ? hole.d : ream ? R2(hole.d - (small ? 0.1 : hole.d < 14 ? 0.2 : 0.3), 3) : thin ? hole.d : first;
+    if (d < 0.5) notes.push("Ortadaki delik kater için çok dar");
     else {
       add("tdrill", crib.drill(d), { bot: z, ...(hole.through ? { through: 1 } : {}), name: `Delme Ø${mm(d)}` });
-      const bar = !whole && (crib.most("tid", (t) => t.ang < 60 && bore(t) <= d) || crib.most("tid", (t) => bore(t) <= d) || slimBar(crib, d, thin ? Math.max(0, hole.l - (hole.slim || 0)) : 0));
-      if (!whole && !bar) notes.push(`İç kater Ø${mm(d)} ön deliğe girmiyor; daha ince bir bara tanımlayın`);
-      const end = hole.tip ? R2(z + (hole.tip * d) / hole.d, 3) : z; // down the cone to where the drill was
-      if (bar) { add("bore", bar, { pilot: d, bot: end, allow: 0.3 }); add("borefin", bar, { pilot: d, bot: end, ...(o.bore || {}) }); }
+      const bar = along || (!whole && !straight ? barFor(d, thin ? Math.max(0, hole.l - (hole.slim || 0)) : 0) : null);
+      if (!whole && !bar && !straight) notes.push(`İç kater Ø${mm(d)} ön deliğe girmiyor; daha ince bir bara tanımlayın`);
+      const mouthed = bar && thin && hole.slim > 0.05 && hole.slim < hole.l, end = mouthed ? R2(z + (hole.tip || 0) + hole.slim - 0.05, 3) : hole.tip ? R2(z + (hole.tip * d) / hole.d, 3) : z; // down the cone to where the drill was; where only the mouth is wider, the bar stays in the mouth
+      if (bar) { add("bore", bar, { pilot: d, bot: end, allow: small ? 0.1 : 0.3 }); add("borefin", bar, { pilot: d, bot: end, ...(o.bore || {}) }); }
+      if (ream) {
+        add("tdrill", crib.sized("ream", hole.d), { cycle: "ream", bot: R2(z + (hole.tip || 0), 3), ...(hole.through ? { through: 1 } : {}), name: `Raybalama Ø${mm(hole.d)}` });
+        if (!hole.through) notes.push(`Raybalama Ø${mm(hole.d)}: raybanın ucundaki pah kadar yer dipte tam ölçüye gelmez. Ölçü dibe kadar isteniyorsa deliği o kadar derin modelleyin`);
+      } else if (!whole && !bar) notes.push(`Ø${mm(hole.d)} delik yalnız matkapla delindi, ölçüsüne getirilemedi: ne bara ne rayba uyuyor. Ön delikten sonra helisel freze ya da honlama düşünün`);
     }
   }
   // shoulders that look towards the chuck: the turning inserts lean over them and would leave a cone

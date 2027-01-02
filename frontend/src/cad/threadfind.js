@@ -21,9 +21,9 @@ export function threadFinder(b, doc, rows = getState().threads3d || []) {
   const done = (f) => rows.some((q) => q.body === b.id && Math.abs(q.r - f.r) < 0.02 && sameAxis({ o: q.o, n: q.dir }, f.ax));
   // one face for each round wall, also where two equal holes lie on one axis
   const walls = b.faces.filter((f) => f.t === "cylinder").map((f) => ({ f, inner: hollow(b, f) })), own = walls.filter((w, i) => fullRound(b, w.f) && walls.findIndex((g) => g.inner === w.inner && Math.abs(g.f.r - w.f.r) < 1e-4 && sameAxis(g.f.ax, w.f.ax) && level(g.f, w.f)) === i), G = new Map();
-  for (const { f, inner } of own) {
+  for (const { f, inner } of own) { // equal holes together; every section of a shaft by itself, for a thread on one is seldom meant for all
     if (fitted.has(f.f) || done(f)) continue;
-    const k = `${inner ? "in" : "out"}:${(2 * f.r).toFixed(2)}`; if (!G.has(k)) G.set(k, { inner, d: 2 * f.r, L: [] }); G.get(k).L.push(f);
+    const k = `${inner ? "in" : "out"}:${(2 * f.r).toFixed(2)}${inner ? "" : `:${f.f}:${f.i || 0}`}`; if (!G.has(k)) G.set(k, { inner, d: 2 * f.r, L: [] }); G.get(k).L.push(f);
   }
   return [...G].flatMap(([k, { inner, d, L }]) => {
     const long = Math.min(...L.map((f) => { const h = facePoints(b, f).map((p) => dot(p, f.ax.n)); return Math.max(...h) - Math.min(...h); })); // the floor of a narrow groove is no thread, whatever its size

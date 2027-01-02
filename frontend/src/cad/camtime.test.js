@@ -1,8 +1,9 @@
 // What keeps the machining time of a plan short, and the order in which a clamping is run
-import { Crib, autoValues, machining, newCam, newOp, newSetup, newTilt, plan } from "./cam";
+import { Crib, FINE, autoValues, machining, newCam, newOp, newSetup, newTilt, plan } from "./cam";
 import { groupsOf } from "./camleft";
 import { reachOf } from "./commandsFix";
 import { push } from "./fixture";
+import { putAside, withThread } from "./passes";
 import { isMade } from "./toolfit";
 
 const ref = (f) => ({ f, i: 0 }), op = (k, o = {}) => ({ ...newOp(k, { id: "t" }, o), id: `${k}${o.cycle || ""}` });
@@ -47,14 +48,18 @@ test("a hole at the bottom of a deep part counts as far, also with a thin long h
   expect(h({ ld: 8, hd: 11, hl: 160 })).toBeGreaterThan(1);
   expect(reachOf({ k: "hole", fit: { why: "derin" } })).toBe(Infinity);
 });
-test("a small hole with a wider mouth is drilled to its size, and a slim bar made for it bores the mouth", () => {
-  const c = cam(), s = newSetup(c, "turn"), small = { k: "inside", d: 2, big: 3.6, z: -6, l: 6, slim: 5.2, through: false }, { ops, tools, notes } = plan([{ k: "front" }, { k: "outside", d: 7, l: 22 }, small], s, c), t = (o) => tools.find((q) => q.id === o.tool);
-  expect(ops.filter((o) => ["tdrill", "bore", "borefin"].includes(o.k)).map((o) => [o.k, t(o).k, t(o).d, t(o).made, o.pilot])).toEqual([["tdrill", "drill", 2, undefined, undefined], ["bore", "tid", 1.1, 1, 2], ["borefin", "tid", 1.1, 1, 2]]);
-  expect(notes.join()).not.toMatch(/girmiyor|çok dar/);
-  expect(isMade(t(ops.find((o) => o.k === "bore")))).toBe(true); // it goes into the user's own library
-  // where the bar would stand out more than eight times its diameter, the hole still gets its size
-  const deep = plan([small].map((h) => ({ ...h, l: 30, slim: 5 })), s, c);
-  expect(deep.ops.map((o) => [o.k, deep.tools.find((q) => q.id === o.tool).d])).toEqual([["tdrill", 2]]);
+test("a small hole on the axis is reamed to its size, a slim bar made for it bores a wider mouth or a flat floor", () => {
+  const c = cam(), s = newSetup(c, "turn"), small = { k: "inside", d: 3, big: 4.6, z: -11, tip: 0.9, l: 10.1, slim: 8.5, through: false }, of = (h) => { const r = plan([{ k: "front" }, { k: "outside", d: 12, l: 40 }, { ...small, ...h }], s, c), t = (o) => r.tools.find((q) => q.id === o.tool); return { ...r, t, in: r.ops.filter((o) => ["tdrill", "bore", "borefin"].includes(o.k)).map((o) => [o.k, t(o).k, t(o).d, o.pilot, o.bot]) }; };
+  const r = of();
+  expect(r.in).toEqual([["tdrill", "drill", 2.9, undefined, -11], ["bore", "tid", 1.9, 2.9, -1.65], ["borefin", "tid", 1.9, 2.9, -1.65], ["tdrill", "ream", 3, undefined, -10.1]]);
+  expect(r.notes.join()).not.toMatch(/girmiyor|çok dar/);
+  expect(isMade(r.t(r.ops.find((o) => o.k === "bore")))).toBe(true); // it goes into the user's own library
+  expect(r.ops.filter((o) => o.cycle === "ream").every(FINE)).toBe(true); // with the finishing, at the end of the clamping
+  // a flat floor: the drill leaves its cone, so a bar makes wall and floor
+  expect(of({ big: 3, tip: 0, l: 6, z: -6, slim: 0 }).in).toEqual([["tdrill", "drill", 2, undefined, -6], ["bore", "tid", 1.1, 2, -6], ["borefin", "tid", 1.1, 2, -6]]);
+  // where the bar would stand out more than eight times its diameter, the reamer still makes the size, and the mouth is spoken of
+  const deep = of({ l: 50, slim: 5 });
+  expect(deep.in.map((q) => q.slice(0, 3))).toEqual([["tdrill", "drill", 2.9], ["tdrill", "ream", 3]]);
   expect(deep.notes.join()).toMatch(/daha ince bir bara/);
 });
 test("a thread that can not be cut is named in the panel and not left out in silence", () => {
@@ -78,4 +83,12 @@ test("a cutter set far out of its holder is not taken for the short one of the s
   const f = { d: 12, l: 30, ds: 12, out: 70, hd: 28, hl: 40 }, c = new Crib([{ id: "a", n: 1, k: "flat", d: 12, l: 30, out: 33, hd: 28, hl: 40 }], [{ k: "flat", ...f, made: 1 }]), t = c.fit("flat", [f]);
   expect(t.out).toBe(70);
   expect(c.tools.length).toBe(2);
+});
+test("a thread put on a face by hand comes back in the new plan, after finishing, which turns the section to its size", () => {
+  const T = { id: "t", k: "thread", hand: 1, refs: [ref("tip")], std: "M20×1.5", sizes: [{ refs: [ref("tip")], a: -0.2 }] }, c = { setups: [{ name: "Bağlama 1", ops: [op("trough"), T, op("partoff")] }] };
+  expect(putAside(c).threads).toEqual([{ su: "Bağlama 1", op: T }]);
+  const L = withThread([op("trough"), op("tfinish"), op("groove"), op("partoff"), op("pocket")], T);
+  expect(L.map((o) => o.k)).toEqual(["trough", "tfinish", "groove", "thread", "partoff", "pocket"]);
+  expect(L[1].sizes).toEqual(T.sizes);
+  expect(withThread(L, T).filter((o) => o.k === "thread")).toHaveLength(1);
 });
