@@ -11,7 +11,7 @@ import { layoutSheet, layoutsOf, modelName, pack } from "@/cad/spaces";
 import { materialNames } from "@/cad/materials";
 import { facts, followed, given } from "@/cad/modeldata";
 import { fieldsOf, keepTemplate, template } from "@/cad/titleblock";
-import { sizeText } from "@/cad/sheettpl";
+import { sizeText, valueOf } from "@/cad/sheettpl";
 import { loaded } from "@/cad/pictures";
 import { renderSheet } from "@/cad/plot";
 import { uid } from "@/cad/geom";
@@ -129,7 +129,7 @@ export const DrawingDialog = () => {
             {(!sheet.tpl || sheet.tpl.logo) && <div className="mb-2"><LogoPick id="drawing-logo" logo={sheet.logo} ask={askLogo} bad={badLogo} onRemove={() => upd({ logo: undefined })} /></div>}
             <div className="grid max-h-[214px] grid-cols-3 gap-x-2 gap-y-1.5 overflow-y-auto pr-1">
               <datalist id="drawing-mats">{materialNames(doc).map((m) => <option key={m} value={m} />)}</datalist>
-              {fieldsOf(sheet).map(([k, l]) => <Lab key={k} label={l}><input data-testid={`drawing-f-${k}`} value={sheet[k] ?? ""} list={k === "material" ? "drawing-mats" : undefined} onChange={(e) => (k === "material" ? setMaterial(e.target.value) : upd({ [k]: e.target.value }))} className={inputCls} /></Lab>)}
+              {fieldsOf(sheet).map(([k, l]) => <Lab key={k} label={l}><input data-testid={`drawing-f-${k}`} value={valueOf(sheet, k) ?? ""} list={k === "material" ? "drawing-mats" : undefined} onChange={(e) => (k === "material" ? setMaterial(e.target.value) : upd({ [k]: e.target.value }))} className={inputCls} /></Lab>)}
             </div>
           </div>
           <div className="flex justify-end"><button data-testid="drawing-create" disabled={!made || taken} onClick={create} className={MAIN}>{taken ? "Bu adda bir pafta var" : "Paftayı oluştur"}</button></div>

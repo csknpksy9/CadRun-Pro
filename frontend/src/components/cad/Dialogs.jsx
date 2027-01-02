@@ -26,7 +26,7 @@ import { takeOff } from "@/cad/commandsCallout";
 import { LogoPick, useLogo } from "./LogoPick";
 import { TitleBlockEditor } from "./TitleBlockEditor";
 import { fieldsOf, keepTemplate, template } from "@/cad/titleblock";
-import { sizeText } from "@/cad/sheettpl";
+import { sizeText, valueOf } from "@/cad/sheettpl";
 import { SheetPick } from "./SheetPick";
 import { facts, given } from "@/cad/modeldata";
 import { materialNames } from "@/cad/materials";
@@ -205,6 +205,8 @@ const PlotDialog = () => {
   const now = facts(doc, bodies), behind = Object.keys(now).some((k) => (sheet[k] ?? "") !== now[k]);
   const setMaterial = (material) => { const mats = given(doc, bodies, material); if (mats) { commit((d) => ({ ...d, mats })); const q = facts({ ...doc, mats }, bodies); upd({ ...q, from: q, material }); } else upd({ material }); };
   const setLogo = (logo) => { upd(logo ? { logo, frame: true } : { logo }); keepTemplate({ logo }, ["logo"]); }, [askLogo, badLogo] = useLogo(setLogo);
+  // a changed general tolerance holds for later sheets too
+  const setField = (k, v) => { upd({ [k]: v }); if (sheet.tpl?.start?.[k]) keepTemplate({ [k]: v }, [k]); };
   const pickSheet = (tpl) => { upd({ tpl, ...(tpl ? { frame: true } : {}), ...(tpl?.projection && !views ? { projection: tpl.projection } : {}) }); keepTemplate({ tpl }, ["tpl"]); };
   const Sel = ({ k, label, options, parse = (x) => x }) => (
     <label className="flex flex-col gap-1 text-[11px] text-[#8C97A7]">{label}
@@ -244,7 +246,7 @@ const PlotDialog = () => {
             <datalist id="plot-mats">{materialNames(doc).map((m) => <option key={m} value={m} />)}</datalist>
             {fieldsOf(sheet).map(([k, l]) => (
               <label key={k} className="flex flex-col gap-0.5 text-[10.5px] text-[#8C97A7]">{l}
-                <input data-testid={`plot-${k}`} value={own?.[k] ?? sheet[k] ?? ""} list={k === "material" ? "plot-mats" : undefined} onChange={(e) => (k === "material" ? setMaterial(e.target.value) : upd({ [k]: e.target.value }))} className={inputCls} />
+                <input data-testid={`plot-${k}`} value={own?.[k] ?? valueOf(sheet, k) ?? ""} list={k === "material" ? "plot-mats" : undefined} onChange={(e) => (k === "material" ? setMaterial(e.target.value) : setField(k, e.target.value))} className={inputCls} />
               </label>
             ))}
           </div>

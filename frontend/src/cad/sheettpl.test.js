@@ -75,3 +75,12 @@ test("general templates come with the program, with room for the logo and the va
   const out = exportDoc({ ...newDoc(), sheet: { scale: 1, tpl: STANDARD_SHEETS[1], logo: { src: "data:image/png;base64,AAAA", w: 200, h: 100 } } });
   expect(out.layouts[0].W).toBe(431.8); expect(out.layouts[0].furniture.filter((e) => e.type === "image")).toHaveLength(1);
 });
+
+test("the tolerances of a general template are the person's to change, and are kept for the next sheet", () => {
+  const shown = (sheet) => { const c = ctx(); drawTemplate(c, sheet, "1:1"); return c.out.map((q) => q[0]); }, tpl = STANDARD_SHEETS[0];
+  expect(shown({ tpl })).toEqual(expect.arrayContaining(["±0,5°", "±0,1", "±0,05"]));
+  const mine = { tpl, f_tol2: "±0,2", f_tol3: "" };
+  expect(shown(mine)).toEqual(expect.arrayContaining(["±0,5°", "±0,2"])); expect(shown(mine)).not.toContain("±0,1"); expect(shown(mine)).not.toContain("±0,05");
+  expect(fieldsOf({ tpl }).map(([k]) => k)).toEqual(expect.arrayContaining(["f_tolaci", "f_tol2", "f_tol3"]));
+  keepTemplate(mine); expect(template()).toMatchObject({ f_tol2: "±0,2", f_tol3: "" });
+});
