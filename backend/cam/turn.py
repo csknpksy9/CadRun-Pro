@@ -14,6 +14,7 @@ from kernel import find_face, solid
 
 from .geom import EMPTY, LineString, Point, edge_points, fit, grow, lines, polys, union
 from .holes import refs, rounds, screwed
+from .passes import depths, listed
 from .path import Path, arc_points
 
 FAR = 400.0
@@ -86,6 +87,9 @@ def upper(g, z):
     return q.bounds[3] if not q.is_empty else 0.0
 
 
+DRILLS = (50, 40, 35, 30, 25)  # drills with inserts for the middle of a wide hole
+
+
 def features(job, g):
     names, S = refs(job), seats(job)
     out = [{"k": "front", "z": job.part_top, "h": job.top - job.part_top}] if job.top > job.part_top + 1e-3 else []
@@ -103,7 +107,9 @@ def features(job, g):
         cone = next((q for q in rounds(job) if q["hollow"] and math.hypot(q["x"], q["y"]) < 1e-3 and q["r0"] < 0.02 < q["r1"] and abs(q["z0"] - z) < 0.05 and q["z1"] < job.part_top - 0.05), None) if not thru else None
         tip = cone["z1"] - z if cone else 0.0
         rr = [lower(g, t) for t in np.linspace(z + tip + 0.05, job.part_top - 0.05, 200)] if z + tip < job.part_top - 0.1 else [cone["r1"]]
-        out.append({"k": "inside", "d": round(2 * min(rr), 4), "big": round(2 * max(rr), 4), "z": round(z, 4), "l": round(job.part_top - z - tip, 4), **({"tip": round(tip, 4)} if tip else {}), "through": thru, **({} if any(q["hollow"] for q in S) or not rounds(job) else {"milled": True}), "rounds": [names[q["k"]] for q in S if q["hollow"] and names[q["k"]]]})
+        wide = max(i for i, v in enumerate(rr) if v <= min(rr) + 0.01) + 1
+        slim = round((job.part_top - z - tip) * wide / len(rr), 3)  # how far up from its bottom it is narrow
+        out.append({"k": "inside", "d": round(2 * min(rr), 4), "big": round(2 * max(rr), 4), "z": round(z, 4), "l": round(job.part_top - z - tip, 4), **({"tip": round(tip, 4)} if tip else {}), "through": thru, "slim": slim, **mouth(g, z + tip, job.part_top), **({} if any(q["hollow"] for q in S) or not rounds(job) else {"milled": True}), "rounds": [names[q["k"]] for q in S if q["hollow"] and names[q["k"]]]})
     for q in screwed(job):
         if math.hypot(q["x"], q["y"]) < 1e-3:
             ends = [(z + s * (0.05 + 0.1 * k), s) for z, s in ((q["z1"], 1), (q["z0"], -1)) for k in range(31)]
@@ -111,6 +117,19 @@ def features(job, g):
             ok = {s: all((lower(g, z) == 0 and upper(g, z) == 0 or lower(g, z) > q["r"] - 0.02) if q["inner"] else upper(g, z) < q["r"] + 0.02 for z, w in ends if w == s) for s in (1, -1)}
             out.append({"k": "thread", **{k: v for k, v in q.items() if k not in ("x", "y")}, "clear": ok[1], "rear": ok[-1]})
     return out
+
+
+def mouth(g, z, top):
+    """How deep a wide drill may go into a stepped hole: {mouth: [[diameter, height where it has to stop, widest place below that]]}, the widest first"""
+    Z = np.linspace(top - 0.05, z + 0.05, 200)
+    free = np.minimum.accumulate([lower(g, t) for t in Z])  # the narrowest place on the way down
+    L = []
+    for d in DRILLS:
+        on = np.flatnonzero(free >= d / 2 + 0.4)
+        if len(on) and top - Z[on[-1]] > 0.5 * d:
+            i = int(on[-1])
+            L.append([d, round(float(Z[i]) - (0.05 if i == 199 else 0.0), 3), round(2 * max((lower(g, t) for t in Z[i + 1:]), default=0.0), 4)])
+    return {"mouth": L} if L else {}
 
 
 def handed(job, R):
@@ -402,6 +421,10 @@ class Turn:
             self.rapid(r=self.out)
         self.rapid(z=self.job.clear)
 
+    def first(self):
+        v = self.op.get("from")
+        return None if v in (None, "") or self.s > 0 else min(fnum(self.op, "from"), self.job.part_top)
+
     def zend(self):
         v = self.op.get("bot")
         return self.job.part_bottom if v in (None, "") else fnum(self.op, "bot")
@@ -410,10 +433,9 @@ class Turn:
     def face(self):
         top, end = self.job.top, fnum(self.op, "bot", self.job.part_top) + self.allow
         ap, r1 = self.more("ap", 1, "Paso"), self.pilot - 1 if self.pilot else -self.rn - 0.2
-        n = max(1, math.ceil((top - end) / ap - 1e-6))
         self.start()
-        for i in range(n):
-            z = top - (top - end) * (i + 1) / n
+        for d in depths(top - end, ap, listed(self.op)):
+            z = top - d
             self.rapid(r=self.R + 2)
             self.rapid(z=z)
             self.feed(z, r1)
@@ -437,7 +459,7 @@ class Turn:
             k = next(i for i, m in enumerate(self.path.moves) if m[0] != 0)
             P = [[1, *self.path.moves[k - 1][1:4], self.f], *(m for m in self.path.moves[k:self.shaped] if m[0] != 0)]
             up = all(b[1] >= a[1] - 1e-4 and b[3] <= a[3] + 1e-4 for a, b in zip(P, P[1:]))
-            if len(P) > 1 and up:
+            if len(P) > 1 and up and not self.op.get("aps"):  # the cycle knows only one depth
                 way.cycle = {"k": "g71", "ap": self.more("ap", 2, "Paso"), "allow": allow, "f": self.f, "start": [round(self.R + 2, 4), round(self.job.top + 2, 4)], "moves": P}
         except ValueError:
             pass
@@ -447,11 +469,11 @@ class Turn:
         """Towards the axis, layer by layer from the front: for short parts of a large diameter."""
         ap, bad = self.more("ap", 2, "Paso"), self.grown(self.insert(), self.allow)
         ze, zt = self.zend() + self.allow, self.job.part_top
-        n, did = max(1, math.ceil((zt - ze) / ap - 1e-6)), 0
+        did = 0
         self.start()
         self.rapid(r=self.R + 2)
-        for i in range(n):
-            z = zt - (zt - ze) * (i + 1) / n
+        for d in depths(zt - ze, ap, listed(self.op)):
+            z = zt - d
             free = [q for q in lines(LineString([(z + self.rn, self.R + 2 + self.rn), (z + self.rn, 0)]).difference(bad)) if q.bounds[3] > self.R + self.rn]
             if not free or free[0].bounds[1] - self.rn > self.R - 0.05:
                 continue
@@ -478,11 +500,12 @@ class Turn:
         r0 = self.R if self.s > 0 else -self.pilot
         if self.s < 0 and self.pilot <= 0:
             raise ValueError("İçten tornalama için ön delik çapını girin")
-        cut = self.stock().difference(grow(self.part, self.allow)).intersection(shapely.box(ze, -FAR * 10, self.job.part_top - 0.01, FAR * 10))
+        zs = self.first()  # where the cutting begins, when what lies before it has been made with a larger bar
+        cut = self.stock().difference(grow(self.part, self.allow)).intersection(shapely.box(ze, -FAR * 10, (self.job.part_top if zs is None else zs) - 0.01, FAR * 10))
         if cut.is_empty:
             raise ValueError("Kaldırılacak malzeme kalmıyor")
         low = cut.bounds[1]
-        n = max(1, math.ceil((r0 - low) / ap - 1e-6))
+        D = depths(r0 - low, ap, listed(self.op))
         self.start()
         self.rapid(z=self.job.top + 2)
         edge = max(lines(shapely.boundary(bad)), key=lambda q: q.length)
@@ -490,20 +513,24 @@ class Turn:
         # going down behind a shoulder, the material must stay below the end of the real edge: finer layers there for an insert whose
         # edge at the back rises little, or its heel and the holder would press on what lies in front
         rise, le = math.radians(90 - fnum(self.tool, "lead", 5) - fnum(self.tool, "ang", 80)), fnum(self.tool, "le") or (12 if self.s > 0 else min(12, max(4, 0.55 * fnum(self.tool, "d", 16))))
-        ap1 = (r0 - low) / n
-        m = max(1, math.ceil(ap1 / max(0.3, le * math.sin(rise)) - 1e-6)) if rise > 0 and self.tool.get("ins") != "R" else 1
-        for i in range(n * m):
-            r = r0 - (r0 - low) * (i + 1) / (n * m)
+        fine = max(0.3, le * math.sin(rise)) if rise > 0 and self.tool.get("ins") != "R" else math.inf
+        ap, layers = max(b - a for a, b in zip([0.0, *D], D)), []  # the radius of each layer, and whether it is a whole one
+        for a, b in zip([0.0, *D], D):
+            m = max(1, math.ceil((b - a) / fine - 1e-6))
+            layers += [(r0 - a - (b - a) * (j + 1) / m, j + 1 == m) for j in range(m)]
+        if zs is not None:
+            zf = zs + 1.0 + self.rn
+        for r, last in layers:
             free = LineString([(ze + self.rn, r + self.rn), (zf + 1, r + self.rn)]).difference(bad)
             for k, q in enumerate(sorted(lines(free), key=lambda q: -q.bounds[2])):
                 a, b = q.bounds[2], q.bounds[0]
                 if a - b < 0.05 or not LineString([(a - self.rn, r), (b - self.rn, r)]).buffer(0.05).intersects(cut):
                     continue
-                front = a > self.job.part_top + self.rn
-                if front and (i + 1) % m:
+                front = a > (self.job.part_top if zs is None else zs) + self.rn
+                if front and not last:
                     continue
                 did += 1
-                a0 = self.job.top + 1 + self.rn if front else a
+                a0 = (self.job.top if zs is None else zs) + 1 + self.rn if front else a
                 za = self.tip((a, 0))[0]
                 back = min((q[2] for q in done if q[0] < za <= q[1] + 1e-3), default=r0)  # what earlier layers really left here
                 if not front:  # behind a shoulder: straight down from the layer before
@@ -530,7 +557,7 @@ class Turn:
                 prev[k] = (b, r + self.rn)
                 done.append((self.tip((b, 0))[0], self.tip((a0, 0))[0], r))
                 if front:
-                    self.rapid(z=self.job.top + 2)
+                    self.rapid(z=(self.job.top if zs is None else zs) + 2)
                 else:  # the way back leads over the shoulder
                     self.rapid(r=self.out)
         if not did:
@@ -544,10 +571,26 @@ class Turn:
         return shapely.box(z0, 0, z1, self.R) if self.s > 0 else shapely.box(z0, -self.R, z1, -self.pilot)
 
     def finish(self):
+        """Along the finished shape: once, or in the passes given one by one, the last of them on the shape itself."""
+        L = listed(self.op) if self.op["k"] in ("tfinish", "borefin") else []
+        allow, way, spring = self.allow, [], self.op.get("spring")
+        try:
+            for i in range(1, len(L)):
+                self.allow, self.op["spring"] = allow + sum(L[i:]), 0
+                self.along()
+                way += self.path.moves
+                self.path.moves = []
+        finally:
+            self.allow, self.op["spring"] = allow, spring or 0
+        self.along()
+        self.shaped += len(way)
+        self.path.moves = way + self.path.moves
+
+    def along(self):
         """Once along the finished shape, from the front to the chuck."""
         bad = self.grown(self.insert(), self.allow)
         edge = max(lines(shapely.boundary(bad)), key=lambda q: q.length)
-        ze, zt = self.zend(), self.job.part_top
+        ze, zt = self.zend(), self.job.part_top if self.first() is None else self.first()
         C = np.array(edge.coords)
         if C[C[:, 0] > zt - 50][:, 1].size == 0:
             raise ValueError("Bu takım burada talaş kaldıramıyor")
@@ -568,7 +611,7 @@ class Turn:
         t = t / np.hypot(*t)
         lead = P[0] - t * 1.5 if t[0] < -0.2 else P[0] + np.array([1.5, 0])
         self.start()
-        self.rapid(z=max(lead[0], self.job.part_top + 0.5))
+        self.rapid(z=max(lead[0], zt + 0.5) if self.first() is not None else max(lead[0], self.job.part_top + 0.5))
         if self.s < 0:
             lead[1] = min(lead[1], self.out) if lead[1] > self.out else lead[1]
         self.rapid(r=lead[1])
@@ -847,6 +890,7 @@ class Turn:
         n = max(2, math.ceil(((h - last) / max(first, 0.02)) ** 2)) if h > first else 1
         n, run = min(n, 60), max(3 * P, 3.0)
         D = [(h - last) * math.sqrt((i + 1) / n) for i in range(n)] + ([h] if last > 0 else []) if n > 1 else [h]
+        D = depths(h, h, listed(self.op)) or D if self.op.get("aps") else D
         D += [h] * int(fnum(self.op, "spring"))
         starts = max(1, int(fnum(self.op, "starts", 1)))
         ang = fnum(self.tool, "ang", 60) or 60
@@ -859,7 +903,7 @@ class Turn:
         if t:
             a, b = (upper(self.g, z0 - f * (z0 - z1)) for f in (0.05, 0.3)) if self.s > 0 else (0, 1)  # the cone is turned with the outline when the part has it
             self.path.note("Konik dişin ölçüsünü diş mastarıyla denetleyin" if b - a > 0.15 * t * (z0 - z1) else "Konik diş: yüzey önce 1:16 konik işlenmeli; ölçüyü diş mastarıyla denetleyin")
-        if starts == 1 and not t and abs(near - ang) < 1:
+        if starts == 1 and not t and abs(near - ang) < 1 and not self.op.get("aps"):
             self.path.cycle = {"k": "g76", "h": h, "first": min(first, h), "last": last, "spring": int(fnum(self.op, "spring")), "ang": near, "pitch": P, "x": 2 * abs(r0 - h), "z": z1, "start": [abs(r0 + 2 if self.s > 0 else r0 + min(2.0, max(0.3, -r0 - 1))), z0 + run]}
         safe = r0 + 2 if self.s > 0 else r0 + min(2.0, max(0.3, -r0 - 1))
         self.start()

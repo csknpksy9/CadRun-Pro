@@ -33,7 +33,7 @@ test("without a Y axis only keyways are milled from the side, with a cutter of t
 test("the part is cut off after everything that is milled in the same clamping", () => {
   const c = newCam(), op = (k) => ({ ...newOp(k, { id: "t" }, {}), id: k }), t = { ...newSetup(c, "turn"), ops: ["tface", "partoff", "tfinish"].map(op) }, a = { ...newTilt({ ...c, setups: [t] }, t, {}), id: "a", ops: [op("pocket")] }, d = { ...c, setups: [t, a] };
   const order = (cam, id) => machining(cam, id).map((q) => [q.s.id, ...q.ops.map(([o, i]) => o.k + i)]);
-  expect(order(d, t.id)).toEqual([[t.id, "tface0", "tfinish2"], ["a", "pocket0"], [t.id, "partoff1"]]);
+  expect(order(d, t.id)).toEqual([[t.id, "tface0"], ["a", "pocket0"], [t.id, "tfinish2"], [t.id, "partoff1"]]);
   expect(order(d, "a")).toEqual(order(d, t.id)); // whichever of the clamping is chosen
   expect(order({ ...c, setups: [t] }, t.id)).toEqual([[t.id, "tface0", "tfinish2", "partoff1"]]);
   expect([leftOut({ ...d, post: "pbq" }), leftOut({ ...d, post: "mazak" }), leftOut({ ...d, post: "pbq", setups: [t, { ...a, ops: [{ ...op("pocket"), off: 1 }] }] })]).toEqual([[a.name], [], []]);

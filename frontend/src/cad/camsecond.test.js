@@ -87,6 +87,22 @@ test("the milling near the chuck goes to the second clamping", async () => {
   expect([...new Set(made(b.id))].sort()).toEqual(["a", "b"]);
   expect(said()).toMatch(/Aynaya yakın 2 yüzeyin/);
 });
+test("holes that only the other end is near to are drilled in the second clamping", async () => {
+  const H = (f, drill) => ({ k: "hole", off: true, d: 2.6, depth: 37, top: 0, bot: -37, through: true, x: 30, y: 0, refs: [ref(f)], fit: { drill, spot: null } }), far = { d: 2.6, l: 41, out: 190, hd: 11, hl: 150, ld: 54.6 }, near = { d: 2.6, l: 41, out: 44, hd: 28, hl: 40, ld: 16.9 };
+  post.mockImplementation(async (url, b) => {
+    const open = (b.groups?.[0].setup.later || []).map((q) => ({ ref: q, area: 5 }));
+    if (url.endsWith("/remain")) return { data: b.options === false ? { left: open } : { left: b.groups.length > 1 ? [] : open, same: [], hidden: 0, ways: b.groups.length > 1 || !open.length ? [] : [{ ...way, need: open.length, faces: open, holds: [{ ...PIE, cover: [] }] }] } };
+    const back = !!b.setup.flip;
+    return { data: { features: [{ k: "front", l: 1 }, { k: "outside", d: 100, l: 230 }, back ? H("h/x", near) : { ...H("h/x", far), fit: { why: "derin", d: 2.6, h: 37, ld: 54.6 } }, H("k/x", back ? near : { ...far, ld: 15 })], sides: [], frame: { ...frame, n: [0, 0, back ? -1 : 1] } } };
+  });
+  start();
+  setState({ bodies: [{ id: "e", solid: true, faces: [{ f: "e/end" }, { f: "h/x" }, { f: "k/x" }] }] });
+  await done(/2 bağlamada bitiyor/);
+  const [a, b] = mains(), made = (s) => [...new Set(s.ops.filter((o) => o.k === "drill" && o.cycle !== "spot").flatMap((o) => o.refs.map((r) => r.f)))].sort();
+  expect([made(a), made(b)]).toEqual([[], ["h/x", "k/x"]]);
+  expect(a.left).toEqual([]); // no warning stays for what the second one makes
+  expect(said()).toMatch(/2 derin yer ikinci bağlamaya bırakıldı/);
+});
 test("a way of holding that a tool runs into is changed for the next one that is free", async () => {
   const chuck = { ...PIE, k: "chuck", name: "Ayna, yumuşak ayak" };
   let turned = 0;

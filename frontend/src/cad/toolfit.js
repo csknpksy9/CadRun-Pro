@@ -2,7 +2,7 @@
 // be to get somewhere. Here that becomes a tool of the document or of the library. Pure functions.
 import { TOOL_KINDS, mm, toolName } from "./camtools";
 
-export const LONG = 5, SPECIAL = 10, LIMIT = 16;
+export const LONG = 5, SPECIAL = 10, LIMIT = 16, DEEP = 8; // DEEP: a tool longer than this many diameters is only used where neither end of the part offers a shorter one
 const has = (v) => +v > 0, near = (a, b) => Math.abs(a - b) < 1e-3;
 // How slender a tool is: its neck or cutting length to its diameter, what stands out of the holder to its shank
 export const slender = (t) => Math.max(has(t.ln) ? t.ln / t.d : t.k === "drill" ? (t.l || 0) / t.d : 0, has(t.out) ? t.out / (+t.ds || t.d) : 0);
@@ -17,6 +17,7 @@ export const made = (k, { left, ld, ...f }) => ({ k, ...f, ...(k === "drill" ? {
 // What to know about a tool the program has worked out, or null
 export function caution(t) {
   if (!t?.made) return null;
+  if (t.k === "tid") return `Özel ince delik barası: Ø${mm(t.d)}, ${mm(t.out)} mm dışarıda. Karbür mini bara olarak bulunur ya da yaptırılır`;
   const q = Math.round(slender(t) * 10) / 10, drill = t.k === "drill", L = drill ? 2 * LONG : LONG, S = drill ? 2 * SPECIAL : SPECIAL;
   return q > S ? `Özel takım: boyu çapının ${mm(q)} katı, kırılma riski yüksek. Üreticiye sorun; kesme değerleri düşürüldü` : q > L ? `Uzun takım: boyu çapının ${mm(q)} katı. Katalogda uzun boyunlu olarak arayın; kesme değerleri düşürüldü` : null;
 }
@@ -29,5 +30,5 @@ export function unreached(r) {
   return `${what}: ${mm(f.h)} mm derinlikte takım Ø${mm(f.d)} olabiliyor ve boyu çapının ${mm(f.ld)} katı çıkıyor; böyle bir takım yapılamaz. ${r.k === "hole" ? "Karşı yönden delin, ikinci bağlama yapın veya erozyonla delin" : "Parçayı başka yönden bağlayın, erozyonla işleyin veya tasarımda burayı açın"}`;
 }
 export const farText = (r) => `Ø${mm(r.d)} delik: karşı duvardaki devamına bu yönden uzanılamıyor. İkinci bağlamada karşı yönden delin`;
-export const isMade = (t) => !!t.made && !TOOL_KINDS[t.k]?.turn;
+export const isMade = (t) => !!t.made && (!TOOL_KINDS[t.k]?.turn || t.k === "tid");
 export const sameMade = (a, b) => a.k === b.k && toolName(a) === toolName(b) && ["d", "l", "dn", "ln", "ds", "out", "hd", "hl"].every((f) => (a[f] ?? null) === (b[f] ?? null));

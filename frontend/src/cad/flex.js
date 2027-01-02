@@ -1,4 +1,5 @@
 // How far the part gives way while it is cut and held: backend/cam/flex.py solves it, here the forces, the limits and what a plan does about it.
+import { given } from "./passes";
 import { autoValues, cutClass, OPS } from "./cam";
 import { material } from "./materials";
 import { f2, holding, push } from "./fixture";
@@ -26,7 +27,7 @@ const down = (v, n) => Math.floor(v * 10 ** n + 1e-9) / 10 ** n;
 // → { p: what changes, u: what is left } or null. No cut gets lighter than a third
 export function lighter(op, tool, cam, u) {
   const may = limitOf(op.k), auto = autoValues(op, tool, cam), now = push(op, tool, cam), k = Math.max(1 / 3, (0.95 * may) / u);
-  if (!(u > may) || !now) return null;
+  if (!(u > may) || !now || given(op)) return null; // passes the user has set stay as they are
   const drill = op.k === "drill" || op.k === "tdrill", key = !drill && !["groove", "fgroove", "tfinish", "borefin", "tback"].includes(op.k) && auto.ap !== undefined ? "ap" : "f", had = +(op[key] ?? auto[key]);
   if (!(had > 0) || op.cycle === "tap") return null;
   const v = key === "ap" ? Math.max(0.05, down(had * k, 2)) : down(had * k ** 1.25, OPS[op.k]?.turn ? 3 : 0);

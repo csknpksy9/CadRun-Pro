@@ -7,6 +7,7 @@ import numpy as np
 
 from .drop import Dropper, thin
 from .mill import Mill, more, num
+from .passes import depths, listed
 
 
 class Round:
@@ -97,8 +98,7 @@ def rotary(m):
     ap, start = num(op, "ap"), num(op, "d0") / 2 or W.raw
     lv = [0.0]  # one pass on the finished shape, or layers down to it
     if ap > 0 and start > H.min():
-        k = math.ceil((start - H.min()) / ap - 1e-6)
-        lv = [H.min() + (start - H.min()) * (1 - (i + 1) / k) for i in range(k)]
+        lv = [max(start - d, H.min()) for d in depths(start - H.min(), ap, listed(op))]
     hi, first = math.inf, True
     for z in lv:
         G = np.maximum(H, z)
@@ -158,15 +158,15 @@ def rline(m):
         s, a, h = P @ W.s, np.unwrap(np.arctan2(P @ W.v, P @ W.u)), np.hypot(P @ W.u, P @ W.v)
         if h.min() < 0.05:
             raise ValueError("Seçilen çizgi dönme ekseninden geçiyor; takım orada yön bulamaz")
-        n = max(1, math.ceil(depth / more(op, "ap", max(depth, 0.01), "Paso derinliği") - 1e-6))
+        down = depths(depth, more(op, "ap", max(depth, 0.01), "Paso derinliği"), listed(op))
         if was is None:
             W.begin(s[0], a[0])
         else:
             a = a - 2 * math.pi * round((a[0] - was[1]) / (2 * math.pi))
             W.swing(was[0], was[1], a[0])
             W.rapid(s[0], a[0], W.clear)
-        for i in range(n):
-            d, way = depth * (i + 1) / n, slice(None, None, -1 if i % 2 else 1)
+        for i, d in enumerate(down):
+            way = slice(None, None, -1 if i % 2 else 1)
             Q = list(zip(s[way], a[way], h[way] - d))
             if i == 0:
                 W.rapid(Q[0][0], Q[0][1], h[0] + 1)
