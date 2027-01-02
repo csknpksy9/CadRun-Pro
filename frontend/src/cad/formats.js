@@ -8,6 +8,7 @@ export const OPENS = [
   { l: "Resimleriyle çizim", ext: ["zip"], kind: "drawing" },
   { l: "PDF ve Illustrator çizimi", ext: ["pdf", "ai"], kind: "pdf" },
   { l: "SolidWorks teknik resmi (son görüntüsüyle)", ext: ["slddrw"], kind: "slddrw" },
+  { l: "SolidWorks pafta şablonu", ext: ["slddrt"], kind: "slddrt" },
   { l: "SVG", ext: ["svg"], kind: "svg" },
   { l: "Plotter dosyası (HPGL)", ext: ["plt", "hpgl", "hpg", "hgl"], kind: "plt" },
   { l: "Nokta listesi", ext: ["csv", "txt", "xyz", "asc", "pts"], kind: "points" },

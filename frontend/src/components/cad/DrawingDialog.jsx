@@ -11,12 +11,14 @@ import { layoutSheet, layoutsOf, modelName, pack } from "@/cad/spaces";
 import { materialNames } from "@/cad/materials";
 import { facts, followed, given } from "@/cad/modeldata";
 import { fieldsOf, keepTemplate, template } from "@/cad/titleblock";
+import { sizeText } from "@/cad/sheettpl";
 import { loaded } from "@/cad/pictures";
 import { renderSheet } from "@/cad/plot";
 import { uid } from "@/cad/geom";
 import { DLG, Head, MAIN, inputCls } from "./DraftDialogs";
 import { Icon } from "./Icon";
 import { LogoPick, useLogo } from "./LogoPick";
+import { SheetPick } from "./SheetPick";
 import { TitleBlockEditor } from "./TitleBlockEditor";
 
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -70,6 +72,7 @@ export const DrawingDialog = () => {
   const flip = (v) => setViews((L) => (L.includes(v) ? L.filter((x) => x !== v) : [...L, v]));
   const project = (p) => { upd({ projection: p }); setViews((L) => { const a = p === 3 ? "left" : "right", b = p === 3 ? "right" : "left"; return L.includes(a) && !L.includes(b) ? L.map((x) => (x === a ? b : x)) : L; }); };
   const [askLogo, badLogo] = useLogo((logo) => upd({ logo, frame: true }));
+  const pickSheet = (tpl) => { upd({ tpl, ...(tpl ? { frame: true } : {}) }); if (tpl?.projection && tpl.projection !== sheet.projection) project(tpl.projection); };
   const taken = layoutsOf(doc).some((l) => l.name === o.name.trim());
   const create = () => {
     keepTemplate(sheet);
@@ -93,10 +96,11 @@ export const DrawingDialog = () => {
           {o.items && made?.noRoom && <p className="mt-2 rounded border border-[#FFB300]/40 bg-[#FFB300]/10 px-2 py-1 text-[11.5px] text-[#FFB300]" data-testid="drawing-noroom">Parça notları için paftada boş yer yok. Daha büyük kâğıt seçin.</p>}
         </div>
         <div className="space-y-3">
+          <SheetPick id="drawing-tpl" tpl={sheet.tpl} projection={sheet.projection} onPick={pickSheet} />
           <div className="grid grid-cols-3 gap-2">
             <Lab label="Pafta adı"><input data-testid="drawing-name" value={o.name} onChange={(e) => put({ name: e.target.value })} className={inputCls} /></Lab>
-            <Lab label="Kâğıt"><Pick id="drawing-paper" value={sheet.paper} options={PAPERS.map((p) => [p, p])} onChange={(v) => upd({ paper: v })} /></Lab>
-            <Lab label="Yön"><Pick id="drawing-orient" value={sheet.orient} options={[["landscape", "Yatay"], ["portrait", "Dikey"]]} onChange={(v) => upd({ orient: v })} /></Lab>
+            {sheet.tpl ? <Lab label="Kâğıt"><p data-testid="drawing-size" className="flex h-7 items-center text-[11.5px] text-[#D1D7E0]">{sizeText(sheet.tpl)}</p></Lab> : <Lab label="Kâğıt"><Pick id="drawing-paper" value={sheet.paper} options={PAPERS.map((p) => [p, p])} onChange={(v) => upd({ paper: v })} /></Lab>}
+            {!sheet.tpl && <Lab label="Yön"><Pick id="drawing-orient" value={sheet.orient} options={[["landscape", "Yatay"], ["portrait", "Dikey"]]} onChange={(v) => upd({ orient: v })} /></Lab>}
             <Lab label="Ölçek"><Pick id="drawing-scale" value={o.scale || ""} options={[["", made && !o.scale ? `Otomatik (${scaleLabel(made.scale)})` : "Otomatik"], ...SCALES.map((s) => [s, scaleLabel(s)])]} onChange={(v) => put({ scale: v ? +v : null })} /></Lab>
             <Lab label="İzdüşüm"><Pick id="drawing-projection" value={sheet.projection} options={[[1, "Birinci açı"], [3, "Üçüncü açı"]]} onChange={(v) => project(+v)} /></Lab>
             <div className="mt-[18px]"><Tick id="drawing-frame" on={sheet.frame !== false} set={(v) => upd({ frame: v })}>Çerçeve ve antet</Tick></div>
@@ -121,8 +125,8 @@ export const DrawingDialog = () => {
             </div>
           </div>
           <div className="border-t border-[#2F3746] pt-2">
-            <div className="mb-1 flex items-center justify-between"><p className="text-[11px] text-[#D1D7E0]">Antet bilgileri</p><button data-testid="drawing-tb" onClick={() => setEditing(true)} className="flex h-6 items-center gap-1 rounded border border-[#3E485C] px-2 text-[11px] hover:border-[#00E5FF]"><Icon name="PanelBottom" size={12} />Anteti düzenle (firma, alan boyutları)</button></div>
-            <div className="mb-2"><LogoPick id="drawing-logo" logo={sheet.logo} ask={askLogo} bad={badLogo} onRemove={() => upd({ logo: undefined })} /></div>
+            <div className="mb-1 flex items-center justify-between"><p className="text-[11px] text-[#D1D7E0]">Antet bilgileri</p>{!sheet.tpl && <button data-testid="drawing-tb" onClick={() => setEditing(true)} className="flex h-6 items-center gap-1 rounded border border-[#3E485C] px-2 text-[11px] hover:border-[#00E5FF]"><Icon name="PanelBottom" size={12} />Anteti düzenle (firma, alan boyutları)</button>}</div>
+            {!sheet.tpl && <div className="mb-2"><LogoPick id="drawing-logo" logo={sheet.logo} ask={askLogo} bad={badLogo} onRemove={() => upd({ logo: undefined })} /></div>}
             <div className="grid max-h-[214px] grid-cols-3 gap-x-2 gap-y-1.5 overflow-y-auto pr-1">
               <datalist id="drawing-mats">{materialNames(doc).map((m) => <option key={m} value={m} />)}</datalist>
               {fieldsOf(sheet).map(([k, l]) => <Lab key={k} label={l}><input data-testid={`drawing-f-${k}`} value={sheet[k] ?? ""} list={k === "material" ? "drawing-mats" : undefined} onChange={(e) => (k === "material" ? setMaterial(e.target.value) : upd({ [k]: e.target.value }))} className={inputCls} /></Lab>)}
