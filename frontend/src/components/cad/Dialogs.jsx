@@ -337,7 +337,7 @@ const HELP = [
   ["Görünüm", "ZOOM (Z: kapsam, önceki, nesne, merkez, ölçek), VIEW (kayıtlı), UCS, VPORTS, LWDISPLAY, 2D, 3D, TOP/FRONT/RIGHT/ISO, VSWIRE, VSSHADED, VSEDGES, LAYER (LA)"],
   ["Koordinat", "x,y mutlak · @dx,dy göreli · @mesafe<açı kutupsal · x,y,z 3B · sayı = imleç yönünde mesafe · =12/7 hesap · <30 açı kilidi · FROM, M2P, END, MID, CEN, INT, TAN, PER... bir kezlik kenetleme · 'ZOOM gibi ' ile başlayan komut çalışan komutu bozmaz"],
   ["Araçlar", "DIST (DI), AREA (AA), ID, LIST (LI), CAL, UNITS, LIMITS, DSETTINGS (DS), PTYPE, AUDIT, SCRIPT, REPORT (SORUNBILDIR)"],
-  ["Tuşlar", "Enter/Boşluk/Sağ tık: onayla veya son komutu tekrarla · Esc: iptal · F3 Kenet · F7 Izgara (3B'de koordinat oklarıyla birlikte) · F8 Orto · F9 Adımla · F10 Polar · F11 İzleme · F12 Dinamik · Ctrl+Z/Y · Del · Orta tuş: kaydır · Tekerlek: zoom"],
+  ["Tuşlar", "Enter/Boşluk/Sağ tık: onayla veya son komutu tekrarla · Esc: iptal · F3 OSNAP · F7 GRID (3B'de koordinat oklarıyla birlikte) · F8 ORTHO · F9 SNAP · F10 POLAR · F11 OTRACK · F12 DYN · Ctrl+Z/Y · Del · Orta tuş: kaydır · Tekerlek: zoom"],
 ];
 const HelpDialog = () => (
   <DialogContent className={`${DLG} max-w-[760px]`} data-testid="help-modal">
