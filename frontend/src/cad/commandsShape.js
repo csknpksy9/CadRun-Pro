@@ -5,7 +5,7 @@ import { add, ang, dist, norm, sub, uid } from "./geom";
 import { FONT, FONTS } from "./font";
 import { addFeature } from "./commands3d";
 import { toFrame } from "./solid";
-import { hollow } from "./bodyfaces";
+import { hollow, outerEnd } from "./bodyfaces";
 import { find } from "./pmi";
 import { familiesFor, matching, threadOf } from "./threads";
 import { choose, chooseSketch, closeSketch, curvesIn, freeName, number, oneBody, pick, seeds } from "./commandsSketch";
@@ -47,8 +47,13 @@ register("THREAD3D", function* () {
   const want = inner ? th.drill : th.d; if (inner ? dia >= th.d || dia < th.d - 3.2 * th.hi : dia > th.d + 0.1 || dia < th.d - th.ho) return log(`${th.n} dişi bu yüze uymuyor: çap Ø${+dia.toFixed(3)}, olması gereken Ø${want}`, "err");
   const len = yield* number("Diş boyu (0: bütün yüz)", 0);
   if (len == null) return;
+  let from; // the end it starts at, where it does not take the whole face
+  if (len) {
+    const e = yield* pick("Dişin başladığı uçtaki kenarı seçin (Enter: kendiliğinden, parçanın dışına bakan uç)", ["edge"]);
+    from = e?.ref.p || outerEnd(q.b, q.f);
+  }
   const real = yield* choose("Görünüş", [["S", "Sade (hızlı; teknik resimde diş olarak çizilir)", 0], ["G", "Gerçek diş yüzeyi", 1]]);
-  if (real != null) addFeature("thread", { face: f.ref, size: th.n, pitch: 0, len: Math.abs(len), flip: len < 0 ? 1 : 0, left: 0, real }, freeName("Diş"));
+  if (real != null) addFeature("thread", { face: f.ref, size: th.n, pitch: 0, len: Math.abs(len), flip: len < 0 ? 1 : 0, ...(from ? { from } : {}), left: 0, real }, freeName("Diş"));
 }, { alias: ["DISAC", "VIDADISI"], mode: "3d" });
 register("SPLITLINE", function* () {
   closeSketch();
