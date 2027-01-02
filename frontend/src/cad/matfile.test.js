@@ -30,7 +30,7 @@ test("parts of an assembly get theirs, those that were there stay", () => {
   expect(partMaterials(d, before).d.mats).toEqual({ fb: name });
 });
 test("the list shows material and mass", () => {
-  expect(materialRows({ name: "Aluminium", about: "1100", rho: 2.71 })).toEqual([{ n: "Malzeme", v: "Aluminium (1100)" }, { n: "Yoğunluk", v: "2,71 g/cm³" }]);
+  expect(materialRows({ name: "Aluminium", about: "x1", rho: 2.65 })).toEqual([{ n: "Malzeme", v: "Aluminium (x1)" }, { n: "Yoğunluk", v: "2,65 g/cm³" }]);
   expect([has({ mat: card }), has({ mass: 1 }), countOf({ mat: card })]).toEqual([true, true, "1 malzeme"]);
   expect(merged({ mat: card, mass: 1 }, { props: [] })).toMatchObject({ mat: card, mass: 1 });
 });

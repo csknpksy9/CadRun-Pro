@@ -29,13 +29,13 @@ def sldprt(**files):
 def test_solidworks_card_fields_and_mass():
     data = sldprt(swXmlContents__MATERIALTREE=b"\xff\xfe" + CARD.encode("utf-16-le"),
                   docProps__custom_xml=XML.format(FIELD.format("ParçaNo", "AB11", "AB11") + FIELD.format("Ağırlık", "1950.00", "&lt;$5$1.95$&gt;") + FIELD.format("StokBoyutu", "N/A", "")
-                                                  + FIELD.format("Description", "Arayüz", "") + FIELD.format("Boy", "1950.00", "")).encode(),
+                                                  + FIELD.format("Description", "Kapak", "") + FIELD.format("Boy", "1950.00", "")).encode(),
                   docProps__Config_0_Properties_xml=XML.format(FIELD.format("ParçaNo", "", "") + FIELD.format("Revizyon", "B", "")).encode(),
                   docProps__ISolidWorksInformation_xml=XML.format(FIELD.format("SW-MassProp-Config-0", "0, 0, 0.01, 0.00025, 0.04, 1.95, 0.1", "")).encode())
     got = embedded.native("sldprt", data, None)
     assert got["mat"] == {"name": "1.0038 (S235JR)", "E": 210000, "nu": 0.28, "alpha": 11, "rho": 7.8, "k": 14, "cp": 440, "su": 360, "sy": 235}
     assert got["mass"] == 1.95
-    assert {q["n"]: q["v"] for q in got["props"]} == {"Revizyon": "B", "ParçaNo": "AB11", "Ağırlık": "1950.00 g", "Tanım": "Arayüz", "Boy": "1950.00"}
+    assert {q["n"]: q["v"] for q in got["props"]} == {"Revizyon": "B", "ParçaNo": "AB11", "Ağırlık": "1950.00 g", "Tanım": "Kapak", "Boy": "1950.00"}
 
 
 def test_solidworks_files_with_little_or_broken_content():
@@ -47,11 +47,11 @@ def test_solidworks_files_with_little_or_broken_content():
 def test_catia_card():
     d = lambda v: b"\xe6" + struct.pack("<d", v)
     s = lambda t: bytes([len(t) + 1]) + t
-    values = d(70e9) + b"|" * 74 + d(0.346) + b"|" * 58 + d(2710.0) + b"\x81"
-    names = b"\x15SAMIsotropicMaterial" + s(b"Aluminium.1") + s(b"Alloy 1100-H14 ( 99 % Al )") + s(b"SonsList")
-    want = {"name": "Aluminium", "about": "Alloy 1100-H14 ( 99 % Al )", "E": 70000, "nu": 0.346, "rho": 2.71}
+    values = d(70e9) + b"|" * 74 + d(0.31) + b"|" * 58 + d(2650.0) + b"\x81"
+    names = b"\x15SAMIsotropicMaterial" + s(b"Deneme.1") + s(b"Deneme alasimi ( 97 % Al )") + s(b"SonsList")
+    want = {"name": "Deneme", "about": "Deneme alasimi ( 97 % Al )", "E": 70000, "nu": 0.31, "rho": 2.65}
     assert embedded.native("catpart", b"x" * 50 + values + b"y" * 900 + names, None) == {"mat": want}
-    assert matdata.catia(b"x" * 50 + names) == {"name": "Aluminium", "about": want["about"]}
+    assert matdata.catia(b"x" * 50 + names) == {"name": "Deneme", "about": want["about"]}
     assert matdata.catia(names + names) is None and matdata.catia(b"\x15SAMIsotropicMaterial") is None
 
 
