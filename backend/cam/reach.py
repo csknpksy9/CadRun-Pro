@@ -83,6 +83,9 @@ def drill(F, d, deep):
     return best
 
 
+_tall = []
+
+
 def overhead(job):
     """How high the raw stock stands over a point"""
     if job.over is None:
@@ -90,6 +93,9 @@ def overhead(job):
         k = np.linalg.norm(n, axis=1)
         n = n[k > 1e-9] / k[k > 1e-9, None]
         job.over = Dropper(job.skin[k > 1e-9], n * np.where(n[:, 2:] < 0, -1, 1), 1e-4, 0, job.bottom)
+        _tall.append(job)
+        if len(_tall) > 6:  # some forty megabytes each, and a part may have forty directions
+            _tall.pop(0).over = None
     return job.over
 
 
